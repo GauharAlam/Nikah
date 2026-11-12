@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The نکاح arch logo, in gold, for dark surfaces at 40 and above. Smaller than
-/// that the arch fades, so use [NikahWordmark].
+/// The Nikah mark, in gold, for dark surfaces: two interlaced arches with a
+/// door between them. Drawn by `tool/brand/render_brand.py`.
 class NikahLogo extends StatelessWidget {
   const NikahLogo({super.key, this.size = 96});
 
@@ -18,7 +18,7 @@ class NikahLogo extends StatelessWidget {
       );
 }
 
-/// نکاح on its own, for small marks. Gold on dark, or green on light.
+/// The mark cropped tight, for small sizes. Gold on dark, or green on light.
 class NikahWordmark extends StatelessWidget {
   const NikahWordmark({super.key, this.size = 24, this.green = false});
 
@@ -34,7 +34,7 @@ class NikahWordmark extends StatelessWidget {
       );
 }
 
-/// Rounded-square forest-green app mark with the gold نکاح.
+/// Rounded-square forest-green app mark with the gold mark.
 class NikahLogoMark extends StatelessWidget {
   const NikahLogoMark({super.key, this.size = 34});
 
