@@ -75,7 +75,9 @@ service cloud.firestore {
       match /settings/notifications {
         allow read: if isUser(uid);
         allow write: if isUser(uid)
-          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family']);
+          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'lang'])
+          // The language pushes are written in. Anything else would be sent as English.
+          && (!('lang' in request.resource.data) || request.resource.data.lang in ['en', 'hi', 'hinglish']);
       }
     }
 
@@ -130,6 +132,12 @@ service cloud.firestore {
           && request.resource.data.answers is map
           && request.resource.data.answers.size() <= 40;
         allow delete: if false;
+      }
+
+      // Agreed meeting times. Written only by proposeMeeting and respondMeeting.
+      match /meetings/{id} {
+        allow read: if participant() && open() && isApproved();
+        allow write: if false;
       }
 
       // Closing or blocking a match, or losing approval, ends access to it.

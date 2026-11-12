@@ -8,7 +8,7 @@ Rules are the security boundary; route guards exist only for navigation.
 | Class | Examples | Who can reach it | How |
 |---|---|---|---|
 | Public profile | First name, age, education, city, profession, verified flag | Approved members allowed by `canViewProfile` | `fetchIntroductions`, `getProfiles` |
-| Matched-user | Full name, employer, family details | Active matches | `redactCard` |
+| Matched-user | Full name, employer, family details, meeting times | Active matches | `redactCard`, rules on `meetings` |
 | Private personal | Draft, date of birth, verified phone, settings | Owner | Rules |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files | Reviewers only | Five-minute signed URLs, each one logged |
@@ -51,7 +51,7 @@ a claim. Reviewers cannot act on their own profile or documents.
 | Reviewer | `review`: decides, but never on themselves |
 | Unauthorised admin impersonation | `flow`: a member cannot approve anything |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
-| Matched and non-matched user | `rules`, `connections`: messages and full details |
+| Matched and non-matched user | `rules`, `connections`, `meetings`: messages, meeting times and full details |
 
 ## Retention
 

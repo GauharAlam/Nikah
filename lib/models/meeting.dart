@@ -90,3 +90,43 @@ class MeetingRequest {
         .toList();
   }
 }
+
+enum MeetingSlotStatus { proposed, accepted, declined, cancelled, rescheduled }
+
+/// A meeting time agreed, or being agreed, between two matched members. The
+/// server owns it: see `functions/src/meetings.ts`.
+class MeetingSlot {
+  const MeetingSlot({
+    required this.id,
+    required this.format,
+    required this.at,
+    required this.status,
+    required this.proposedByMe,
+    this.notes = '',
+  });
+
+  final String id;
+  final MeetingFormat format;
+  final DateTime at;
+  final MeetingSlotStatus status;
+  final bool proposedByMe;
+  final String notes;
+
+  /// Still waiting for an answer, or agreed and not yet past.
+  bool get isLive =>
+      status == MeetingSlotStatus.proposed ||
+      (status == MeetingSlotStatus.accepted && at.isAfter(DateTime.now()));
+
+  static const Map<MeetingFormat, String> wireFormat = <MeetingFormat, String>{
+    MeetingFormat.video: 'video',
+    MeetingFormat.audio: 'audio',
+    MeetingFormat.inPerson: 'in_person',
+  };
+
+  static MeetingFormat formatFromWire(Object? value) => wireFormat.entries
+      .firstWhere(
+        (MapEntry<MeetingFormat, String> e) => e.value == value,
+        orElse: () => wireFormat.entries.first,
+      )
+      .key;
+}

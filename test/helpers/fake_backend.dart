@@ -4,6 +4,7 @@ import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/filters.dart';
 import 'package:nikah_app/models/match_profile.dart';
+import 'package:nikah_app/models/meeting.dart';
 import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
@@ -290,6 +291,29 @@ class FakeBackend implements Backend {
   Stream<Map<String, bool>> watchNotificationPrefs(String uid) => notificationPrefs.stream;
   @override
   Future<void> setNotificationPref(String uid, String category, bool on) => _record('pref:$category:$on');
+  final StreamController<List<MeetingSlot>> meetingStream = StreamController<List<MeetingSlot>>.broadcast();
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String uid, String otherId) => meetingStream.stream;
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) =>
+      _record('proposeMeeting:$otherId:${format.name}:$notes');
+  @override
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) =>
+      _record('respondMeeting:$otherId:$meetingId:$action${at == null ? '' : ':${format?.name}'}');
+  @override
+  Future<void> setNotificationLanguage(String uid, String lang) => _record('pushLanguage:$lang');
   @override
   Future<List<Map<String, dynamic>>> listReviewQueue() async => queue;
   List<Map<String, dynamic>> queue = <Map<String, dynamic>>[];

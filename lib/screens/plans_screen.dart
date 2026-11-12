@@ -13,7 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/empty_state.dart';
 
-/// Membership plans and credit packs, with prices from the store.
+/// Membership plans, boosts and credit packs, with prices from the store.
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
 
@@ -80,18 +80,12 @@ class _PlansScreenState extends State<PlansScreen> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: <Widget>[
-                    for (final ProductDetails p in products)
-                      Card(
-                        child: ListTile(
-                          key: Key('plan_${p.id}'),
-                          title: Text(p.title),
-                          subtitle: Text(p.description),
-                          trailing: FilledButton(
-                            onPressed: () => unawaited(_purchases.buy(p)),
-                            child: Text(p.price),
-                          ),
-                        ),
-                      ),
+                    const EntitlementCard(),
+                    const SizedBox(height: 8),
+                    PlanCatalogue(
+                      products: products,
+                      onBuy: (ProductDetails p) => unawaited(_purchases.buy(p)),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Text(
@@ -121,6 +115,109 @@ class _PlansScreenState extends State<PlansScreen> {
                     ],
                   ],
                 ),
+    );
+  }
+}
+
+/// What the member holds right now, so a purchase is never a guess.
+class EntitlementCard extends StatelessWidget {
+  const EntitlementCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStore store = context.watch<AppStore>();
+    final bool premium = store.isPremium;
+    final int? views = store.freeProfilesLeft;
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            children: <Widget>[
+              Expanded(child: Text(label, style: AppTheme.bodySmall)),
+              Text(value, style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.slate900)),
+            ],
+          ),
+        );
+    return Card(
+      key: const Key('entitlements'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(tr('What you have now'),
+                style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
+            row(
+              tr('Plan'),
+              premium
+                  ? '${tr('Premium')} · ${tr('Until')} ${AppStore.fmtDate(store.premiumUntil!)}'
+                  : tr('Free plan'),
+            ),
+            row(tr('Contact Credits'), '${store.contactCredits}'),
+            row(
+              tr('Proposals left today'),
+              premium ? tr('Unlimited') : '${store.proposalsLeft} / ${store.dailyProposalLimit}',
+            ),
+            row(tr('Proposals that can wait'), premium ? tr('Unlimited') : '${store.pendingLimit}'),
+            row(tr('Free profiles left'), premium || views == null ? tr('Unlimited') : '$views'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Store products in two groups: memberships, then one-off boosts and credits.
+class PlanCatalogue extends StatelessWidget {
+  const PlanCatalogue({super.key, required this.products, required this.onBuy});
+
+  final List<ProductDetails> products;
+  final ValueChanged<ProductDetails> onBuy;
+
+  /// What a product gives, in our words. The store's own text is the fallback.
+  static String? _grants(AppStore store, String id) {
+    if (store.subscriptionProductIds.contains(id)) {
+      return tr('Every profile, unlimited proposals and all filters while it runs.');
+    }
+    if (store.creditProductIds.contains(id)) {
+      return tr('Contact credits that never expire. One comes back if a request is declined.');
+    }
+    return switch (store.boostProductKinds[id]) {
+      'daily_proposal_boost' => tr('More proposals for today only.'),
+      'pending_limit_boost' => tr('Lets more proposals wait for an answer at once.'),
+      'profile_views_boost' => tr('Opens more profiles to view.'),
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStore store = context.watch<AppStore>();
+    final List<ProductDetails> plans = products
+        .where((ProductDetails p) => store.subscriptionProductIds.contains(p.id))
+        .toList();
+    final List<ProductDetails> extras = products
+        .where((ProductDetails p) => !store.subscriptionProductIds.contains(p.id))
+        .toList();
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+          child: Text(text, style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
+        );
+    Widget tile(ProductDetails p) => Card(
+          child: ListTile(
+            key: Key('plan_${p.id}'),
+            title: Text(p.title),
+            subtitle: Text(_grants(store, p.id) ?? p.description),
+            trailing: FilledButton(onPressed: () => onBuy(p), child: Text(p.price)),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (plans.isNotEmpty) heading(tr('Membership plans')),
+        ...plans.map(tile),
+        if (extras.isNotEmpty) heading(tr('Instant boosts and credits')),
+        ...extras.map(tile),
+      ],
     );
   }
 }

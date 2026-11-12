@@ -66,7 +66,10 @@ async function sendPush(uid: string, type: string, title: string, body: string, 
   // Turning a category off stops the push. The in-app record stays.
   if (devices.empty || !R.wantsPush(prefs.data(), type)) return;
   const tokens = devices.docs.map((d) => d.id);
-  const result = await getMessaging().sendEachForMulticast({ tokens, notification: { title, body }, data: { deepLink } });
+  // The member's app language, kept beside their push preferences.
+  const lang = prefs.data()?.lang;
+  const notification = { title: R.localizePush(title, lang), body: R.localizePush(body, lang) };
+  const result = await getMessaging().sendEachForMulticast({ tokens, notification, data: { deepLink } });
   await Promise.all(result.responses.map((r, i) => {
     const code = r.error?.code;
     const dead = code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token';

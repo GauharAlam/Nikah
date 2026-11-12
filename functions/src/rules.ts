@@ -69,14 +69,22 @@ export interface VerifiedPurchase {
   transactionId: string; productId: string; state: StoreState; expiresAt?: number;
 }
 
-export interface Product { kind: 'subscription' | 'credits'; credits?: number }
+export type ProductKind =
+  'subscription' | 'credits' | 'daily_proposal_boost' | 'pending_limit_boost' | 'profile_views_boost';
+
+/** `credits` for a credit pack; `amount`, and `days` where it expires, for a boost. */
+export interface Product { kind: ProductKind; credits?: number; amount?: number; days?: number }
 
 // Placeholders until the store listings exist. config/app `products` overrides them.
+// Prices are set in the store, never here.
 export const DEFAULT_PRODUCTS: Record<string, Product> = {
   nikah_monthly: { kind: 'subscription' },
   nikah_weekly: { kind: 'subscription' },
   nikah_credit_single: { kind: 'credits', credits: 1 },
   nikah_credits_small: { kind: 'credits', credits: 5 },
+  nikah_daily_intro_boost: { kind: 'daily_proposal_boost', amount: 5 },
+  nikah_pending_limit_boost: { kind: 'pending_limit_boost', amount: 10, days: 30 },
+  nikah_unlock_profile: { kind: 'profile_views_boost', amount: 5 },
 };
 
 /** Why a store record grants nothing, or null when it is good. */
@@ -90,13 +98,53 @@ export function purchaseProblem(productId: string, v: VerifiedPurchase | null, n
 
 export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
-  contact: 'contacts', family: 'family', subscription: 'account',
+  contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
 export function wantsPush(prefs: Record<string, unknown> | undefined, type: string): boolean {
   const category = NOTIFICATION_CATEGORIES[type];
   return category === 'account' || prefs?.[category] !== false;
+}
+
+export type PushLanguage = 'en' | 'hi' | 'hinglish';
+export const PUSH_LANGUAGES: PushLanguage[] = ['en', 'hi', 'hinglish'];
+
+// Every title and body a push can carry, as [Hindi, Hinglish]. The English text
+// is the key, and the same text is the key in the app's own table, so a
+// notification reads the same on the lock screen and inside the app.
+export const PUSH_TEXT: Record<string, [string, string]> = {
+  "Contact request": ["संपर्क अनुरोध", "Contact request"],
+  "Contact shared": ["संपर्क साझा हुआ", "Contact share hua"],
+  "You earned contact credits": ["आपको संपर्क क्रेडिट मिले", "Aapko contact credits mile"],
+  "Family update": ["परिवार की जानकारी", "Family update"],
+  "New proposal": ["नया प्रस्ताव", "Naya proposal"],
+  "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
+  "Your profile needs attention": ["आपकी प्रोफ़ाइल पर ध्यान दें", "Aapki profile par dhyan dein"],
+  "Purchase confirmed": ["ख़रीद की पुष्टि हुई", "Purchase confirm hua"],
+  "Purchase refunded": ["ख़रीद की धनवापसी हुई", "Purchase refund hua"],
+  "Document approved": ["दस्तावेज़ स्वीकृत", "Document approved"],
+  "Document needs attention": ["दस्तावेज़ पर ध्यान दें", "Document par dhyan dein"],
+  "Your profile was taken down": ["आपकी प्रोफ़ाइल हटा दी गई", "Aapki profile hata di gayi"],
+  "Your changes were not published": ["आपके बदलाव प्रकाशित नहीं हुए", "Aapke changes publish nahi hue"],
+  "Your changes are live": ["आपके बदलाव लाइव हैं", "Aapke changes live hain"],
+  "Your profile is approved": ["आपकी प्रोफ़ाइल स्वीकृत हुई", "Aapki profile approve hui"],
+  "Your profile needs changes": ["आपकी प्रोफ़ाइल में बदलाव चाहिए", "Aapki profile mein changes chahiye"],
+  "Your profile is being reviewed": ["आपकी प्रोफ़ाइल की जाँच हो रही है", "Aapki profile ka review ho raha hai"],
+  "Your profile is live again": ["आपकी प्रोफ़ाइल फिर से लाइव है", "Aapki profile phir se live hai"],
+  "New match": ["नया मैच", "Naya match"],
+  "New message": ["नया संदेश", "Naya message"],
+  "Meeting proposed": ["मुलाक़ात का प्रस्ताव", "Meeting ka proposal"],
+  "Meeting update": ["मुलाक़ात की जानकारी", "Meeting update"],
+  "Open the app to see more.": ["और जानने के लिए ऐप खोलें।", "Aur jaanne ke liye app kholein."],
+  "You have a new message.": ["आपके लिए एक नया संदेश है।", "Aapke liye ek naya message hai."],
+};
+
+/** [text] in the member's language. Unknown text and unknown languages stay in English. */
+export function localizePush(text: string, lang: unknown): string {
+  const row = PUSH_TEXT[text];
+  if (!row) return text;
+  return lang === 'hi' ? row[0] : lang === 'hinglish' ? row[1] : text;
 }
 
 /** A profile can be sent for review from these stages. */
@@ -302,6 +350,75 @@ export function draftProblems(d: Draft, limits: Limits, now: Date): string[] {
   return out;
 }
 
+/** The boost fields of `accounts/{uid}`. Each bonus belongs to one period and lapses with it. */
+export interface BoostAccount {
+  bonusProposalDay?: string; bonusProposalsToday?: number;
+  bonusPendingLimit?: number; bonusPendingUntil?: number;
+  bonusViewKey?: string; bonusProfileViews?: number;
+}
+
+const activePending = (a: BoostAccount, nowMillis: number): number =>
+  (a.bonusPendingUntil ?? 0) > nowMillis ? Math.max(0, a.bonusPendingLimit ?? 0) : 0;
+
+/** Proposals a free member may send on [day]: the limit plus a boost bought that day. */
+export function proposalAllowance(limits: Limits, a: BoostAccount, day: string): number {
+  return limits.proposalsPerDay + countFor(a.bonusProposalDay, a.bonusProposalsToday, day);
+}
+
+/** Unanswered proposals a free member may have waiting. */
+export function pendingAllowance(limits: Limits, a: BoostAccount, nowMillis: number): number {
+  return limits.pendingLimit + activePending(a, nowMillis);
+}
+
+/** Free profile views in the window [viewKey]: the limit plus views bought in that window. */
+export function profileViewAllowance(limits: Limits, a: BoostAccount, viewKey: string): number {
+  return limits.freeProfileLimit + countFor(a.bonusViewKey, a.bonusProfileViews, viewKey);
+}
+
+/**
+ * The account fields a bought boost writes, or null for a product that is not
+ * a boost. A second boost in the same period adds to the first.
+ */
+export function grantBoost(a: BoostAccount, product: Product, limits: Limits, now: Date): BoostAccount | null {
+  const amount = Math.max(0, product.amount ?? 0);
+  if (product.kind === 'daily_proposal_boost') {
+    const day = dayKey(now);
+    return { bonusProposalDay: day, bonusProposalsToday: countFor(a.bonusProposalDay, a.bonusProposalsToday, day) + amount };
+  }
+  if (product.kind === 'pending_limit_boost') {
+    const until = now.getTime() + Math.max(1, product.days ?? 30) * 86400000;
+    return {
+      bonusPendingLimit: activePending(a, now.getTime()) + amount,
+      bonusPendingUntil: Math.max(until, a.bonusPendingUntil ?? 0),
+    };
+  }
+  if (product.kind === 'profile_views_boost') {
+    const key = windowKey(limits.freeProfileWindow, now);
+    return { bonusViewKey: key, bonusProfileViews: countFor(a.bonusViewKey, a.bonusProfileViews, key) + amount };
+  }
+  return null;
+}
+
+/**
+ * The fields a store refund writes to take a boost back. A boost whose period
+ * has passed has nothing left to take, so that returns null.
+ */
+export function revokeBoost(a: BoostAccount, product: Product, limits: Limits, now: Date): BoostAccount | null {
+  const amount = Math.max(0, product.amount ?? 0);
+  const less = (v: number) => Math.max(0, v - amount);
+  if (product.kind === 'daily_proposal_boost') {
+    return a.bonusProposalDay === dayKey(now) ? { bonusProposalsToday: less(a.bonusProposalsToday ?? 0) } : null;
+  }
+  if (product.kind === 'pending_limit_boost') {
+    return (a.bonusPendingUntil ?? 0) > now.getTime() ? { bonusPendingLimit: less(a.bonusPendingLimit ?? 0) } : null;
+  }
+  if (product.kind === 'profile_views_boost') {
+    return a.bonusViewKey === windowKey(limits.freeProfileWindow, now)
+      ? { bonusProfileViews: less(a.bonusProfileViews ?? 0) } : null;
+  }
+  return null;
+}
+
 export interface Filters {
   minAge?: number; maxAge?: number; maritalStatus?: string; caste?: string; almaMater?: string;
   education?: string; profession?: string; location?: string; sect?: string;
@@ -404,11 +521,52 @@ export function redactCard<T extends {
   };
 }
 
-/** Credits come back only in the month they were spent. */
-export function creditsAfterRefund(storedMonth: string | undefined, spent: number | undefined, spentMonth: string | undefined): number {
-  const current = spent ?? 0;
-  if (storedMonth === undefined || storedMonth !== spentMonth) return current;
-  return Math.max(0, current - 1);
+export type CreditSource = 'monthly' | 'purchased';
+
+/** The credit fields of `accounts/{uid}`. */
+export interface CreditAccount { creditMonth?: string; creditsSpent?: number; purchasedCredits?: number }
+
+const monthlyUsed = (a: CreditAccount, month: string): number => countFor(a.creditMonth, a.creditsSpent, month);
+const wallet = (a: CreditAccount): number => Math.max(0, a.purchasedCredits ?? 0);
+
+/**
+ * Contact credits a member can spend now. The monthly allowance renews each
+ * month and never carries over; bought and earned credits are a wallet that is
+ * used up and never expires. The client shows the same sum.
+ */
+export function availableContactCredits(a: CreditAccount, limits: Limits, month: string): number {
+  return Math.max(0, limits.monthlyContactCredits - monthlyUsed(a, month)) + wallet(a);
+}
+
+/**
+ * Takes one credit, from the monthly allowance first and then the wallet.
+ * Returns the bucket it came from and the account fields to write, or null
+ * when nothing is left.
+ */
+export function spendContactCredit(
+  a: CreditAccount, limits: Limits, month: string,
+): { source: CreditSource; update: CreditAccount } | null {
+  const used = monthlyUsed(a, month);
+  if (used < limits.monthlyContactCredits) {
+    return { source: 'monthly', update: { creditMonth: month, creditsSpent: used + 1 } };
+  }
+  if (wallet(a) > 0) return { source: 'purchased', update: { purchasedCredits: wallet(a) - 1 } };
+  return null;
+}
+
+/**
+ * Returns a credit to the bucket it came from, as account fields to write, or
+ * null when there is nothing to return. A wallet credit always comes back. A
+ * monthly credit comes back only while its month's counter is still running,
+ * because that allowance has otherwise lapsed. Requests from before sources
+ * were recorded count as monthly.
+ */
+export function refundContactCredit(
+  a: CreditAccount, requestMonth: string | undefined, source: CreditSource | undefined,
+): CreditAccount | null {
+  if (source === 'purchased') return { purchasedCredits: (a.purchasedCredits ?? 0) + 1 };
+  if (requestMonth === undefined || a.creditMonth !== requestMonth) return null;
+  return { creditsSpent: Math.max(0, (a.creditsSpent ?? 0) - 1) };
 }
 
 export function shouldHold(distinctReporters: number, limits: Limits): boolean {
@@ -417,3 +575,53 @@ export function shouldHold(distinctReporters: number, limits: Limits): boolean {
 
 export const JOURNEY_STEPS = ['talking', 'questions', 'families', 'istikhara', 'decision'] as const;
 export const isJourneyStep = (v: unknown): boolean => JOURNEY_STEPS.includes(v as (typeof JOURNEY_STEPS)[number]);
+
+export const MEETING_MODES = ['video', 'audio', 'in_person'] as const;
+export type MeetingMode = (typeof MEETING_MODES)[number];
+export type MeetingStatus = 'proposed' | 'accepted' | 'declined' | 'cancelled' | 'rescheduled';
+export type MeetingAction = 'accept' | 'decline' | 'cancel' | 'reschedule';
+export const MEETING_NOTES_MAX = 300;
+export const MEETING_MAX_DAYS_AHEAD = 90;
+/** Open proposals one match may hold, so a slot list cannot be used to pester. */
+export const MEETING_OPEN_LIMIT = 3;
+
+/** Why a proposed slot is refused, or null when it is fine. */
+export function meetingProblem(m: { at: unknown; mode: unknown; notes: unknown }, nowMillis: number): string | null {
+  if (!MEETING_MODES.includes(m.mode as MeetingMode)) return 'Choose how you would like to meet.';
+  if (typeof m.at !== 'number' || !Number.isFinite(m.at)) return 'Choose a date and time.';
+  if (m.at <= nowMillis) return 'Choose a time in the future.';
+  if (m.at > nowMillis + MEETING_MAX_DAYS_AHEAD * 86400000) return 'Choose a time within the next three months.';
+  if (m.notes !== undefined && (typeof m.notes !== 'string' || m.notes.length > MEETING_NOTES_MAX)) {
+    return 'Notes are too long.';
+  }
+  return null;
+}
+
+/**
+ * The status [action] leads to, or null when [actor] may not take it. Only the
+ * person asked may answer or suggest another time. The proposer may withdraw
+ * an open proposal, and either side may cancel a meeting already agreed.
+ */
+export function meetingTransition(
+  meeting: { proposedBy: string; status: MeetingStatus }, actor: string, action: MeetingAction,
+): MeetingStatus | null {
+  const mine = meeting.proposedBy === actor;
+  if (meeting.status === 'proposed') {
+    if (action === 'cancel') return mine ? 'cancelled' : null;
+    if (mine) return null;
+    return action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'rescheduled';
+  }
+  if (meeting.status === 'accepted' && action === 'cancel') return 'cancelled';
+  return null;
+}
+
+/**
+ * The `config/app` document a new project starts with. It is built from the
+ * defaults above, so the deployed values and the code can never disagree.
+ */
+export function initialAppConfig(appId: string): {
+  appId: string; policyVersion: string; limits: Limits; products: Record<string, Product>;
+} {
+  if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(appId)) throw new Error(`"${appId}" is not an Android application id.`);
+  return { appId, policyVersion: POLICY_VERSION, limits: { ...DEFAULT_LIMITS }, products: { ...DEFAULT_PRODUCTS } };
+}

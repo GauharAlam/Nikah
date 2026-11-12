@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_router.dart';
@@ -27,7 +26,9 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.profile, StoreArea.session, StoreArea.inbox, StoreArea.settings, StoreArea.family,
+    });
     final WardProfile profile = store.profile ?? const WardProfile();
     final String name = profile.displayName.isEmpty ? tr('Member') : profile.displayName;
     return Scaffold(

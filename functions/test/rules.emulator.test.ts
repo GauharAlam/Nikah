@@ -196,6 +196,8 @@ test('purchases and the credit ledger are readable by their owner and written by
 test('notification settings accept known categories, and devices are server-written', async () => {
   await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { messages: false }));
   await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { billing: false }));
+  await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { messages: false, lang: 'hi' }));
+  await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { lang: 'klingon' }));
   await assertFails(setDoc(doc(member('b'), 'accounts/a/settings/notifications'), { messages: false }));
   await assertFails(setDoc(doc(member('a'), 'accounts/a/devices/t'), { token: 't' }));
 });
@@ -268,4 +270,18 @@ test('verification documents cannot be read back by anyone', async () => {
   await assertFails(getBytes(ref(store('a'), 'verification/a/name-proof/1.jpg')));
   await assertFails(getBytes(ref(store('b'), 'verification/a/name-proof/1.jpg')));
   await assertFails(uploadBytes(ref(store('b'), 'verification/a/name-proof/2.jpg'), image, { contentType: 'image/jpeg' }));
+});
+
+test('meeting times are read by the matched pair only, and written by nobody', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'matches/a_b/meetings/m1'), { proposedBy: 'a', status: 'proposed' });
+    await setDoc(doc(c.firestore(), 'matches/a_c/meetings/m2'), { proposedBy: 'a', status: 'proposed' });
+  });
+  await assertSucceeds(getDoc(doc(member('a'), 'matches/a_b/meetings/m1')));
+  await assertSucceeds(getDoc(doc(member('b'), 'matches/a_b/meetings/m1')));
+  await assertFails(getDoc(doc(member('z'), 'matches/a_b/meetings/m1')));
+  await assertFails(getDoc(doc(member('a', false), 'matches/a_b/meetings/m1')));
+  await assertFails(getDoc(doc(member('a'), 'matches/a_c/meetings/m2')));
+  await assertFails(setDoc(doc(member('a'), 'matches/a_b/meetings/m3'), { proposedBy: 'a', status: 'accepted' }));
+  await assertFails(updateDoc(doc(member('b'), 'matches/a_b/meetings/m1'), { status: 'accepted' }));
 });

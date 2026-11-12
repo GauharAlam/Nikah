@@ -57,8 +57,10 @@ export const fetchIntroductions = onCall(async (req) => {
     accountRef(uid).get(),
   ]);
   const viewed = new Set(viewedSnap.docs.map((d) => d.id));
+  // The free limit plus any views bought in this window.
+  let viewLimit = R.profileViewAllowance(lim, accSnap.data() ?? {}, viewKey);
   let remaining = premium ? Number.POSITIVE_INFINITY : R.viewsLeft(
-    lim.freeProfileLimit, R.countFor(accSnap.data()?.viewKey, accSnap.data()?.viewCount, viewKey),
+    viewLimit, R.countFor(accSnap.data()?.viewKey, accSnap.data()?.viewCount, viewKey),
   );
   const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
   const proposed = new Set([...sent.docs.map((d) => d.data().to), ...received.docs.map((d) => d.data().from)]);
@@ -105,19 +107,20 @@ export const fetchIntroductions = onCall(async (req) => {
     left = await db.runTransaction(async (tx) => {
       const acc = (await tx.get(accountRef(uid))).data() ?? {};
       const used = R.countFor(acc.viewKey, acc.viewCount, viewKey);
-      const allowed = fresh.slice(0, R.viewsLeft(lim.freeProfileLimit, used));
+      viewLimit = R.profileViewAllowance(lim, acc, viewKey);
+      const allowed = fresh.slice(0, R.viewsLeft(viewLimit, used));
       granted = new Set(allowed);
       if (allowed.length > 0) {
         tx.set(accountRef(uid), { viewKey, viewCount: used + allowed.length }, { merge: true });
         allowed.forEach((id) => tx.set(accountRef(uid).collection('viewed').doc(id), { target: id, at: Timestamp.now() }));
       }
-      return R.viewsLeft(lim.freeProfileLimit, used + allowed.length);
+      return R.viewsLeft(viewLimit, used + allowed.length);
     });
   }
   return {
     profiles: await Promise.all(out.filter((p) => viewed.has(p.id) || premium || granted.has(p.id)).map((p) => withPhotos(p, true))),
     cursor: left === 0 ? null : scanned.size === 60 || out.length === pageSize ? last : null,
-    freeLeft: left, freeLimit: lim.freeProfileLimit, limitReached: left === 0,
+    freeLeft: left, freeLimit: viewLimit, limitReached: left === 0,
   };
 });
 

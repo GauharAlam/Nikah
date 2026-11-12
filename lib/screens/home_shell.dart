@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
@@ -18,7 +17,9 @@ class HomeShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.connections, StoreArea.profile, StoreArea.session,
+    });
     final int pending = store.pendingRequestCount;
     return Scaffold(
       body: shell,

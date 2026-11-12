@@ -85,6 +85,33 @@ export function openMatch(tx: Transaction, a: string, b: string): void {
   notify(tx, b, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${a}`);
 }
 
+/** Takes one contact credit inside [tx], or refuses. Returns the bucket it came from. */
+export function spendCredit(
+  tx: Transaction, uid: string, account: R.CreditAccount, lim: R.Limits, month: string, request: string,
+): R.CreditSource {
+  const spend = R.spendContactCredit(account, lim, month);
+  if (!spend) throw new HttpsError('resource-exhausted', 'No contact credits left.');
+  tx.set(accountRef(uid), spend.update, { merge: true });
+  if (spend.source === 'purchased') ledger(tx, uid, -1, 'contact_request', { request });
+  return spend.source;
+}
+
+/** Returns the credit a contact request took, to the bucket it came from. */
+export function refundCredit(
+  tx: Transaction, uid: string, account: R.CreditAccount | undefined,
+  request: { month?: string; creditSource?: R.CreditSource }, requestId: string,
+): void {
+  const update = R.refundContactCredit(account ?? {}, request.month, request.creditSource);
+  if (!update) return;
+  tx.set(accountRef(uid), update, { merge: true });
+  if (request.creditSource === 'purchased') ledger(tx, uid, 1, 'contact_refund', { request: requestId });
+}
+
+/** One movement of something bought or earned: credits, or a boost. */
+export function ledger(tx: Transaction, uid: string, delta: number, reason: string, detail: Record<string, unknown>): void {
+  tx.set(db.collection('creditLedger').doc(), { uid, delta, reason, ...detail, createdAt: FieldValue.serverTimestamp() });
+}
+
 /** A fixed-window limit per member. Transactional, so parallel calls cannot pass it. */
 export async function rateLimit(uid: string, action: string, max: number, windowMs: number): Promise<void> {
   const ref = db.doc(`rateLimits/${action}_${uid}`);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
@@ -77,18 +78,32 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
     });
   }
 
-  void _submit() {
-    context.read<AppStore>().updateProfile(
-          (WardProfile p) => p.copyWith(
-            prayerFrequency: _prayer,
-            quranComfort: _quran,
-            halalLifestyle: _lifestyle.toList(growable: false),
-            timeline: _timeline,
-            relocation: _relocation,
-          ),
-        );
+  bool _saving = false;
+
+  /// Saves first, so the server reviews what is on screen, then says so only
+  /// once both calls have succeeded.
+  Future<void> _submit() async {
+    if (_saving) return;
+    _saving = true;
+    final AppStore store = context.read<AppStore>();
+    try {
+      await store.saveDraft((store.profile ?? const WardProfile()).copyWith(
+        prayerFrequency: _prayer,
+        quranComfort: _quran,
+        halalLifestyle: _lifestyle.toList(growable: false),
+        timeline: _timeline,
+        relocation: _relocation,
+      ));
+      await store.submitEdits();
+    } on Object catch (e) {
+      _saving = false;
+      if (mounted) {
+        showAppSnack(context, e is BackendException ? e.message : tr('Could not save. Please try again.'));
+      }
+      return;
+    }
+    if (!mounted) return;
     showSuccessSnack(context, tr('Practice profile saved. MashaAllah!'));
-    context.read<AppStore>().submitEdits();
     context.pop();
   }
 

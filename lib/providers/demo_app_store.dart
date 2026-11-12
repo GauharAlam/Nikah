@@ -143,7 +143,7 @@ class DemoAppStore extends AppStore {
 
   /// Publishes profile edits. Demo builds have no review step.
   @override
-  void submitEdits() {}
+  Future<void> submitEdits() async {}
 
   FamilyState _family = const FamilyState();
   @override
@@ -1155,6 +1155,37 @@ class DemoAppStore extends AppStore {
       deepLink: '/home/matches',
     ));
     notifyListeners();
+  }
+
+  /// The demo has nobody to answer, so a proposed time is agreed at once.
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String otherId) => Stream<List<MeetingSlot>>.value(<MeetingSlot>[
+        for (final MeetingRequest m in _meetings.where((MeetingRequest m) => m.matchId == otherId))
+          MeetingSlot(
+            id: m.id,
+            format: m.format,
+            at: m.scheduledAt,
+            status: MeetingSlotStatus.accepted,
+            proposedByMe: true,
+            notes: m.notes,
+          ),
+      ]);
+
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) async {
+    scheduleMeeting(MeetingRequest(
+      id: _nextId('mtg'),
+      matchId: otherId,
+      format: format,
+      scheduledAt: at,
+      location: '',
+      notes: notes,
+    ));
   }
 
   // ─── Guardian (Wali) state ────────────────────────────────────────────────

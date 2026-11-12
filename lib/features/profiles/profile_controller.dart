@@ -80,8 +80,9 @@ class ProfileController extends FeatureController {
         p.copyWith(photos: p.photos.where((String x) => x != stored).toList()));
   }
 
-  void submitEdits() {
-    if (_session.isActive) send(backend.submitEdits);
+  /// Failures reach the caller, so a screen never claims edits were sent.
+  Future<void> submitEdits() async {
+    if (_session.isActive) await backend.submitEdits();
   }
 
   void updatePrivacy({

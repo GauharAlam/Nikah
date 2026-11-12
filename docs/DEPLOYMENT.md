@@ -31,7 +31,7 @@ npm install -g firebase-tools
 firebase login
 firebase use <project-id>
 (cd functions && npm ci)
-firebase deploy --only firestore,storage,functions
+firebase deploy --only firestore,storage,functions,hosting
 ```
 
 Then, in the Google Cloud console:
@@ -47,31 +47,48 @@ Check that every query works on the real project. Emulators do not enforce compo
 
 ## Configuration
 
-Create `config/app` in Firestore. Anything left out uses the default in `functions/src/rules.ts`.
+`config/app` holds limits and store products. Write the first version with the script, which takes
+both from `functions/src/rules.ts`, so the deployed values match the code:
 
-```json
-{
-  "appId": "com.gauharalam.nikah",
-  "policyVersion": "2026-11-01",
-  "limits": {
-    "proposalsPerDay": 5, "decisionsPerDay": 10, "pendingLimit": 15, "monthlyContactCredits": 30,
-    "hideDays": 7, "proposalExpiryDays": 30, "minPhotos": 1, "requireIdProof": true,
-    "graduatesOnly": true, "firstMarriageOnly": false, "minAge": 18, "staleDays": 45,
-    "reportHoldThreshold": 3, "contactExpiryDays": 14, "freeProfileLimit": 15,
-    "freeProfileWindow": "total", "inviteRewardCredits": 2, "inviteRewardCap": 10,
-    "suspiciousMessagesPerDay": 300
-  },
-  "products": {
-    "nikah_monthly": { "kind": "subscription" },
-    "nikah_weekly": { "kind": "subscription" },
-    "nikah_credit_single": { "kind": "credits", "credits": 1 },
-    "nikah_credits_small": { "kind": "credits", "credits": 5 }
-  }
-}
+```sh
+cd functions
+npx ts-node scripts/init-config.ts nikah-prod --dry-run   # print what would be written
+GOOGLE_APPLICATION_CREDENTIALS=/secure/path/key.json npx ts-node scripts/init-config.ts nikah-prod
 ```
 
-5, 10 and 15 were seen in the reference app. Every other value is a placeholder for you to decide.
-Prices live in the stores, never here.
+An existing document is left alone unless `--force` is passed. Change values in the console later;
+anything left out falls back to the default in `rules.ts`.
+
+| Product id | Kind | Grants |
+|---|---|---|
+| `nikah_weekly`, `nikah_monthly` | Subscription | Premium until the store's expiry date |
+| `nikah_credit_single`, `nikah_credits_small` | Consumable | 1 or 5 contact credits that never expire |
+| `nikah_daily_intro_boost` | Consumable | 5 more proposals, for the day bought |
+| `nikah_pending_limit_boost` | Consumable | 10 more waiting proposals, for 30 days |
+| `nikah_unlock_profile` | Consumable | 5 more free profile views, in the current view window |
+
+Create each in Play Console with the same id. Prices live only in the store. 5, 10 and 15 were seen
+in the reference app; every other value is a placeholder for you to decide.
+
+## Public website
+
+`public/` is served by Firebase Hosting: a home page, the privacy policy, the terms and the account
+deletion page Google Play requires. Before publishing:
+
+1. Have a lawyer review `privacy.html` and `terms.html`, fill every `[bracketed]` item, and remove
+   the `draft-notice` paragraph from each.
+2. Replace `support@example.com` everywhere with the real address.
+3. Put the Play app signing SHA-256 (Play Console → Setup → App signing) in
+   `public/.well-known/assetlinks.json`.
+4. In Firebase Authentication, add the hosting domain to the authorised domains, so the deletion
+   page can send an SMS code. If App Check is enforced, register the website too.
+5. `firebase deploy --only hosting`.
+
+`tool/build_release.sh` refuses to build while any of the public files still has a draft notice
+or a placeholder.
+
+App Links also need an intent filter for the final domain in `AndroidManifest.xml`, with
+`android:autoVerify="true"`. It is not added yet, because the domain is not known.
 
 ## Reviewers
 
@@ -136,8 +153,8 @@ Declare these in Play Data safety, and have them checked against the final priva
 | Purchase history | Entitlement | Yes | Never |
 | Device token | Notifications | Yes | Never |
 
-Data is encrypted in transit. The app offers in-app account deletion, and a public deletion web
-page is also required by Google Play.
+Data is encrypted in transit. Members can delete their account in the app, or at
+`/delete-account` on the public website, which Google Play requires.
 
 ## Permissions
 

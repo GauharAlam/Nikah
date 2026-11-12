@@ -589,6 +589,52 @@ Device tests were not run again for this work. Saved profiles have not run on a 
 
 **Needed at first deployment:** the new rules and the `bookmarks` index, using the usual deploy.
 
+### Seven-task round: editing, credits, boosts, rebuilds, language, meetings, website
+
+1. **Profile editing** uses the onboarding fields, pickers and photo manager. It used to write
+   free text to `education`, which the server never reads, and replaced an Indian member's country
+   with the United Kingdom on every save. Saving now waits for `saveDraft` and then `submitEdits`,
+   which returns a `Future`. The practice screen had the same ordering fault.
+2. **Contact credits.** Bought credits were never used up: only the monthly counter moved, so a
+   member who bought 5 got 5 more every month. `purchasedCredits` is now a wallet that is reduced
+   when spent. The allowance is used first. Each request records where its credit came from, and a
+   decline, expiry or block returns it there. The app shows the same sum as the server.
+3. **Boosts.** Three consumables raise the daily proposal limit, the waiting limit and the free
+   profile views, each for its own period. Store refunds take back what is still running. The plans
+   screen groups memberships and boosts and shows current entitlements. Hitting a limit opens a
+   sheet that explains it, in place of a snackbar.
+4. **Rebuilds.** `context.watchStore({areas})` rebuilds a screen only when a controller it shows
+   changes. The eight busy screens use it, so a chat message no longer rebuilds discovery or the
+   profile. Controllers are not yet provided directly, so ARC-03 is still open.
+5. **Language.** Picker options, the How to Use sheet and server pushes now follow Hindi and
+   Hinglish. The app tells the server its language through `settings/notifications.lang`.
+   The biodata PDF uses the bundled font and prints Hinglish labels. Devanagari cannot be printed
+   (see the gaps below), so a Hindi biodata uses English labels.
+6. **Meetings.** `proposeMeeting` and `respondMeeting` store times in `matches/{pair}/meetings`.
+   Only the person asked may accept, decline or suggest another time; the proposer may withdraw; a
+   match holds at most three open proposals. The screen is now in production builds, with copy
+   that promises no guardian supervision and no hosted call, because neither exists. Guardians
+   cannot propose or answer: no family permission for it exists yet.
+7. **Website.** `public/` holds the home page, draft privacy policy and terms, the deletion page
+   (which signs in by SMS and calls `requestAccountDeletion`) and an App Links template.
+   `scripts/init-config.ts` writes the first `config/app`. The release script refuses to build
+   while any public page holds a draft notice or a placeholder.
+
+**Commands and results**
+
+| Check | Result |
+|---|---|
+| `flutter analyze` | 0 issues |
+| `flutter test` | 272 passed |
+| `npm run test:unit` | 43 passed |
+| `npm run test:emulator` | 131 passed |
+
+Not run: device tests, a release build, the hosting emulator, and the deletion page in a browser.
+The init script was run only with `--dry-run`.
+
+**Needed at first deployment:** the new rules (meetings, push language), hosting, and the four
+new Play products.
+
 ## Definition of Done
 
 Status is what was run. Emulator means local Firebase emulators, on an Android virtual device
@@ -631,9 +677,12 @@ where the client is involved.
 
 ## Known engineering gaps
 
-- ARC-03 is partial: controllers exist, but most screens still read them through `AppStore`.
+- ARC-03 is partial: busy screens now rebuild only for the areas they show, but controllers are
+  still reached through `AppStore`.
 - Hindi and Hinglish were written by Claude and need review by a native speaker, above all the
   consent, deletion, payment and safety text.
-- Still in English in Hindi mode: push notifications from the server, picker options, and the
-  How to Use sheet, whose sentences are split across styled pieces.
+- Still in English in Hindi mode: free text a reviewer types, and the biodata PDF in Hindi, because
+  the `pdf` package cannot shape Devanagari. A Hindi biodata needs a rendered image or a different
+  PDF library.
+- Guardians cannot take part in meeting planning. That needs a new family permission.
 - No performance measurement on a mid-range device.

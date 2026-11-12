@@ -116,7 +116,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.chat, StoreArea.discovery, StoreArea.session, StoreArea.profile,
+    });
     final MatchProfile match = store.profileById(widget.matchId);
     final List<ChatMessage> messages = store.messages(widget.matchId);
     final bool open = store.isThreadOpen(widget.matchId);

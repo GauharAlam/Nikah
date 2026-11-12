@@ -50,6 +50,57 @@ Future<void> pickLanguage(BuildContext context) async {
   );
 }
 
+/// A tappable row that shows a picked value, or [hint] while empty.
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.icon,
+    required this.value,
+    required this.hint,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String value;
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.slate200),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20, color: AppTheme.green),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                value.isEmpty ? hint : tr(value),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.ts(
+                  14.5,
+                  FontWeight.w600,
+                  color: value.isEmpty ? AppTheme.slate400 : AppTheme.slate900,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Single choice from a list.
 Future<String?> showOptionSheet(
   BuildContext context, {

@@ -126,9 +126,7 @@ String? guardRoute(AppStore store, String location) {
         at(AppRoutes.reviewStatus) ||
         at(AppRoutes.approved);
     if (entry) return AppRoutes.homeDiscovery;
-    final bool guardianRoute =
-        location.startsWith('/wali') ||
-        location.startsWith('/schedule');
+    final bool guardianRoute = location.startsWith('/wali');
     if (guardianRoute && !AppConfig.guardianFeatures) {
       return AppRoutes.homeDiscovery;
     }

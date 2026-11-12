@@ -20,6 +20,7 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/upsell_sheet.dart';
 import '../widgets/report_sheet.dart';
 
 /// Local shorthand for theme text styles inside this screen.
@@ -92,14 +93,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         AppConfig.guardianFeatures ? 'Proposal sent to ${match.waliName}' : 'Your proposal has been sent.',
       );
     } else {
-      showAppSnack(
+      unawaited(showUpsellSheet(
         context,
-        trArgs(
-          'Daily limit reached — {limit} proposals per day. Come back tomorrow.',
-          <String, Object>{'limit': context.read<AppStore>().dailyProposalLimit},
-        ),
-        icon: Icons.hourglass_top_rounded,
-      );
+        context.read<AppStore>().pendingLimitReached
+            ? UpsellReason.pendingLimit
+            : UpsellReason.dailyProposals,
+      ));
     }
   }
 
@@ -202,11 +201,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         tr('Contact request sent · 1 gold credit used'),
       );
     } else {
-      showAppSnack(
-        context,
-        'No gold credits left — top up from the Premium tab.',
-        icon: Icons.diamond_outlined,
-      );
+      unawaited(showUpsellSheet(context, UpsellReason.contactCredits));
     }
   }
 
@@ -621,16 +616,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           ghost: true,
           onTap: () => context.push(AppRoutes.journey(match.id)),
         ),
-        if (AppConfig.guardianFeatures) ...<Widget>[
-          const SizedBox(height: 10),
-          PositiveOutlinedButton(
-            key: const Key('detail_schedule'),
-            label: 'Schedule a Family Call',
-            icon: Icons.video_camera_front_outlined,
-            gold: true,
-            onPressed: () => context.push(AppRoutes.schedule(match.id)),
-          ),
-        ],
+        const SizedBox(height: 10),
+        PositiveOutlinedButton(
+          key: const Key('detail_schedule'),
+          label: tr('Plan a family meeting'),
+          icon: Icons.video_camera_front_outlined,
+          gold: true,
+          onPressed: () => context.push(AppRoutes.schedule(match.id)),
+        ),
       ];
     }
     if (requested) {

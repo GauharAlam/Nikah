@@ -16,6 +16,7 @@ import '../widgets/app_banners.dart';
 import '../widgets/app_brand.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/upsell_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
 
@@ -76,15 +77,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final AppStore store = context.read<AppStore>();
     final bool ok = store.sendProposal(profile.id);
     if (!ok) {
-      showAppSnack(
+      unawaited(showUpsellSheet(
         context,
-        trArgs(
-          'Daily limit reached — {limit}/{limit} proposals sent. More slots unlock tomorrow.',
-          <String, Object>{'limit': store.dailyProposalLimit},
-        ),
-        icon: Icons.hourglass_bottom_rounded,
-        background: AppTheme.goldDeep,
-      );
+        store.pendingLimitReached ? UpsellReason.pendingLimit : UpsellReason.dailyProposals,
+      ));
       return;
     }
     showSuccessSnack(
@@ -123,7 +119,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.discovery, StoreArea.connections, StoreArea.session, StoreArea.profile, StoreArea.inbox,
+    });
     final List<MatchProfile> profiles = store.discoveredProfiles;
     final bool hasEndCard = store.reachedProfileLimit ||
         store.isLoadingIntroductions ||

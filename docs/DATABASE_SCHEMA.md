@@ -38,7 +38,7 @@ erDiagram
 | `config/app` | Limits, eligibility, plans | signed-in | console only | n/a |
 | `drafts/{uid}` | Member's working profile | owner, reviewer | owner | deleted with account |
 | `submissions/{uid}` | Reviewed snapshot with `version` | reviewer through functions | server | deleted with account |
-| `accounts/{uid}` | Stage, quotas, entitlement, verified phone | owner | server | deleted with account |
+| `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below) | owner | server | deleted with account |
 | `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | files deleted on approval plus policy period |
 | `accounts/{uid}/consents/{category}` | Policy version, timestamps, purpose | owner | server | kept per legal policy |
 | `accounts/{uid}/notifications/{id}` | In-app notifications | owner | server, owner marks read | deleted with account |
@@ -49,11 +49,12 @@ erDiagram
 | `accounts/{uid}/bookmarks/{other}` | Saved profile, id only, at most 200 | owner | server | deleted with either account, or by a block |
 | `profiles/{uid}` | Published card | owner, served through functions | server | deleted with account |
 | `proposals/{from}_{to}` | Proposal state machine | the two people | server | deleted with account |
-| `contactRequests/{from}_{to}` | Contact request state | the two people | server | deleted with account |
+| `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |
 | `matches/{pair}` | Match with counters | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/messages/{id}` | Messages | the pair while active | sender, server | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/answers/{uid}` | Important Questions | participant after answering | owner | with the match |
+| `matches/{pair}/meetings/{id}` | Proposed and agreed meeting times: `at`, `mode`, `notes`, `proposedBy`, `status`, `replaces` | the pair while active | server | with the match |
 | `family/{member}` | Guardian names | member, guardians | server | deleted with account |
 | `family/{member}/memberships/{uid}` | Permissions and relationship | member, that guardian | server | deleted with account |
 | `family/{member}/invitations/{id}` | Hashed code, phone hash, expiry, status | member | server | expires |
@@ -70,6 +71,22 @@ erDiagram
 | `familyInviteIndex/{hash}` | Finds an invitation from its code | server | server | removed when used |
 | `subjectConfirmations/{hash}` | Confirmation by the person a family profile is about | server | server | deleted with account |
 | `familySubjects/{uid}` | Links a subject to the profile they confirmed | server | server | removed on withdrawal |
+
+### Credits and boosts on `accounts/{uid}`
+
+| Field | Meaning |
+|---|---|
+| `creditMonth`, `creditsSpent` | Credits taken from the monthly allowance, in that month. Resets each month |
+| `purchasedCredits` | Bought and earned credits still unspent. Never expire; reduced when spent |
+| `bonusProposalDay`, `bonusProposalsToday` | Extra proposals bought for that day |
+| `bonusPendingLimit`, `bonusPendingUntil` | Extra waiting proposals, until that time |
+| `bonusViewKey`, `bonusProfileViews` | Extra free profile views, in that view window |
+
+A credit is taken from the allowance first, then the wallet. A refund returns it to the bucket
+recorded on the request. Every wallet and boost movement is in `creditLedger`.
+
+`accounts/{uid}/settings/notifications` also holds `lang` (`en`, `hi` or `hinglish`), the
+language pushes are written in.
 
 ## Storage
 

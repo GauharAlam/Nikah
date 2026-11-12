@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/backend.dart';
@@ -19,6 +20,27 @@ import '../models/ward_profile.dart';
 export '../features/session/session_controller.dart' show AuthStage;
 export 'remote_app_store.dart';
 
+/// The parts of the store that change independently. A screen names the ones
+/// it shows, so a change elsewhere does not rebuild it.
+enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings }
+
+extension StoreWatch on BuildContext {
+  /// The store, rebuilding this widget only when one of [areas] changes.
+  ///
+  /// An incoming chat message changes [StoreArea.chat] alone, so a screen that
+  /// does not list it stays as it is.
+  AppStore watchStore(Set<StoreArea> areas) {
+    select<AppStore, int>((AppStore s) {
+      int sum = 0;
+      for (final StoreArea a in areas) {
+        sum += s.revision(a);
+      }
+      return sum;
+    });
+    return Provider.of<AppStore>(this, listen: false);
+  }
+}
+
 /// What screens see. [RemoteAppStore] is the production implementation and
 /// delegates to feature controllers. `DemoAppStore` is a debug-only simulation.
 ///
@@ -31,6 +53,18 @@ abstract class AppStore extends ChangeNotifier {
   }
 
   final SharedPreferences prefs;
+
+  int _revision = 0;
+
+  /// A number that changes whenever [area] does. The demo store has one state
+  /// for everything, so there every area changes together.
+  int revision(StoreArea area) => _revision;
+
+  @override
+  void notifyListeners() {
+    _revision++;
+    super.notifyListeners();
+  }
 
   /// Failures to show the member. Screens never need to catch these.
   final ValueNotifier<String?> errors = ValueNotifier<String?>(null);
@@ -100,7 +134,8 @@ abstract class AppStore extends ChangeNotifier {
   Future<String> photoSource(String stored);
   Future<void> removePhoto(String stored);
   Future<void> submitProfile();
-  void submitEdits();
+  /// Sends the saved draft for review. Completes when the server has it.
+  Future<void> submitEdits();
   void updatePrivacy({
     String? photoPrivacy,
     bool? showCaste,
@@ -249,6 +284,15 @@ abstract class AppStore extends ChangeNotifier {
   });
   Set<String> get subscriptionProductIds => const AppLimits().subscriptionIds;
   Set<String> get creditProductIds => const AppLimits().creditIds;
+
+  /// One-off boosts by product id, with the kind of limit each one raises.
+  Map<String, String> get boostProductKinds => const AppLimits().boostKinds;
+
+  /// Bought and earned contact credits still unspent, within [contactCredits].
+  int get purchasedCredits => 0;
+
+  /// A free member has as many unanswered proposals as they may have.
+  bool get pendingLimitReached => false;
   List<PurchaseRecord> get purchases => const <PurchaseRecord>[];
 
   /// Whether a member wants push for a category. Everything starts on.
@@ -269,6 +313,24 @@ abstract class AppStore extends ChangeNotifier {
   List<MeetingRequest> get meetings => const <MeetingRequest>[];
   MeetingRequest? get nextMeeting => null;
   void scheduleMeeting(MeetingRequest request) {}
+
+  /// Meeting times with a matched member. The server decides who may answer.
+  Stream<List<MeetingSlot>> watchMeetings(String otherId) =>
+      const Stream<List<MeetingSlot>>.empty();
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) async {}
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) async {}
   bool get pushEnabled => true;
   void setPushEnabled(bool value) {}
   bool get emailDigest => false;

@@ -109,11 +109,53 @@ test('private photos reach only a match, and hidden caste reaches nobody', () =>
   assert.deepEqual(r.redactCard({ photos: ['a'], photoPrivacy: 'everyone' }, false).photos, ['a']);
 });
 
-test('a credit returns only in the month it was spent, and never below zero', () => {
-  assert.equal(r.creditsAfterRefund('2026-11', 3, '2026-11'), 2);
-  assert.equal(r.creditsAfterRefund('2026-10', 3, '2026-11'), 3);
-  assert.equal(r.creditsAfterRefund('2026-11', 0, '2026-11'), 0);
-  assert.equal(r.creditsAfterRefund(undefined, 2, '2026-11'), 2);
+test('the monthly allowance renews, and bought credits are counted once', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 30 };
+  assert.equal(r.availableContactCredits({}, lim, '2026-11'), 30);
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 30, purchasedCredits: 5 }, lim, '2026-11'), 5);
+  // A new month restores the allowance only. The wallet is whatever was left.
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 30, purchasedCredits: 0 }, lim, '2026-12'), 30);
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 40, purchasedCredits: -5 }, lim, '2026-11'), 0);
+});
+
+test('a credit is taken from the allowance first, then the wallet', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 2 };
+  assert.deepEqual(r.spendContactCredit({ purchasedCredits: 5 }, lim, '2026-11'),
+    { source: 'monthly', update: { creditMonth: '2026-11', creditsSpent: 1 } });
+  assert.deepEqual(r.spendContactCredit({ creditMonth: '2026-10', creditsSpent: 2 }, lim, '2026-11'),
+    { source: 'monthly', update: { creditMonth: '2026-11', creditsSpent: 1 } });
+  assert.deepEqual(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 2, purchasedCredits: 5 }, lim, '2026-11'),
+    { source: 'purchased', update: { purchasedCredits: 4 } });
+  assert.equal(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 2 }, lim, '2026-11'), null);
+  assert.equal(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 2, purchasedCredits: -1 }, lim, '2026-11'), null);
+});
+
+test('buying five credits gives five, not five every month', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 1 };
+  let account: r.CreditAccount = { purchasedCredits: 5 };
+  const spendAll = (month: string) => {
+    let n = 0;
+    for (let s = r.spendContactCredit(account, lim, month); s; s = r.spendContactCredit(account, lim, month)) {
+      account = { ...account, ...s.update };
+      n++;
+    }
+    return n;
+  };
+  assert.equal(spendAll('2026-11'), 6);
+  assert.equal(spendAll('2026-12'), 1);
+});
+
+test('a refund goes back to the bucket the credit came from', () => {
+  const used = { creditMonth: '2026-11', creditsSpent: 3, purchasedCredits: 1 };
+  assert.deepEqual(r.refundContactCredit(used, '2026-11', 'monthly'), { creditsSpent: 2 });
+  assert.deepEqual(r.refundContactCredit(used, '2026-11', 'purchased'), { purchasedCredits: 2 });
+  // A wallet credit comes back in any month; a lapsed monthly one does not.
+  assert.deepEqual(r.refundContactCredit(used, '2026-10', 'purchased'), { purchasedCredits: 2 });
+  assert.equal(r.refundContactCredit(used, '2026-10', 'monthly'), null);
+  assert.deepEqual(r.refundContactCredit({ creditMonth: '2026-11', creditsSpent: 0 }, '2026-11', 'monthly'), { creditsSpent: 0 });
+  // Requests made before sources were recorded were always monthly.
+  assert.deepEqual(r.refundContactCredit(used, '2026-11', undefined), { creditsSpent: 2 });
+  assert.equal(r.refundContactCredit(used, undefined, undefined), null);
 });
 
 test('holds need enough different reporters', () => {
@@ -257,4 +299,120 @@ test('push preferences never silence account notices', () => {
   assert.ok(!r.wantsPush({ messages: false }, 'message'));
   assert.ok(r.wantsPush({ messages: false }, 'proposal'));
   assert.ok(r.wantsPush({ messages: false, proposals: false }, 'review'));
+});
+
+test('a boost raises its own limit, for its own period only', () => {
+  const lim = r.DEFAULT_LIMITS;
+  const now = new Date('2026-11-12T10:00:00Z');
+  const products = r.DEFAULT_PRODUCTS;
+
+  const daily = r.grantBoost({}, products.nikah_daily_intro_boost, lim, now)!;
+  assert.deepEqual(daily, { bonusProposalDay: '2026-11-12', bonusProposalsToday: 5 });
+  assert.equal(r.proposalAllowance(lim, daily, '2026-11-12'), 10);
+  assert.equal(r.proposalAllowance(lim, daily, '2026-11-13'), 5, 'gone the next day');
+  assert.equal(r.grantBoost(daily, products.nikah_daily_intro_boost, lim, now)!.bonusProposalsToday, 10, 'a second one adds');
+  assert.equal(r.grantBoost(daily, products.nikah_daily_intro_boost, lim, new Date('2026-11-13T01:00:00Z'))!.bonusProposalsToday, 5);
+
+  const pending = r.grantBoost({}, products.nikah_pending_limit_boost, lim, now)!;
+  assert.equal(r.pendingAllowance(lim, pending, now.getTime()), 25);
+  assert.equal(r.pendingAllowance(lim, pending, now.getTime() + 29 * 86400000), 25);
+  assert.equal(r.pendingAllowance(lim, pending, now.getTime() + 31 * 86400000), 15, 'gone after 30 days');
+
+  const views = r.grantBoost({}, products.nikah_unlock_profile, lim, now)!;
+  assert.deepEqual(views, { bonusViewKey: 'total', bonusProfileViews: 5 });
+  assert.equal(r.profileViewAllowance(lim, views, 'total'), 20);
+  const monthly = { ...lim, freeProfileWindow: 'month' as const };
+  const bought = r.grantBoost({}, products.nikah_unlock_profile, monthly, now)!;
+  assert.equal(r.profileViewAllowance(monthly, bought, '2026-11'), 20);
+  assert.equal(r.profileViewAllowance(monthly, bought, '2026-12'), 15, 'a monthly window starts again');
+
+  assert.equal(r.grantBoost({}, products.nikah_monthly, lim, now), null);
+  assert.equal(r.grantBoost({}, products.nikah_credits_small, lim, now), null);
+});
+
+test('a refunded boost is taken back while it is still running, and never below zero', () => {
+  const lim = r.DEFAULT_LIMITS;
+  const now = new Date('2026-11-12T10:00:00Z');
+  const p = r.DEFAULT_PRODUCTS;
+  assert.deepEqual(r.revokeBoost({ bonusProposalDay: '2026-11-12', bonusProposalsToday: 10 }, p.nikah_daily_intro_boost, lim, now),
+    { bonusProposalsToday: 5 });
+  assert.equal(r.revokeBoost({ bonusProposalDay: '2026-11-11', bonusProposalsToday: 5 }, p.nikah_daily_intro_boost, lim, now), null);
+  assert.deepEqual(r.revokeBoost({ bonusPendingLimit: 4, bonusPendingUntil: now.getTime() + 1000 }, p.nikah_pending_limit_boost, lim, now),
+    { bonusPendingLimit: 0 });
+  assert.equal(r.revokeBoost({ bonusPendingLimit: 10, bonusPendingUntil: now.getTime() - 1 }, p.nikah_pending_limit_boost, lim, now), null);
+  assert.deepEqual(r.revokeBoost({ bonusViewKey: 'total', bonusProfileViews: 5 }, p.nikah_unlock_profile, lim, now),
+    { bonusProfileViews: 0 });
+});
+
+test('a push is written in the member\'s language, and falls back to English', () => {
+  assert.equal(r.localizePush('New proposal', 'hi'), 'नया प्रस्ताव');
+  assert.equal(r.localizePush('New proposal', 'hinglish'), 'Naya proposal');
+  assert.equal(r.localizePush('New proposal', 'en'), 'New proposal');
+  assert.equal(r.localizePush('New proposal', undefined), 'New proposal');
+  assert.equal(r.localizePush('New proposal', 'fr'), 'New proposal');
+  // A reviewer's own words are never in the table, so they pass through.
+  assert.equal(r.localizePush('Please replace the second photo.', 'hi'), 'Please replace the second photo.');
+});
+
+test('every notification the server sends has a translation', () => {
+  const fs = require('node:fs') as typeof import('node:fs');
+  const path = require('node:path') as typeof import('node:path');
+  const dir = path.join(__dirname, '..', '..', 'src');
+  const titles = new Set<string>();
+  for (const file of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    // notify(writer, uid, 'type', <title>, ...), where the title is one string or a `? :` of two.
+    const call = /notify\(\s*\w+,\s*[^,]+,\s*'\w+',\s*((?:[^,'?]+\?\s*)?'[^']*'(?:\s*:\s*'[^']*')?)/g;
+    for (const found of text.matchAll(call)) {
+      for (const piece of found[1].matchAll(/'([^']+)'/g)) titles.add(piece[1]);
+    }
+  }
+  assert.ok(titles.size >= 15, `found ${titles.size} titles`);
+  for (const title of titles) assert.ok(r.PUSH_TEXT[title], `no translation for "${title}"`);
+  for (const text of ['New message', 'You have a new message.', 'Open the app to see more.']) assert.ok(r.PUSH_TEXT[text], text);
+});
+
+test('a meeting slot must be a real, near, future time', () => {
+  const now = Date.UTC(2026, 10, 12);
+  const ok = { at: now + 86400000, mode: 'video', notes: 'After Asr' };
+  assert.equal(r.meetingProblem(ok, now), null);
+  assert.equal(r.meetingProblem({ ...ok, notes: undefined }, now), null);
+  assert.ok(r.meetingProblem({ ...ok, at: now - 1 }, now));
+  assert.ok(r.meetingProblem({ ...ok, at: now + 91 * 86400000 }, now));
+  assert.ok(r.meetingProblem({ ...ok, at: 'tomorrow' }, now));
+  assert.ok(r.meetingProblem({ ...ok, mode: 'hologram' }, now));
+  assert.ok(r.meetingProblem({ ...ok, notes: 'x'.repeat(301) }, now));
+});
+
+test('only the person asked answers a meeting; the proposer may withdraw it', () => {
+  const open = { proposedBy: 'a', status: 'proposed' as const };
+  assert.equal(r.meetingTransition(open, 'b', 'accept'), 'accepted');
+  assert.equal(r.meetingTransition(open, 'b', 'decline'), 'declined');
+  assert.equal(r.meetingTransition(open, 'b', 'reschedule'), 'rescheduled');
+  assert.equal(r.meetingTransition(open, 'b', 'cancel'), null);
+  assert.equal(r.meetingTransition(open, 'a', 'accept'), null, 'nobody accepts their own proposal');
+  assert.equal(r.meetingTransition(open, 'a', 'reschedule'), null);
+  assert.equal(r.meetingTransition(open, 'a', 'cancel'), 'cancelled');
+  const agreed = { proposedBy: 'a', status: 'accepted' as const };
+  assert.equal(r.meetingTransition(agreed, 'a', 'cancel'), 'cancelled');
+  assert.equal(r.meetingTransition(agreed, 'b', 'cancel'), 'cancelled');
+  assert.equal(r.meetingTransition(agreed, 'b', 'decline'), null);
+  for (const status of ['declined', 'cancelled', 'rescheduled'] as const) {
+    assert.equal(r.meetingTransition({ proposedBy: 'a', status }, 'b', 'accept'), null, status);
+  }
+});
+
+test('a new project starts with the code\'s own limits and every product', () => {
+  const config = r.initialAppConfig('com.gauharalam.nikah');
+  assert.deepEqual(config.limits, r.DEFAULT_LIMITS);
+  assert.deepEqual(Object.keys(config.products).sort(), [
+    'nikah_credit_single', 'nikah_credits_small', 'nikah_daily_intro_boost', 'nikah_monthly',
+    'nikah_pending_limit_boost', 'nikah_unlock_profile', 'nikah_weekly',
+  ]);
+  assert.equal(config.policyVersion, r.POLICY_VERSION);
+  // No price is ever stored: the store sets it.
+  assert.ok(!JSON.stringify(config).match(/price|inr|₹/i));
+  config.limits.proposalsPerDay = 99;
+  assert.equal(r.DEFAULT_LIMITS.proposalsPerDay, 5, 'the defaults are copied, not shared');
+  assert.throws(() => r.initialAppConfig('Nikah App'));
 });

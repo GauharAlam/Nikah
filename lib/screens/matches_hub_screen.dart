@@ -99,7 +99,9 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.chat, StoreArea.connections, StoreArea.discovery, StoreArea.session,
+    });
     final List<MatchProfile> chats = store.chatMatches;
     final List<MatchProfile> contacts = store.sharedContactProfiles;
     final List<MatchProfile> deck =

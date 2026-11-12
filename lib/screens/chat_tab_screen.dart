@@ -3,7 +3,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
@@ -23,7 +22,9 @@ class ChatTabScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.chat, StoreArea.discovery, StoreArea.inbox,
+    });
     final List<String> threadIds = store.chatThreadIds;
 
     return Scaffold(

@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../models/chat_message.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
+import '../models/meeting.dart';
 import '../models/notification_item.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
@@ -228,8 +229,12 @@ class FirebaseBackend implements Backend {
           editsPending: d['editsPending'] as bool? ?? false,
           proposalsSentToday: d['proposalDay'] == day ? (d['proposalCount'] as int? ?? 0) : 0,
           decisionsToday: d['decisionDay'] == day ? (d['decisionCount'] as int? ?? 0) : 0,
-          contactCreditsLeft: (d['purchasedCredits'] as int? ?? 0) -
-              (d['creditMonth'] == month ? (d['creditsSpent'] as int? ?? 0) : 0),
+          monthlyCreditsUsed: d['creditMonth'] == month ? (d['creditsSpent'] as int? ?? 0) : 0,
+          purchasedCredits: d['purchasedCredits'] as int? ?? 0,
+          bonusProposalsToday: d['bonusProposalDay'] == day ? (d['bonusProposalsToday'] as int? ?? 0) : 0,
+          bonusPendingLimit: (d['bonusPendingUntil'] as num? ?? 0) > now.millisecondsSinceEpoch
+              ? (d['bonusPendingLimit'] as int? ?? 0)
+              : 0,
           premiumUntil: (d['premiumUntil'] as Timestamp?)?.toDate(),
           plan: d['plan'] as String? ?? '',
           familyOf: d['familyOf'] as String?,
@@ -254,8 +259,18 @@ class FirebaseBackend implements Backend {
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
           subscriptionIds: _productIds(s.data()?['products'], 'subscription') ?? const AppLimits().subscriptionIds,
           creditIds: _productIds(s.data()?['products'], 'credits') ?? const AppLimits().creditIds,
+          boostKinds: _boostKinds(s.data()?['products']) ?? const AppLimits().boostKinds,
         );
       });
+
+  static Map<String, String>? _boostKinds(Object? products) {
+    if (products is! Map) return null;
+    return <String, String>{
+      for (final MapEntry<dynamic, dynamic> e in products.entries)
+        if (((e.value as Map?)?['kind'] as String? ?? '').endsWith('_boost'))
+          e.key as String: (e.value as Map)['kind'] as String,
+    };
+  }
 
   static Set<String>? _productIds(Object? products, String kind) {
     if (products is! Map) return null;
@@ -882,14 +897,76 @@ class FirebaseBackend implements Backend {
   Stream<Map<String, bool>> watchNotificationPrefs(String uid) => _db
       .doc('accounts/$uid/settings/notifications')
       .snapshots()
-      .map((DocumentSnapshot<Map<String, dynamic>> s) =>
-          (s.data() ?? const <String, dynamic>{}).cast<String, bool>());
+      // The document also holds the push language, which is not a switch.
+      .map((DocumentSnapshot<Map<String, dynamic>> s) => <String, bool>{
+            for (final MapEntry<String, dynamic> e in (s.data() ?? const <String, dynamic>{}).entries)
+              if (e.value is bool) e.key: e.value as bool,
+          });
 
   @override
   Future<void> setNotificationPref(String uid, String category, bool on) => _guard(() async {
         await _db
             .doc('accounts/$uid/settings/notifications')
             .set(<String, dynamic>{category: on}, SetOptions(merge: true));
+      });
+
+  @override
+  Future<void> setNotificationLanguage(String uid, String lang) => _guard(() async {
+        await _db
+            .doc('accounts/$uid/settings/notifications')
+            .set(<String, dynamic>{'lang': lang}, SetOptions(merge: true));
+      });
+
+  // ─── Meetings ──────────────────────────────────────────────────────────────
+
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String uid, String otherId) => _db
+      .collection('matches/${(<String>[uid, otherId]..sort()).join('_')}/meetings')
+      .orderBy('at')
+      .limit(50)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => q.docs.map((s) {
+            final Map<String, dynamic> d = s.data();
+            return MeetingSlot(
+              id: s.id,
+              format: MeetingSlot.formatFromWire(d['mode']),
+              at: (d['at'] as Timestamp?)?.toDate() ?? DateTime.fromMillisecondsSinceEpoch(0),
+              status: MeetingSlotStatus.values.asNameMap()[d['status']] ?? MeetingSlotStatus.cancelled,
+              proposedByMe: d['proposedBy'] == uid,
+              notes: d['notes'] as String? ?? '',
+            );
+          }).toList());
+
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) =>
+      _call('proposeMeeting', <String, dynamic>{
+        'other': otherId,
+        'at': at.millisecondsSinceEpoch,
+        'mode': MeetingSlot.wireFormat[format],
+        'notes': notes,
+      });
+
+  @override
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) =>
+      _call('respondMeeting', <String, dynamic>{
+        'other': otherId,
+        'meetingId': meetingId,
+        'action': action,
+        if (at != null) 'at': at.millisecondsSinceEpoch,
+        if (format != null) 'mode': MeetingSlot.wireFormat[format],
+        if (at != null) 'notes': notes,
       });
 
   // ─── Verification ──────────────────────────────────────────────────────────

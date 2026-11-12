@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, audit, blockRef, closeMatch, db, idArg, limits, notify, rateLimit, reviewerUid, stringArg, uidOf,
+  accountRef, approvedUid, audit, blockRef, closeMatch, db, idArg, limits, notify, rateLimit, refundCredit, reviewerUid, stringArg, uidOf,
 } from './shared';
 
 export const updatePrivacy = onCall(async (req) => {
@@ -50,9 +50,7 @@ export const blockProfile = onCall(async (req) => {
     if (request?.status !== 'pending') return;
     const acc = (await tx.get(accountRef(request.from))).data();
     tx.update(ref, { status: 'closed' });
-    tx.set(accountRef(request.from), {
-      creditsSpent: R.creditsAfterRefund(request.month, acc?.creditsSpent, acc?.creditMonth),
-    }, { merge: true });
+    refundCredit(tx, request.from, acc, request, id);
   })));
   const pending = [R.proposalId(uid, target), R.proposalId(target, uid)];
   await Promise.all(pending.map((id) => db.runTransaction(async (tx) => {

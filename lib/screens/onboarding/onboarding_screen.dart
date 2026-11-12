@@ -290,38 +290,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required String hint,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.slate200),
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(icon, size: 20, color: AppTheme.green),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                value.isEmpty ? hint : tr(value),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.ts(
-                  14.5,
-                  FontWeight.w600,
-                  color: value.isEmpty ? AppTheme.slate400 : AppTheme.slate900,
-                ),
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
-          ],
-        ),
-      ),
-    );
+    return PickerField(key: key, icon: icon, value: value, hint: hint, onTap: onTap);
   }
 
   Future<void> _choose(String title, List<String> options, void Function(String) apply) async {

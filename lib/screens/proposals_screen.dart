@@ -32,7 +32,9 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.connections, StoreArea.discovery, StoreArea.session,
+    });
     final List<Proposal> sent = store.sentProposals;
     final List<Proposal> received = store.pendingIncomingProposals;
 

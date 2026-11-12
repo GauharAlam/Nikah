@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/notification_item.dart';
@@ -16,7 +15,7 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{StoreArea.inbox});
     final List<NotificationItem> items = store.notifications;
     return Scaffold(
       backgroundColor: AppTheme.canvas,

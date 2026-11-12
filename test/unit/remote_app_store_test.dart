@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nikah_app/data/backend.dart';
+import 'package:nikah_app/l10n/app_strings.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
@@ -171,11 +172,29 @@ void main() {
     expect(store.pendingLimit, 30);
   });
 
-  test('credits are the monthly allowance plus the server balance', () async {
+  test('credits are what is left of the allowance, plus the unspent wallet', () async {
     await signIn();
-    backend.account.add(const AccountState(stage: ReviewStage.approved, contactCreditsLeft: -4));
+    backend.account.add(const AccountState(stage: ReviewStage.approved, monthlyCreditsUsed: 4));
     await settle();
     expect(store.contactCredits, 26);
+
+    backend.account.add(const AccountState(
+      stage: ReviewStage.approved, monthlyCreditsUsed: 30, purchasedCredits: 5,
+    ));
+    await settle();
+    expect(store.contactCredits, 5);
+
+    // An overspent allowance or a refunded wallet never eats into the other.
+    backend.account.add(const AccountState(
+      stage: ReviewStage.approved, monthlyCreditsUsed: 34, purchasedCredits: 2,
+    ));
+    await settle();
+    expect(store.contactCredits, 2);
+    backend.account.add(const AccountState(
+      stage: ReviewStage.approved, monthlyCreditsUsed: 10, purchasedCredits: -5,
+    ));
+    await settle();
+    expect(store.contactCredits, 20);
   });
 
   test('an unanswered proposal cannot be accepted, an incoming one can', () async {
@@ -348,11 +367,24 @@ void main() {
     expect(backend.calls, contains('opinion:member1:c:good'));
   });
 
+  test('the server is told the language pushes should use', () async {
+    addTearDown(() => AppStrings.current = AppLanguage.english);
+    await signIn();
+    await settle();
+    expect(backend.calls, contains('pushLanguage:en'));
+    store.setLanguage(AppLanguage.hindi);
+    await settle();
+    expect(backend.calls, contains('pushLanguage:hi'));
+    store.setLanguage(AppLanguage.hinglish);
+    await settle();
+    expect(backend.calls.last, 'pushLanguage:hinglish');
+  });
+
   test('edits and family sharing go to the server', () async {
     await signIn();
     backend.account.add(const AccountState(stage: ReviewStage.approved));
     await settle();
-    store.submitEdits();
+    await store.submitEdits();
     await store.shareWithFamily('a');
     await settle();
     expect(backend.calls, containsAll(<String>['submitEdits', 'shareFamily:a']));

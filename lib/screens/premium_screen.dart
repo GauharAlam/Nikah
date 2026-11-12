@@ -156,6 +156,7 @@ class PremiumScreen extends StatelessWidget {
                     _AvailablePanel(
                       credits: credits,
                       total: total,
+                      bought: store.purchasedCredits,
                       onBuyMore: () => context.push(AppRoutes.plans),
                     ),
                   ],
@@ -255,11 +256,15 @@ class _AvailablePanel extends StatelessWidget {
   const _AvailablePanel({
     required this.credits,
     required this.total,
+    required this.bought,
     required this.onBuyMore,
   });
 
   final int credits;
   final int total;
+
+  /// Bought and earned credits within [credits]. They sit on top of the month's allowance.
+  final int bought;
   final VoidCallback onBuyMore;
 
   @override
@@ -290,7 +295,10 @@ class _AvailablePanel extends StatelessWidget {
             style: AppTheme.ts(30, FontWeight.w800, color: AppTheme.green),
           ),
           Text(
-            trArgs('remaining out of {total}', <String, Object>{'total': total}),
+            bought > 0
+                ? trArgs('{monthly} this month + {bought} bought',
+                    <String, Object>{'monthly': credits - bought, 'bought': bought})
+                : trArgs('remaining out of {total}', <String, Object>{'total': total}),
             style: AppTheme.ts(
               10,
               FontWeight.w600,

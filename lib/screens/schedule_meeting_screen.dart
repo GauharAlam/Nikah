@@ -1,19 +1,28 @@
-// Schedule a chaperoned family meeting — format picker, real date and
-// time pickers, optional notes and guardian-approved submission.
+// Agree a time for a family meeting with a matched member. The server owns
+// every proposal and answer; this screen shows them and sends requests.
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../data/backend.dart';
+import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
-import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
-import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
+
+/// What each way of meeting is, in words that promise nothing the app does not do.
+(String, String) _formatText(MeetingFormat format) => switch (format) {
+      MeetingFormat.video => (tr('Video call'), tr('Both families can join on camera.')),
+      MeetingFormat.audio => (tr('Voice call'), tr('A phone conversation, with no video.')),
+      MeetingFormat.inPerson => (
+          tr('Meet in person'),
+          tr('Choose a public or family place, and bring a relative.'),
+        ),
+    };
 
 class ScheduleMeetingScreen extends StatefulWidget {
   const ScheduleMeetingScreen({required this.matchId, super.key});
@@ -28,10 +37,16 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
   final TextEditingController _dateController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
+  late final Stream<List<MeetingSlot>> _meetings =
+      context.read<AppStore>().watchMeetings(widget.matchId);
 
   MeetingFormat _format = MeetingFormat.video;
   DateTime? _date;
   TimeOfDay? _time;
+  bool _busy = false;
+
+  /// The proposal being answered with a different time, if any.
+  MeetingSlot? _replacing;
 
   @override
   void dispose() {
@@ -42,13 +57,11 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
   }
 
   Future<void> _pickDate() async {
-    final DateTime base = _date ?? DateTime.now();
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: base,
+      initialDate: _date ?? DateTime.now(),
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 60)),
-      helpText: 'Select meeting date',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -58,12 +71,8 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
   }
 
   Future<void> _pickTime() async {
-    final TimeOfDay initial = _time ?? TimeOfDay.now();
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: initial,
-      helpText: 'Select meeting time',
-    );
+    final TimeOfDay? picked =
+        await showTimePicker(context: context, initialTime: _time ?? TimeOfDay.now());
     if (picked == null || !mounted) return;
     setState(() {
       _time = picked;
@@ -72,70 +81,118 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
     });
   }
 
-  void _submit() {
+  /// Runs a server call and says what happened only once it has an answer.
+  Future<bool> _run(Future<void> Function() call, String done) async {
+    setState(() => _busy = true);
+    try {
+      await call();
+    } on Object catch (e) {
+      if (!mounted) return false;
+      setState(() => _busy = false);
+      showAppSnack(
+        context,
+        e is BackendException ? e.message : tr('Something went wrong. Please try again.'),
+        icon: Icons.warning_amber_rounded,
+      );
+      return false;
+    }
+    if (!mounted) return true;
+    setState(() => _busy = false);
+    showSuccessSnack(context, done);
+    return true;
+  }
+
+  Future<void> _submit() async {
     final DateTime? date = _date;
     final TimeOfDay? time = _time;
     if (date == null || time == null) return;
-
-    final String location = switch (_format) {
-      MeetingFormat.video =>
-        'Family video bridge — link shared with both Wali.',
-      MeetingFormat.audio => 'Chaperoned audio link — numbers exchanged via Wali.',
-      MeetingFormat.inPerson => 'Agreed family venue — confirmed by both sides.',
-    };
-
-    context.read<AppStore>().scheduleMeeting(
-          MeetingRequest(
-            id: 'mtg-${DateTime.now().millisecondsSinceEpoch}',
-            matchId: widget.matchId,
-            format: _format,
-            scheduledAt: DateTime(date.year, date.month, date.day, time.hour, time.minute),
-            location: location,
-            notes: _notesController.text.trim(),
-          ),
-        );
-    if (!mounted) return;
-    showSuccessSnack(context, 'Meeting request sent — both Wali will confirm.');
-    Future<void>.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) context.pop();
+    final DateTime at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!at.isAfter(DateTime.now())) {
+      showAppSnack(context, tr('Choose a time in the future.'), icon: Icons.warning_amber_rounded);
+      return;
+    }
+    final AppStore store = context.read<AppStore>();
+    final String notes = _notesController.text.trim();
+    final MeetingSlot? replacing = _replacing;
+    final bool sent = await _run(
+      () => replacing == null
+          ? store.proposeMeeting(widget.matchId, at: at, format: _format, notes: notes)
+          : store.respondMeeting(widget.matchId, replacing.id, 'reschedule',
+              at: at, format: _format, notes: notes),
+      tr('Time sent. They will be asked to answer.'),
+    );
+    if (!sent || !mounted) return;
+    setState(() {
+      _replacing = null;
+      _date = null;
+      _time = null;
+      _dateController.clear();
+      _timeController.clear();
+      _notesController.clear();
     });
   }
 
-  bool get _canSubmit => _date != null && _time != null;
+  Future<void> _answer(MeetingSlot slot, String action, String done) => _run(
+        () => context.read<AppStore>().respondMeeting(widget.matchId, slot.id, action),
+        done,
+      );
+
+  bool get _canSubmit => _date != null && _time != null && !_busy;
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
-    final MatchProfile match = store.profileById(widget.matchId);
-    final WardProfile ward = store.profile ?? WardProfile.demoWard;
-    final String wardName = ward.displayName.isEmpty
-        ? WardProfile.demoWard.displayName
-        : ward.displayName;
+    final MatchProfile match = context.read<AppStore>().profileById(widget.matchId);
+    final MeetingSlot? replacing = _replacing;
 
     return Scaffold(
       backgroundColor: AppTheme.canvas,
-      appBar: AppBar(title: const Text('Schedule Family Meeting')),
+      appBar: AppBar(title: Text(tr('Plan a family meeting'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: <Widget>[
-          const InfoBanner(
-            icon: Icons.verified_user_outlined,
+          InfoBanner(
+            icon: Icons.info_outline_rounded,
             variant: InfoVariant.gold,
-            text: 'Wali supervision — every format is chaperoned; both '
-                'guardians receive the schedule and confirm coordination.',
+            text: tr('This only agrees a time. The app does not host the call or share an address, so settle how you will join in your chat.'),
           ),
-          const SizedBox(height: 16),
-          _ParticipantsCard(
-            wardName: wardName,
-            wardInitial: wardName.isEmpty ? 'A' : wardName.substring(0, 1),
-            matchName: match.name,
-            matchRole: '${match.firstName} (with Wali)',
-            matchImage: match.imageUrl,
+          StreamBuilder<List<MeetingSlot>>(
+            stream: _meetings,
+            builder: (_, AsyncSnapshot<List<MeetingSlot>> snap) {
+              final List<MeetingSlot> live =
+                  (snap.data ?? const <MeetingSlot>[]).where((MeetingSlot m) => m.isLive).toList();
+              if (live.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const SizedBox(height: 18),
+                  SectionHeader(
+                    tr('Times so far'),
+                    subtitle: trArgs('With {name}', <String, Object>{'name': match.firstName}),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final MeetingSlot slot in live)
+                    _SlotCard(
+                      key: Key('meeting_${slot.id}'),
+                      slot: slot,
+                      busy: _busy,
+                      onAccept: () => _answer(slot, 'accept', tr('Meeting agreed.')),
+                      onDecline: () => _answer(slot, 'decline', tr('You declined that time.')),
+                      onCancel: () => _answer(slot, 'cancel', tr('Meeting cancelled.')),
+                      onSuggest: () => setState(() {
+                        _replacing = slot;
+                        _format = slot.format;
+                      }),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 22),
-          const SectionHeader(
-            'Meeting format',
-            subtitle: 'Chaperone-friendly way to meet first.',
+          SectionHeader(
+            replacing == null ? tr('Suggest a time') : tr('Suggest another time'),
+            subtitle: replacing == null
+                ? tr('Pick how you would like to meet, then a date and time.')
+                : tr('This replaces the time they suggested.'),
           ),
           const SizedBox(height: 12),
           ...MeetingFormat.values.map(
@@ -148,20 +205,16 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 22),
-          const SectionHeader(
-            'Date & time',
-            subtitle: 'Propose a slot that suits both families.',
-          ),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
                 child: _PickerField(
-                  label: 'Date',
+                  key: const Key('meeting_date'),
+                  label: tr('Date'),
                   controller: _dateController,
-                  hint: 'Pick a date',
+                  hint: tr('Pick a date'),
                   icon: Icons.event_outlined,
                   suffix: Icons.calendar_month_outlined,
                   onTap: _pickDate,
@@ -170,9 +223,10 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _PickerField(
-                  label: 'Time',
+                  key: const Key('meeting_time'),
+                  label: tr('Time'),
                   controller: _timeController,
-                  hint: 'Pick a time',
+                  hint: tr('Pick a time'),
                   icon: Icons.schedule_outlined,
                   suffix: Icons.access_time_outlined,
                   onTap: _pickTime,
@@ -182,113 +236,98 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
           ),
           const SizedBox(height: 16),
           _PickerField(
-            label: 'Notes (optional)',
+            label: tr('Notes (optional)'),
             controller: _notesController,
-            hint: 'Agenda, family expectations, du\'a requests…',
+            hint: tr('Who will join, or anything they should know'),
             icon: Icons.notes_rounded,
-            maxLength: 180,
+            maxLength: 300,
             maxLines: 4,
           ),
           const SizedBox(height: 24),
           PrimaryButton(
             key: const ValueKey<String>('submit_meeting'),
-            label: 'Send Meeting Request',
+            label: replacing == null ? tr('Send this time') : tr('Send the new time'),
             icon: Icons.send_rounded,
+            progress: _busy,
             onPressed: _canSubmit ? _submit : null,
           ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text('Changes require approval from both guardians.',
-                style: AppTheme.caption),
-          ),
+          if (replacing != null)
+            TextButton(
+              onPressed: () => setState(() => _replacing = null),
+              child: Text(tr('Keep their time instead')),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Ward + match identity card with a chaperone shield divider between rows.
-class _ParticipantsCard extends StatelessWidget {
-  const _ParticipantsCard({
-    required this.wardName,
-    required this.wardInitial,
-    required this.matchName,
-    required this.matchRole,
-    required this.matchImage,
+/// One proposed or agreed time, with the answers this member may give.
+class _SlotCard extends StatelessWidget {
+  const _SlotCard({
+    super.key,
+    required this.slot,
+    required this.busy,
+    required this.onAccept,
+    required this.onDecline,
+    required this.onCancel,
+    required this.onSuggest,
   });
 
-  final String wardName;
-  final String wardInitial;
-  final String matchName;
-  final String matchRole;
-  final String matchImage;
-
-  Widget _row({
-    required String url,
-    required String initials,
-    required String name,
-    required String role,
-    CrossAxisAlignment alignment = CrossAxisAlignment.start,
-  }) {
-    return Row(
-      children: <Widget>[
-        AppAvatar(url: url, radius: 24, initials: initials),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: alignment,
-            children: <Widget>[
-              Text(
-                name,
-                style: AppTheme.ts(14, FontWeight.w800, color: AppTheme.slate900),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(role, style: AppTheme.caption),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  final MeetingSlot slot;
+  final bool busy;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+  final VoidCallback onCancel;
+  final VoidCallback onSuggest;
 
   @override
   Widget build(BuildContext context) {
+    final bool agreed = slot.status == MeetingSlotStatus.accepted;
+    final String state = agreed
+        ? tr('Agreed')
+        : slot.proposedByMe
+            ? tr('Waiting for their answer')
+            : tr('Waiting for your answer');
     return AppCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _row(
-            url: '',
-            initials: wardInitial,
-            name: wardName,
-            role: 'Sister (with Wali)',
+          Text(
+            '${AppStore.fmtDate(slot.at)} · ${AppStore.fmtTime(slot.at)}',
+            style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900),
           ),
-          const SizedBox(height: 14),
-          Row(
+          const SizedBox(height: 3),
+          Text(
+            '${_formatText(slot.format).$1} · $state',
+            style: AppTheme.ts(12.5, FontWeight.w600, color: agreed ? AppTheme.green : AppTheme.slate500),
+          ),
+          if (slot.notes.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(slot.notes, style: AppTheme.bodySmall),
+          ],
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 4,
             children: <Widget>[
-              const Expanded(child: Divider()),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 10),
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: AppTheme.gold.withValues(alpha: 0.25),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.6)),
+              // Only the person asked may answer; the server enforces the same.
+              if (!agreed && !slot.proposedByMe) ...<Widget>[
+                TextButton(
+                  key: const Key('meeting_accept'),
+                  onPressed: busy ? null : onAccept,
+                  child: Text(tr('Accept')),
                 ),
-                child: const Icon(Icons.shield_outlined, size: 16, color: AppTheme.goldDeep),
-              ),
-              const Expanded(child: Divider()),
+                TextButton(onPressed: busy ? null : onSuggest, child: Text(tr('Another time'))),
+                TextButton(onPressed: busy ? null : onDecline, child: Text(tr('Decline'))),
+              ],
+              if (agreed || slot.proposedByMe)
+                TextButton(
+                  key: const Key('meeting_cancel'),
+                  onPressed: busy ? null : onCancel,
+                  child: Text(agreed ? tr('Cancel meeting') : tr('Withdraw')),
+                ),
             ],
-          ),
-          const SizedBox(height: 14),
-          _row(
-            url: matchImage,
-            initials: matchRole.substring(0, 1),
-            name: matchName,
-            role: matchRole,
-            alignment: CrossAxisAlignment.start,
           ),
         ],
       ),
@@ -311,7 +350,7 @@ class _FormatTile extends StatelessWidget {
   static IconData _iconFor(MeetingFormat format) => switch (format) {
         MeetingFormat.video => Icons.video_camera_front_outlined,
         MeetingFormat.audio => Icons.phone_in_talk_outlined,
-        MeetingFormat.inPerson => Icons.mosque,
+        MeetingFormat.inPerson => Icons.groups_outlined,
       };
 
   @override
@@ -354,7 +393,7 @@ class _FormatTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      format.label,
+                      _formatText(format).$1,
                       style: AppTheme.ts(
                         14,
                         FontWeight.w700,
@@ -363,7 +402,7 @@ class _FormatTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      format.detail,
+                      _formatText(format).$2,
                       style: AppTheme.ts(
                         11.5,
                         FontWeight.w500,
@@ -422,6 +461,7 @@ class _RadioDot extends StatelessWidget {
 /// multiline support (used for picker-only and notes inputs).
 class _PickerField extends StatelessWidget {
   const _PickerField({
+    super.key,
     required this.label,
     required this.controller,
     required this.hint,

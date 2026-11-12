@@ -19,7 +19,11 @@ class PurchaseService {
   Future<List<ProductDetails>> loadProducts() async {
     if (!await _iap.isAvailable()) return const <ProductDetails>[];
     final ProductDetailsResponse res = await _iap.queryProductDetails(
-      <String>{..._store.subscriptionProductIds, ..._store.creditProductIds},
+      <String>{
+        ..._store.subscriptionProductIds,
+        ..._store.creditProductIds,
+        ..._store.boostProductKinds.keys,
+      },
     );
     return res.productDetails;
   }
