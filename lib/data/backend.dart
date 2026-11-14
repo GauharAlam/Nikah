@@ -3,6 +3,7 @@ import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 
@@ -172,7 +173,7 @@ class IntroductionPage {
   final bool limitReached;
 
   /// Null when there is nothing further to load.
-  final int? cursor;
+  final String? cursor;
 }
 
 /// One open or closed match, seen from this member's side.
@@ -418,7 +419,8 @@ abstract class Backend {
   Future<void> deletePhoto(String storagePath);
 
   // Discovery
-  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, int? cursor, {bool nearby = false});
+  /// [cursor] is opaque: pass back what the previous page returned.
+  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false});
   Future<List<MatchProfile>> getProfiles(List<String> ids);
   Future<void> hideProfile(String target);
 
@@ -457,6 +459,8 @@ abstract class Backend {
     bool? nearbyOptIn,
     bool? allowContactRequests,
   });
+  /// Replaces the member's partner preferences. Takes effect at once, with no review.
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   Future<void> touchActive();
   Future<void> setPaused(bool paused);
   Future<List<BlockedMember>> listBlocks();

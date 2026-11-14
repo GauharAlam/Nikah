@@ -12,6 +12,7 @@ import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
@@ -143,6 +144,8 @@ abstract class AppStore extends ChangeNotifier {
     bool? nearbyOptIn,
     bool? allowContactRequests,
   });
+  /// Who the member is looking for. Completes when the server has it.
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   bool get isPaused => false;
   Future<void> setPaused(bool paused) async {}
   Future<List<BlockedMember>> blockedMembers() async => const <BlockedMember>[];
@@ -182,7 +185,7 @@ abstract class AppStore extends ChangeNotifier {
   Future<void> setBookmark(String id, {required bool saved});
 
   /// One page of Search Rishtey results.
-  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, int? cursor});
+  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor});
 
   // ─── Proposals and contact ────────────────────────────────────────────────
   Proposal? incomingProposal(String matchId);

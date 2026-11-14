@@ -11,6 +11,7 @@ import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
+import '../models/partner_prefs.dart';
 import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../services/app_lock.dart';
@@ -21,6 +22,7 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/app_switch.dart';
+import '../widgets/partner_prefs_fields.dart';
 import '../widgets/picker_sheets.dart';
 
 /// Settings & privacy hub: notifications, modesty toggles, guardian
@@ -53,6 +55,16 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
         children: <Widget>[
+          const SectionLabel('Matching'),
+          const SizedBox(height: 10),
+          SettingsTile(
+            key: const Key('settings_partner_prefs'),
+            icon: Icons.favorite_border_rounded,
+            title: tr('Partner preferences'),
+            subtitle: partnerPrefsSummary(store.profile?.partnerPrefs ?? const PartnerPrefs()),
+            onTap: () => context.push(AppRoutes.partnerPreferences),
+          ),
+          const SizedBox(height: 22),
           const SectionLabel('Notifications'),
           const SizedBox(height: 10),
           AppCard(

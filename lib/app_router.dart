@@ -37,6 +37,7 @@ import 'screens/premium_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/proposals_screen.dart';
 import 'screens/schedule_meeting_screen.dart';
+import 'screens/partner_preferences_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/verification_screen.dart';
@@ -78,6 +79,7 @@ class AppRoutes {
   static const String familyView = '/family/view';
   static const String deleteAccount = '/settings/delete';
   static const String blockedMembers = '/settings/blocked';
+  static const String partnerPreferences = '/settings/partner';
   static const String savedProfiles = '/saved';
   static const String contactDetails = '/profile/contact';
   static const String verifyPhone = '/profile/phone';
@@ -285,6 +287,7 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(path: AppRoutes.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(path: AppRoutes.deleteAccount, builder: (_, _) => const DeleteAccountScreen()),
       GoRoute(path: AppRoutes.blockedMembers, builder: (_, _) => const BlockedMembersScreen()),
+      GoRoute(path: AppRoutes.partnerPreferences, builder: (_, _) => const PartnerPreferencesScreen()),
       GoRoute(path: AppRoutes.savedProfiles, builder: (_, _) => const SavedProfilesScreen()),
       GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
       GoRoute(

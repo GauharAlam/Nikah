@@ -31,7 +31,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loading = true;
   String? _error;
   List<MatchProfile> _results = <MatchProfile>[];
-  int? _cursor;
+  String? _cursor;
   bool _limitReached = false;
 
   @override

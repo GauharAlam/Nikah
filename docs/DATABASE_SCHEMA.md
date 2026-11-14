@@ -103,6 +103,7 @@ language pushes are written in.
 | `matches.lastMessage`, `lastMessageAt`, `unread` | messages | `onMessageCreated` trigger |
 | `profiles.verified`, `verifiedDocs` | documents | `reviewDocument` |
 | `profiles.reportCount`, `held` | reports | `reportProfile`, `resolveReport` |
+| `profiles.partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`, `partnerCasteStrict` | draft, at first approval | `updatePartnerPrefs` writes the profile and the draft together. Never in a card |
 | `family/.../shortlist` | profiles, frozen at share time | removed on account deletion |
 
 ## Indexes

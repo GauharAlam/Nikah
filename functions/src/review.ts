@@ -5,7 +5,16 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import { accountRef, audit, checkUpload, db, idArg, limits, notify, readUrl, reviewerUid, stringArg } from './shared';
 
-/** What members may see of a reviewed draft. */
+/**
+ * Partner preferences, copied once at first approval. After that they change
+ * only through `updatePartnerPrefs`, so an older edit snapshot cannot undo them.
+ */
+function prefsFrom(d: Record<string, any>): Record<string, unknown> {
+  const { prefs } = R.parsePartnerPrefs(d);
+  return Object.fromEntries(R.PARTNER_PREF_KEYS.map((k) => [k, prefs[k] ?? FieldValue.delete()]));
+}
+
+/** What members may see of a reviewed draft. Partner preferences stay private. */
 function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
   const location = [d.homeCity, d.homeState].filter(Boolean).join(', ');
   const universities: string[] = d.almaMaters ?? [];
@@ -15,7 +24,7 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
     university: universities.join(', '), location, country: d.homeCountry ?? '', caste: d.caste ?? '',
     maritalStatus: d.maritalStatus, marriageReadiness: d.marriageReadiness, height: d.height,
     aboutMe: d.aboutMe ?? '', selfManaged: d.managedBy !== 'family', verified: false, live: true,
-    partnerCaste: d.partnerCaste ?? '', sect: d.sect ?? '', prayer: d.prayer ?? '', practices: d.practices ?? [], children: d.children ?? '',
+    sect: d.sect ?? '', prayer: d.prayer ?? '', practices: d.practices ?? [], children: d.children ?? '',
     languages: d.preferredLanguage ?? '', graduationYear: d.graduationYear ?? '', educationStatus: d.educationStatus ?? '',
     employmentStatus: d.employmentStatus ?? '', workCity: d.workCity ?? '', careerDescription: d.careerDescription ?? '',
     family: {
@@ -130,7 +139,9 @@ export const reviewProfile = onCall(async (req) => {
       throw new HttpsError('failed-precondition', 'The person has not confirmed this profile from their own phone.');
     }
     const published = await publishPhotos(uid, paths, sub.version);
-    batch.set(db.doc(`profiles/${uid}`), { ...cardFrom(uid, draft, published), held: FieldValue.delete() }, { merge: true });
+    batch.set(db.doc(`profiles/${uid}`), {
+      ...cardFrom(uid, draft, published), ...(isEdit ? {} : prefsFrom(draft)), held: FieldValue.delete(),
+    }, { merge: true });
     batch.set(accountRef(uid), {
       stage: 'approved', approvedAt: FieldValue.serverTimestamp(), reviewedBy: reviewer, editsPending: false,
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),

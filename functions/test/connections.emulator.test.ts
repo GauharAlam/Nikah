@@ -188,3 +188,78 @@ test('the saved list has a limit, and saving again is harmless', async () => {
   assert.equal(await code(a('setBookmark', { target: 'ba', saved: true })), 'functions/resource-exhausted');
   await a('setBookmark', { target: 'b9', saved: true });
 });
+
+/** Deck ids for a search only these tests' profiles can match. */
+async function deck(call: (n: string, d?: unknown) => Promise<any>, query: string): Promise<string[]> {
+  const { profiles } = await call('fetchIntroductions', { filters: { query }, limit: 20 });
+  return profiles.map((p: any) => p.id);
+}
+
+test('partner preferences apply both ways, stay private, and take effect at once', async () => {
+  const [a, b] = await pair('m1', 'm2');
+  await db.doc('profiles/m2').update({ university: 'pref-uni-m' });
+  assert.deepEqual(await deck(a, 'pref-uni-m'), ['m2']);
+
+  // Both were born in 1998. He asks for someone younger.
+  await a('updatePartnerPrefs', { partnerMaxAge: 25 });
+  assert.deepEqual(await deck(a, 'pref-uni-m'), []);
+  assert.equal((await db.doc('drafts/m1').get()).data()?.partnerMaxAge, 25, 'the draft keeps the same values');
+
+  // Clearing it brings her back.
+  await a('updatePartnerPrefs', {});
+  assert.deepEqual(await deck(a, 'pref-uni-m'), ['m2']);
+  assert.equal((await db.doc('profiles/m1').get()).data()?.partnerMaxAge, undefined);
+  assert.equal((await db.doc('drafts/m1').get()).data()?.partnerMaxAge, null);
+
+  // Her preferences hide her from him, though he asked for nothing.
+  await b('updatePartnerPrefs', { partnerMinAge: 30, partnerMaritalStatuses: ['Never married'] });
+  assert.deepEqual(await deck(a, 'pref-uni-m'), []);
+  await b('updatePartnerPrefs', { partnerMaritalStatuses: ['Never married'], partnerCaste: 'Syed' });
+  const { profiles } = await a('fetchIntroductions', { filters: { query: 'pref-uni-m' } });
+  assert.equal(profiles.length, 1);
+  for (const key of Object.keys(profiles[0])) assert.ok(!key.startsWith('partner'), `${key} must not leave the server`);
+});
+
+test('partner preferences are checked, and only for approved members', async () => {
+  const [a] = await pair('m3', 'm4');
+  assert.equal(await code(a('updatePartnerPrefs', { partnerMinAge: 12 })), 'functions/invalid-argument');
+  assert.equal(await code(a('updatePartnerPrefs', { partnerMinAge: 40, partnerMaxAge: 30 })), 'functions/invalid-argument');
+  assert.equal(await code(a('updatePartnerPrefs', { partnerSects: 'Sunni' })), 'functions/invalid-argument');
+  const stranger = await user('m5', {});
+  assert.equal(await code(stranger('updatePartnerPrefs', { partnerMaxAge: 30 })), 'functions/permission-denied');
+});
+
+test('a strict caste shows only that caste, and never a hidden one', async () => {
+  const [a] = await pair('k1', 'k2');
+  await db.doc('profiles/k2').update({ university: 'caste-uni', caste: 'Syed' });
+  await db.doc('profiles/k3').set(profile('k3', 'female', { university: 'caste-uni', caste: 'Ansari', showCaste: false }));
+  await db.doc('profiles/k4').set(profile('k4', 'female', { university: 'caste-uni', caste: 'Ansari' }));
+
+  await a('updatePartnerPrefs', { partnerCaste: 'Ansari' });
+  assert.deepEqual((await deck(a, 'caste-uni')).sort(), ['k2', 'k3', 'k4'], 'a soft caste hides nobody');
+  await a('updatePartnerPrefs', { partnerCaste: 'Ansari', partnerCasteStrict: true });
+  assert.deepEqual(await deck(a, 'caste-uni'), ['k4']);
+});
+
+test('the deck puts the best match first, and paging serves each profile once', async () => {
+  const [a] = await pair('r1', 'r2');
+  await a('updatePartnerPrefs', { partnerSects: ['RankSect'] });
+  // r2 was approved first, so newest-first would put it last.
+  await db.doc('profiles/r2').update({
+    sect: 'RankSect', university: 'rank-uni', approvedAt: Timestamp.fromMillis(Date.now() - 1000),
+  });
+  for (const id of ['r3', 'r4', 'r5', 'r6']) {
+    await db.doc(`profiles/${id}`).set(profile(id, 'female', { sect: 'RankSect', university: 'rank-uni', location: 'Leeds' }));
+  }
+  const seen: string[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const page: any = await a('fetchIntroductions', { limit: 2, cursor });
+    seen.push(...page.profiles.map((p: any) => p.id));
+    cursor = page.cursor;
+    if (cursor === null) break;
+  }
+  assert.equal(seen[0], 'r2', 'the shared city ranks it first');
+  assert.deepEqual([...seen].sort(), ['r2', 'r3', 'r4', 'r5', 'r6']);
+  assert.equal(await code(a('fetchIntroductions', { cursor: 'nonsense' })), 'functions/invalid-argument');
+});

@@ -416,3 +416,77 @@ test('a new project starts with the code\'s own limits and every product', () =>
   assert.equal(r.DEFAULT_LIMITS.proposalsPerDay, 5, 'the defaults are copied, not shared');
   assert.throws(() => r.initialAppConfig('Nikah App'));
 });
+
+test('partner preferences keep valid values and name the bad ones', () => {
+  const ok = r.parsePartnerPrefs({
+    partnerMinAge: 24, partnerMaxAge: 30, partnerMaritalStatuses: ['Never married', 'Never married', 'No preference'],
+    partnerSects: [], partnerCaste: ' Syed ', partnerCasteStrict: true, fullName: 'ignored',
+  });
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.prefs, {
+    partnerMinAge: 24, partnerMaxAge: 30, partnerMaritalStatuses: ['Never married'], partnerCaste: 'Syed', partnerCasteStrict: true,
+  });
+  assert.deepEqual(r.parsePartnerPrefs(undefined), { prefs: {}, problems: [] });
+  assert.deepEqual(r.parsePartnerPrefs({ partnerMinAge: null, partnerCasteStrict: false }).prefs, {});
+
+  const bad = r.parsePartnerPrefs({ partnerMinAge: 17, partnerMaxAge: 25.5, partnerSects: 'Sunni', partnerCasteStrict: 'yes' });
+  assert.equal(bad.problems.length, 4);
+  assert.deepEqual(bad.prefs, {});
+  const flipped = r.parsePartnerPrefs({ partnerMinAge: 35, partnerMaxAge: 25 });
+  assert.equal(flipped.problems.length, 1);
+  assert.deepEqual(flipped.prefs, {});
+  assert.equal(r.parsePartnerPrefs({ partnerSects: new Array(11).fill('Sunni') }).problems.length, 1);
+});
+
+test('a preference excludes people outside it, and unset means any', () => {
+  const them: r.Seen = { age: 29, maritalStatus: 'Divorced', sect: 'Sunni', caste: 'Ansari' };
+  assert.equal(r.fitsPrefs({}, them), true);
+  assert.equal(r.fitsPrefs({ partnerMinAge: 25, partnerMaxAge: 29 }, them), true);
+  assert.equal(r.fitsPrefs({ partnerMinAge: 30 }, them), false);
+  assert.equal(r.fitsPrefs({ partnerMaxAge: 28 }, them), false);
+  assert.equal(r.fitsPrefs({ partnerMaritalStatuses: ['Never married'] }, them), false);
+  assert.equal(r.fitsPrefs({ partnerMaritalStatuses: ['Never married', 'Divorced'] }, them), true);
+  assert.equal(r.fitsPrefs({ partnerSects: ['Shia'] }, them), false);
+  assert.equal(r.fitsPrefs({ partnerSects: ['Sunni'] }, { ...them, sect: '' }), false);
+});
+
+test('caste is a soft preference unless the member makes it strict', () => {
+  const them: r.Seen = { age: 29, caste: 'Ansari' };
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Syed' }, them), true);
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Syed', partnerCasteStrict: true }, them), false);
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Ansari', partnerCasteStrict: true }, them), true);
+  // "Beyond Caste" and "No preference" are not a caste to insist on.
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Beyond Caste', partnerCasteStrict: true }, them), true);
+  assert.equal(r.fitsPrefs({ partnerCaste: 'No preference', partnerCasteStrict: true }, them), true);
+  // A hidden caste never passes a strict preference, so it cannot be inferred.
+  const hidden = r.seenCaste({ caste: 'Syed', showCaste: false });
+  assert.equal(hidden, '');
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Syed', partnerCasteStrict: true }, { age: 29, caste: hidden }), false);
+});
+
+test('matching is two-way', () => {
+  const man = { prefs: { partnerMaxAge: 30 }, seen: { age: 45, maritalStatus: 'Divorced' } };
+  const woman = { prefs: { partnerMaxAge: 35 }, seen: { age: 28, maritalStatus: 'Never married' } };
+  // He wants her, but she asked for someone no older than 35.
+  assert.equal(r.fitsPrefs(man.prefs, woman.seen), true);
+  assert.equal(r.mutuallyCompatible(man, woman), false);
+  assert.equal(r.mutuallyCompatible(woman, man), false);
+  assert.equal(r.mutuallyCompatible({ ...man, seen: { ...man.seen, age: 33 } }, woman), true);
+});
+
+test('rank favours better matches, then new and recently active profiles', () => {
+  const day = 86400000;
+  const t = now.getTime();
+  assert.equal(r.rankScore(70, t - 30 * day, t - 30 * day, t), 70);
+  assert.equal(r.rankScore(70, t - day, t - day, t), 82);
+  assert.equal(r.rankScore(70, t - 30 * day, t - 10 * day, t), 73);
+  assert.ok(r.rankScore(90, t - 90 * day, undefined, t) > r.rankScore(75, t - day, t - day, t));
+});
+
+test('the deck cursor round-trips, and old numeric cursors still work', () => {
+  const t = now.getTime();
+  assert.deepEqual(r.parseCursor(undefined, t), { at: t, skip: 0 });
+  assert.deepEqual(r.parseCursor(r.formatCursor({ at: 1700000000000, skip: 10 }), t), { at: 1700000000000, skip: 10 });
+  assert.deepEqual(r.parseCursor(1700000000000, t), { at: 1700000000000, skip: 0 });
+  for (const bad of ['', 'abc', '1.2.3', '-1.0', '1.99999', 1.5, -4, {}]) assert.equal(r.parseCursor(bad, t), null, String(bad));
+});

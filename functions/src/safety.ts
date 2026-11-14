@@ -19,6 +19,24 @@ export const updatePrivacy = onCall(async (req) => {
   return { ok: true };
 });
 
+/**
+ * Who the member is looking for. Private, so it needs no review and takes
+ * effect at once. The whole set is replaced: a field left out means any.
+ */
+export const updatePartnerPrefs = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const { prefs, problems } = R.parsePartnerPrefs(req.data);
+  if (problems.length > 0) throw new HttpsError('invalid-argument', problems[0]);
+  const profile: Record<string, unknown> = {};
+  const draft: Record<string, unknown> = {};
+  for (const key of R.PARTNER_PREF_KEYS) {
+    profile[key] = prefs[key] ?? FieldValue.delete();
+    draft[key] = prefs[key] ?? null;
+  }
+  await Promise.all([db.doc(`profiles/${uid}`).update(profile), db.doc(`drafts/${uid}`).set(draft, { merge: true })]);
+  return { ok: true };
+});
+
 /** Called when the app opens. Stale profiles leave discovery. */
 export const touchActive = onCall(async (req) => {
   const uid = approvedUid(req);

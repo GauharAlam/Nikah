@@ -94,6 +94,34 @@ stateDiagram-v2
 
 The server snapshots a submission. Approval publishes that snapshot, never the live draft.
 
+## Discovery
+
+`fetchIntroductions` in `functions/src/discovery.ts` chooses who a member sees.
+
+1. **Window.** It reads 60 live profiles of the opposite gender, newest approval first.
+2. **Hard rules.** It drops blocks in either direction, existing proposals and matches, hidden
+   and inactive profiles, and in nearby mode anyone outside the member's city.
+3. **Both sides' preferences.** It keeps a profile only if each person fits the other's partner
+   preferences (`mutuallyCompatible` in `rules.ts`): age range, marital statuses and sects, and
+   caste when it is strict. An unset preference means any. A sect or marital-status preference
+   excludes people who have not given one. A strict caste excludes hidden castes, so a hidden
+   caste cannot be inferred.
+4. **Filters.** The member's search filters narrow the list further. Premium-only filters are
+   dropped for free members.
+5. **Rank.** It orders the window by `matchScore`, plus a little for profiles approved in the
+   last week or active in the last 3 or 14 days (`rankScore`). A soft caste preference only
+   raises the score.
+6. **Page.** The cursor is `<window start>.<profiles served from it>`, so search pages through
+   every ranked result once. A window with nobody to show moves on, up to 3 windows per call.
+
+Partner preferences live on the member's own `profiles/{uid}`, which only they can read, and
+`toPublicCard` strips them. They are copied from the draft at first approval. After that,
+`updatePartnerPrefs` changes them at once, with no review, because nobody else sees them.
+
+Ranking is per window, not across the whole collection. That is enough while there are a few
+thousand members. Beyond that, precompute a ranked list per member on a schedule, or move to a
+search index.
+
 ## Proposal to match
 
 ```mermaid

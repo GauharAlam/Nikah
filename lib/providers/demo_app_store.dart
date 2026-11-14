@@ -11,6 +11,7 @@ import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/match_profile.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/profile_report.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
@@ -304,6 +305,10 @@ class DemoAppStore extends AppStore {
         ));
   }
 
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) async =>
+      updateProfile((WardProfile p) => p.copyWith(partnerPrefs: prefs));
+
   // ─── Nikah Journey ────────────────────────────────────────────────────────
   @override
   JourneyStep journeyStep(String matchId) =>
@@ -492,7 +497,7 @@ class DemoAppStore extends AppStore {
   }
 
   @override
-  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, int? cursor}) async {
+  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor}) async {
     final String q = query.toLowerCase();
     final List<MatchProfile> hits = discoveredProfiles
         .where((MatchProfile p) => q.isEmpty || '${p.university} ${p.profession} ${p.location}'.toLowerCase().contains(q))

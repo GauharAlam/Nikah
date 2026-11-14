@@ -25,11 +25,16 @@ class MatchFilters {
   final String nikahTimeline;
 
   static const String anyValue = 'No preference';
+
+  /// The age slider's ends. The full range means any age, so partner
+  /// preferences alone decide.
+  static const int ageFloor = 18;
+  static const int ageCeiling = 70;
   static const String manualApproval = 'Manual approval';
 
   const MatchFilters({
-    this.minAge = 21,
-    this.maxAge = 40,
+    this.minAge = ageFloor,
+    this.maxAge = ageCeiling,
     this.marriageStatus = anyValue,
     this.caste = anyValue,
     this.almaMater = anyValue,
@@ -63,8 +68,8 @@ class MatchFilters {
       };
 
   factory MatchFilters.fromJson(Map<String, dynamic> json) => MatchFilters(
-        minAge: json['minAge'] as int? ?? 21,
-        maxAge: json['maxAge'] as int? ?? 40,
+        minAge: json['minAge'] as int? ?? ageFloor,
+        maxAge: json['maxAge'] as int? ?? ageCeiling,
         marriageStatus: json['marriageStatus'] as String? ?? anyValue,
         caste: json['caste'] as String? ?? anyValue,
         almaMater: json['almaMater'] as String? ?? anyValue,
@@ -79,9 +84,10 @@ class MatchFilters {
         nikahTimeline: json['nikahTimeline'] as String? ?? 'Any timeline',
       );
 
+  bool get ageNarrowed => minAge > ageFloor || maxAge < ageCeiling;
+
   bool get isDefault =>
-      minAge == 21 &&
-      maxAge == 40 &&
+      !ageNarrowed &&
       marriageStatus == anyValue &&
       caste == anyValue &&
       almaMater == anyValue &&
@@ -97,7 +103,7 @@ class MatchFilters {
 
   int get activeCount {
     var n = 0;
-    if (minAge != 21 || maxAge != 40) n++;
+    if (ageNarrowed) n++;
     if (marriageStatus != anyValue) n++;
     if (caste != anyValue) n++;
     if (almaMater != anyValue) n++;

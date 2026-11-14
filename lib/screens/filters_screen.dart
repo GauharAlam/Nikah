@@ -9,11 +9,13 @@ import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
+import '../models/partner_prefs.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/app_switch.dart';
+import '../widgets/partner_prefs_fields.dart';
 
 /// Profile Settings screen backing the discovery deck.
 class FiltersScreen extends StatefulWidget {
@@ -174,6 +176,23 @@ class _FiltersScreenState extends State<FiltersScreen> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: <Widget>[
+          // ── Partner preferences: always applied, and both ways ─────────
+          Material(
+            color: Colors.white,
+            child: ListTile(
+              key: const Key('filters_partner_prefs'),
+              leading: const Icon(Icons.favorite_border_rounded, color: AppTheme.green),
+              title: Text(tr('Partner preferences'),
+                  style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+              subtitle: Text(
+                partnerPrefsSummary(context.watch<AppStore>().profile?.partnerPrefs ?? const PartnerPrefs()),
+                style: AppTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+              onTap: () => context.push(AppRoutes.partnerPreferences),
+            ),
+          ),
+          const SizedBox(height: 10),
           // ── Age ─────────────────────────────────────────────────────────
           Container(
             color: Colors.white,
@@ -189,7 +208,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      trArgs('{min}-{max} years', <String, Object>{'min': _draft.minAge, 'max': _draft.maxAge}),
+                      _draft.ageNarrowed
+                          ? trArgs('{min}-{max} years', <String, Object>{'min': _draft.minAge, 'max': _draft.maxAge})
+                          : tr('Any age'),
                       style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500),
                     ),
                   ],
@@ -213,9 +234,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       _draft.minAge.toDouble(),
                       _draft.maxAge.toDouble(),
                     ),
-                    min: 18,
-                    max: 60,
-                    divisions: 42,
+                    min: MatchFilters.ageFloor.toDouble(),
+                    max: MatchFilters.ageCeiling.toDouble(),
+                    divisions: MatchFilters.ageCeiling - MatchFilters.ageFloor,
                     labels: RangeLabels(
                       '${_draft.minAge}',
                       '${_draft.maxAge}',

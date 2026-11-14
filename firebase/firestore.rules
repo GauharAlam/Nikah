@@ -10,6 +10,14 @@ service cloud.firestore {
       return !(field in d) || (d[field] is string && d[field].size() <= max);
     }
 
+    // Partner preferences. Null clears one. The server checks them again.
+    function prefAge(d, field) {
+      return !(field in d) || d[field] == null || (d[field] is int && d[field] >= 18 && d[field] <= 70);
+    }
+    function prefList(d, field) {
+      return !(field in d) || d[field] == null || (d[field] is list && d[field].size() <= 10);
+    }
+
     // An allow-list, so a member can never write a field the server reads as
     // state. The full validator runs at submission.
     function validDraft(d) {
@@ -22,13 +30,18 @@ service cloud.firestore {
           'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'practices', 'extraPractices',
           'halalLifestyle', 'preferredLanguage', 'familyType', 'familyBackground', 'familyValues',
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',
-          'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests'
+          'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests',
+          'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict'
         ])
         && under(d, 'fullName', 80) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
         && under(d, 'familyBackground', 1000) && under(d, 'familyValues', 500)
         && under(d, 'careerDescription', 1000) && under(d, 'familyLocation', 120)
         && (!('photos' in d) || (d.photos is list && d.photos.size() <= 6))
-        && (!('almaMaters' in d) || (d.almaMaters is list && d.almaMaters.size() <= 5));
+        && (!('almaMaters' in d) || (d.almaMaters is list && d.almaMaters.size() <= 5))
+        && under(d, 'partnerCaste', 40)
+        && prefAge(d, 'partnerMinAge') && prefAge(d, 'partnerMaxAge')
+        && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects')
+        && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool);
     }
 
     // Limits and option lists.

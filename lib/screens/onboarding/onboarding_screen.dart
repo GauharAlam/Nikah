@@ -10,6 +10,7 @@ import '../../app_router.dart';
 import '../../data/backend.dart';
 import '../../data/option_lists.dart';
 import '../../l10n/app_strings.dart';
+import '../../models/partner_prefs.dart';
 import '../../models/verification_doc.dart';
 import '../../models/ward_profile.dart';
 import '../../providers/app_store.dart';
@@ -17,6 +18,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_snacks.dart';
 import '../../widgets/onboarding_shell.dart';
+import '../../widgets/partner_prefs_fields.dart';
 import '../../widgets/photo_manager.dart';
 import '../../widgets/picker_sheets.dart';
 
@@ -587,14 +589,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           onTap: () => _choose('Sect', OptionLists.sects,
               (String v) => _set(_d.copyWith(sect: v))),
         ),
-        _label(tr('Partner caste')),
-        _picker(
-          key: const Key('pick_partner_caste'),
-          icon: Icons.favorite_border_rounded,
-          value: _d.partnerCaste,
-          hint: tr('No preference'),
-          onTap: () => _choose(tr('Partner caste'), OptionLists.castes,
-              (String v) => _set(_d.copyWith(partnerCaste: v))),
+        const SizedBox(height: 18),
+        Text(tr('Who you are looking for'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
+        Text(tr('Optional. You can change this any time in Settings.'), style: AppTheme.bodySmall),
+        PartnerPrefsFields(
+          value: _d.partnerPrefs,
+          onChanged: (PartnerPrefs v) => _set(_d.copyWith(partnerPrefs: v)),
         ),
         const SizedBox(height: 18),
         Text(tr('Your family'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),

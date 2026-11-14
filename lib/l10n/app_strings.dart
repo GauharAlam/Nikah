@@ -957,6 +957,20 @@ class AppStrings {
     'Save profile': <String>['प्रोफ़ाइल सहेजें', 'Profile save karein'],
     'Remove from saved': <String>['सहेजी गई सूची से हटाएँ', 'Saved list se hatayein'],
     'Your saved list is full. Remove a profile first.': <String>['आपकी सूची भर गई है। पहले कोई प्रोफ़ाइल हटाएँ।', 'Aapki list bhar gayi hai. Pehle koi profile hatayein.'],
+    'Matching': <String>['मैचिंग', 'Matching'],
+    'Partner preferences': <String>['जीवनसाथी की पसंद', 'Partner preferences'],
+    'Any age': <String>['कोई भी उम्र', 'Koi bhi umar'],
+    'Preferences saved. Your introductions are being refreshed.': <String>['पसंद सहेजी गई। आपके परिचय नए किए जा रहे हैं।', 'Preferences save ho gayi. Aapke introductions refresh ho rahe hain.'],
+    'Introductions are chosen from these, best matches first.': <String>['परिचय इन्हीं के आधार पर चुने जाते हैं, सबसे अच्छे मैच पहले।', 'Introductions inhi ke hisaab se chune jaate hain, best matches pehle.'],
+    'Who you are looking for': <String>['आप किसे ढूँढ रहे हैं', 'Aap kise dhoondh rahe hain'],
+    'Optional. You can change this any time in Settings.': <String>['वैकल्पिक। आप इसे कभी भी सेटिंग्स में बदल सकते हैं।', 'Optional. Aap ise kabhi bhi Settings mein badal sakte hain.'],
+    'Choose none to see everyone.': <String>['सबको देखने के लिए कुछ न चुनें।', 'Sabko dekhne ke liye kuch na chunein.'],
+    'Only show this caste': <String>['केवल यही जाति दिखाएँ', 'Sirf yahi caste dikhayein'],
+    'Only members who show this caste will appear.': <String>['केवल वे सदस्य दिखेंगे जो यह जाति दिखाते हैं।', 'Sirf wahi members dikhenge jo ye caste dikhate hain.'],
+    'People of this caste come first. Others are still shown.': <String>['इस जाति के लोग पहले दिखेंगे। बाकी भी दिखेंगे।', 'Is caste ke log pehle dikhenge. Baaki bhi dikhenge.'],
+    'Private. Nobody sees your preferences. You see people who fit them, and only if you fit theirs too.': <String>['निजी। आपकी पसंद कोई नहीं देखता। आपको वही लोग दिखते हैं जो इसमें आते हैं, और तभी जब आप भी उनकी पसंद में आते हों।', 'Private. Aapki preferences koi nahi dekhta. Aapko wahi log dikhte hain jo inmein aate hain, aur tabhi jab aap bhi unki preferences mein aate hon.'],
+    'No preferences set': <String>['कोई पसंद तय नहीं', 'Koi preference set nahi'],
+    '{caste} only': <String>['केवल {caste}', 'Sirf {caste}'],
   };
 }
 

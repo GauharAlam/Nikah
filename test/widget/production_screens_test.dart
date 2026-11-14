@@ -9,6 +9,7 @@ import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
+import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
@@ -18,6 +19,7 @@ import 'package:nikah_app/screens/edit_profile_screen.dart';
 import 'package:nikah_app/screens/family_circle_screen.dart';
 import 'package:nikah_app/screens/landing_front_screen.dart';
 import 'package:nikah_app/screens/match_detail_screen.dart';
+import 'package:nikah_app/screens/partner_preferences_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
 import 'package:nikah_app/screens/plans_screen.dart';
 import 'package:nikah_app/screens/proposals_screen.dart';
@@ -84,6 +86,53 @@ void main() {
     ));
     await tester.pumpAndSettle();
   }
+
+  group('partner preferences', () {
+    testWidgets('shows what was saved, and saves a change at once', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{'partnerMinAge': 25, 'partnerMaxAge': 32, 'partnerCaste': 'Syed'});
+      await showRouted(tester, const PartnerPreferencesScreen());
+
+      expect(find.text('25-32 years'), findsOneWidget);
+      expect(find.text('Syed'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_prefs_save')), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<PrimaryButton>(find.byKey(const Key('partner_prefs_save'))).onPressed, isNull,
+          reason: 'nothing to save yet');
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_sect_Sunni')), -200,
+          scrollable: find.byType(Scrollable).first);
+
+      await tester.tap(find.byKey(const Key('partner_sect_Sunni')));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_caste_strict')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('partner_caste_strict')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+
+      expect(backend.partnerPrefs, const PartnerPrefs(
+        minAge: 25, maxAge: 32, sects: <String>['Sunni'], caste: 'Syed', casteStrict: true,
+      ));
+      expect(find.textContaining('Preferences saved'), findsOneWidget);
+    });
+
+    testWidgets('a refused save says why and keeps the screen open', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const PartnerPreferencesScreen());
+      await tester.tap(find.byKey(const Key('partner_marital_Divorced')));
+      await tester.pump();
+      backend.failOn = 'partnerPrefs';
+      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('refused'), findsOneWidget);
+      expect(find.byType(PartnerPreferencesScreen), findsOneWidget);
+      expect(store.profile!.partnerPrefs.isEmpty, isTrue);
+    });
+  });
 
   group('editing an approved profile', () {
     useFakeImageTransport();

@@ -19,6 +19,7 @@ import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
@@ -277,6 +278,12 @@ class RemoteAppStore extends AppStore {
         allowContactRequests: allowContactRequests,
       );
   @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) async {
+    await drafts.updatePartnerPrefs(prefs);
+    // The deck was chosen with the old preferences.
+    if (session.isActive) unawaited(discovery.refresh());
+  }
+  @override
   bool get isPaused => session.account.paused;
   @override
   Future<void> setPaused(bool paused) => _backend.setPaused(paused);
@@ -346,7 +353,7 @@ class RemoteAppStore extends AppStore {
   Future<void> setBookmark(String id, {required bool saved}) =>
       discovery.setBookmark(id, saved: saved);
   @override
-  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, int? cursor}) =>
+  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor}) =>
       discovery.search(query: query, nearby: nearby, cursor: cursor);
 
   // ─── Proposals and contact ────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 import 'backend.dart';
@@ -326,12 +327,13 @@ class FirebaseBackend implements Backend {
   // ─── Discovery ─────────────────────────────────────────────────────────────
 
   @override
-  Future<IntroductionPage> fetchIntroductions(MatchFilters f, int? cursor, {bool nearby = false}) async {
+  Future<IntroductionPage> fetchIntroductions(MatchFilters f, String? cursor, {bool nearby = false}) async {
     final Map<String, dynamic> res = await _call('fetchIntroductions', <String, dynamic>{
       if (nearby) 'mode': 'nearby',
       'filters': <String, dynamic>{
-        'minAge': f.minAge,
-        'maxAge': f.maxAge,
+        // The slider's full range means any age.
+        if (f.minAge > MatchFilters.ageFloor) 'minAge': f.minAge,
+        if (f.maxAge < MatchFilters.ageCeiling) 'maxAge': f.maxAge,
         'maritalStatus': f.marriageStatus,
         'caste': f.caste,
         'almaMater': f.almaMater,
@@ -346,7 +348,7 @@ class FirebaseBackend implements Backend {
     });
     return IntroductionPage(
       _cards(res['profiles']),
-      (res['cursor'] as num?)?.toInt(),
+      res['cursor']?.toString(),
       freeLeft: (res['freeLeft'] as num?)?.toInt(),
       freeLimit: (res['freeLimit'] as num?)?.toInt() ?? 15,
       limitReached: res['limitReached'] as bool? ?? false,
@@ -601,6 +603,12 @@ class FirebaseBackend implements Backend {
         'allowFamilyShare': ?allowFamilyShare,
         'nearbyOptIn': ?nearbyOptIn,
       });
+
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) => _call(
+        'updatePartnerPrefs',
+        <String, dynamic>{...prefs.toWire()}..removeWhere((String _, dynamic v) => v == null),
+      );
 
   @override
   Future<void> touchActive() => _call('touchActive');

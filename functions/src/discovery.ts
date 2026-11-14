@@ -13,7 +13,11 @@ async function withPhotos<T extends { photos?: string[] }>(card: T, primaryOnly:
 function toPublicCard(
   id: string, d: Record<string, any>, now: Date, viewerMatched: boolean, viewer?: Record<string, any>,
 ) {
-  const { dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, partnerCaste, nearbyOptIn, paused, ...rest } = d;
+  // Partner preferences are private, so they never reach another member.
+  const {
+    dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused,
+    partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects, ...rest
+  } = d;
   const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
   const age = R.ageOn(dateOfBirth, now);
   const score = viewer ? R.matchScore(
@@ -26,6 +30,17 @@ function toPublicCard(
     activeDaysAgo: active === undefined ? null : Math.floor((now.getTime() - active) / 86400000),
     isNew: (approvedAt as Timestamp | undefined)?.toMillis() !== undefined &&
       now.getTime() - (approvedAt as Timestamp).toMillis() < 7 * 86400000,
+  };
+}
+
+/** Profiles read per window, and windows read per call when one has nobody to show. */
+const WINDOW = 60;
+const WINDOWS_PER_CALL = 3;
+
+function seenOf(d: Record<string, any>, now: Date): R.Seen {
+  return {
+    age: typeof d.dateOfBirth === 'number' ? R.ageOn(d.dateOfBirth, now) : 0,
+    maritalStatus: d.maritalStatus, sect: d.sect, caste: R.seenCaste(d),
   };
 }
 
@@ -67,37 +82,67 @@ export const fetchIntroductions = onCall(async (req) => {
   const matched = new Set(matches.docs.flatMap((d) => d.data().users as string[]));
   const hiddenUntil = new Map(hidden.docs.map((d) => [d.id, (d.data().until as Timestamp).toMillis()]));
 
-  // Scans a bounded window, so one member can never page the whole collection.
-  let query = db.collection('profiles')
-    .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
-    .where('live', '==', true).orderBy('approvedAt', 'desc').limit(60);
-  const cursor = req.data?.cursor;
-  if (typeof cursor === 'number') query = query.startAfter(Timestamp.fromMillis(cursor));
+  const cursor = R.parseCursor(req.data?.cursor, now.getTime());
+  if (cursor === null) throw new HttpsError('invalid-argument', 'Cursor is invalid.');
+  const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };
 
+  // Reads one bounded window at a time, newest approval first, so one member
+  // can never page the whole collection. Within a window the best matches come
+  // first, and the cursor remembers how many of them were already served.
   const out: { id: string; photos?: string[] }[] = [];
   const fresh: string[] = [];
-  let last: number | null = null;
-  const scanned = await query.get();
-  for (const doc of scanned.docs) {
-    last = (doc.data().approvedAt as Timestamp).toMillis();
-    if (doc.id === uid) continue;
-    const visible = R.visibleInDiscovery({
-      blocked: blocked.has(doc.id), hasProposal: proposed.has(doc.id), matched: matched.has(doc.id),
-      hiddenUntil: hiddenUntil.get(doc.id),
-      lastActiveAt: (doc.data().lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: lim.staleDays,
-    }, now.getTime());
-    if (!visible) continue;
-    if (nearby && (doc.data().nearbyOptIn !== true || R.cityOf(doc.data().location) !== myCity)) continue;
-    const card = toPublicCard(doc.id, doc.data(), now, false, me);
-    if (!R.matchesFilters(card as unknown as R.Card, filters)) continue;
-    // A profile counts once. Ones already seen stay free to see again.
-    if (!premium && !viewed.has(doc.id)) {
-      if (remaining <= 0) continue;
-      remaining--;
-      fresh.push(doc.id);
+  let at = cursor.at;
+  let skip = cursor.skip;
+  let next: R.DeckCursor | null = null;
+  for (let w = 0; w < WINDOWS_PER_CALL && out.length === 0; w++) {
+    const scanned = await db.collection('profiles')
+      .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
+      .where('live', '==', true).orderBy('approvedAt', 'desc')
+      .startAfter(Timestamp.fromMillis(at)).limit(WINDOW).get();
+    const ranked: { rank: number; approvedAt: number; card: { id: string; photos?: string[] } }[] = [];
+    for (const doc of scanned.docs) {
+      const d = doc.data();
+      if (doc.id === uid) continue;
+      const visible = R.visibleInDiscovery({
+        blocked: blocked.has(doc.id), hasProposal: proposed.has(doc.id), matched: matched.has(doc.id),
+        hiddenUntil: hiddenUntil.get(doc.id),
+        lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: lim.staleDays,
+      }, now.getTime());
+      if (!visible) continue;
+      if (nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== myCity)) continue;
+      if (!R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) })) continue;
+      const card = toPublicCard(doc.id, d, now, false, me);
+      if (!R.matchesFilters(card as unknown as R.Card, filters)) continue;
+      const approvedAt = (d.approvedAt as Timestamp).toMillis();
+      ranked.push({
+        rank: R.rankScore(card.matchPercent ?? 0, approvedAt, (d.lastActiveAt as Timestamp | undefined)?.toMillis(), now.getTime()),
+        approvedAt, card: card as { id: string; photos?: string[] },
+      });
     }
-    out.push(card as { id: string; photos?: string[] });
-    if (out.length === pageSize) break;
+    // A fixed order, so the same window always pages the same way.
+    ranked.sort((a, b) => b.rank - a.rank || b.approvedAt - a.approvedAt || (a.card.id < b.card.id ? -1 : 1));
+    let used = skip;
+    while (used < ranked.length && out.length < pageSize) {
+      const { card } = ranked[used++];
+      // A profile counts once. Ones already seen stay free to see again.
+      if (!premium && !viewed.has(card.id)) {
+        if (remaining <= 0) continue;
+        remaining--;
+        fresh.push(card.id);
+      }
+      out.push(card);
+    }
+    if (used < ranked.length) {
+      next = { at, skip: used };
+      break;
+    }
+    if (scanned.size < WINDOW) {
+      next = null;
+      break;
+    }
+    at = (scanned.docs[scanned.size - 1].data().approvedAt as Timestamp).toMillis();
+    skip = 0;
+    next = { at, skip: 0 };
   }
 
   // Re-checked in a transaction, so parallel calls cannot pass the limit.
@@ -119,7 +164,7 @@ export const fetchIntroductions = onCall(async (req) => {
   }
   return {
     profiles: await Promise.all(out.filter((p) => viewed.has(p.id) || premium || granted.has(p.id)).map((p) => withPhotos(p, true))),
-    cursor: left === 0 ? null : scanned.size === 60 || out.length === pageSize ? last : null,
+    cursor: left === 0 || next === null ? null : R.formatCursor(next),
     freeLeft: left, freeLimit: viewLimit, limitReached: left === 0,
   };
 });

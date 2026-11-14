@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'partner_prefs.dart';
 import 'wali.dart';
 
 enum AccountFor { myself, daughterSister, sonBrother }
@@ -92,7 +93,7 @@ class WardProfile {
   final String workCity;
   final bool workSameAsHome;
   final String caste;
-  final String partnerCaste;
+  final PartnerPrefs partnerPrefs;
   final String height;
   final List<String> almaMaters;
   final String qualification;
@@ -153,7 +154,7 @@ class WardProfile {
     this.workCity = '',
     this.workSameAsHome = true,
     this.caste = '',
-    this.partnerCaste = '',
+    this.partnerPrefs = const PartnerPrefs(),
     this.height = '',
     this.almaMaters = const <String>[],
     this.qualification = '',
@@ -215,7 +216,7 @@ class WardProfile {
     String? workCity,
     bool? workSameAsHome,
     String? caste,
-    String? partnerCaste,
+    PartnerPrefs? partnerPrefs,
     String? height,
     List<String>? almaMaters,
     String? qualification,
@@ -276,7 +277,7 @@ class WardProfile {
       workCity: workCity ?? this.workCity,
       workSameAsHome: workSameAsHome ?? this.workSameAsHome,
       caste: caste ?? this.caste,
-      partnerCaste: partnerCaste ?? this.partnerCaste,
+      partnerPrefs: partnerPrefs ?? this.partnerPrefs,
       height: height ?? this.height,
       almaMaters: almaMaters ?? this.almaMaters,
       qualification: qualification ?? this.qualification,
@@ -308,6 +309,9 @@ class WardProfile {
       careerDescription: careerDescription ?? this.careerDescription,
     );
   }
+
+  /// The caste asked for in a partner, or empty.
+  String get partnerCaste => partnerPrefs.caste;
 
   int? get age {
     final dob = dateOfBirth;
@@ -351,7 +355,7 @@ class WardProfile {
     'workCity': workCity,
     'workSameAsHome': workSameAsHome,
     'caste': caste,
-    'partnerCaste': partnerCaste,
+    'partnerPrefs': partnerPrefs.toWire(),
     'height': height,
     'almaMaters': almaMaters,
     'qualification': qualification,
@@ -421,7 +425,9 @@ class WardProfile {
     workCity: json['workCity'] as String? ?? '',
     workSameAsHome: json['workSameAsHome'] as bool? ?? true,
     caste: json['caste'] as String? ?? '',
-    partnerCaste: json['partnerCaste'] as String? ?? '',
+    partnerPrefs: json['partnerPrefs'] is Map
+        ? PartnerPrefs.fromWire((json['partnerPrefs'] as Map).cast<String, dynamic>())
+        : PartnerPrefs(caste: json['partnerCaste'] as String? ?? ''),
     height: json['height'] as String? ?? '',
     almaMaters: (json['almaMaters'] as List?)?.cast<String>() ?? const <String>[],
     qualification: json['qualification'] as String? ?? '',
@@ -472,7 +478,7 @@ class WardProfile {
         'workSameAsHome': workSameAsHome,
         'dateOfBirth': dateOfBirth?.millisecondsSinceEpoch,
         'caste': caste,
-        'partnerCaste': partnerCaste,
+        ...partnerPrefs.toWire(),
         'height': height,
         'phoneCode': phoneCode,
         'phoneNumber': phone,
@@ -543,7 +549,7 @@ class WardProfile {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(d['dateOfBirth'] as int),
         caste: d['caste'] as String? ?? '',
-        partnerCaste: d['partnerCaste'] as String? ?? '',
+        partnerPrefs: PartnerPrefs.fromWire(d),
         height: d['height'] as String? ?? '',
         phoneCode: d['phoneCode'] as String? ?? '+91',
         phone: d['phoneNumber'] as String? ?? '',

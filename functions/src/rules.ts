@@ -271,6 +271,150 @@ export function matchScore(me: ScoreInput, them: ScoreInput): number {
   return Math.min(score, 98);
 }
 
+/** The value every picker uses for "any". */
+export const ANY = 'No preference';
+
+/**
+ * Who a member is looking for. Private: it is stored on their own profile and
+ * never leaves the server in anyone else's card. An unset field means any.
+ */
+export interface PartnerPrefs {
+  partnerMinAge?: number; partnerMaxAge?: number;
+  partnerMaritalStatuses?: string[]; partnerSects?: string[];
+  partnerCaste?: string; partnerCasteStrict?: boolean;
+}
+
+export const PARTNER_PREF_KEYS: (keyof PartnerPrefs)[] = [
+  'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCaste', 'partnerCasteStrict',
+];
+export const PREF_AGE_MIN = 18;
+export const PREF_AGE_MAX = 70;
+const PREF_LIST_MAX = 10;
+const PREF_TEXT_MAX = 40;
+
+/** Values a partner caste can hold that mean "no caste preference". */
+const NO_CASTE_PREFERENCE = new Set(['', ANY, 'Beyond Caste', 'Prefer not to say']);
+
+/** The caste a member asked for, or undefined when they have no preference. */
+export function wantedCaste(p: PartnerPrefs): string | undefined {
+  const c = (p.partnerCaste ?? '').trim();
+  return NO_CASTE_PREFERENCE.has(c) ? undefined : c;
+}
+
+/**
+ * The valid preferences in [raw], and what was wrong with the rest. Stored
+ * profiles are read through this too, so a bad value can never break matching.
+ */
+export function parsePartnerPrefs(raw: unknown): { prefs: PartnerPrefs; problems: string[] } {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const prefs: PartnerPrefs = {};
+  const problems: string[] = [];
+  const age = (key: 'partnerMinAge' | 'partnerMaxAge') => {
+    const v = d[key];
+    if (v === undefined || v === null) return;
+    if (typeof v === 'number' && Number.isInteger(v) && v >= PREF_AGE_MIN && v <= PREF_AGE_MAX) prefs[key] = v;
+    else problems.push(`${key} must be a whole number from ${PREF_AGE_MIN} to ${PREF_AGE_MAX}`);
+  };
+  age('partnerMinAge');
+  age('partnerMaxAge');
+  if (prefs.partnerMinAge !== undefined && prefs.partnerMaxAge !== undefined && prefs.partnerMinAge > prefs.partnerMaxAge) {
+    problems.push('The youngest age must not be above the oldest');
+    delete prefs.partnerMinAge;
+    delete prefs.partnerMaxAge;
+  }
+  const list = (key: 'partnerMaritalStatuses' | 'partnerSects') => {
+    const v = d[key];
+    if (v === undefined || v === null) return;
+    const ok = Array.isArray(v) && v.length <= PREF_LIST_MAX &&
+      v.every((x) => typeof x === 'string' && x.trim() !== '' && x.length <= PREF_TEXT_MAX);
+    if (!ok) {
+      problems.push(`${key} must be up to ${PREF_LIST_MAX} short values`);
+      return;
+    }
+    const values = [...new Set((v as string[]).map((x) => x.trim()))].filter((x) => x !== ANY);
+    if (values.length > 0) prefs[key] = values;
+  };
+  list('partnerMaritalStatuses');
+  list('partnerSects');
+  const caste = d.partnerCaste;
+  if (caste !== undefined && caste !== null) {
+    if (typeof caste === 'string' && caste.length <= PREF_TEXT_MAX) {
+      if (caste.trim() !== '') prefs.partnerCaste = caste.trim();
+    } else {
+      problems.push(`partnerCaste must be up to ${PREF_TEXT_MAX} characters`);
+    }
+  }
+  const strict = d.partnerCasteStrict;
+  if (strict !== undefined && strict !== null) {
+    if (typeof strict === 'boolean') {
+      if (strict) prefs.partnerCasteStrict = true;
+    } else {
+      problems.push('partnerCasteStrict must be true or false');
+    }
+  }
+  return { prefs, problems };
+}
+
+/** What one member can see of another for matching. Caste is blank when hidden. */
+export interface Seen { age: number; maritalStatus?: string; sect?: string; caste?: string }
+
+export const seenCaste = (d: { caste?: unknown; showCaste?: unknown }): string =>
+  d.showCaste === false || typeof d.caste !== 'string' ? '' : d.caste;
+
+/**
+ * Whether [them] is someone a member with [prefs] asked to see. A preference
+ * on sect or marital status excludes anyone who has not given one. A strict
+ * caste also excludes anyone who keeps their caste hidden, so a hidden caste
+ * can never be worked out from who appears.
+ */
+export function fitsPrefs(prefs: PartnerPrefs, them: Seen): boolean {
+  if (prefs.partnerMinAge !== undefined && them.age < prefs.partnerMinAge) return false;
+  if (prefs.partnerMaxAge !== undefined && them.age > prefs.partnerMaxAge) return false;
+  if (prefs.partnerMaritalStatuses?.length && !prefs.partnerMaritalStatuses.includes(them.maritalStatus ?? '')) return false;
+  if (prefs.partnerSects?.length && !prefs.partnerSects.includes(them.sect ?? '')) return false;
+  const caste = wantedCaste(prefs);
+  if (prefs.partnerCasteStrict === true && caste !== undefined && them.caste !== caste) return false;
+  return true;
+}
+
+/** Both people fit what the other is looking for. */
+export function mutuallyCompatible(a: { prefs: PartnerPrefs; seen: Seen }, b: { prefs: PartnerPrefs; seen: Seen }): boolean {
+  return fitsPrefs(a.prefs, b.seen) && fitsPrefs(b.prefs, a.seen);
+}
+
+/**
+ * Deck order: how much two people have in common first, then a little for a
+ * profile that is new or was active lately, so new members are still seen.
+ */
+export function rankScore(match: number, approvedAt: number | undefined, lastActiveAt: number | undefined, now: number): number {
+  const day = 86400000;
+  let rank = match;
+  if (approvedAt !== undefined && now - approvedAt < 7 * day) rank += 6;
+  if (lastActiveAt !== undefined) {
+    if (now - lastActiveAt < 3 * day) rank += 6;
+    else if (now - lastActiveAt < 14 * day) rank += 3;
+  }
+  return rank;
+}
+
+/**
+ * Where the next page starts: below the approval time [at], after [skip]
+ * ranked profiles of that window. Opaque to the app.
+ */
+export interface DeckCursor { at: number; skip: number }
+
+/** Null for a value that is not a cursor. A missing cursor starts at [now]. */
+export function parseCursor(raw: unknown, now: number): DeckCursor | null {
+  if (raw === undefined || raw === null) return { at: now, skip: 0 };
+  // Apps built before ranking send the approval time alone.
+  if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? { at: raw, skip: 0 } : null;
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{1,15})\.(\d{1,4})$/.exec(raw);
+  return m ? { at: Number(m[1]), skip: Number(m[2]) } : null;
+}
+
+export const formatCursor = (c: DeckCursor): string => `${c.at}.${c.skip}`;
+
 export const pairId = (a: string, b: string): string => [a, b].sort().join('_');
 export const proposalId = (from: string, to: string): string => `${from}_${to}`;
 
@@ -424,7 +568,6 @@ export interface Filters {
   education?: string; profession?: string; location?: string; sect?: string;
   country?: string; query?: string;
 }
-export const ANY = 'No preference';
 export const PREMIUM_FILTERS: (keyof Filters)[] = ['education', 'profession', 'location', 'country'];
 
 /** Premium-gated filters are dropped server-side for free members. */

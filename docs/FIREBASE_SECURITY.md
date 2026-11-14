@@ -9,7 +9,7 @@ Rules are the security boundary; route guards exist only for navigation.
 |---|---|---|---|
 | Public profile | First name, age, education, city, profession, verified flag | Approved members allowed by `canViewProfile` | `fetchIntroductions`, `getProfiles` |
 | Matched-user | Full name, employer, family details, meeting times | Active matches | `redactCard`, rules on `meetings` |
-| Private personal | Draft, date of birth, verified phone, settings | Owner | Rules |
+| Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner | Rules. Preferences are used by `fetchIntroductions` and never sent in a card |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files | Reviewers only | Five-minute signed URLs, each one logged |
 | Administrative | Audit log, reports, review notes | Console or reviewer callables | No client rule |

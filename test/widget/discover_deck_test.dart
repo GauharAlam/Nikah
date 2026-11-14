@@ -19,7 +19,7 @@ void main() {
 
   Finder deckCard(String id) => find.byKey(Key('discovery_card_$id'));
 
-  IntroductionPage page(List<String> ids, {int? cursor}) =>
+  IntroductionPage page(List<String> ids, {String? cursor}) =>
       IntroductionPage(ids.map(card).toList(), cursor);
 
   Future<void> open(WidgetTester tester, List<IntroductionPage> pages) async {
@@ -80,7 +80,7 @@ void main() {
   });
 
   testWidgets('a failed next page offers a retry on the last swipe', (WidgetTester tester) async {
-    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: 2)]);
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: '2')]);
 
     backend.failOn = 'fetchIntroductions';
     await swipe(tester);
@@ -95,7 +95,7 @@ void main() {
   });
 
   testWidgets('a card holds the place of a page still loading', (WidgetTester tester) async {
-    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: 2)]);
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: '2')]);
 
     final Completer<void> gate = Completer<void>();
     backend.gate = gate;

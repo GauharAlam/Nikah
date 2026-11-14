@@ -6,6 +6,7 @@ import 'package:nikah_app/l10n/app_strings.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
+import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/providers/app_store.dart';
@@ -109,7 +110,7 @@ void main() {
   test('discovery pages through the server without repeating anyone', () async {
     await signIn();
     backend.pages = <IntroductionPage>[
-      IntroductionPage(<MatchProfile>[card('a'), card('b')], 100),
+      IntroductionPage(<MatchProfile>[card('a'), card('b')], '100.0'),
       IntroductionPage(<MatchProfile>[card('b'), card('c')], null),
     ];
     await store.refreshIntroductions();
@@ -117,7 +118,7 @@ void main() {
 
     await store.loadMoreIntroductions();
     expect(store.discoveredProfiles.map((MatchProfile p) => p.id), <String>['a', 'b', 'c']);
-    expect(backend.calls, contains('fetchIntroductions:100'));
+    expect(backend.calls, contains('fetchIntroductions:100.0'));
 
     final int calls = backend.calls.length;
     await store.loadMoreIntroductions();
@@ -136,7 +137,7 @@ void main() {
   test('Incompatible spends a server decision and drops the card', () async {
     await signIn();
     backend.pages = <IntroductionPage>[
-      IntroductionPage(<MatchProfile>[card('a'), card('b'), card('c'), card('d')], 1),
+      IntroductionPage(<MatchProfile>[card('a'), card('b'), card('c'), card('d')], '1.0'),
     ];
     await store.refreshIntroductions();
     store.markIncompatible('a');
@@ -308,6 +309,32 @@ void main() {
     await settle();
     expect(backend.calls, contains('privacy:matches'));
     expect(store.profile!.photoPrivacy, 'matches');
+  });
+
+  test('partner preferences go live at once, and a refusal puts the old ones back', () async {
+    await signIn();
+    backend.account.add(const AccountState(stage: ReviewStage.approved));
+    await settle();
+    const PartnerPrefs prefs = PartnerPrefs(minAge: 25, maxAge: 32, sects: <String>['Sunni']);
+    await store.updatePartnerPrefs(prefs);
+    expect(backend.partnerPrefs, prefs);
+    expect(store.profile!.partnerPrefs, prefs);
+    expect(backend.savedDraft!['partnerMinAge'], 25);
+    await settle();
+    expect(backend.calls, contains('fetchIntroductions:null'), reason: 'the deck is chosen again');
+
+    backend.failOn = 'partnerPrefs';
+    await expectLater(store.updatePartnerPrefs(const PartnerPrefs()), throwsA(isA<BackendException>()));
+    expect(store.profile!.partnerPrefs, prefs);
+  });
+
+  test('before approval, partner preferences travel with the draft only', () async {
+    await signIn(approved: false);
+    await store.updatePartnerPrefs(const PartnerPrefs(caste: 'Syed', casteStrict: true));
+    await settle();
+    expect(backend.calls, isNot(contains('partnerPrefs')));
+    expect(backend.savedDraft!['partnerCaste'], 'Syed');
+    expect(backend.savedDraft!['partnerCasteStrict'], isTrue);
   });
 
   test('journey steps and answers go to the server', () async {

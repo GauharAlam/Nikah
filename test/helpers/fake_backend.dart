@@ -6,6 +6,7 @@ import 'package:nikah_app/models/filters.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
 import 'package:nikah_app/models/notification_item.dart';
+import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 
@@ -111,7 +112,7 @@ class FakeBackend implements Backend {
   Future<void> deletePhoto(String storagePath) => _record('deletePhoto');
 
   @override
-  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, int? cursor, {bool nearby = false}) async {
+  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false}) async {
     lastQuery = filters.query;
     lastNearby = nearby;
     await _record('fetchIntroductions:$cursor');
@@ -191,6 +192,12 @@ class FakeBackend implements Backend {
     bool? allowContactRequests,
   }) =>
       _record('privacy:$photoPrivacy');
+  PartnerPrefs? partnerPrefs;
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) {
+    partnerPrefs = prefs;
+    return _record('partnerPrefs');
+  }
   @override
   Future<void> touchActive() => _record('touchActive');
   final StreamController<FamilyState> familyStream = StreamController<FamilyState>.broadcast();

@@ -26,7 +26,7 @@ class DiscoveryController extends FeatureController {
   List<String> _bookmarks = <String>[];
   List<MatchProfile> _introductions = <MatchProfile>[];
   MatchFilters _filters = const MatchFilters();
-  int? _cursor;
+  String? _cursor;
   bool _exhausted = false;
   bool _loading = false;
   String? _error;
@@ -212,7 +212,7 @@ class DiscoveryController extends FeatureController {
   MatchProfile? cached(String id) => _cache[id];
 
   /// One page of search results. Leaves the deck untouched.
-  Future<IntroductionPage> search({required String query, required bool nearby, int? cursor}) async {
+  Future<IntroductionPage> search({required String query, required bool nearby, String? cursor}) async {
     final IntroductionPage page = await backend.fetchIntroductions(
       _filters.copyWith(query: query),
       cursor,
