@@ -102,6 +102,16 @@ stateDiagram-v2
 
 The server snapshots a submission. Approval publishes that snapshot, never the live draft.
 
+## Websites
+
+| Site | Folder | What |
+|---|---|---|
+| nikah-landing.web.app | `landing/` | Marketing pages and the legal pages. Static; the deletion page calls `requestAccountDeletion` |
+| nikah-prod-admin.web.app | `admin/` | The staff website. Every action is a role-checked callable |
+| nikah-prod.web.app | `public/` | The first draft of the legal pages. Not deployed |
+
+All three are Firebase Hosting targets in one project, deployed by hand.
+
 ## Discovery
 
 `fetchIntroductions` in `functions/src/discovery.ts` chooses who a member sees. The app shows the

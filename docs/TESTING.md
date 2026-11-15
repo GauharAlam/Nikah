@@ -10,6 +10,7 @@
 | Admin website checks | `admin/src/checks.test.ts` | The scam and profile warnings reviewers see | `cd admin && npm test` |
 | Admin website types | `admin/src` | Every page against the server's shapes | `cd admin && npm run typecheck` |
 | Admin website in a browser | `admin/e2e/` | Every page and the main actions in headless Chrome, against seeded emulators | see below |
+| Marketing site in a browser | `landing/check.cjs` | All nine pages at desktop and phone size, the demo, the scroll story and the menu | `node landing/check.cjs [url]` |
 
 All Firebase tests use the isolated `demo-nikah` project. Nothing touches a real project.
 

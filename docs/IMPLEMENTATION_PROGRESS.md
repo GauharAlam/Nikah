@@ -736,6 +736,36 @@ They are now declared only when it is turned on.
 **Not yet run:** an owner's first real sign-in to the admin website, which needs
 `nikah-prod-admin.web.app` in Firebase's authorized domains.
 
+### Marketing site (`1f46128`, `35818e5`, `8193ee9` and the legal pages, live 2026-11-15)
+
+**Implemented**
+
+- `landing/`: nine pages in plain HTML, CSS and a little JavaScript, using the app's own colour
+  tokens and font. Home, Inside the app, How it works, Family, Safety, FAQ, and the legal pages:
+  Privacy Policy, Terms and Delete your account. A dependency-free build (`build.mjs`) wraps every
+  page in one shared header, download section and footer.
+- The home hero has a 3D phone that "opens" like the app, tilts with the pointer, and holds a working
+  demo of Discover (swipe or tap through example profiles). Inside the app has a scroll story with
+  the phone pinned. Reduced motion turns every animation off.
+- Copy follows the truthful-copy rules: no member counts, testimonials, ratings or faces, and nothing
+  that suggests the app is on Google Play. Early access is by email, not an APK link.
+- The legal pages are the `public/` drafts, corrected for partner preferences, the staff website,
+  the Mumbai region and the real contact address, published with a draft notice and every gap
+  marked "To be confirmed". The deletion page signs in by SMS or Google and calls
+  `requestAccountDeletion`.
+
+**Bugs found while building it, all fixed:** the 3D phone's thickness layers swallowed clicks on its
+buttons; the static story card was hidden by the reel styles; a tilted strip caused sideways
+scrolling; stickers covered the headline; inner pages had a large empty band under each title and
+repeated text; the deletion page showed its code box before a code was sent, because a display rule
+beat `hidden`; legal tables overflowed phone screens.
+
+**Results:** `node landing/check.cjs https://nikah-landing.web.app` passes all 18 checks (9 pages at
+desktop and phone size) on the live site, including the demo, the scroll story and the phone menu.
+
+**Not yet run:** signing in on the live deletion page, which needs `nikah-landing.web.app` in
+Firebase's authorized domains.
+
 ## Definition of Done
 
 Status is what was run. Emulator means local Firebase emulators, on an Android virtual device
@@ -775,6 +805,9 @@ where the client is involved.
 | X-1 | Done 2026-11-14: `nikah-prod`. Still to add: the release key's SHA fingerprints |
 | X-7 | Add `nikah-prod-admin.web.app` to Firebase authorized domains, then sign in to the admin website as the owner and add reviewers |
 | X-8 | Try the full journey on real phones: SMS sign-in, onboarding, approval from the admin website, proposal, match, chat and push |
+| X-9 | Add `nikah-landing.web.app` to Firebase authorized domains, so the live deletion page can sign people in |
+| X-10 | Fill the legal gaps (operator's legal name and address, grievance officer, retention periods, liability and governing law), have a lawyer review the policies, and remove the draft notices |
+| X-11 | Build the next tester APK with the real `PRIVACY_URL`, `TERMS_URL`, `SUPPORT_EMAIL` and `APP_LINK` (see `DEPLOYMENT.md`); the first build links to example.com |
 | X-3 | Google Play account and products |
 | X-4 | Legal review: terms, privacy, retention, safety procedure |
 | X-5 | Confirm the name and app id before first publish |
@@ -800,3 +833,6 @@ where the client is involved.
 - The admin website relies on Google sign-in alone. Turn on 2-step verification for every staff
   Google account.
 - The admin browser test needs emulators and a dev server started by hand; it is not in CI.
+- The privacy policy and terms exist twice: `public/` (not deployed) and `landing/` (live). Edit
+  `landing/`, and retire `public/` or keep the two in step.
+- Nothing deploys automatically. CI/CD is planned but not set up.

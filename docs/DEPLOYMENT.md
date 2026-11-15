@@ -85,10 +85,33 @@ anything left out falls back to the default in `rules.ts`.
 Create each in Play Console with the same id. Prices live only in the store. 5, 10 and 15 were seen
 in the reference app; every other value is a placeholder for you to decide.
 
-## Public website
+## Websites
 
-`public/` is served by Firebase Hosting: a home page, the privacy policy, the terms and the account
-deletion page Google Play requires. Before publishing:
+Three Firebase Hosting sites, mapped in `.firebaserc`:
+
+| Target | Site | Folder | State |
+|---|---|---|---|
+| `landing` | https://nikah-landing.web.app | `landing/` (built into `landing/dist`) | Live since 2026-11-15. Marketing pages, plus the **privacy policy, terms and account deletion page**, published as marked drafts |
+| `admin` | https://nikah-prod-admin.web.app | `admin/` (built into `admin/dist`) | Live since 2026-11-15. Staff only |
+| `public` | https://nikah-prod.web.app | `public/` | Not deployed. Its legal pages are superseded by `landing/` |
+
+Deploy one at a time, only when you mean to: `npx firebase deploy --only hosting:landing`.
+
+**Legal pages now live on the landing site.** Use these addresses for Google Play (privacy policy and
+account deletion) and in release builds:
+
+| Setting | Value |
+|---|---|
+| Privacy policy | https://nikah-landing.web.app/privacy |
+| Terms | https://nikah-landing.web.app/terms |
+| Account deletion | https://nikah-landing.web.app/delete-account |
+
+Before the Play Store listing: a lawyer reviews `landing/src/pages/privacy.html` and `terms.html`,
+every "To be confirmed" item is filled, and the draft notices are removed. For the deletion page to
+sign people in, add `nikah-landing.web.app` under Firebase Authentication → Settings → Authorized
+domains.
+
+The steps below were written for `public/` and still apply if it is ever deployed:
 
 1. Have a lawyer review `privacy.html` and `terms.html`, fill every `[bracketed]` item, and remove
    the `draft-notice` paragraph from each.
@@ -132,6 +155,17 @@ Until the Play Store listing exists, share builds through **Firebase App Distrib
 flutter build apk --release --dart-define=BACKEND=firebase
 npx firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
   --app <Android app id from google-services.json> --testers "a@gmail.com,b@gmail.com"
+```
+
+Pass the real links, or the app shows `example.com` placeholders. **The first tester build
+(1.0.0 (1)) was built without them**, so its privacy, terms and support links point to example.com:
+
+```sh
+flutter build apk --release --dart-define=BACKEND=firebase \
+  --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
+  --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
+  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com \
+  --dart-define=APP_LINK=https://nikah-landing.web.app
 ```
 
 Testers get an email invite and install through App Tester. A build signed with the debug key works
@@ -188,7 +222,7 @@ Declare these in Play Data safety, and have them checked against the final priva
 | Device token | Notifications | Yes | Never |
 
 Data is encrypted in transit. Members can delete their account in the app, or at
-`/delete-account` on the public website, which Google Play requires.
+https://nikah-landing.web.app/delete-account, which Google Play requires.
 
 ## Permissions
 
