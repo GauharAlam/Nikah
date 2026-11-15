@@ -1,6 +1,7 @@
 // Builds the landing site into landing/dist: each page in src/pages is placed
 // inside src/layout.html, so the header, the download section and the footer
 // live in one file. No dependencies. Run: node landing/build.mjs
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,10 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, 'dist');
 const layout = readFileSync(join(root, 'src/layout.html'), 'utf8');
+// A fingerprint of each file's contents goes into its link, so a changed file gets a new address
+// and no browser keeps an old copy after a deploy.
+const fingerprint = (file) => createHash('sha256').update(readFileSync(join(root, file))).digest('hex').slice(0, 10);
+const versions = { '/styles.css': `/styles.css?v=${fingerprint('styles.css')}`, '/script.js': `/script.js?v=${fingerprint('script.js')}` };
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 rmSync(dist, { recursive: true, force: true });
@@ -33,7 +38,8 @@ for (const file of pages) {
     .replaceAll('{{page}}', meta.page)
     .replace('{{content}}', source.slice(head[0].length));
   if (/\{\{[^}]+\}\}/.test(html)) throw new Error(`${file}: a placeholder was left unfilled`);
-  writeFileSync(join(dist, file), html);
+  const stamped = html.replace(/(href|src)="(\/styles\.css|\/script\.js)"/g, (_, attr, url) => `${attr}="${versions[url]}"`);
+  writeFileSync(join(dist, file), stamped);
 }
 
 for (const asset of ['styles.css', 'script.js', 'fonts', 'img']) {
