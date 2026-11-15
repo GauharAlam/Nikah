@@ -99,7 +99,7 @@ export function purchaseProblem(productId: string, v: VerifiedPurchase | null, n
 
 export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
-  contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches',
+  contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -120,6 +120,8 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "You earned contact credits": ["आपको संपर्क क्रेडिट मिले", "Aapko contact credits mile"],
   "Family update": ["परिवार की जानकारी", "Family update"],
   "New proposal": ["नया प्रस्ताव", "Naya proposal"],
+  "Someone visited your profile": ["किसी ने आपकी प्रोफ़ाइल देखी", "Kisi ne aapki profile dekhi"],
+  "See who in Activity.": ["एक्टिविटी में देखें कौन।", "Activity mein dekhein kaun."],
   "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
   "Your profile needs attention": ["आपकी प्रोफ़ाइल पर ध्यान दें", "Aapki profile par dhyan dein"],
   "Purchase confirmed": ["ख़रीद की पुष्टि हुई", "Purchase confirm hua"],
@@ -901,4 +903,33 @@ export function classifyMemberQuery(raw: unknown): MemberQuery | null {
   if (/^\d{10}$/.test(digits)) return { kind: 'phone', value: `+91${digits}` };
   if (/^[A-Za-z0-9]{20,40}$/.test(q) && /\d/.test(q)) return { kind: 'uid', value: q };
   return { kind: 'name', value: q };
+}
+
+// ─── Profile visitors ───────────────────────────────────────────────────────
+
+/** A visit again within this time is the same visit, so refreshing counts once. */
+export const VISIT_GAP_MS = 6 * 60 * 60 * 1000;
+/** At most one "someone visited" notification in this time. */
+export const VISIT_NOTICE_GAP_MS = 12 * 60 * 60 * 1000;
+/** How many visitors the list returns. */
+export const VISITOR_PAGE = 50;
+
+/** Whether a visit at [now] counts, given when this visitor last counted. */
+export function shouldCountVisit(lastAt: number | undefined, now: number): boolean {
+  return lastAt === undefined || now - lastAt >= VISIT_GAP_MS;
+}
+
+/** Whether to tell the member about a visit, given when they were last told. */
+export function shouldNoticeVisit(lastNoticeAt: number | undefined, now: number): boolean {
+  return lastNoticeAt === undefined || now - lastNoticeAt >= VISIT_NOTICE_GAP_MS;
+}
+
+/** Visitors in the last week, in all, and since the member last looked. */
+export function visitorSummary(visits: { at: number }[], since: number, now: number): { week: number; total: number; fresh: number } {
+  const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+  return {
+    week: visits.filter((v) => v.at >= weekAgo).length,
+    total: visits.length,
+    fresh: visits.filter((v) => v.at > since).length,
+  };
 }

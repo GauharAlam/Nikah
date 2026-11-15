@@ -81,6 +81,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
         allow create, delete: if false;
       }
+      // Who visited this member. Served by listVisitors only, which decides
+      // what a free member may learn, so no client reads it directly.
+      match /visitors/{viewer} {
+        allow read, write: if false;
+      }
       match /devices/{token} {
         allow read, delete: if isUser(uid);
         allow write: if false;
@@ -88,7 +93,7 @@ service cloud.firestore {
       match /settings/notifications {
         allow read: if isUser(uid);
         allow write: if isUser(uid)
-          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'lang'])
+          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'visitors', 'lang'])
           // The language pushes are written in. Anything else would be sent as English.
           && (!('lang' in request.resource.data) || request.resource.data.lang in ['en', 'hi', 'hinglish']);
       }

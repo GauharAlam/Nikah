@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, readUrl } from './shared';
+import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify, readUrl } from './shared';
 
 /** Short-lived links for the photos this viewer may see. [primaryOnly] keeps lists cheap. */
 async function withPhotos<T extends { photos?: string[] }>(card: T, primaryOnly: boolean): Promise<T> {
@@ -245,4 +245,72 @@ export const hideProfile = onCall(async (req) => {
     });
   });
   return { ok: true };
+});
+
+// ─── Profile visitors ───────────────────────────────────────────────────────
+// A visit is opening someone's full profile. It is kept under the visited
+// member's account, which no client can read: only listVisitors serves it, and
+// only a Premium member gets to see who.
+
+/** Records that the caller opened [target]'s full profile. Never fails the caller. */
+export const recordVisit = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const target = idArg(req.data?.target, 'target');
+  if (target === uid) return { recorded: false };
+  const [acc, me, snap, blocked] = await Promise.all([
+    accountRef(uid).get(), db.doc(`profiles/${uid}`).get(), db.doc(`profiles/${target}`).get(), blockedEitherWay(uid, target),
+  ]);
+  // A member browsing privately leaves no trace.
+  if (acc.data()?.browsePrivately === true) return { recorded: false };
+  const d = snap.data();
+  if (!d || d.live !== true || blocked || !R.gendersCompatible(me.data()?.gender, d.gender)) return { recorded: false };
+  const ref = accountRef(target).collection('visitors').doc(uid);
+  const recorded = await db.runTransaction(async (tx) => {
+    const [visit, theirs] = await Promise.all([tx.get(ref), tx.get(accountRef(target))]);
+    const now = Date.now();
+    if (!R.shouldCountVisit((visit.data()?.at as Timestamp | undefined)?.toMillis(), now)) return false;
+    tx.set(ref, {
+      viewer: uid, at: Timestamp.fromMillis(now), count: FieldValue.increment(1),
+      firstAt: visit.data()?.firstAt ?? Timestamp.fromMillis(now),
+    }, { merge: true });
+    if (R.shouldNoticeVisit((theirs.data()?.visitNoticeAt as Timestamp | undefined)?.toMillis(), now)) {
+      tx.set(accountRef(target), { visitNoticeAt: Timestamp.fromMillis(now) }, { merge: true });
+      notify(tx, target, 'visit', 'Someone visited your profile', 'See who in Activity.', '/home/activities');
+    }
+    return true;
+  });
+  return { recorded };
+});
+
+/**
+ * Who opened the caller's profile, newest first. Everyone gets the counts; a
+ * Premium member also gets each visitor's card. A member browsing privately
+ * sees nothing, as nobody sees their visits either.
+ */
+export const listVisitors = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const since = typeof req.data?.since === 'number' ? req.data.since : 0;
+  const acc = (await accountRef(uid).get()).data() ?? {};
+  if (acc.browsePrivately === true) return { private: true, premium: false, week: 0, total: 0, fresh: 0, visitors: [] };
+  const [premium, me, snap] = await Promise.all([
+    isPremium(uid), db.doc(`profiles/${uid}`).get(),
+    accountRef(uid).collection('visitors').orderBy('at', 'desc').limit(200).get(),
+  ]);
+  const now = new Date();
+  // Visitors who left, paused, or are blocked either way are not shown.
+  const rows = (await Promise.all(snap.docs.map(async (v) => {
+    const [p, blocked] = await Promise.all([db.doc(`profiles/${v.id}`).get(), blockedEitherWay(uid, v.id)]);
+    const d = p.data();
+    if (!d || d.live !== true || blocked) return null;
+    return { id: v.id, d, at: (v.data().at as Timestamp).toMillis(), count: (v.data().count as number | undefined) ?? 1 };
+  }))).filter((r): r is NonNullable<typeof r> => r !== null);
+  const summary = R.visitorSummary(rows, since, now.getTime());
+  const page = rows.slice(0, R.VISITOR_PAGE);
+  const visitors = premium
+    ? await Promise.all(page.map(async (r) => ({
+      at: r.at, count: r.count, profile: await withPhotos(toPublicCard(r.id, r.d, now, false, me.data()), true),
+    })))
+    // Free members learn when, never who.
+    : page.map((r) => ({ at: r.at, count: r.count }));
+  return { private: false, premium, ...summary, visitors };
 });

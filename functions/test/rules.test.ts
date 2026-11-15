@@ -545,3 +545,22 @@ test('a member search says what kind of value it was given', () => {
   assert.equal(r.classifyMemberQuery('a'), null);
   assert.equal(r.classifyMemberQuery(42), null);
 });
+
+test('a visit counts once in six hours, and notifies at most every twelve', () => {
+  const h = 3600000;
+  assert.equal(r.shouldCountVisit(undefined, 0), true);
+  assert.equal(r.shouldCountVisit(0, 5 * h), false);
+  assert.equal(r.shouldCountVisit(0, 6 * h), true);
+  assert.equal(r.shouldNoticeVisit(undefined, 0), true);
+  assert.equal(r.shouldNoticeVisit(0, 11 * h), false);
+  assert.equal(r.shouldNoticeVisit(0, 12 * h), true);
+  assert.equal(r.NOTIFICATION_CATEGORIES.visit, 'visitors', 'members can turn visit pushes off');
+  assert.ok(r.PUSH_TEXT['Someone visited your profile'], 'the push is translated');
+});
+
+test('visitor counts: this week, in all, and new since last look', () => {
+  const day = 86400000;
+  const now = 30 * day;
+  const s = r.visitorSummary([{ at: now - day }, { at: now - 3 * day }, { at: now - 10 * day }], now - 2 * day, now);
+  assert.deepEqual(s, { week: 2, total: 3, fresh: 1 });
+});

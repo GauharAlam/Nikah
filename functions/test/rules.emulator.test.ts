@@ -26,6 +26,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'matches/a_b'), { users: ['a', 'b'], status: 'active', readAt: {}, unread: { a: 2, b: 3 } });
     await setDoc(doc(db, 'matches/a_c'), { users: ['a', 'c'], status: 'blocked', readAt: {}, unread: {} });
     await setDoc(doc(db, 'accounts/a/notifications/n1'), { title: 't', read: false });
+    await setDoc(doc(db, 'accounts/a/visitors/b'), { viewer: 'b', count: 1 });
     await setDoc(doc(db, 'reports/r1'), { reporter: 'a' });
   });
 });
@@ -284,4 +285,10 @@ test('meeting times are read by the matched pair only, and written by nobody', a
   await assertFails(getDoc(doc(member('a'), 'matches/a_c/meetings/m2')));
   await assertFails(setDoc(doc(member('a'), 'matches/a_b/meetings/m3'), { proposedBy: 'a', status: 'accepted' }));
   await assertFails(updateDoc(doc(member('b'), 'matches/a_b/meetings/m1'), { status: 'accepted' }));
+});
+
+test('visitors are never read directly, not even by the member visited', async () => {
+  await assertFails(getDoc(doc(member('a'), 'accounts/a/visitors/b')));
+  await assertFails(getDoc(doc(member('b'), 'accounts/a/visitors/b')));
+  await assertFails(setDoc(doc(member('b'), 'accounts/a/visitors/b'), { viewer: 'b' }));
 });

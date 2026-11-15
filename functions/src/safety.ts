@@ -15,8 +15,15 @@ export const updatePrivacy = onCall(async (req) => {
   if (req.data?.photoPrivacy === 'everyone' || req.data?.photoPrivacy === 'matches') update.photoPrivacy = req.data.photoPrivacy;
   if (typeof req.data?.showCaste === 'boolean') update.showCaste = req.data.showCaste;
   if (typeof req.data?.allowFamilyShare === 'boolean') update.allowFamilyShare = req.data.allowFamilyShare;
-  if (Object.keys(update).length === 0) throw new HttpsError('invalid-argument', 'Nothing to change.');
-  await Promise.all([db.doc(`profiles/${uid}`).update(update), db.doc(`drafts/${uid}`).set(update, { merge: true })]);
+  // Browsing privately belongs to the account: it is never part of the public card.
+  const browse = typeof req.data?.browsePrivately === 'boolean' ? req.data.browsePrivately as boolean : undefined;
+  if (Object.keys(update).length === 0 && browse === undefined) throw new HttpsError('invalid-argument', 'Nothing to change.');
+  await Promise.all([
+    ...(Object.keys(update).length > 0
+      ? [db.doc(`profiles/${uid}`).update(update), db.doc(`drafts/${uid}`).set(update, { merge: true })]
+      : []),
+    ...(browse === undefined ? [] : [accountRef(uid).set({ browsePrivately: browse }, { merge: true })]),
+  ]);
   return { ok: true };
 });
 
