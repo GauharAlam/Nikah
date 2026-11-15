@@ -82,6 +82,13 @@ flowchart TD
   E -->|deleting| Z[Deletion status]
 ```
 
+While this runs, a welcome animation (`lib/widgets/app_intro.dart`) plays over the router
+once per cold start: the logo rises from where the native splash drew it, then the name and a
+short tagline appear. It lasts about 3.6 seconds, a tap skips it, and it is skipped entirely
+when the phone asks for reduced motion. It stays until the session is restored (or start-up
+fails), so the plain loading screen never flashes, then fades out. Tests build `NikahApp`
+with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
+
 ## Profile lifecycle
 
 ```mermaid

@@ -98,7 +98,7 @@ Future<(AppStore, GoRouter)> pumpApp(
   await tester.pumpWidget(
     ChangeNotifierProvider<AppStore>.value(
       value: store,
-      child: NikahApp(router: router),
+      child: NikahApp(router: router, intro: false),
     ),
   );
   await tester.pumpAndSettle();

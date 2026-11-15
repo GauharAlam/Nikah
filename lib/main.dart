@@ -20,6 +20,7 @@ import 'providers/demo_app_store.dart';
 import 'services/app_lock.dart';
 import 'services/privacy_shield.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_intro.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,9 +94,12 @@ Future<void> _routePushTaps(GoRouter router) async {
 }
 
 class NikahApp extends StatefulWidget {
-  const NikahApp({super.key, required this.router});
+  const NikahApp({super.key, required this.router, this.intro = true});
 
   final GoRouter router;
+
+  /// Plays the welcome animation when the app starts. Tests turn it off.
+  final bool intro;
 
   @override
   State<NikahApp> createState() => _NikahAppState();
@@ -105,6 +109,7 @@ class _NikahAppState extends State<NikahApp> {
   final GlobalKey<ScaffoldMessengerState> _messenger =
       GlobalKey<ScaffoldMessengerState>();
   late final AppStore _store = context.read<AppStore>();
+  late bool _intro = widget.intro;
 
   @override
   void initState() {
@@ -142,9 +147,17 @@ class _NikahAppState extends State<NikahApp> {
             child: child ?? const SizedBox.shrink(),
           ),
         );
+        // Always a Stack, so removing the intro keeps the app underneath as it is.
+        final Widget app = Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            page,
+            if (_intro) Positioned.fill(child: AppIntro(onDone: () => setState(() => _intro = false))),
+          ],
+        );
         return AppConfig.isDemo
-            ? Banner(message: 'DEMO', location: BannerLocation.topEnd, child: page)
-            : page;
+            ? Banner(message: 'DEMO', location: BannerLocation.topEnd, child: app)
+            : app;
       },
     );
   }
