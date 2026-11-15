@@ -3,13 +3,13 @@ import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import { accountRef, audit, db, ledger, limits, notify, reviewerUid, stringArg, uidOf } from './shared';
-import { verifyWithStore } from './stores';
+import { appleSecrets, verifyWithStore } from './stores';
 
 // The app ships on Android only for now, so Apple billing stays off and deploying
-// needs no Apple secrets. To turn it on, set APPLE_BILLING to true and restore
-// `const STORE_SECRETS = [appleKeyId, appleIssuerId, applePrivateKey];`.
+// needs no Apple secrets, nor Secret Manager. To turn it on, set the three
+// secrets with `firebase functions:secrets:set`, then set APPLE_BILLING to true.
 const APPLE_BILLING = false;
-const STORE_SECRETS: never[] = [];
+const STORE_SECRETS = APPLE_BILLING ? Object.values(appleSecrets()) : [];
 
 async function storeConfig(): Promise<{ products: Record<string, R.Product>; packageName: string }> {
   const config = (await db.doc('config/app').get()).data();
