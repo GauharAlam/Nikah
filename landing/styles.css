@@ -49,6 +49,8 @@
 }
 
 * { box-sizing: border-box; }
+/* `hidden` must win over any display rule, or hidden steps of a form show. */
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 /* clip, not hidden: nothing pokes out sideways, and sticky elements keep working. */
 html, body { overflow-x: clip; }
@@ -356,6 +358,56 @@ button { font: inherit; }
 .explore-n { font-size: 13px !important; font-weight: 800; color: var(--gold-deep); letter-spacing: 1px; }
 .explore-card i { position: absolute; left: 22px; bottom: 18px; font-style: normal; font-weight: 800; font-size: 20px; color: var(--green); transition: transform 0.25s var(--ease); }
 .explore-card:hover i { transform: translateX(6px); }
+
+/* ── Legal pages: privacy, terms, account deletion ─────────────────── */
+.page-hero-legal { padding-bottom: 28px; }
+.page-hero-legal h1 { font-size: clamp(32px, 4.6vw, 52px); max-width: 20ch; }
+.page-hero-legal .lead { font-size: 16px; color: var(--slate-500); }
+.page-delete-account .page-hero-legal .lead { font-size: 17.5px; color: var(--slate-600); }
+.legal { width: min(780px, 100% - 32px); margin: 0 auto; padding: 8px 0 clamp(64px, 8vw, 104px); font-size: 16.5px; line-height: 1.7; }
+.legal h2 { font-size: clamp(22px, 2.6vw, 27px); margin: 44px 0 12px; scroll-margin-top: 96px; }
+.legal p + p { margin-top: 14px; }
+.legal ul, .legal ol { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.legal li::marker { color: var(--green); font-weight: 700; }
+.legal .table-wrap { margin: 16px 0 6px; overflow-x: auto; border: 1px solid var(--slate-200); border-radius: 16px; background: var(--ivory); }
+.legal table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.55; }
+.legal th, .legal td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--slate-200); }
+.legal th { font-size: 12px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--slate-500); background: var(--slate-100); }
+.legal tbody tr:last-child td { border-bottom: 0; }
+.legal td:first-child { color: var(--slate-900); font-weight: 600; }
+.legal .faint { margin-top: 14px; }
+/* On phones each row becomes a card, with its column names written in. */
+@media (max-width: 640px) {
+  .legal .table-wrap { border: 0; background: none; overflow: visible; }
+  .legal table, .legal tbody, .legal tr, .legal td { display: block; }
+  .legal thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .legal tr { background: var(--ivory); border: 1px solid var(--slate-200); border-radius: 16px; padding: 6px 0; margin-bottom: 12px; }
+  .legal td { border-bottom: 0; padding: 8px 16px; }
+  .legal td + td { border-top: 1px dashed var(--slate-200); }
+  .legal td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--slate-500); margin-bottom: 2px; }
+}
+.draft-note { padding: 14px 18px; border-radius: 14px; background: var(--warning-bg); border: 1px solid rgba(154, 106, 0, 0.25); color: var(--warning); font-size: 15px; line-height: 1.55; margin-bottom: 26px; }
+.draft-note b { color: var(--warning); }
+.tbc { display: inline; padding: 1px 8px; border-radius: 8px; background: var(--warning-bg); color: var(--warning); font-weight: 700; font-size: 0.92em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+.delete-box { margin-top: 14px; padding: 24px; border-radius: 20px; background: var(--ivory); border: 1px solid var(--slate-200); box-shadow: var(--shadow); display: grid; gap: 14px; }
+.delete-form { display: grid; gap: 8px; }
+.delete-form label { font-size: 14px; font-weight: 700; color: var(--slate-900); }
+.delete-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.field-input { flex: 1 1 220px; min-height: 44px; padding: 10px 14px; border-radius: var(--r-field); border: 1px solid var(--slate-300); background: var(--ivory); font: inherit; font-size: 16px; color: var(--slate-900); }
+.field-input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(24, 90, 66, 0.15); }
+.delete-choose { display: grid; gap: 12px; }
+.delete-choose > .btn { justify-self: start; }
+.delete-or { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--slate-400); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.delete-or::before, .delete-or::after { content: ''; flex: 1; border-top: 1px solid var(--slate-200); }
+.btn-outline { background: var(--ivory); color: var(--slate-900); border: 1px solid var(--slate-300); box-shadow: none; }
+.btn-outline:hover { border-color: var(--green); color: var(--green); }
+.btn-danger { background: var(--danger); color: var(--ivory); box-shadow: 0 8px 20px rgba(239, 68, 68, 0.25); }
+.btn-danger:hover { background: #DC2626; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.delete-warning { padding: 12px 14px; border-radius: 12px; background: var(--danger-bg); color: #9B1C1C; font-size: 15px; line-height: 1.55; }
+.delete-who { font-size: 14px; color: var(--slate-600); }
+.delete-status { font-size: 14.5px; font-weight: 600; color: var(--green); min-height: 1em; }
 
 /* ── Marquees ────────────────────────────────────────────────────────── */
 .marquee { background: var(--green); color: var(--ivory); overflow: hidden; padding: 14px 0; transform: rotate(-1.2deg); margin: 22px -10px 0; box-shadow: 0 10px 30px rgba(24, 90, 66, 0.25); }

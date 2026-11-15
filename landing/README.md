@@ -15,7 +15,19 @@ deletion page.
 | `dist/` | The built site. Git ignores it; the deploy rebuilds it |
 
 Pages, and the address each has: Home `/`, Inside the app `/app`, How it works `/how-it-works`,
-Family `/family`, Safety `/safety`, FAQ `/faq`. To add a page, add a file in `src/pages` and a
+Family `/family`, Safety `/safety`, FAQ `/faq`. Legal pages: Privacy Policy `/privacy`, Terms `/terms`, and
+Delete your account `/delete-account`.
+
+The legal pages are copies of `public/privacy.html` and `public/terms.html`, updated for partner
+preferences, the staff website and the Mumbai region, and published **as drafts**: each shows a
+draft notice, and every gap still to fill is marked "To be confirmed" (the operator's legal name and
+address, the grievance officer, retention periods, liability and governing law). A lawyer must
+review them, and the notices and gaps must be gone, before the Play Store listing. Keep `public/`
+and these pages in step until one of them is retired.
+
+`/delete-account` really deletes accounts. It signs in by SMS or Google, then calls
+`requestAccountDeletion`, the same function the app uses. Sign-in on it works only after
+`nikah-landing.web.app` is added under Firebase Authentication → Settings → Authorized domains. To add a page, add a file in `src/pages` and a
 link in the header and footer of `src/layout.html`.
 
 ## Brand
@@ -46,8 +58,7 @@ key, so anyone who installed it would have to uninstall it before the Play Store
 could join while the policies are drafts; and Play billing does not work in a side-loaded app.
 People who write in are added as testers in Firebase App Distribution instead.
 
-The footer links to `https://nikah-prod.web.app/privacy`, `/terms` and `/delete-account`. They work
-only once the `public` site is deployed, which waits for the legal review.
+The footer links to this site's own `/privacy`, `/terms` and `/delete-account`.
 
 ## How the page moves
 
