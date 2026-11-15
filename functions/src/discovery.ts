@@ -1,48 +1,12 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify, readUrl } from './shared';
-
-/** Short-lived links for the photos this viewer may see. [primaryOnly] keeps lists cheap. */
-async function withPhotos<T extends { photos?: string[] }>(card: T, primaryOnly: boolean): Promise<T> {
-  const paths = card.photos ?? [];
-  const urls = await Promise.all((primaryOnly ? paths.slice(0, 1) : paths).map((p) => readUrl(p, R.PHOTO_URL_MINUTES).catch(() => '')));
-  return { ...card, photos: urls.filter(Boolean) };
-}
-
-function toPublicCard(
-  id: string, d: Record<string, any>, now: Date, viewerMatched: boolean, viewer?: Record<string, any>,
-) {
-  // Partner preferences are private, so they never reach another member.
-  const {
-    dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused,
-    partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects, ...rest
-  } = d;
-  const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
-  const age = R.ageOn(dateOfBirth, now);
-  const score = viewer ? R.matchScore(
-    { ...viewer, age: viewer.dateOfBirth ? R.ageOn(viewer.dateOfBirth, now) : undefined },
-    { age, location: d.location, country: d.country, sect: d.sect, marriageReadiness: d.marriageReadiness,
-      maritalStatus: d.maritalStatus, caste: d.showCaste === false ? undefined : d.caste },
-  ) : undefined;
-  return {
-    ...R.redactCard({ ...rest, photos: d.photoPaths ?? [] }, viewerMatched), id, age, matchPercent: score,
-    activeDaysAgo: active === undefined ? null : Math.floor((now.getTime() - active) / 86400000),
-    isNew: (approvedAt as Timestamp | undefined)?.toMillis() !== undefined &&
-      now.getTime() - (approvedAt as Timestamp).toMillis() < 7 * 86400000,
-  };
-}
+import { seenOf, toPublicCard, withPhotos } from './cards';
+import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify } from './shared';
 
 /** Profiles read per window, and windows read per call when one has nobody to show. */
 const WINDOW = 60;
 const WINDOWS_PER_CALL = 3;
-
-function seenOf(d: Record<string, any>, now: Date): R.Seen {
-  return {
-    age: typeof d.dateOfBirth === 'number' ? R.ageOn(d.dateOfBirth, now) : 0,
-    maritalStatus: d.maritalStatus, sect: d.sect, caste: R.seenCaste(d),
-  };
-}
 
 export const fetchIntroductions = onCall(async (req) => {
   const uid = approvedUid(req);
@@ -161,6 +125,18 @@ export const fetchIntroductions = onCall(async (req) => {
       }
       return R.viewsLeft(viewLimit, used + allowed.length);
     });
+  }
+  // The profile of the day leads the first page for a day, while it can still be seen.
+  const potd = accSnap.data()?.profileOfDay as { id: string; at: Timestamp } | undefined;
+  if (!req.data?.cursor && !nearby && potd && now.getTime() - potd.at.toMillis() < 86400000
+    && !blocked.has(potd.id) && !proposed.has(potd.id) && !matched.has(potd.id)) {
+    const p = (await db.doc(`profiles/${potd.id}`).get()).data();
+    if (p && p.live === true && R.gendersCompatible(me.gender, p.gender)) {
+      const at = out.findIndex((c) => c.id === potd.id);
+      if (at >= 0) out.splice(at, 1);
+      out.unshift({ ...toPublicCard(potd.id, p, now, false, me), profileOfDay: true } as { id: string; photos?: string[] });
+      viewed.add(potd.id);
+    }
   }
   return {
     profiles: await Promise.all(out.filter((p) => viewed.has(p.id) || premium || granted.has(p.id)).map((p) => withPhotos(p, true))),

@@ -564,3 +564,40 @@ test('visitor counts: this week, in all, and new since last look', () => {
   const s = r.visitorSummary([{ at: now - day }, { at: now - 3 * day }, { at: now - 10 * day }], now - 2 * day, now);
   assert.deepEqual(s, { week: 2, total: 3, fresh: 1 });
 });
+
+test('profile of the day: the best unseen fit, never a weak one, never twice', () => {
+  const c = [{ id: 'a', score: 70, rank: 76 }, { id: 'b', score: 80, rank: 80 }, { id: 'c', score: 55, rank: 90 }];
+  assert.equal(r.pickProfileOfDay(c, new Set()), 'b');
+  assert.equal(r.pickProfileOfDay(c, new Set(['b'])), 'a', 'a profile is never picked twice');
+  assert.equal(r.pickProfileOfDay(c, new Set(['a', 'b'])), null, 'a weak fit is not sent just to send something');
+  assert.equal(r.pickProfileOfDay([{ id: 'y', score: 70, rank: 70 }, { id: 'x', score: 70, rank: 70 }], new Set()), 'x', 'reruns pick the same');
+});
+
+test('suggestions go only to members active in the last 30 days', () => {
+  const day = 86400000;
+  assert.equal(r.recentlyActive(undefined, 100 * day), false);
+  assert.equal(r.recentlyActive(70 * day, 100 * day), true);
+  assert.equal(r.recentlyActive(69 * day, 100 * day), false);
+});
+
+test('a proposal reminder comes once, in the last two days', () => {
+  const day = 86400000;
+  assert.equal(r.dueForProposalReminder(10 * day, 9 * day, false), true);
+  assert.equal(r.dueForProposalReminder(10 * day, 9 * day, true), false, 'only once');
+  assert.equal(r.dueForProposalReminder(10 * day, 7 * day, false), false, 'not yet');
+  assert.equal(r.dueForProposalReminder(10 * day, 11 * day, false), false, 'already closed');
+});
+
+test('the finish-your-profile nudge falls on one daily run only', () => {
+  const day = 86400000;
+  const now = 100 * day;
+  assert.equal(r.inNudgeWindow(now - 2.5 * day, now), true);
+  assert.equal(r.inNudgeWindow(now - 1.5 * day, now), false);
+  assert.equal(r.inNudgeWindow(now - 3.5 * day, now), false);
+  assert.equal(r.weekKey(new Date(Date.UTC(2026, 10, 15))), r.weekKey(new Date(Date.UTC(2026, 10, 21))), 'Sunday to Saturday is one week');
+  assert.notEqual(r.weekKey(new Date(Date.UTC(2026, 10, 21))), r.weekKey(new Date(Date.UTC(2026, 10, 22))));
+  for (const t of ['Your profile of the day is ready', 'New members match your preferences', 'A proposal is waiting for your answer', 'Finish your profile']) {
+    assert.ok(r.PUSH_TEXT[t], t);
+  }
+  assert.equal(r.NOTIFICATION_CATEGORIES.suggestion, 'suggestions', 'suggestions can be turned off');
+});

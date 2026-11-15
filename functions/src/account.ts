@@ -59,6 +59,7 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
       deleteAll(db.collectionGroup('viewed').where('target', '==', uid)),
       // Visits this member made to others. Visits to them go with their account.
       deleteAll(db.collectionGroup('visitors').where('viewer', '==', uid)),
+      deleteAll(db.collectionGroup('potd').where('target', '==', uid)),
       deleteAll(db.collection('inviteCodes').where('uid', '==', uid)),
       db.doc(`inviteClaims/${uid}`).delete(),
     ]);

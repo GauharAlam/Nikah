@@ -93,7 +93,7 @@ service cloud.firestore {
       match /settings/notifications {
         allow read: if isUser(uid);
         allow write: if isUser(uid)
-          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'visitors', 'lang'])
+          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'visitors', 'suggestions', 'lang'])
           // The language pushes are written in. Anything else would be sent as English.
           && (!('lang' in request.resource.data) || request.resource.data.lang in ['en', 'hi', 'hinglish']);
       }

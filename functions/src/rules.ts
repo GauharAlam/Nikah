@@ -100,6 +100,7 @@ export function purchaseProblem(productId: string, v: VerifiedPurchase | null, n
 export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
+  suggestion: 'suggestions', nudge: 'account',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -120,6 +121,14 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "You earned contact credits": ["आपको संपर्क क्रेडिट मिले", "Aapko contact credits mile"],
   "Family update": ["परिवार की जानकारी", "Family update"],
   "New proposal": ["नया प्रस्ताव", "Naya proposal"],
+  "Your profile of the day is ready": ["आज की प्रोफ़ाइल तैयार है", "Aaj ki profile taiyaar hai"],
+  "Open Nikah to see who we picked for you.": ["देखें हमने आपके लिए किसे चुना।", "Dekhein humne aapke liye kise chuna."],
+  "New members match your preferences": ["नए सदस्य आपकी पसंद से मिलते हैं", "Naye members aapki pasand se milte hain"],
+  "See who joined this week.": ["देखें इस हफ़्ते कौन जुड़ा।", "Dekhein is hafte kaun juda."],
+  "A proposal is waiting for your answer": ["एक प्रस्ताव आपके जवाब का इंतज़ार कर रहा है", "Ek proposal aapke jawab ka intezaar kar raha hai"],
+  "It closes in 2 days unless you answer.": ["जवाब न देने पर यह 2 दिन में बंद हो जाएगा।", "Jawab na dene par yeh 2 din mein band ho jayega."],
+  "Finish your profile": ["अपनी प्रोफ़ाइल पूरी करें", "Apni profile poori karein"],
+  "Add your photos and ID, then send it for review.": ["अपनी फ़ोटो और ID जोड़ें, फिर जाँच के लिए भेजें।", "Apni photos aur ID jodein, phir review ke liye bhejein."],
   "Someone visited your profile": ["किसी ने आपकी प्रोफ़ाइल देखी", "Kisi ne aapki profile dekhi"],
   "See who in Activity.": ["एक्टिविटी में देखें कौन।", "Activity mein dekhein kaun."],
   "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
@@ -932,4 +941,44 @@ export function visitorSummary(visits: { at: number }[], since: number, now: num
     total: visits.length,
     fresh: visits.filter((v) => v.at > since).length,
   };
+}
+
+// ─── Scheduled suggestions ─────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Only members active this recently get suggestions, so nobody is chased. */
+export const SUGGEST_ACTIVE_DAYS = 30;
+/** A profile of the day must fit at least this well, or none is sent. */
+export const PROFILE_OF_DAY_MIN_SCORE = 60;
+
+export function recentlyActive(lastActiveAt: number | undefined, now: number): boolean {
+  return lastActiveAt !== undefined && now - lastActiveAt <= SUGGEST_ACTIVE_DAYS * DAY_MS;
+}
+
+/**
+ * The best candidate not picked before, when one fits well enough. Ties go to
+ * the higher rank, then the id, so a rerun picks the same profile.
+ */
+export function pickProfileOfDay(
+  candidates: { id: string; score: number; rank: number }[], picked: Set<string>, minScore = PROFILE_OF_DAY_MIN_SCORE,
+): string | null {
+  const ok = candidates.filter((c) => !picked.has(c.id) && c.score >= minScore);
+  ok.sort((a, b) => b.rank - a.rank || (a.id < b.id ? -1 : 1));
+  return ok[0]?.id ?? null;
+}
+
+/** A pending proposal gets one reminder when it closes within two days. */
+export function dueForProposalReminder(expiresAt: number, now: number, reminded: boolean): boolean {
+  return !reminded && expiresAt > now && expiresAt - now <= 2 * DAY_MS;
+}
+
+/** Sign-ups from two to three days ago: a daily run nudges each member once. */
+export function inNudgeWindow(createdAt: number, now: number): boolean {
+  return createdAt <= now - 2 * DAY_MS && createdAt > now - 3 * DAY_MS;
+}
+
+/** The week of [now], for sending one digest a week. */
+export function weekKey(now: Date): string {
+  return dayKey(new Date(now.getTime() - now.getUTCDay() * DAY_MS));
 }

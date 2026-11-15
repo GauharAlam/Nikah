@@ -114,6 +114,20 @@ app (see `docs/REFERENCE_ANALYSIS.md`, whose colours and six-tab layout it used 
 `/home/premium` was a tab once. Notifications already sent still link there, so it redirects to
 membership, and back returns to Me. `/home/matches/activity` redirects to the Activity tab.
 
+**Scheduled notifications** (`functions/src/suggestions.ts`, times in IST). Each records what it
+sent first, so a rerun sends nothing twice, and none names anyone on the lock screen.
+
+| Job | When | Who | What |
+|---|---|---|---|
+| `sendProfileOfDay` | Daily 19:00 | Live members active in 30 days | The best unseen two-way fit (score 60 or more), never repeated. Free to view, leads Today for 24 hours with a gold tag. Nothing is sent when nothing fits well |
+| `remindPendingProposals` | Daily 11:00 | Receivers of proposals closing within two days | One reminder per proposal |
+| `sendWeeklyDigest` | Sunday 10:00 | Live members active in 30 days | One notice when members approved this week fit them both ways |
+| `nudgeUnfinishedProfiles` | Daily 12:00 | Sign-ups from two to three days ago with no submission | One "Finish your profile" nudge |
+
+Profile of the day and the digest can be turned off under "Profile of the day and weekly picks".
+At scale, the two member-wide jobs read about 180 profiles per active member; move them to a
+queue before the member count reaches the tens of thousands.
+
 **Profile visitors.** Opening a full profile calls `recordVisit`; repeat visits within six hours
 count once, and the visited member is notified at most every twelve hours. `listVisitors` gives
 everyone the counts and a Premium member the cards. "Browse privately" (Settings) records no
