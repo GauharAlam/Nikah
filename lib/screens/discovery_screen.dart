@@ -1,8 +1,10 @@
-// Discovery tab — "Introductions for you" deck with the
-// Incompatible / Send Proposal / Request Contact action row.
+// Discovery tab — "Introductions for you": one profile per screen, swiped
+// up for the next like a reel, with Incompatible / Send Proposal / Request
+// Contact on each card.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -30,6 +32,9 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final PageController _pageController = PageController();
+
+  /// The swipe-up hint shows until the member has moved once.
+  bool _hasSwiped = false;
 
   @override
   void initState() {
@@ -264,54 +269,54 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                     ),
                   )
                 : RefreshIndicator(
+                    // Pulling down on the first card refreshes, as in a feed.
                     onRefresh: _pullToRefresh,
-                    child: LayoutBuilder(
-                      builder: (BuildContext context, BoxConstraints constraints) =>
-                          SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        child: SizedBox(
-                          height: constraints.maxHeight,
-                          child: PageView.builder(
-                            controller: _pageController,
-                            itemCount: profiles.length + (hasEndCard ? 1 : 0),
-                            onPageChanged: (int index) {
-                              if (index < profiles.length) {
-                                store.markProfileViewed(profiles[index].id);
-                              }
-                              if (index >= profiles.length - 2 && index < profiles.length) {
-                                unawaited(store.loadMoreIntroductions());
-                              }
-                            },
-                            itemBuilder: (BuildContext context, int index) {
-                              if (index >= profiles.length) {
-                                if (store.reachedProfileLimit) {
-                                  return _UnlockMoreCard(limit: store.freeProfileAllowance);
-                                }
-                                if (store.introductionsError != null) {
-                                  return EmptyState(
-                                    icon: Icons.wifi_off_rounded,
-                                    title: tr('Could not load introductions'),
-                                    body: store.introductionsError!,
-                                    actionLabel: tr('Try again'),
-                                    onAction: store.loadMoreIntroductions,
-                                  );
-                                }
-                                return const _DeckSkeleton();
-                              }
-                              return _DeckCard(
-                                profile: profiles[index],
-                                matchPercent: profiles[index].matchPercent,
-                                onIncompatible: () =>
-                                    _markIncompatible(profiles[index], index),
-                                onProposal: () => _sendProposal(profiles[index], index),
-                                onContact: () => _requestContact(profiles[index], index),
-                                onExplore: () =>
-                                    context.push(AppRoutes.matchDetail(profiles[index].id)),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
+                    child: PageView.builder(
+                      key: const Key('discovery_deck'),
+                      controller: _pageController,
+                      scrollDirection: Axis.vertical,
+                      // Always scrollable, so a single card can still be pulled.
+                      physics: const PageScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                      itemCount: profiles.length + (hasEndCard ? 1 : 0),
+                      onPageChanged: (int index) {
+                        HapticFeedback.selectionClick();
+                        if (!_hasSwiped) setState(() => _hasSwiped = true);
+                        if (index < profiles.length) {
+                          store.markProfileViewed(profiles[index].id);
+                        }
+                        if (index >= profiles.length - 2 && index < profiles.length) {
+                          unawaited(store.loadMoreIntroductions());
+                        }
+                      },
+                      itemBuilder: (BuildContext context, int index) {
+                        if (index >= profiles.length) {
+                          if (store.reachedProfileLimit) {
+                            return _UnlockMoreCard(limit: store.freeProfileAllowance);
+                          }
+                          if (store.introductionsError != null) {
+                            return EmptyState(
+                              icon: Icons.wifi_off_rounded,
+                              title: tr('Could not load introductions'),
+                              body: store.introductionsError!,
+                              actionLabel: tr('Try again'),
+                              onAction: store.loadMoreIntroductions,
+                            );
+                          }
+                          return const _DeckSkeleton();
+                        }
+                        return _DeckCard(
+                          profile: profiles[index],
+                          matchPercent: profiles[index].matchPercent,
+                          showSwipeHint: index == 0 && !_hasSwiped &&
+                              (profiles.length > 1 || hasEndCard),
+                          onIncompatible: () =>
+                              _markIncompatible(profiles[index], index),
+                          onProposal: () => _sendProposal(profiles[index], index),
+                          onContact: () => _requestContact(profiles[index], index),
+                          onExplore: () =>
+                              context.push(AppRoutes.matchDetail(profiles[index].id)),
+                        );
+                      },
                     ),
                   ),
           ),
@@ -465,10 +470,12 @@ class _DeckCard extends StatelessWidget {
     required this.onProposal,
     required this.onContact,
     required this.onExplore,
+    this.showSwipeHint = false,
   });
 
   final MatchProfile profile;
   final int matchPercent;
+  final bool showSwipeHint;
   final VoidCallback onIncompatible;
   final VoidCallback onProposal;
   final VoidCallback onContact;
@@ -525,6 +532,8 @@ class _DeckCard extends StatelessWidget {
               ),
               if (profile.isNew)
                 const Positioned(top: 14, right: 14, child: _NewProfilePill()),
+              if (showSwipeHint)
+                const Positioned(top: 64, left: 16, right: 16, child: Center(child: _SwipeHint())),
               Positioned(
                 left: 0,
                 right: 0,
@@ -676,7 +685,7 @@ class _DeckCard extends StatelessWidget {
                           ),
                         ),
                         child: InkWell(
-                          key: const Key('discovery_explore_next'),
+                          key: const Key('discovery_view_profile'),
                           onTap: onExplore,
                           borderRadius: BorderRadius.circular(10),
                           child: Padding(
@@ -685,7 +694,7 @@ class _DeckCard extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 Text(
-                                  tr('Explore next profile'),
+                                  tr('View full profile'),
                                   style: AppTheme.ts(
                                     12.5,
                                     FontWeight.w800,
@@ -694,7 +703,7 @@ class _DeckCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
+                                  Icons.chevron_right_rounded,
                                   size: 18,
                                   color: AppTheme.gold,
                                 ),
@@ -709,6 +718,75 @@ class _DeckCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Swipe up for the next profile", shown on the first card until the member
+/// has moved once. The arrow drifts upward a few times to show the direction.
+class _SwipeHint extends StatefulWidget {
+  const _SwipeHint();
+
+  @override
+  State<_SwipeHint> createState() => _SwipeHintState();
+}
+
+class _SwipeHintState extends State<_SwipeHint> with SingleTickerProviderStateMixin {
+  late final AnimationController _drift = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Still for anyone who asked for less motion, and in tests.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bool still = MediaQuery.of(context).disableAnimations;
+      if (!still) _drift.repeat(reverse: true, count: 6);
+    });
+  }
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        key: const Key('discovery_swipe_hint'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF101613).withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            AnimatedBuilder(
+              animation: _drift,
+              builder: (BuildContext context, Widget? child) => Transform.translate(
+                offset: Offset(0, -3 * _drift.value),
+                child: child,
+              ),
+              child: const Icon(Icons.keyboard_double_arrow_up_rounded, size: 16, color: AppTheme.mint),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                tr('Swipe up for the next profile'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.ts(11.5, FontWeight.w700, color: Colors.white),
+              ),
+            ),
+          ],
         ),
       ),
     );
