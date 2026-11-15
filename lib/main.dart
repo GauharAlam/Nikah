@@ -29,6 +29,10 @@ void main() async {
       <String>['Plus Jakarta Sans'],
       await rootBundle.loadString('assets/fonts/OFL.txt'),
     );
+    yield LicenseEntryWithLineBreaks(
+      <String>['DM Serif Display'],
+      await rootBundle.loadString('assets/fonts/OFL-DMSerifDisplay.txt'),
+    );
   });
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(

@@ -89,6 +89,40 @@ when the phone asks for reduced motion. It stays until the session is restored (
 fails), so the plain loading screen never flashes, then fades out. Tests build `NikahApp`
 with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 
+## Look and navigation
+
+The app has its own identity, chosen on 2026-11-15 so it no longer resembles the reference
+app (see `docs/REFERENCE_ANALYSIS.md`, whose colours and six-tab layout it used to copy).
+
+- **Colours: Midnight & Gold.** Tokens live in `lib/theme/app_theme.dart`: `night`, `midnight`
+  and `brand` (midnight blue), `gold`/`goldAccent` (the logo), `rose` (terracotta, for
+  proposals and hearts) and `paper` (warm background). Screens never hard-code colours.
+- **Type.** Plus Jakarta Sans for text, DM Serif Display (`AppTheme.serif`) for page titles
+  and names. Both are bundled with their OFL licences.
+- **The arch.** `lib/widgets/arch.dart` draws the pointed arch of the logo. Photos, avatars
+  and badges use `ArchFrame`; section breaks use `StarRule`.
+- **Five tabs** on a floating midnight bar (`lib/screens/home_shell.dart`):
+
+| Tab | Route | Screen |
+|---|---|---|
+| Today | `/home/discovery` | Daily introductions, swiped up for the next |
+| Proposals | `/home/proposals` | Proposals received and sent, contact requests. Badge: proposals waiting |
+| Activity | `/home/activities` | Profile visitors, the timeline and alerts. Badge: visitors since last look |
+| Journey | `/home/matches` | Each match with its journey step |
+| Me | `/home/profile` | Own card, membership at `/home/profile/membership`, grouped settings |
+
+`/home/premium` was a tab once. Notifications already sent still link there, so it redirects to
+membership, and back returns to Me. `/home/matches/activity` redirects to the Activity tab.
+
+**Profile visitors.** Opening a full profile calls `recordVisit`; repeat visits within six hours
+count once, and the visited member is notified at most every twelve hours. `listVisitors` gives
+everyone the counts and a Premium member the cards. "Browse privately" (Settings) records no
+visits and hides the member's own visitors.
+
+The icon, launch screen and web icons are drawn by `tool/brand/render_brand.py`, which also writes
+the logo files of both websites. The marketing site (`landing/`) and the admin site (`admin/`) use
+the same tokens and fonts, with a dark mode for the admin site.
+
 ## Profile lifecycle
 
 ```mermaid

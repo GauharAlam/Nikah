@@ -164,10 +164,10 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
                 selected: selected,
                 onSelected: (bool _) => _toggleLifestyle(option),
                 backgroundColor: AppTheme.slate100,
-                selectedColor: AppTheme.green,
+                selectedColor: AppTheme.brand,
                 checkmarkColor: Colors.white,
                 side: BorderSide(
-                  color: selected ? AppTheme.green : AppTheme.slate200,
+                  color: selected ? AppTheme.brand : AppTheme.slate200,
                 ),
                 labelPadding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -266,7 +266,7 @@ class _PrayerOption extends StatelessWidget {
                 : AppTheme.slate100.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? AppTheme.green : AppTheme.slate200,
+              color: selected ? AppTheme.brand : AppTheme.slate200,
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -276,7 +276,7 @@ class _PrayerOption extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: selected ? AppTheme.green : AppTheme.slate100,
+                  color: selected ? AppTheme.brand : AppTheme.slate100,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -295,7 +295,7 @@ class _PrayerOption extends StatelessWidget {
                       style: AppTheme.ts(
                         13.5,
                         FontWeight.w700,
-                        color: selected ? AppTheme.emeraldDeep : AppTheme.slate900,
+                        color: selected ? AppTheme.night : AppTheme.slate900,
                       ),
                     ),
                     if (detail != null) ...<Widget>[
@@ -317,7 +317,7 @@ class _PrayerOption extends StatelessWidget {
                 const Icon(
                   Icons.check_circle_rounded,
                   size: 20,
-                  color: AppTheme.green,
+                  color: AppTheme.brand,
                 ),
             ],
           ),

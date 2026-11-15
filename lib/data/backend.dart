@@ -60,6 +60,7 @@ class AccountState {
     this.subjectCode = '',
     this.subjectConfirmed = false,
     this.paused = false,
+    this.browsePrivately = false,
   });
 
   final ReviewStage stage;
@@ -96,6 +97,9 @@ class AccountState {
   final String subjectCode;
   final bool subjectConfirmed;
   final bool paused;
+
+  /// The member's own visits are not recorded, and they do not see their visitors.
+  final bool browsePrivately;
 
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
@@ -155,7 +159,39 @@ const Map<String, String> notificationCategories = <String, String>{
   'messages': 'Messages',
   'contacts': 'Contact requests',
   'family': 'Family circle',
+  'visitors': 'Profile visitors',
 };
+
+/// One visit to the member's profile. [profile] is set for Premium members only:
+/// a free member learns when, never who.
+class ProfileVisit {
+  const ProfileVisit({required this.at, this.count = 1, this.profile});
+  final DateTime at;
+  final int count;
+  final MatchProfile? profile;
+}
+
+/// Who visited the member's profile, as the server allows them to see it.
+class VisitorsPage {
+  const VisitorsPage({
+    this.private = false,
+    this.premium = false,
+    this.week = 0,
+    this.total = 0,
+    this.fresh = 0,
+    this.visits = const <ProfileVisit>[],
+  });
+
+  /// The member browses privately, so visitors are hidden from them too.
+  final bool private;
+  final bool premium;
+
+  /// Visitors in the last seven days, in all, and since the member last looked.
+  final int week;
+  final int total;
+  final int fresh;
+  final List<ProfileVisit> visits;
+}
 
 class IntroductionPage {
   const IntroductionPage(
@@ -458,7 +494,12 @@ abstract class Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? browsePrivately,
   });
+  /// Records that the member opened [target]'s full profile.
+  Future<void> recordVisit(String target);
+  /// Who visited the member's profile. [since] decides which visits are new.
+  Future<VisitorsPage> listVisitors({required DateTime since});
   /// Replaces the member's partner preferences. Takes effect at once, with no review.
   Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   Future<void> touchActive();

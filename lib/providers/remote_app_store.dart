@@ -12,6 +12,7 @@ import '../features/profiles/profile_controller.dart';
 import '../features/proposals/connections_controller.dart';
 import '../features/session/session_controller.dart';
 import '../features/settings/settings_controller.dart';
+import '../features/visitors/visitors_controller.dart';
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
 import '../models/filters.dart';
@@ -39,6 +40,7 @@ class RemoteAppStore extends AppStore {
     circle = FamilyController(_backend, _report, session);
     inbox = NotificationsController(_backend, _report, session);
     settings = SettingsController(prefs);
+    visitorsController = VisitorsController(_backend, _report, session, prefs);
     session.onFamilyLink = circle.link;
     <StoreArea, Listenable>{
       StoreArea.session: session,
@@ -49,6 +51,7 @@ class RemoteAppStore extends AppStore {
       StoreArea.family: circle,
       StoreArea.inbox: inbox,
       StoreArea.settings: settings,
+      StoreArea.visitors: visitorsController,
     }.forEach((StoreArea area, Listenable controller) {
       controller.addListener(() => _areaChanged(area));
     });
@@ -68,6 +71,7 @@ class RemoteAppStore extends AppStore {
   late final FamilyController circle;
   late final NotificationsController inbox;
   late final SettingsController settings;
+  late final VisitorsController visitorsController;
 
   final Map<StoreArea, int> _revisions = <StoreArea, int>{};
   int _storeWide = 0;
@@ -125,6 +129,7 @@ class RemoteAppStore extends AppStore {
     await connections.stop();
     await circle.stop();
     await inbox.stop();
+    await visitorsController.stop();
   }
 
   Future<void> _onAuth(AuthUser? user) async {
@@ -157,7 +162,10 @@ class RemoteAppStore extends AppStore {
     drafts.start(uid);
     _send(() => _backend.registerPushToken(uid));
     _send(() => _backend.setNotificationLanguage(uid, language.wire));
-    if (user.isApproved) _send(_backend.touchActive);
+    if (user.isApproved) {
+      _send(_backend.touchActive);
+      unawaited(visitorsController.refresh());
+    }
     session.restored();
   }
 
@@ -596,5 +604,33 @@ class RemoteAppStore extends AppStore {
     inbox.dispose();
     settings.dispose();
     super.dispose();
+  }
+
+  // ─── Profile visitors ─────────────────────────────────────────────────────
+  @override
+  VisitorsPage get visitors => visitorsController.page;
+  @override
+  bool get visitorsLoading => visitorsController.loading;
+  @override
+  bool get visitorsLoaded => visitorsController.loaded;
+  @override
+  String? get visitorsError => visitorsController.error;
+  @override
+  int get newVisitorCount => visitorsController.fresh;
+  @override
+  Future<void> refreshVisitors() => visitorsController.refresh();
+  @override
+  Future<void> markVisitorsSeen() => visitorsController.markSeen();
+  @override
+  void recordVisit(String profileId) {
+    if (!browsePrivately) visitorsController.recordVisit(profileId);
+  }
+
+  @override
+  bool get browsePrivately => session.account.browsePrivately;
+  @override
+  Future<void> setBrowsePrivately(bool on) async {
+    await _backend.updatePrivacy(browsePrivately: on);
+    await visitorsController.refresh();
   }
 }

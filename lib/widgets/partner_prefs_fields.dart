@@ -21,7 +21,7 @@ class PartnerPrefsFields extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 7, top: 14),
         child: Text(
           text.toUpperCase(),
-          style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.green, letterSpacing: 0.6),
+          style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
         ),
       );
 
@@ -38,9 +38,9 @@ class PartnerPrefsFields extends StatelessWidget {
             on ? <String>[...chosen, option] : chosen.where((String c) => c != option).toList(),
           ),
           backgroundColor: AppTheme.slate100,
-          selectedColor: AppTheme.green,
+          selectedColor: AppTheme.brand,
           checkmarkColor: Colors.white,
-          side: BorderSide(color: selected ? AppTheme.green : AppTheme.slate200),
+          side: BorderSide(color: selected ? AppTheme.brand : AppTheme.slate200),
           labelPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           label: Text(
             tr(option),
@@ -89,7 +89,7 @@ class PartnerPrefsFields extends StatelessWidget {
           max: _ceiling.toDouble(),
           divisions: _ceiling - _floor,
           labels: RangeLabels('$min', '$max'),
-          activeColor: AppTheme.green,
+          activeColor: AppTheme.brand,
           inactiveColor: AppTheme.slate200,
           onChanged: (RangeValues v) => onChanged(value.withAges(v.start.round(), v.end.round())),
         ),
@@ -113,7 +113,7 @@ class PartnerPrefsFields extends StatelessWidget {
           SwitchListTile(
             key: const Key('partner_caste_strict'),
             contentPadding: EdgeInsets.zero,
-            activeThumbColor: AppTheme.green,
+            activeThumbColor: AppTheme.brand,
             title: Text(tr('Only show this caste')),
             subtitle: Text(
               value.casteStrict

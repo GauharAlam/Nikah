@@ -50,7 +50,7 @@ class _PartnerPreferencesScreenState extends State<PartnerPreferencesScreen> {
   Widget build(BuildContext context) {
     final bool changed = _draft != _saved;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Partner preferences')),
         actions: <Widget>[

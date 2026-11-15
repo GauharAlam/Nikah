@@ -23,7 +23,7 @@ export 'remote_app_store.dart';
 
 /// The parts of the store that change independently. A screen names the ones
 /// it shows, so a change elsewhere does not rebuild it.
-enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings }
+enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors }
 
 extension StoreWatch on BuildContext {
   /// The store, rebuilding this widget only when one of [areas] changes.
@@ -184,7 +184,7 @@ abstract class AppStore extends ChangeNotifier {
   Future<void> loadBookmarks();
   Future<void> setBookmark(String id, {required bool saved});
 
-  /// One page of Search Rishtey results.
+  /// One page of search results.
   Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor});
 
   // ─── Proposals and contact ────────────────────────────────────────────────
@@ -312,6 +312,25 @@ abstract class AppStore extends ChangeNotifier {
   void verifyGuardianSms() {}
   bool privacy(String key) => false;
   void togglePrivacy(String key, bool value) {}
+
+  // ─── Profile visitors ─────────────────────────────────────────────────────
+  /// Who visited the member's profile, as the server allows them to see it.
+  VisitorsPage get visitors => const VisitorsPage();
+  bool get visitorsLoading => false;
+  bool get visitorsLoaded => false;
+  String? get visitorsError => null;
+
+  /// Visits since the member last opened Activity, for the tab badge.
+  int get newVisitorCount => 0;
+  Future<void> refreshVisitors() async {}
+  Future<void> markVisitorsSeen() async {}
+
+  /// Opening a full profile counts as a visit, unless the member browses privately.
+  void recordVisit(String profileId) {}
+
+  /// The member's visits are not recorded, and they do not see their visitors.
+  bool get browsePrivately => false;
+  Future<void> setBrowsePrivately(bool on) async {}
   List<ActivityLogEntry> get activityLog => const <ActivityLogEntry>[];
   List<MeetingRequest> get meetings => const <MeetingRequest>[];
   MeetingRequest? get nextMeeting => null;

@@ -16,7 +16,7 @@ class ContactDetailsScreen extends StatelessWidget {
     final AppStore store = context.watch<AppStore>();
     final WardProfile? p = store.profile;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Contact Details')),
         actions: <Widget>[

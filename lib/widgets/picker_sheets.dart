@@ -79,7 +79,7 @@ class PickerField extends StatelessWidget {
         ),
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 20, color: AppTheme.green),
+            Icon(icon, size: 20, color: AppTheme.brand),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

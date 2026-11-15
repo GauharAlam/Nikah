@@ -50,7 +50,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Settings & Privacy'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
@@ -158,6 +158,15 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: tr('A summary with no photo or number'),
                   value: store.profile?.allowFamilyShare ?? true,
                   onChanged: (bool v) => store.updatePrivacy(allowFamilyShare: v),
+                ),
+                const Divider(height: 20),
+                SwitchTile(
+                  key: const Key('browse_privately'),
+                  icon: Icons.visibility_off_outlined,
+                  title: tr('Browse privately'),
+                  subtitle: tr('Your visits are not shown to others, and you will not see your visitors'),
+                  value: store.browsePrivately,
+                  onChanged: (bool v) => unawaited(store.setBrowsePrivately(v)),
                 ),
                 if (AppConfig.isDemo) const Divider(height: 20),
                 if (AppConfig.isDemo) SwitchTile(

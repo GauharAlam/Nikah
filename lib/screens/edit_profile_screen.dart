@@ -227,7 +227,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Text(
               text.toUpperCase(),
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.green, letterSpacing: 0.6),
+              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
             ),
           ),
           if (required)
@@ -454,7 +454,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final bool canSave = _dirty && !_busy;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Edit Biodata')),
         actions: <Widget>[
@@ -463,7 +463,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             onPressed: canSave ? _save : null,
             icon: Icon(
               Icons.save_outlined,
-              color: canSave ? AppTheme.green : AppTheme.slate300,
+              color: canSave ? AppTheme.brand : AppTheme.slate300,
             ),
           ),
         ],

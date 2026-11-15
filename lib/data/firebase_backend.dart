@@ -243,6 +243,7 @@ class FirebaseBackend implements Backend {
           subjectCode: d['subjectCode'] as String? ?? '',
           subjectConfirmed: d['subjectConfirmed'] as bool? ?? false,
           paused: d['paused'] as bool? ?? false,
+          browsePrivately: d['browsePrivately'] as bool? ?? false,
         );
       });
 
@@ -595,13 +596,39 @@ class FirebaseBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? browsePrivately,
   }) =>
       _call('updatePrivacy', <String, dynamic>{
         'allowContactRequests': ?allowContactRequests,
+        'browsePrivately': ?browsePrivately,
         'photoPrivacy': ?photoPrivacy,
         'showCaste': ?showCaste,
         'allowFamilyShare': ?allowFamilyShare,
         'nearbyOptIn': ?nearbyOptIn,
+      });
+
+  @override
+  Future<void> recordVisit(String target) => _call('recordVisit', <String, dynamic>{'target': target});
+
+  @override
+  Future<VisitorsPage> listVisitors({required DateTime since}) => _guard(() async {
+        final Map<String, dynamic> r =
+            await _call('listVisitors', <String, dynamic>{'since': since.millisecondsSinceEpoch});
+        return VisitorsPage(
+          private: r['private'] == true,
+          premium: r['premium'] == true,
+          week: (r['week'] as num?)?.toInt() ?? 0,
+          total: (r['total'] as num?)?.toInt() ?? 0,
+          fresh: (r['fresh'] as num?)?.toInt() ?? 0,
+          visits: <ProfileVisit>[
+            for (final dynamic v in r['visits'] as List? ?? r['visitors'] as List? ?? const <dynamic>[])
+              ProfileVisit(
+                at: DateTime.fromMillisecondsSinceEpoch(((v as Map)['at'] as num).toInt()),
+                count: (v['count'] as num?)?.toInt() ?? 1,
+                profile: v['profile'] == null ? null : _cards(<dynamic>[v['profile']]).firstOrNull,
+              ),
+          ],
+        );
       });
 
   @override

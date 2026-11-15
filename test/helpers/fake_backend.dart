@@ -190,8 +190,19 @@ class FakeBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? browsePrivately,
   }) =>
-      _record('privacy:$photoPrivacy');
+      _record(browsePrivately == null ? 'privacy:$photoPrivacy' : 'browsePrivately:$browsePrivately');
+  VisitorsPage visitors = const VisitorsPage();
+  DateTime? visitorsSince;
+  @override
+  Future<void> recordVisit(String target) => _record('visit:$target');
+  @override
+  Future<VisitorsPage> listVisitors({required DateTime since}) async {
+    await _record('listVisitors');
+    visitorsSince = since;
+    return visitors;
+  }
   PartnerPrefs? partnerPrefs;
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) {

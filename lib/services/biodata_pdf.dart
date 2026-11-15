@@ -64,7 +64,7 @@ class BiodataPdf {
     required String link,
     bool includePhone = false,
   }) async {
-    const PdfColor green = PdfColor.fromInt(0xFF185A42);
+    const PdfColor brand = PdfColor.fromInt(0xFF1C2554);
     final pw.Document doc = pw.Document(title: localized('Biodata'), theme: await _theme());
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
@@ -73,7 +73,7 @@ class BiodataPdf {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: <pw.Widget>[
           pw.Text(localized('Biodata'),
-              style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: green)),
+              style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: brand)),
           pw.SizedBox(height: 18),
           for (final (String label, String value) in rows(p, includePhone: includePhone))
             pw.Padding(
@@ -92,7 +92,7 @@ class BiodataPdf {
             ),
           if (_printable(p.aboutMe).isNotEmpty) ...<pw.Widget>[
             pw.SizedBox(height: 12),
-            pw.Text(localized('About'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: green)),
+            pw.Text(localized('About'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: brand)),
             pw.SizedBox(height: 5),
             pw.Text(_printable(p.aboutMe)),
           ],

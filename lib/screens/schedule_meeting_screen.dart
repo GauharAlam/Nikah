@@ -145,7 +145,7 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
     final MeetingSlot? replacing = _replacing;
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Plan a family meeting'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -301,7 +301,7 @@ class _SlotCard extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             '${_formatText(slot.format).$1} · $state',
-            style: AppTheme.ts(12.5, FontWeight.w600, color: agreed ? AppTheme.green : AppTheme.slate500),
+            style: AppTheme.ts(12.5, FontWeight.w600, color: agreed ? AppTheme.brand : AppTheme.slate500),
           ),
           if (slot.notes.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
@@ -364,11 +364,11 @@ class _FormatTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: selected
-                ? AppTheme.green.withValues(alpha: 0.07)
+                ? AppTheme.brand.withValues(alpha: 0.07)
                 : Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? AppTheme.green : AppTheme.slate200.withValues(alpha: 0.7),
+              color: selected ? AppTheme.brand : AppTheme.slate200.withValues(alpha: 0.7),
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -378,7 +378,7 @@ class _FormatTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: selected ? AppTheme.green : AppTheme.slate100,
+                  color: selected ? AppTheme.brand : AppTheme.slate100,
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
@@ -397,7 +397,7 @@ class _FormatTile extends StatelessWidget {
                       style: AppTheme.ts(
                         14,
                         FontWeight.w700,
-                        color: selected ? AppTheme.emeraldDeep : AppTheme.slate800,
+                        color: selected ? AppTheme.night : AppTheme.slate800,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -436,9 +436,9 @@ class _RadioDot extends StatelessWidget {
       height: 20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? AppTheme.green : Colors.white,
+        color: selected ? AppTheme.brand : Colors.white,
         border: Border.all(
-          color: selected ? AppTheme.green : AppTheme.slate300,
+          color: selected ? AppTheme.brand : AppTheme.slate300,
           width: 2,
         ),
       ),
@@ -507,7 +507,7 @@ class _PickerField extends StatelessWidget {
             hintText: hint,
             prefixIcon: Icon(icon, size: 18, color: AppTheme.slate400),
             suffixIcon:
-                suffix == null ? null : Icon(suffix, size: 18, color: AppTheme.green),
+                suffix == null ? null : Icon(suffix, size: 18, color: AppTheme.brand),
             counterStyle: AppTheme.ts(10.5, FontWeight.w600, color: AppTheme.slate400),
           ),
         ),

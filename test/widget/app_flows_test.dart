@@ -56,7 +56,7 @@ void main() {
 
     final (AppStore store, _) = await pumpApp(tester);
 
-    expect(find.text('Create Account'), findsOneWidget);
+    expect(find.text('Join with phone number'), findsOneWidget);
     await tap(tester, find.byKey(const Key('continue_phone')));
     await tester.enterText(find.byKey(const Key('phone_input')), '9876543210');
     await tester.pump();
@@ -139,7 +139,7 @@ void main() {
     expect(find.text('Your profile is approved!'), findsOneWidget);
     await tap(tester, find.byKey(const Key('start_bismillah')));
     await tap(tester, find.byKey(const Key('how_to_got_it')));
-    expect(find.text('Discover'), findsOneWidget);
+    expect(find.byKey(const Key('tab_today')), findsOneWidget);
     await drain(tester);
   });
 
@@ -168,7 +168,7 @@ void main() {
     final (_, GoRouter router) = await pumpApp(tester);
     router.go(AppRoutes.homeDiscovery);
     await tester.pumpAndSettle();
-    expect(find.text('Create Account'), findsOneWidget);
+    expect(find.text('Join with phone number'), findsOneWidget);
     await drain(tester);
   });
 
@@ -214,14 +214,18 @@ void main() {
   ) async {
     final (_, _) = await pumpApp(tester, prefs: activePrefs);
 
-    await tester.tap(find.text('Matches'));
+    await tester.tap(find.byKey(const Key('tab_journey')));
     await tester.pumpAndSettle();
 
-    // Chat Matches deck — zayd is seeded as an approved chat match.
-    expect(find.text('Manage your matches here'), findsOneWidget);
+    // Talking list: zayd is seeded as an approved chat match.
+    expect(find.textContaining('Every match, step by step toward nikah'), findsOneWidget);
     expect(find.byKey(const Key('match_deck_zayd-1')), findsOneWidget);
     expect(find.text('Message'), findsOneWidget);
+    // Unmatch sits in the card's menu, behind a confirmation.
+    await tap(tester, find.byKey(const Key('match_more_zayd-1')));
     expect(find.text('Unmatch'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     // Switch to Shared Contacts — empty for the seeded persona.
     await tap(tester, find.byKey(const Key('matches_mode_contacts')));
@@ -237,7 +241,7 @@ void main() {
   ) async {
     final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
 
-    await tester.tap(find.text('Proposals'));
+    await tester.tap(find.byKey(const Key('tab_proposals')));
     await tester.pumpAndSettle();
 
     // The Received tab used to be permanently empty: the store never
@@ -261,7 +265,7 @@ void main() {
   ) async {
     final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
 
-    await tester.tap(find.text('Proposals'));
+    await tester.tap(find.byKey(const Key('tab_proposals')));
     await tester.pumpAndSettle();
     await tap(tester, find.textContaining('Received (2)'));
 
@@ -286,7 +290,7 @@ void main() {
     await tap(tester, find.byKey(const Key('detail_block_confirm')));
 
     expect(store.isBlocked('imran-3'), isTrue);
-    expect(find.text('Discover'), findsOneWidget);
+    expect(find.byKey(const Key('tab_today')), findsOneWidget);
     await drain(tester);
   });
 
@@ -358,8 +362,8 @@ void main() {
     await pumpApp(tester);
     await tap(tester, find.byKey(const Key('landing_language')));
     await tap(tester, find.text('हिन्दी'));
-    expect(find.text('खाता बनाएँ'), findsOneWidget);
-    expect(find.text('Create Account'), findsNothing);
+    expect(find.text('फ़ोन नंबर से जुड़ें'), findsOneWidget);
+    expect(find.text('Join with phone number'), findsNothing);
     await drain(tester);
   });
 
@@ -493,6 +497,53 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.byKey(const Key('verification_back')));
     expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
+
+  testWidgets('five tabs, and links to the old Premium and Activities pages still land', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_activity', 'tab_journey', 'tab_me']) {
+      expect(find.byKey(Key(tab)), findsOneWidget, reason: tab);
+    }
+
+    // Notifications already sent link to /home/premium.
+    router.go(AppRoutes.homePremium);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.membership);
+    expect(find.byKey(const Key('membership_hero')), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue, reason: 'back returns to Me, not out of the app');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeProfile);
+    expect(find.byKey(const Key('me_membership')), findsOneWidget);
+
+    // Activity is a tab again; the address it briefly had under Journey leads there.
+    router.go(AppRoutes.journeyActivity);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeActivities);
+    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    await drain(tester);
+  });
+
+  testWidgets('a free member sees how many visited and when, but not who', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
+    expect(store.newVisitorCount, greaterThan(0), reason: 'the Activity tab carries a badge');
+    await tester.tap(find.byKey(const Key('tab_activity')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('visitors_summary')), findsOneWidget);
+    expect(find.byKey(const Key('visitor_hidden')), findsWidgets);
+    expect(find.byKey(const Key('visitor_farhan-2')), findsNothing);
+    expect(find.text('Farhan Siddiqui, 30'), findsNothing);
+    expect(find.byKey(const Key('visitors_upgrade')), findsOneWidget);
+    expect(store.newVisitorCount, 0, reason: 'opening the list clears the badge');
+
+    // Browsing privately hides your own visitors too.
+    await store.setBrowsePrivately(true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('visitors_private')), findsOneWidget);
     await drain(tester);
   });
 

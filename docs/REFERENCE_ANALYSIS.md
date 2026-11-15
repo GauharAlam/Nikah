@@ -54,7 +54,8 @@ Activities, Profile, chat, settings.
 | Privacy | "Screenshots are Not Allowed on Profiles" |
 
 Sampled colours: canvas #F1FBF3, primary about #1A5E45, cream #F9F6EF, New Profile pill
-#E4CD75. These match `lib/theme/app_theme.dart`.
+#E4CD75. These matched `lib/theme/app_theme.dart` until 2026-11-15, when the app moved to its
+own Midnight & Gold identity and four tabs. See "Look and navigation" in `docs/ARCHITECTURE.md`.
 
 ### Older layout [O, likely superseded]
 

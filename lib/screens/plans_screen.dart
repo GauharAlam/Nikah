@@ -14,7 +14,7 @@ import '../providers/app_store.dart';
 import '../services/plan_options.dart';
 import '../services/purchase_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_brand.dart';
+import '../widgets/arch.dart';
 import '../widgets/app_snacks.dart';
 
 /// The Premium paywall: what Premium unlocks, the plans with their store
@@ -96,7 +96,7 @@ class _PlansScreenState extends State<PlansScreen> {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      GoRouter.maybeOf(context)?.go(AppRoutes.homePremium);
+      GoRouter.maybeOf(context)?.go(AppRoutes.membership);
     }
   }
 
@@ -116,79 +116,55 @@ class _PlansScreenState extends State<PlansScreen> {
         ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
         : plans.isEmpty
             ? const _Unavailable()
-            : _Checkout(
-                plans: plans,
-                chosen: chosen,
+            : _PayBar(
+                plan: plans[chosen],
                 premium: store.isPremium,
                 paying: _paying,
-                onChoose: (int i) => setState(() => _chosen = i),
                 onBuy: () => unawaited(_buy(plans[chosen].product)),
                 onRestore: () => unawaited(_purchases.restore()),
               );
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       bottomNavigationBar: bottom,
-      body: Stack(
+      body: ListView(
+        padding: EdgeInsets.zero,
         children: <Widget>[
-          Container(
-            height: 360,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[AppTheme.sage.withValues(alpha: 0.55), AppTheme.canvas],
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          _PaywallHeader(onClose: _close, premium: store.isPremium, until: store.premiumUntil),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    key: const Key('paywall_close'),
-                    tooltip: tr('Close'),
-                    onPressed: _close,
-                    icon: const Icon(Icons.close_rounded, size: 26, color: AppTheme.slate900),
-                  ),
-                ),
-                const Center(child: _PremiumChip()),
-                const SizedBox(height: 14),
-                Text(
-                  tr('Find your life partner sooner with Premium'),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.ts(27, FontWeight.w800, color: AppTheme.slate900, height: 1.18),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tr('Everything you need for a serious nikah search.'),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate600),
-                ),
-                const SizedBox(height: 18),
-                if (store.isPremium) ...<Widget>[
-                  _ActiveBanner(until: store.premiumUntil!),
-                  const SizedBox(height: 14),
-                ],
-                const _CompareCard(),
-                if (extras.isNotEmpty) ...<Widget>[
+                const _WhatOpens(),
+                if (plans.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 22),
-                  Text(tr('Need just a little more?'),
-                      style: AppTheme.ts(16, FontWeight.w800, color: AppTheme.slate900)),
+                  Text(tr('Choose a plan'), style: AppTheme.serif(22, color: AppTheme.night)),
+                  const SizedBox(height: 10),
+                  for (int i = 0; i < plans.length; i++) ...<Widget>[
+                    _PlanRow(
+                      plan: plans[i],
+                      selected: i == chosen,
+                      saving: savingPercent(plans[i], plans),
+                      best: identical(plans[i], bestValue(plans)),
+                      onTap: () => setState(() => _chosen = i),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+                if (extras.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 16),
+                  Text(tr('Need just a little more?'), style: AppTheme.serif(20, color: AppTheme.night)),
                   const SizedBox(height: 2),
                   Text(tr('One-off extras. No subscription.'), style: AppTheme.bodySmall),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   PlanCatalogue(products: extras, onBuy: (ProductDetails p) => unawaited(_buy(p))),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 const EntitlementCard(),
                 if (history.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 18),
-                  Text(tr('Purchase history'),
-                      style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
+                  Text(tr('Purchase history'), style: AppTheme.serif(20, color: AppTheme.night)),
                   for (final PurchaseRecord r in history)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -215,156 +191,70 @@ class _PlansScreenState extends State<PlansScreen> {
   }
 }
 
-class _PremiumChip extends StatelessWidget {
-  const _PremiumChip();
+/// Midnight header with the gold arch, and the member's status when Premium.
+class _PaywallHeader extends StatelessWidget {
+  const _PaywallHeader({required this.onClose, required this.premium, required this.until});
+
+  final VoidCallback onClose;
+  final bool premium;
+  final DateTime? until;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 7, 16, 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.55), width: 1.4),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const NikahLogoMark(size: 26),
-          const SizedBox(width: 9),
-          Text.rich(
-            TextSpan(children: <TextSpan>[
-              TextSpan(text: '${AppBrand.name} ', style: AppTheme.ts(16, FontWeight.w700, color: AppTheme.slate900)),
-              TextSpan(text: tr('Premium'), style: AppTheme.ts(16, FontWeight.w700, color: AppTheme.green)),
-            ]),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveBanner extends StatelessWidget {
-  const _ActiveBanner({required this.until});
-
-  final DateTime until;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('paywall_active'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.successBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.sage),
-      ),
-      child: Row(
-        children: <Widget>[
-          const Icon(Icons.workspace_premium_rounded, color: AppTheme.goldAccent, size: 28),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              trArgs('You are Premium until {date}. Thank you for supporting Nikah.',
-                  <String, Object>{'date': AppStore.fmtDate(until)}),
-              style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.slate800, height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Free against Premium, with this app's real limits.
-class _CompareCard extends StatelessWidget {
-  const _CompareCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
-    final String credits = trArgs('{count}/month', <String, Object>{'count': store.monthlyCredits});
-    final List<(IconData, String, String?, String?)> rows = <(IconData, String, String?, String?)>[
-      (Icons.person_search_outlined, tr('Profiles you can open'), '${store.freeProfileAllowance}', tr('All')),
-      (Icons.favorite_border_rounded, tr('Proposals a day'), '${store.dailyProposalLimit}', tr('Unlimited')),
-      (Icons.hourglass_empty_rounded, tr('Proposals waiting at once'), '${store.pendingLimit}', tr('Unlimited')),
-      (Icons.tune_rounded, tr('Education, work and city filters'), null, null),
-      (Icons.phone_in_talk_outlined, tr('Contact credits'), credits, credits),
-    ];
-    final TextStyle head = AppTheme.ts(10.5, FontWeight.w800, color: AppTheme.slate500, letterSpacing: 0.9);
-    return Container(
-      key: const Key('paywall_compare'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.6), width: 1.4),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: AppTheme.goldAccent.withValues(alpha: 0.12), blurRadius: 18, offset: const Offset(0, 6)),
-        ],
+      padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 4, 18, 26),
+      decoration: const BoxDecoration(
+        gradient: AppTheme.brandWash,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
       ),
       child: Column(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(child: Divider(color: AppTheme.gold.withValues(alpha: 0.8))),
-              const SizedBox(width: 8),
-              const Icon(Icons.auto_awesome, size: 16, color: AppTheme.goldAccent),
-              const SizedBox(width: 6),
-              Flexible(
-                flex: 4,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(tr('UNLOCK WITH PREMIUM'),
-                      style: AppTheme.ts(12.5, FontWeight.w800, color: AppTheme.goldDeep, letterSpacing: 1.2)),
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Icons.auto_awesome, size: 16, color: AppTheme.goldAccent),
-              const SizedBox(width: 8),
-              Expanded(child: Divider(color: AppTheme.gold.withValues(alpha: 0.8))),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              key: const Key('paywall_close'),
+              tooltip: tr('Close'),
+              onPressed: onClose,
+              icon: const Icon(Icons.close_rounded, size: 26, color: Colors.white),
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              const Spacer(),
-              SizedBox(width: 62, child: Text(tr('FREE'), textAlign: TextAlign.center, style: head)),
-              SizedBox(
-                width: 86,
-                child: Text(tr('PREMIUM'), textAlign: TextAlign.center, style: head.copyWith(color: AppTheme.green)),
-              ),
-            ],
+          ArchFrame(
+            point: 0.3,
+            borderColor: AppTheme.goldAccent,
+            borderWidth: 2,
+            child: Container(
+              width: 76,
+              height: 96,
+              color: AppTheme.midnight,
+              alignment: const Alignment(0, 0.35),
+              child: const Icon(Icons.workspace_premium_rounded, size: 36, color: AppTheme.goldAccent),
+            ),
           ),
-          for (int i = 0; i < rows.length; i++) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              child: Row(
-                children: <Widget>[
-                  Icon(rows[i].$1, size: 19, color: AppTheme.slate600),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(rows[i].$2,
-                        style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800)),
-                  ),
-                  SizedBox(
-                    width: 62,
-                    child: rows[i].$3 == null
-                        ? const Icon(Icons.close_rounded, size: 17, color: AppTheme.slate400)
-                        : Text(rows[i].$3!, textAlign: TextAlign.center,
-                            style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.slate500)),
-                  ),
-                  SizedBox(
-                    width: 86,
-                    child: rows[i].$4 == null
-                        ? const Icon(Icons.check_circle_rounded, size: 19, color: AppTheme.green)
-                        : Text(rows[i].$4!, textAlign: TextAlign.center,
-                            style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.green)),
-                  ),
-                ],
+          const SizedBox(height: 14),
+          Text(tr('Nikah Premium'), style: AppTheme.serif(32, color: Colors.white)),
+          const SizedBox(height: 6),
+          Text(
+            tr('Every door open, for a serious nikah search.'),
+            textAlign: TextAlign.center,
+            style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.moonlight),
+          ),
+          if (premium && until != null) ...<Widget>[
+            const SizedBox(height: 14),
+            Container(
+              key: const Key('paywall_active'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.goldAccent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.6)),
+              ),
+              child: Text(
+                trArgs('You are Premium until {date}. Thank you for supporting Nikah.',
+                    <String, Object>{'date': AppStore.fmtDate(until!)}),
+                textAlign: TextAlign.center,
+                style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.gold),
               ),
             ),
-            if (i < rows.length - 1) const Divider(height: 1, color: AppTheme.slate200),
           ],
         ],
       ),
@@ -372,30 +262,199 @@ class _CompareCard extends StatelessWidget {
   }
 }
 
-/// The plan cards, the pay button and what renewal means. Stays on screen.
-class _Checkout extends StatelessWidget {
-  const _Checkout({
-    required this.plans,
-    required this.chosen,
+/// What Premium opens, each with the free amount next to it.
+class _WhatOpens extends StatelessWidget {
+  const _WhatOpens();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStore store = context.watch<AppStore>();
+    final String credits = trArgs('{count}/month', <String, Object>{'count': store.monthlyCredits});
+    final List<(IconData, String, String, String)> rows = <(IconData, String, String, String)>[
+      (Icons.person_search_outlined, tr('Profiles you can open'), '${store.freeProfileAllowance}', tr('All')),
+      (Icons.favorite_border_rounded, tr('Proposals a day'), '${store.dailyProposalLimit}', tr('Unlimited')),
+      (Icons.hourglass_empty_rounded, tr('Proposals waiting at once'), '${store.pendingLimit}', tr('Unlimited')),
+      (Icons.tune_rounded, tr('Education, work and city filters'), tr('No'), tr('Yes')),
+      (Icons.visibility_outlined, tr('Who visited your profile'), tr('Count'), tr('Names')),
+      (Icons.phone_in_talk_outlined, tr('Contact credits'), credits, credits),
+    ];
+    return Container(
+      key: const Key('paywall_compare'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.slate200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(tr('What Premium opens'), style: AppTheme.serif(20, color: AppTheme.night)),
+          const SizedBox(height: 2),
+          Text(tr('Free plan, then Premium'), style: AppTheme.ts(12, FontWeight.w600, color: AppTheme.slate500)),
+          const SizedBox(height: 6),
+          for (int i = 0; i < rows.length; i++) ...<Widget>[
+            if (i > 0) const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Row(
+                children: <Widget>[
+                  Icon(rows[i].$1, size: 19, color: AppTheme.brand),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: Text(rows[i].$2, style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800)),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(rows[i].$3, style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate400)),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            child: Icon(Icons.arrow_forward_rounded, size: 14, color: AppTheme.slate400),
+                          ),
+                          Text(rows[i].$4, style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.rose)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One plan as a row: choice, name, what it costs a month, and the price.
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({
+    required this.plan,
+    required this.selected,
+    required this.saving,
+    required this.best,
+    required this.onTap,
+  });
+
+  final PlanOption plan;
+  final bool selected;
+  final int saving;
+  final bool best;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // A first-period discount is the stronger message; otherwise the saving
+    // against the dearest plan, then best value.
+    final int introOff = plan.hasIntro ? ((1 - plan.rawPrice / plan.regularRaw) * 100).floor() : 0;
+    final String? tag = introOff >= 5
+        ? trArgs('{percent}% OFF', <String, Object>{'percent': introOff})
+        : best
+            ? tr('BEST VALUE')
+            : saving > 0
+                ? trArgs('SAVE {percent}%', <String, Object>{'percent': saving})
+                : null;
+    final String detail = plan.hasIntro
+        ? trArgs('then {price}', <String, Object>{'price': plan.regularPrice})
+        : plan.months > 1.01
+            ? trArgs('{price}/month', <String, Object>{'price': plan.money(plan.perMonth.roundToDouble())})
+            : trArgs('Billed {plan}', <String, Object>{'plan': tr(plan.name.toLowerCase())});
+
+    return Material(
+      color: selected ? AppTheme.brandSoft : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: selected ? AppTheme.night : AppTheme.slate200, width: selected ? 2 : 1),
+      ),
+      child: InkWell(
+        key: Key('plan_${plan.id}'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                color: selected ? AppTheme.night : AppTheme.slate300,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(tr(plan.name), style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.night)),
+                        if (tag != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.gold,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(tag, style: AppTheme.ts(9.5, FontWeight.w800, color: AppTheme.goldInk, letterSpacing: 0.5)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(detail, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (plan.hasIntro)
+                    Text(
+                      plan.regularPrice,
+                      style: AppTheme.ts(11.5, FontWeight.w600, color: AppTheme.slate400).copyWith(
+                        decoration: TextDecoration.lineThrough,
+                        decorationColor: AppTheme.slate400,
+                      ),
+                    ),
+                  Text(plan.price, style: AppTheme.ts(17, FontWeight.w800, color: AppTheme.night)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The pay button and what renewal means. Stays on screen.
+class _PayBar extends StatelessWidget {
+  const _PayBar({
+    required this.plan,
     required this.premium,
     required this.paying,
-    required this.onChoose,
     required this.onBuy,
     required this.onRestore,
   });
 
-  final List<PlanOption> plans;
-  final int chosen;
+  final PlanOption plan;
   final bool premium;
   final bool paying;
-  final ValueChanged<int> onChoose;
   final VoidCallback onBuy;
   final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
-    final PlanOption plan = plans[chosen];
-    final PlanOption? best = bestValue(plans);
     final String unit = tr(plan.unit);
     final String terms = plan.hasIntro
         ? trArgs(
@@ -416,38 +475,18 @@ class _Checkout extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: const Border(top: BorderSide(color: AppTheme.slate200)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: AppTheme.slate900.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, -6)),
+          BoxShadow(color: AppTheme.night.withValues(alpha: 0.06), blurRadius: 18, offset: const Offset(0, -4)),
         ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 22, 14, 6),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    for (int i = 0; i < plans.length; i++) ...<Widget>[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: _PlanCard(
-                          plan: plans[i],
-                          selected: i == chosen,
-                          saving: savingPercent(plans[i], plans),
-                          best: identical(plans[i], best),
-                          onTap: () => onChoose(i),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
               if (premium)
                 SizedBox(
                   width: double.infinity,
@@ -455,15 +494,14 @@ class _Checkout extends StatelessWidget {
                   child: OutlinedButton.icon(
                     key: const Key('paywall_manage'),
                     style: OutlinedButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      side: const BorderSide(color: AppTheme.green, width: 1.5),
+                      side: const BorderSide(color: AppTheme.night, width: 1.5),
                     ),
                     onPressed: () => unawaited(
                       launchUrl(PurchaseService.manageSubscriptions, mode: LaunchMode.externalApplication),
                     ),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 19, color: AppTheme.green),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 19, color: AppTheme.night),
                     label: Text(tr('Change or cancel in Google Play'),
-                        style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.green)),
+                        style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.night)),
                   ),
                 )
               else
@@ -472,7 +510,7 @@ class _Checkout extends StatelessWidget {
                   paying: paying,
                   onPressed: onBuy,
                 ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 terms,
                 key: const Key('renewal_terms'),
@@ -508,124 +546,6 @@ class _Checkout extends StatelessWidget {
   }
 }
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({
-    required this.plan,
-    required this.selected,
-    required this.saving,
-    required this.best,
-    required this.onTap,
-  });
-
-  final PlanOption plan;
-  final bool selected;
-  final int saving;
-  final bool best;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // A first-period discount is the stronger message; otherwise the saving
-    // against the dearest plan, then best value.
-    final int introOff = plan.hasIntro ? ((1 - plan.rawPrice / plan.regularRaw) * 100).floor() : 0;
-    final String? badge = introOff >= 5
-        ? trArgs('{percent}% OFF', <String, Object>{'percent': introOff})
-        : best
-            ? tr('BEST VALUE')
-            : saving > 0
-                ? trArgs('SAVE {percent}%', <String, Object>{'percent': saving})
-                : null;
-    final String detail = plan.hasIntro
-        ? trArgs('then {price}', <String, Object>{'price': plan.regularPrice})
-        : plan.months > 1.01
-            ? trArgs('{price}/month', <String, Object>{'price': plan.money(plan.perMonth.roundToDouble())})
-            : trArgs('Billed {plan}', <String, Object>{'plan': tr(plan.name.toLowerCase())});
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        Material(
-          color: selected ? AppTheme.successBg.withValues(alpha: 0.6) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: selected ? AppTheme.green : AppTheme.slate300, width: selected ? 2 : 1.2),
-          ),
-          child: InkWell(
-            key: Key('plan_${plan.id}'),
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 18, 8, 12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
-                    tr(plan.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.ts(14, FontWeight.w700, color: selected ? AppTheme.green : AppTheme.slate700),
-                  ),
-                  const SizedBox(height: 6),
-                  if (plan.hasIntro)
-                    Text(
-                      plan.regularPrice,
-                      style: AppTheme.ts(11.5, FontWeight.w600, color: AppTheme.slate400).copyWith(
-                        decoration: TextDecoration.lineThrough,
-                        decorationColor: AppTheme.slate400,
-                      ),
-                    ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      plan.price,
-                      style: AppTheme.ts(21, FontWeight.w800, color: AppTheme.slate900),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    detail,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: AppTheme.ts(11, FontWeight.w500, color: AppTheme.slate500),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 8,
-          right: 8,
-          child: Icon(
-            selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-            size: 19,
-            color: selected ? AppTheme.green : AppTheme.slate300,
-          ),
-        ),
-        if (badge != null)
-          Positioned(
-            top: -11,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.goldAccent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  badge,
-                  style: AppTheme.ts(9.5, FontWeight.w800, color: AppTheme.goldInk, letterSpacing: 0.6),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 class _PayButton extends StatelessWidget {
   const _PayButton({required this.label, required this.paying, required this.onPressed});
 
@@ -644,7 +564,7 @@ class _PayButton extends StatelessWidget {
         child: Ink(
           height: 56,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: <Color>[AppTheme.emerald, AppTheme.emeraldDeep]),
+            gradient: LinearGradient(colors: <Color>[AppTheme.rose, Color(0xFFA9533D)]),
           ),
           child: InkWell(
             key: const Key('paywall_buy'),
@@ -674,7 +594,7 @@ class _PayButton extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          const Icon(Icons.diamond_outlined, size: 20, color: AppTheme.gold),
+                          const Icon(Icons.favorite_rounded, size: 19, color: Colors.white),
                           const SizedBox(width: 10),
                           Flexible(
                             child: FittedBox(
@@ -754,19 +674,30 @@ class EntitlementCard extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Expanded(child: Text(label, style: AppTheme.bodySmall)),
-              Text(value, style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.slate900)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.slate900),
+                ),
+              ),
             ],
           ),
         );
-    return Card(
+    return Container(
       key: const Key('entitlements'),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.slate200),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(tr('What you have now'),
-                style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
+            Text(tr('What you have now'), style: AppTheme.serif(19, color: AppTheme.night)),
             row(
               tr('Plan'),
               premium
@@ -835,7 +766,7 @@ class PlanCatalogue extends StatelessWidget {
               key: Key('plan_${p.id}'),
               leading: CircleAvatar(
                 backgroundColor: AppTheme.successBg,
-                child: Icon(_icon(store, p.id), size: 20, color: AppTheme.green),
+                child: Icon(_icon(store, p.id), size: 20, color: AppTheme.brand),
               ),
               title: Text(p.title, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
               subtitle: Text(_grants(store, p.id) ?? p.description),

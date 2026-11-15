@@ -18,7 +18,7 @@ class NotificationsScreen extends StatelessWidget {
     final AppStore store = context.watchStore(const <StoreArea>{StoreArea.inbox});
     final List<NotificationItem> items = store.notifications;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Notifications')),
         actions: <Widget>[

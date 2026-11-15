@@ -273,7 +273,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Text(
               text.toUpperCase(),
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.green, letterSpacing: 0.6),
+              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
             ),
           ),
           if (required)
@@ -314,11 +314,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: on ? AppTheme.green : AppTheme.slate200, width: on ? 1.6 : 1),
+              border: Border.all(color: on ? AppTheme.brand : AppTheme.slate200, width: on ? 1.6 : 1),
             ),
             child: Row(
               children: <Widget>[
-                Icon(icon, color: AppTheme.green),
+                Icon(icon, color: AppTheme.brand),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -332,7 +332,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 Icon(
                   on ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                  color: on ? AppTheme.green : AppTheme.slate300,
+                  color: on ? AppTheme.brand : AppTheme.slate300,
                 ),
               ],
             ),
@@ -478,7 +478,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return ListTile(
         key: const Key('phone_verified'),
         contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.verified_rounded, color: AppTheme.green),
+        leading: const Icon(Icons.verified_rounded, color: AppTheme.brand),
         title: Text(phone),
         subtitle: Text(tr('Verified. Never shown without your consent.')),
       );
@@ -780,7 +780,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         avoid(tr('Group photos')),
         const SizedBox(height: 16),
         Text(tr('Who sees your photos'),
-            style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.green)),
+            style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.brand)),
         Text(
           tr('Only reviewed photos are shown. We block screenshots where the phone allows it, but no app can prevent every copy.'),
           style: AppTheme.bodySmall,

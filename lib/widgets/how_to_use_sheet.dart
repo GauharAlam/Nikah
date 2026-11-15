@@ -55,7 +55,7 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Text('$value', style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.green)),
+            Text('$value', style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.brand)),
             const SizedBox(width: 10),
             Flexible(
               child: Text(label, style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate700)),
@@ -90,7 +90,7 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
             const SizedBox(height: 16),
             action(Icons.close_rounded, AppTheme.danger,
                 tr('**Hides the profile** for a few days.'), tr('Does not send a notification.')),
-            action(Icons.favorite_rounded, AppTheme.green,
+            action(Icons.favorite_rounded, AppTheme.brand,
                 tr('**Shares your interest** to start a chat.'), tr('Sends a notification.')),
             action(Icons.call_rounded, AppTheme.goldAccent,
                 tr('**Requests their contact number** to connect.'), tr('Sends a notification.')),

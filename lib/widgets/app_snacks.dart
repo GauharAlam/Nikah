@@ -40,5 +40,5 @@ void showWaliSnack(BuildContext context, String message) =>
       context,
       message,
       icon: Icons.verified_user_outlined,
-      background: AppTheme.emerald,
+      background: AppTheme.midnight,
     );

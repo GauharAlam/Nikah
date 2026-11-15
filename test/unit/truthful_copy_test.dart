@@ -40,7 +40,7 @@ void main() {
   }
 
   test('the app carries its own logo, not the Flutter default', () {
-    for (final String name in <String>['nikah-logo', 'nikah-word-gold', 'nikah-word-green']) {
+    for (final String name in <String>['nikah-logo', 'nikah-word-gold', 'nikah-word-midnight']) {
       expect(File('assets/brand/$name.png').existsSync(), isTrue, reason: name);
     }
     const String res = 'android/app/src/main/res';
@@ -60,6 +60,8 @@ void main() {
     for (final String w in <String>['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
       expect(File('assets/fonts/PlusJakartaSans-$w.ttf').existsSync(), isTrue);
     }
+    expect(File('assets/fonts/DMSerifDisplay-Regular.ttf').existsSync(), isTrue);
+    expect(File('assets/fonts/OFL-DMSerifDisplay.txt').existsSync(), isTrue, reason: 'the licence ships with the font');
     expect(File('assets/fonts/OFL.txt').existsSync(), isTrue);
   });
 }

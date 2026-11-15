@@ -18,23 +18,24 @@ class NikahLogo extends StatelessWidget {
       );
 }
 
-/// The mark cropped tight, for small sizes. Gold on dark, or green on light.
+/// The mark cropped tight, for small sizes. Gold on dark, or midnight on light.
 class NikahWordmark extends StatelessWidget {
-  const NikahWordmark({super.key, this.size = 24, this.green = false});
+  const NikahWordmark({super.key, this.size = 24, this.dark = false});
 
   final double size;
-  final bool green;
+  /// Midnight, for light surfaces. Gold otherwise.
+  final bool dark;
 
   @override
   Widget build(BuildContext context) => Image.asset(
-        'assets/brand/nikah-word-${green ? 'green' : 'gold'}.png',
+        'assets/brand/nikah-word-${dark ? 'midnight' : 'gold'}.png',
         width: size,
         height: size,
         excludeFromSemantics: true,
       );
 }
 
-/// Rounded-square forest-green app mark with the gold mark.
+/// Rounded-square midnight app mark with the gold mark.
 class NikahLogoMark extends StatelessWidget {
   const NikahLogoMark({super.key, this.size = 34});
 

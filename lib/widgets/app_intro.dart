@@ -153,7 +153,7 @@ class _Stage extends StatelessWidget {
 
         // Above the navigator there is no page, so this gives text its normal style.
         return Material(
-          color: AppTheme.emeraldDeep,
+          color: AppTheme.night,
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
@@ -210,7 +210,7 @@ class _Stage extends StatelessWidget {
                         _span(t, 0.24, 0.36),
                         Text(
                           tr('Welcome to').toUpperCase(),
-                          style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.mint)
+                          style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.moonlight)
                               .copyWith(letterSpacing: 3.2),
                         ),
                         by: 8,
@@ -277,7 +277,7 @@ class _Stage extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          const Icon(Icons.verified_rounded, size: 16, color: AppTheme.mint),
+                          const Icon(Icons.verified_rounded, size: 16, color: AppTheme.moonlight),
                           const SizedBox(width: 7),
                           Flexible(
                             child: Text(
@@ -336,8 +336,8 @@ class _BackdropPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: <Color>[
-            AppTheme.emerald.withValues(alpha: 0.85 * appear),
-            AppTheme.emeraldDeep.withValues(alpha: 0),
+            AppTheme.midnight.withValues(alpha: 0.85 * appear),
+            AppTheme.night.withValues(alpha: 0),
           ],
         ).createShader(Rect.fromCircle(center: centre, radius: reach * 0.6)),
     );

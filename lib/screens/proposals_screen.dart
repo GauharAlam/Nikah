@@ -1,5 +1,5 @@
-// Proposals tab — hearts you sent (with daily quota) and contact requests
-// received from other families.
+// Proposals tab: proposals waiting for your answer, proposals you sent, and
+// requests to share contact details.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -10,14 +10,13 @@ import '../models/match_profile.dart';
 import '../models/proposal.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
-import '../widgets/app_inputs.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/arch.dart';
 import '../widgets/empty_state.dart';
 
-enum _ProposalTab { sent, received }
+enum _ProposalTab { received, sent }
 
 /// Proposals tab of the home shell.
 class ProposalsScreen extends StatefulWidget {
@@ -28,7 +27,8 @@ class ProposalsScreen extends StatefulWidget {
 }
 
 class _ProposalsScreenState extends State<ProposalsScreen> {
-  _ProposalTab _tab = _ProposalTab.sent;
+  /// Null until the member picks: then received when anything waits for them.
+  _ProposalTab? _picked;
 
   @override
   Widget build(BuildContext context) {
@@ -37,190 +37,152 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
     });
     final List<Proposal> sent = store.sentProposals;
     final List<Proposal> received = store.pendingIncomingProposals;
+    final List<MatchProfile> contactAsks = store.incomingContactRequests;
+    final int waiting = received.length + contactAsks.length;
+    final _ProposalTab tab = _picked ?? (waiting > 0 ? _ProposalTab.received : _ProposalTab.sent);
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          tr('Proposals'),
-          style: AppTheme.ts(17, FontWeight.w800, color: AppTheme.slate900),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: <Widget>[
-          _QuotaBanner(
-            used: store.proposalsSentToday,
-            quota: store.dailyProposalLimit,
-            credits: store.contactCredits,
-          ),
-          const SizedBox(height: 14),
-          AppSegmentedToggle<_ProposalTab>(
-            options: <SegmentedOption<_ProposalTab>>[
-              SegmentedOption<_ProposalTab>(
-                value: _ProposalTab.sent,
-                label: trArgs('Sent ({count})', <String, Object>{'count': sent.length}),
-                icon: Icons.favorite_rounded,
-              ),
-              SegmentedOption<_ProposalTab>(
-                value: _ProposalTab.received,
-                label: trArgs('Received ({count})', <String, Object>{'count': received.length}),
-                icon: Icons.mark_email_unread_outlined,
-              ),
-            ],
-            selected: _tab,
-            onChanged: (_ProposalTab next) => setState(() => _tab = next),
-          ),
-          const SizedBox(height: 14),
-          if (_tab == _ProposalTab.sent)
-            if (sent.isEmpty)
-              EmptyState(
-                icon: Icons.favorite_outline_rounded,
-                title: tr('No proposals yet'),
-                body: tr('Tap the green heart on a profile to send your first '
-                    'proposal.'),
-              )
-            else
-              for (final Proposal p in sent) ...<Widget>[
-                _SentProposalCard(
-                  profile: store.profileById(p.profileId),
-                  proposal: p,
+      backgroundColor: AppTheme.paper,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+          children: <Widget>[
+            Text(tr('Proposals'), style: AppTheme.serif(32, color: AppTheme.night, height: 1.15)),
+            const SizedBox(height: 4),
+            Text(
+              tr('Proposals take a yes from both sides. Nothing is shared until then.'),
+              style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                _InfoChip(
+                  icon: Icons.favorite_rounded,
+                  color: AppTheme.rose,
+                  label: store.isPremium
+                      ? tr('Unlimited proposals')
+                      : trArgs('{left} of {quota} proposals left today',
+                          <String, Object>{'left': store.proposalsLeft, 'quota': store.dailyProposalLimit}),
                 ),
-                const SizedBox(height: 10),
+                _InfoChip(
+                  icon: Icons.phone_in_talk_outlined,
+                  color: AppTheme.goldDeep,
+                  label: trArgs('{count} contact credits', <String, Object>{'count': store.contactCredits}),
+                ),
               ],
-          if (_tab == _ProposalTab.received)
-            if (received.isEmpty && store.incomingContactRequests.isEmpty)
-              EmptyState(
-                icon: Icons.mark_email_read_outlined,
-                title: tr('No proposals received'),
-                body: tr('When someone sends you a proposal it will appear here '
-                    'for you to accept or decline.'),
-              )
-            else
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: <Widget>[
+                _TabPill(
+                  label: trArgs('Received ({count})', <String, Object>{'count': waiting}),
+                  selected: tab == _ProposalTab.received,
+                  onTap: () => setState(() => _picked = _ProposalTab.received),
+                ),
+                const SizedBox(width: 8),
+                _TabPill(
+                  label: trArgs('Sent ({count})', <String, Object>{'count': sent.length}),
+                  selected: tab == _ProposalTab.sent,
+                  onTap: () => setState(() => _picked = _ProposalTab.sent),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (tab == _ProposalTab.sent)
+              if (sent.isEmpty)
+                EmptyState(
+                  icon: Icons.favorite_outline_rounded,
+                  title: tr('No proposals yet'),
+                  body: tr('Send a proposal from Today. You will see here when they answer.'),
+                )
+              else
+                for (final Proposal p in sent) ...<Widget>[
+                  _SentProposalCard(profile: store.profileById(p.profileId), proposal: p),
+                  const SizedBox(height: 10),
+                ],
+            if (tab == _ProposalTab.received) ...<Widget>[
+              if (received.isEmpty && contactAsks.isEmpty)
+                EmptyState(
+                  icon: Icons.mark_email_read_outlined,
+                  title: tr('No proposals received'),
+                  body: tr('When someone sends you a proposal it will appear here '
+                      'for you to accept or decline.'),
+                ),
               for (final Proposal p in received) ...<Widget>[
-                _ReceivedProposalCard(
-                  profile: store.profileById(p.profileId),
-                  proposal: p,
-                ),
+                _ReceivedProposalCard(profile: store.profileById(p.profileId), proposal: p),
                 const SizedBox(height: 10),
               ],
-          if (_tab == _ProposalTab.received)
-            for (final MatchProfile p in store.incomingContactRequests)
-              ListTile(
-                key: Key('contact_request_${p.id}'),
-                title: Text(p.name),
-                subtitle: Text(tr('Requested your contact details')),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    IconButton(
-                      tooltip: tr('Decline'),
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => store.respondContact(p.id, accept: false),
-                    ),
-                    IconButton(
-                      tooltip: tr('Share my contact'),
-                      icon: const Icon(Icons.check_rounded),
-                      onPressed: () => store.respondContact(p.id, accept: true),
-                    ),
-                  ],
-                ),
-              ),
-        ],
+              for (final MatchProfile p in contactAsks) ...<Widget>[
+                _ContactAskCard(profile: p),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Header summary of the daily proposal quota and gold credits.
-class _QuotaBanner extends StatelessWidget {
-  const _QuotaBanner({
-    required this.used,
-    required this.quota,
-    required this.credits,
-  });
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({required this.icon, required this.color, required this.label});
 
-  final int used;
-  final int quota;
-  final int credits;
+  final IconData icon;
+  final Color color;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        gradient: AppTheme.brandWash,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.slate200),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  tr('TODAY\'S PROPOSALS'),
-                  style: AppTheme.ts(
-                    9.5,
-                    FontWeight.w800,
-                    color: AppTheme.mint,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  trArgs('{used} of {quota} sent', <String, Object>{'used': used, 'quota': quota}),
-                  style: AppTheme.ts(18, FontWeight.w800, color: Colors.white),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: quota == 0 ? 0 : (used / quota).clamp(0, 1),
-                    minHeight: 5,
-                    backgroundColor: Colors.white.withValues(alpha: 0.18),
-                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.mint),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-            ),
-            child: Column(
-              children: <Widget>[
-                const Icon(Icons.phone_rounded, size: 16, color: AppTheme.gold),
-                const SizedBox(height: 4),
-                Text(
-                  '$credits',
-                  style: AppTheme.ts(16, FontWeight.w800, color: Colors.white),
-                ),
-                Text(
-                  tr('CREDITS'),
-                  style: AppTheme.ts(
-                    7.5,
-                    FontWeight.w800,
-                    color: Colors.white.withValues(alpha: 0.75),
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.slate700))),
         ],
       ),
     );
   }
 }
 
-/// Small round avatar with initials fallback used across proposal cards.
+class _TabPill extends StatelessWidget {
+  const _TabPill({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppTheme.night : Colors.transparent,
+      shape: StadiumBorder(side: BorderSide(color: selected ? AppTheme.night : AppTheme.slate300)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Text(
+            label,
+            style: AppTheme.ts(13, FontWeight.w700, color: selected ? AppTheme.gold : AppTheme.slate600),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small arch-framed photo used across interest cards.
 class _ProposalAvatar extends StatelessWidget {
   const _ProposalAvatar({required this.profile});
 
@@ -228,11 +190,86 @@ class _ProposalAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
-      child: SizedBox(
-        width: 52,
-        height: 52,
-        child: AppNetworkImage(url: profile.imageUrl),
+    return SizedBox(
+      width: 50,
+      height: 62,
+      child: ArchFrame(
+        bottomRadius: 10,
+        child: profile.photosHidden || profile.imageUrl.trim().isEmpty
+            ? Container(
+                color: AppTheme.midnight,
+                alignment: const Alignment(0, 0.3),
+                child: Text(
+                  profile.name.isEmpty ? '?' : profile.name.characters.first.toUpperCase(),
+                  style: AppTheme.serif(24, color: AppTheme.gold),
+                ),
+              )
+            : AppNetworkImage(url: profile.imageUrl),
+      ),
+    );
+  }
+}
+
+/// Someone asked to share contact details. Accepting spends nothing of yours.
+class _ContactAskCard extends StatelessWidget {
+  const _ContactAskCard({required this.profile});
+
+  final MatchProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStore store = context.read<AppStore>();
+    return AppCard(
+      key: Key('contact_request_${profile.id}'),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              _ProposalAvatar(profile: profile),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(profile.name, style: AppTheme.serif(19, color: AppTheme.night)),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        const Icon(Icons.phone_in_talk_outlined, size: 14, color: AppTheme.goldDeep),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            tr('Requested your contact details'),
+                            style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.goldDeep),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => store.respondContact(profile.id, accept: false),
+                  child: Text(tr('Decline')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => store.respondContact(profile.id, accept: true),
+                  child: Text(tr('Share my contact')),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -301,7 +338,7 @@ class _SentProposalCard extends StatelessWidget {
               children: <Widget>[
                 Text(
                   '${profile.name}, ${profile.age}',
-                  style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900),
+                  style: AppTheme.serif(18, color: AppTheme.night),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -375,11 +412,7 @@ class _ReceivedProposalCard extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       '${profile.name}, ${profile.age}',
-                      style: AppTheme.ts(
-                        14.5,
-                        FontWeight.w800,
-                        color: AppTheme.slate900,
-                      ),
+                      style: AppTheme.serif(19, color: AppTheme.night),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -392,8 +425,8 @@ class _ReceivedProposalCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      proposal.detail,
-                      style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.green),
+                      tr(proposal.detail),
+                      style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.rose),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -410,30 +443,25 @@ class _ReceivedProposalCard extends StatelessWidget {
                   key: Key('decline_proposal_${profile.id}'),
                   onPressed: () {
                     if (context.read<AppStore>().declineProposal(profile.id)) {
-                      showAppSnack(context, 'Proposal declined politely.',
+                      showAppSnack(context, tr('Declined. They are not told why.'),
                           icon: Icons.do_not_disturb_on_outlined);
                     }
                   },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.slate700,
-                    side: BorderSide(color: AppTheme.slate200),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(tr('Decline')),
+                  child: Text(tr('Not now')),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: PrimaryButton(
+                child: FilledButton.icon(
                   key: Key('accept_proposal_${profile.id}'),
-                  label: tr('Accept'),
+                  style: FilledButton.styleFrom(backgroundColor: AppTheme.rose, shape: const StadiumBorder()),
+                  icon: const Icon(Icons.favorite_rounded, size: 17),
+                  label: Text(tr('Accept')),
                   onPressed: () {
                     if (context.read<AppStore>().acceptProposal(profile.id)) {
                       showSuccessSnack(
                         context,
-                        trArgs('Matched with {name} — interest is mutual.', <String, Object>{'name': profile.firstName}),
+                        trArgs('It is mutual. Your journey with {name} begins.', <String, Object>{'name': profile.firstName}),
                       );
                     }
                   },

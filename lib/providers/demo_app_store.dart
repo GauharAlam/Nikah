@@ -1208,6 +1208,48 @@ class DemoAppStore extends AppStore {
   @override
   bool privacy(String key) => _privacyKeys.contains(key);
 
+  // ─── Profile visitors (seeded) ────────────────────────────────────────────
+  bool _browsePrivately = false;
+  DateTime _visitorsSeenAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static const List<(String, int)> _demoVisits = <(String, int)>[
+    ('farhan-2', 2), ('salman-5', 20), ('imran-3', 50), ('zayd-1', 200),
+  ];
+
+  @override
+  bool get browsePrivately => _browsePrivately;
+  @override
+  Future<void> setBrowsePrivately(bool on) async {
+    _browsePrivately = on;
+    notifyListeners();
+  }
+
+  @override
+  VisitorsPage get visitors {
+    if (_browsePrivately) return const VisitorsPage(private: true);
+    final DateTime now = DateTime.now();
+    final List<ProfileVisit> visits = <ProfileVisit>[
+      for (final (String id, int hours) in _demoVisits)
+        ProfileVisit(at: now.subtract(Duration(hours: hours)), profile: isPremium ? profileById(id) : null),
+    ];
+    return VisitorsPage(
+      premium: isPremium,
+      week: visits.where((ProfileVisit v) => now.difference(v.at).inDays < 7).length,
+      total: visits.length,
+      fresh: visits.where((ProfileVisit v) => v.at.isAfter(_visitorsSeenAt)).length,
+      visits: visits,
+    );
+  }
+
+  @override
+  bool get visitorsLoaded => true;
+  @override
+  int get newVisitorCount => visitors.fresh;
+  @override
+  Future<void> markVisitorsSeen() async {
+    _visitorsSeenAt = DateTime.now();
+    notifyListeners();
+  }
+
   List<ActivityLogEntry> _logs = <ActivityLogEntry>[];
   @override
   List<ActivityLogEntry> get activityLog =>

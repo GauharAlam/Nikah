@@ -50,7 +50,7 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
     final AppStore store = context.watch<AppStore>();
     final WardProfile? p = store.profile;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(22),

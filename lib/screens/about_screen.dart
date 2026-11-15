@@ -25,7 +25,7 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('About & Help'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
@@ -188,7 +188,7 @@ class _FaqTile extends StatelessWidget {
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          iconColor: AppTheme.green,
+          iconColor: AppTheme.brand,
           collapsedIconColor: AppTheme.slate400,
           title: Text(
             tr(question),

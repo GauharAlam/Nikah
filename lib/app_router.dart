@@ -64,6 +64,12 @@ class AppRoutes {
   static const String homePremium = '/home/premium';
   static const String homeChats = '/home/chat';
   static const String homeProfile = '/home/profile';
+
+  /// Premium and credits, inside the Me tab. [homePremium] leads here.
+  static const String membership = '/home/profile/membership';
+
+  /// Former place of the activity timeline; it is the Activity tab now.
+  static const String journeyActivity = '/home/matches/activity';
   static const String filters = '/filters';
   static const String search = '/search';
   static const String notifications = '/notifications';
@@ -220,7 +226,7 @@ GoRouter buildRouter(AppStore store) {
         builder: (_, _) => const ReviewQueueScreen(),
       ),
 
-      // ── Main tabs shell (six tabs) ─────────────────────────────
+      // ── Main tabs shell: Today · Proposals · Activity · Journey · Me ───────
       StatefulShellRoute.indexedStack(
         builder: (_, _, StatefulNavigationShell shell) => HomeShell(shell: shell),
         branches: <StatefulShellBranch>[
@@ -238,30 +244,32 @@ GoRouter buildRouter(AppStore store) {
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
-              path: AppRoutes.homeMatches,
-              builder: (_, _) => const MatchesHubScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: <RouteBase>[
-            GoRoute(
               path: AppRoutes.homeActivities,
               builder: (_, _) => const ActivitiesScreen(),
             ),
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
-              path: AppRoutes.homePremium,
-              builder: (_, _) => const PremiumScreen(),
+              path: AppRoutes.homeMatches,
+              builder: (_, _) => const MatchesHubScreen(),
+              routes: <RouteBase>[
+                GoRoute(path: 'activity', redirect: (_, _) => AppRoutes.homeActivities),
+              ],
             ),
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
               path: AppRoutes.homeProfile,
               builder: (_, _) => const ProfileScreen(),
+              routes: <RouteBase>[
+                GoRoute(path: 'membership', builder: (_, _) => const PremiumScreen()),
+              ],
             ),
           ]),
         ],
       ),
+      // A former tab. Links already sent in notifications still land somewhere.
+      GoRoute(path: AppRoutes.homePremium, redirect: (_, _) => AppRoutes.membership),
 
       // ── Global (sub) pages ────────────────────────────────────────────────
       GoRoute(
@@ -345,7 +353,7 @@ class _SplashScreen extends StatelessWidget {
     final AppStore store = context.watch<AppStore>();
     final String? error = store.startupError;
     return Scaffold(
-      backgroundColor: AppTheme.emeraldDeep,
+      backgroundColor: AppTheme.night,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(28),

@@ -34,7 +34,7 @@ class _SavedProfilesScreenState extends State<SavedProfilesScreen> {
     final AppStore store = context.watch<AppStore>();
     final List<MatchProfile> saved = store.bookmarkedProfiles;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Saved profiles'))),
       body: saved.isEmpty && store.isLoadingBookmarks
           ? const AppSkeleton()

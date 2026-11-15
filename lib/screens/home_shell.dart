@@ -5,11 +5,12 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 
-/// Bottom-navigation shell hosting the six tabs:
-/// Discover · Proposals · Matches · Activities · Premium · Profile.
+/// The five tabs, on a floating midnight bar:
+/// Today · Proposals · Activity · Journey · Me.
 ///
-/// The Proposals tab carries a red badge with the pending contact-request
-/// count, mirroring the reference app.
+/// Proposals carries a badge with the proposals waiting for an answer, and
+/// Activity one with the visitors since the member last looked.
+/// Membership lives inside Me.
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -18,78 +19,127 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
-      StoreArea.connections, StoreArea.profile, StoreArea.session,
+      StoreArea.connections, StoreArea.profile, StoreArea.session, StoreArea.visitors,
     });
     final int pending = store.pendingRequestCount;
+    final String name = store.profile?.displayName ?? tr('Member');
+    final List<_Tab> tabs = <_Tab>[
+      _Tab('tab_today', tr('Today'), Icons.nightlight_outlined, Icons.nightlight_round),
+      _Tab('tab_proposals', tr('Proposals'), Icons.favorite_border_rounded, Icons.favorite_rounded, badge: pending),
+      _Tab('tab_activity', tr('Activity'), Icons.visibility_outlined, Icons.visibility_rounded,
+          badge: store.newVisitorCount),
+      _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded),
+      _Tab('tab_me', tr('Me'), null, null, name: name),
+    ];
     return Scaffold(
       body: shell,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(
-            top: BorderSide(color: AppTheme.slate200.withValues(alpha: 0.7)),
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: AppTheme.slate900.withValues(alpha: 0.06),
-              blurRadius: 18,
-              offset: const Offset(0, -4),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+          child: Container(
+            height: 66,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: AppTheme.night,
+              borderRadius: BorderRadius.circular(33),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: AppTheme.night.withValues(alpha: 0.18),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-          ],
+            child: Row(
+              children: <Widget>[
+                for (int i = 0; i < tabs.length; i++)
+                  Expanded(
+                    child: _TabButton(
+                      tab: tabs[i],
+                      active: i == shell.currentIndex,
+                      onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: shell.currentIndex,
-          onTap: (int index) => shell.goBranch(
-            index,
-            initialLocation: index == shell.currentIndex,
-          ),
-          items: <BottomNavigationBarItem>[
-            BottomNavigationBarItem(
-              icon: Icon(Icons.search_rounded),
-              label: tr('Discover'),
-            ),
-            BottomNavigationBarItem(
-              icon: Badge(
-                isLabelVisible: pending > 0,
-                label: Text('$pending'),
-                backgroundColor: AppTheme.danger,
-                textColor: Colors.white,
-                child: const Icon(Icons.favorite_outline_rounded),
+      ),
+    );
+  }
+}
+
+class _Tab {
+  const _Tab(this.key, this.label, this.icon, this.activeIcon, {this.badge = 0, this.name});
+
+  final String key;
+  final String label;
+  final IconData? icon;
+  final IconData? activeIcon;
+  final int badge;
+
+  /// For the Me tab: the member's initials stand in for an icon.
+  final String? name;
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({required this.tab, required this.active, required this.onTap});
+
+  final _Tab tab;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color tint = active ? AppTheme.goldAccent : AppTheme.moonlight.withValues(alpha: 0.62);
+    Widget icon = tab.name != null
+        ? _Initials(name: tab.name!, active: active)
+        : Icon(active ? tab.activeIcon : tab.icon, size: 22, color: active ? AppTheme.night : tint);
+    if (tab.badge > 0) {
+      icon = Badge(
+        label: Text('${tab.badge}'),
+        backgroundColor: AppTheme.rose,
+        textColor: Colors.white,
+        child: icon,
+      );
+    }
+    return Semantics(
+      selected: active,
+      button: true,
+      label: tab.label,
+      excludeSemantics: true,
+      child: InkResponse(
+        key: Key(tab.key),
+        onTap: onTap,
+        radius: 34,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: active ? 44 : 34,
+              height: 30,
+              decoration: BoxDecoration(
+                color: active ? AppTheme.goldAccent : Colors.transparent,
+                borderRadius: BorderRadius.circular(15),
               ),
-              activeIcon: Badge(
-                isLabelVisible: pending > 0,
-                label: Text('$pending'),
-                backgroundColor: AppTheme.danger,
-                textColor: Colors.white,
-                child: const Icon(Icons.favorite_rounded),
+              alignment: Alignment.center,
+              child: icon,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              tab.label,
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: AppTheme.ts(
+                10.5,
+                active ? FontWeight.w800 : FontWeight.w600,
+                color: active ? AppTheme.gold : AppTheme.moonlight.withValues(alpha: 0.62),
               ),
-              label: tr('Proposals'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.people_outline_rounded),
-              activeIcon: Icon(Icons.people_rounded),
-              label: tr('Matches'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.auto_awesome_outlined),
-              activeIcon: Icon(Icons.auto_awesome_rounded),
-              label: tr('Activities'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.diamond_outlined),
-              activeIcon: Icon(Icons.diamond_rounded),
-              label: tr('Premium'),
-            ),
-            BottomNavigationBarItem(
-              icon: _ProfileAvatar(
-                name: store.profile?.displayName ?? tr('Member'),
-                active: false,
-              ),
-              activeIcon: _ProfileAvatar(
-                name: store.profile?.displayName ?? tr('Member'),
-                active: true,
-              ),
-              label: tr('Profile'),
             ),
           ],
         ),
@@ -98,16 +148,15 @@ class HomeShell extends StatelessWidget {
   }
 }
 
-/// Initials avatar for the Profile tab, in place of a photo.
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.name, required this.active});
+/// The member's initials, in place of an icon on the Me tab.
+class _Initials extends StatelessWidget {
+  const _Initials({required this.name, required this.active});
 
   final String name;
   final bool active;
 
   String get _initials {
-    final List<String> parts =
-        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final List<String> parts = name.trim().split(RegExp(r'\s+')).where((String p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return 'A';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
@@ -119,17 +168,14 @@ class _ProfileAvatar extends StatelessWidget {
       width: 24,
       height: 24,
       decoration: BoxDecoration(
-        color: AppTheme.green,
+        color: active ? AppTheme.night : AppTheme.midnight,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: active ? AppTheme.emeraldDeep : Colors.white,
-          width: 1.6,
-        ),
+        border: Border.all(color: active ? AppTheme.night : AppTheme.moonlight.withValues(alpha: 0.5), width: 1.4),
       ),
       alignment: Alignment.center,
       child: Text(
         _initials,
-        style: AppTheme.ts(9, FontWeight.w800, color: Colors.white),
+        style: AppTheme.ts(9, FontWeight.w800, color: active ? AppTheme.gold : AppTheme.moonlight),
       ),
     );
   }

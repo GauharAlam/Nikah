@@ -126,7 +126,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _listenForNewMessages(messages);
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: false,
         titleSpacing: 8,

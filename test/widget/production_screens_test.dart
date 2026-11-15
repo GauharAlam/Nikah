@@ -15,6 +15,8 @@ import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
 import 'package:nikah_app/services/purchase_service.dart';
 import 'package:nikah_app/screens/account_screens.dart';
+import 'package:nikah_app/screens/activities_screen.dart';
+import 'package:nikah_app/screens/settings_screen.dart';
 import 'package:nikah_app/screens/chat_screen.dart';
 import 'package:nikah_app/screens/edit_profile_screen.dart';
 import 'package:nikah_app/screens/family_circle_screen.dart';
@@ -274,9 +276,9 @@ void main() {
       expect(find.descendant(of: compare, matching: find.text('${store.freeProfileAllowance}')), findsWidgets);
 
       // Shortest first, monthly chosen, and the saving is worked out from store prices.
-      final double weekly = tester.getTopLeft(find.byKey(const Key('plan_nikah_weekly'))).dx;
-      final double monthly = tester.getTopLeft(find.byKey(const Key('plan_nikah_monthly'))).dx;
-      final double quarterly = tester.getTopLeft(find.byKey(const Key('plan_nikah_quarterly'))).dx;
+      final double weekly = tester.getTopLeft(find.byKey(const Key('plan_nikah_weekly'))).dy;
+      final double monthly = tester.getTopLeft(find.byKey(const Key('plan_nikah_monthly'))).dy;
+      final double quarterly = tester.getTopLeft(find.byKey(const Key('plan_nikah_quarterly'))).dy;
       expect(weekly < monthly && monthly < quarterly, isTrue);
       expect(find.text('Get Premium · ₹1000/month'), findsOneWidget);
       expect(find.text('BEST VALUE'), findsOneWidget);
@@ -284,6 +286,8 @@ void main() {
       expect(find.text('₹900/month'), findsOneWidget);
       expect(find.text('Renews automatically at ₹1000/month until you cancel in Google Play.'), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('plan_nikah_weekly')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('plan_nikah_weekly')));
       await tester.pump();
       expect(find.text('Get Premium · ₹300/week'), findsOneWidget);
@@ -319,12 +323,13 @@ void main() {
       expect(find.byKey(const Key('paywall_buy')), findsNothing);
     });
 
-    testWidgets('the Premium tab leads to the paywall', (WidgetTester tester) async {
+    testWidgets('membership says what Premium opens and leads to the plans', (WidgetTester tester) async {
       await signIn(tester);
       await showRouted(tester, const PremiumScreen());
-      expect(find.byKey(const Key('premium_hero')), findsOneWidget);
-      expect(find.text('What you get with Premium'), findsOneWidget);
-      expect(find.text('Upgrade to Premium'), findsOneWidget);
+      expect(find.byKey(const Key('membership_hero')), findsOneWidget);
+      expect(find.text('You are on the free plan'), findsOneWidget);
+      expect(find.byKey(const Key('membership_plans')), findsOneWidget);
+      expect(find.byKey(const Key('membership_credits')), findsOneWidget);
     });
 
     testWidgets('the entitlement card shows boosted limits', (WidgetTester tester) async {
@@ -582,10 +587,65 @@ void main() {
     await tester.runAsync(() => store.loadFullProfile('p'));
     await show(tester, const MatchDetailScreen(matchId: 'p'));
 
-    expect(find.text('1/3'), findsOneWidget);
+    String position() => tester.widget<Semantics>(find.byKey(const Key('photo_position'))).properties.label!;
+    expect(position(), 'Photo 1 of 3');
     await tester.drag(find.byKey(const Key('photo_p')), const Offset(-400, 0));
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
+    expect(position(), 'Photo 2 of 3');
+  });
+
+  group('profile visitors', () {
+    testWidgets('opening a full profile records a visit', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(backend.calls, contains('visit:p'));
+    });
+
+    testWidgets('browsing privately records no visit, and the switch reaches the server', (WidgetTester tester) async {
+      await signIn(tester, account: const AccountState(stage: ReviewStage.approved, browsePrivately: true));
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(backend.calls.where((String c) => c.startsWith('visit:')), isEmpty);
+
+      await showRouted(tester, const SettingsScreen());
+      await tester.scrollUntilVisible(find.byKey(const Key('browse_privately')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.byKey(const Key('browse_privately')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(const Key('browse_privately')), matching: find.byType(Switch)));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('browsePrivately:false'));
+    });
+
+    testWidgets('a Premium member sees who visited', (WidgetTester tester) async {
+      await signIn(tester);
+      backend.visitors = VisitorsPage(
+        premium: true, week: 1, total: 1, fresh: 1,
+        visits: <ProfileVisit>[
+          ProfileVisit(
+            at: DateTime.now().subtract(const Duration(hours: 3)),
+            count: 2,
+            profile: MatchProfile.fromCard(<String, dynamic>{'id': 'v1', 'name': 'Yusuf', 'age': 29}),
+          ),
+        ],
+      );
+      await showRouted(tester, const ActivitiesScreen());
+      expect(find.byKey(const Key('visitor_v1')), findsOneWidget);
+      expect(find.text('Yusuf, 29'), findsOneWidget);
+      expect(find.text('Visited 2 times · last 3h ago'), findsOneWidget);
+      expect(find.byKey(const Key('visitors_upgrade')), findsNothing);
+    });
+
+    testWidgets('a free member gets times only, and an offer to see who', (WidgetTester tester) async {
+      await signIn(tester);
+      backend.visitors = VisitorsPage(
+        week: 2, total: 5,
+        visits: <ProfileVisit>[ProfileVisit(at: DateTime.now().subtract(const Duration(days: 1)))],
+      );
+      await showRouted(tester, const ActivitiesScreen());
+      expect(find.byKey(const Key('visitor_hidden')), findsOneWidget);
+      expect(find.text('Someone visited 1d ago'), findsOneWidget);
+      expect(find.byKey(const Key('visitors_upgrade')), findsOneWidget);
+    });
   });
 
   group('landing and sign-in', () {
@@ -598,7 +658,7 @@ void main() {
     testWidgets('landing offers an account and a way back in', (WidgetTester tester) async {
       await signIn(tester);
       await show(tester, const LandingScreen());
-      expect(find.text('Create Account'), findsOneWidget);
+      expect(find.text('Join with phone number'), findsOneWidget);
       expect(find.byKey(const Key('landing_sign_in')), findsOneWidget);
     });
 
