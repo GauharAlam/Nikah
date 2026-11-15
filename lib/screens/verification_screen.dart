@@ -5,9 +5,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
@@ -144,6 +146,23 @@ class VerificationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Opened with nothing underneath, for example from a link, back goes home
+    // instead of closing the app.
+    final bool canPop = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) _goHome(context);
+      },
+      child: _page(context, canPop),
+    );
+  }
+
+  void _goHome(BuildContext context) {
+    GoRouter.maybeOf(context)?.go(AppRoutes.homeDiscovery);
+  }
+
+  Widget _page(BuildContext context, bool canPop) {
     final AppStore store = context.watch<AppStore>();
     final List<VerificationDoc> docs = store.verificationDocs;
 
@@ -151,6 +170,12 @@ class VerificationScreen extends StatelessWidget {
       backgroundColor: AppTheme.canvas,
       appBar: AppBar(
         centerTitle: true,
+        leading: canPop
+            ? null
+            : BackButton(
+                key: const Key('verification_back'),
+                onPressed: () => _goHome(context),
+              ),
         title: Text(
           tr('Verification'),
           style: AppTheme.ts(17, FontWeight.w800, color: AppTheme.slate900),

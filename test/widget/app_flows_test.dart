@@ -456,6 +456,46 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('a notification opens its page on top, so back returns to the list', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) =
+        await pumpApp(tester, prefs: activePrefs);
+    // Uploading a document adds "Document under review", which links to Verification.
+    (store as DemoAppStore).submitVerificationDoc('name-proof');
+    router.go(AppRoutes.notifications);
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.text('Document under review').first);
+    expect(router.state.uri.path, AppRoutes.verifyProfile);
+    expect(find.byType(BackButton), findsOneWidget, reason: 'there is a page to go back to');
+
+    // Android's back gesture returns to the list instead of closing the app.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.notifications);
+    await drain(tester);
+  });
+
+  testWidgets('Verification opened on its own goes home on back, never out of the app', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    router.go(AppRoutes.verifyProfile);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('verification_back')), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue, reason: 'the app must not close');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+
+    router.go(AppRoutes.verifyProfile);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('verification_back')));
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
+
   testWidgets('applies the wali-verified filter from the filters screen', (
     WidgetTester tester,
   ) async {

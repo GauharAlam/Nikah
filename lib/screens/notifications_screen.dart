@@ -48,7 +48,13 @@ class NotificationsScreen extends StatelessWidget {
                     store.markNotificationRead(item.id);
                     final String? link = item.deepLink;
                     if (link != null && link.startsWith('/')) {
-                      context.go(link);
+                      // A main tab is switched to. Any other page opens on top
+                      // of this list, so back returns here, not out of the app.
+                      if (link.startsWith('/home/')) {
+                        context.go(link);
+                      } else {
+                        context.push(link);
+                      }
                     }
                   },
                 );

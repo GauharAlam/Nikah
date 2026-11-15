@@ -12,9 +12,19 @@ void main() {
   test('hosting serves the public folder, with clean urls', () {
     final Map<String, dynamic> config =
         jsonDecode(File('firebase.json').readAsStringSync()) as Map<String, dynamic>;
-    final Map<String, dynamic> hosting = config['hosting'] as Map<String, dynamic>;
-    expect(hosting['public'], 'public');
-    expect(hosting['cleanUrls'], isTrue);
+    // One project, three sites: public, admin and landing.
+    final List<Map<String, dynamic>> sites =
+        (config['hosting'] as List<dynamic>).cast<Map<String, dynamic>>();
+    Map<String, dynamic> site(String target) =>
+        sites.firstWhere((Map<String, dynamic> s) => s['target'] == target);
+    expect(site('public')['public'], 'public');
+    expect(site('public')['cleanUrls'], isTrue);
+    // The live legal pages are on the landing site, so its addresses must be clean too.
+    expect(site('landing')['public'], 'landing/dist');
+    expect(site('landing')['cleanUrls'], isTrue);
+    for (final String name in <String>['privacy', 'terms', 'delete-account']) {
+      expect(File('landing/src/pages/$name.html').existsSync(), isTrue, reason: name);
+    }
   });
 
   test('every page exists, has a title, and links the policies and deletion', () {
