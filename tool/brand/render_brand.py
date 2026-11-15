@@ -22,8 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 GOLD = ('#EDD47A', '#D9BA58', '#A8862F')
-GREEN = '#185A42'
-WASH = ('#08251B', '#0D3327', '#185A42')
+MIDNIGHT = '#1C2554'
+WASH = ('#0B1026', '#111833', '#1C2554')
 
 # The mark, in its own units. Each arch is an equilateral pointed arch: two
 # arcs whose radius is the arch's width.
@@ -76,8 +76,8 @@ def svg(size, body, background=''):
     <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="{-MARK_W / 2}" y1="{-MARK_H / 2}" x2="{MARK_W * 0.2}" y2="{MARK_H / 2}">
       <stop offset="0" stop-color="{GOLD[0]}"/><stop offset="0.5" stop-color="{GOLD[1]}"/><stop offset="1" stop-color="{GOLD[2]}"/>
     </linearGradient>
-    <linearGradient id="green" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
-      <stop offset="0" stop-color="{GREEN}"/><stop offset="1" stop-color="{GREEN}"/>
+    <linearGradient id="midnight" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
+      <stop offset="0" stop-color="{MIDNIGHT}"/><stop offset="1" stop-color="{MIDNIGHT}"/>
     </linearGradient>
     <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="{WASH[0]}"/><stop offset="0.5" stop-color="{WASH[1]}"/><stop offset="1" stop-color="{WASH[2]}"/>
@@ -101,7 +101,7 @@ def adaptive_foreground(size):
 
 
 def legacy_icon(size):
-    """The full icon for Android 7 and older: the green tile with the mark."""
+    """The full icon for Android 7 and older: the midnight tile with the mark."""
     radius = size * 0.22
     tile = f'\n  <rect width="{size}" height="{size}" rx="{radius}" fill="url(#wash)"/>'
     return svg(size, mark('gold', 0.58 * size / MARK_H, size / 2, size / 2), tile)
@@ -119,7 +119,7 @@ def outputs():
     files = {
         'assets/brand/nikah-logo.png': fitted(512, 'gold', 0.80),
         'assets/brand/nikah-word-gold.png': fitted(256, 'gold', 0.86),
-        'assets/brand/nikah-word-green.png': fitted(256, 'green', 0.86),
+        'assets/brand/nikah-word-midnight.png': fitted(256, 'midnight', 0.86),
         f'{res}/drawable-nodpi/launch_logo.png': fitted(480, 'gold', 0.42),
         'web/icons/Icon-192.png': store_icon(192),
         'web/icons/Icon-512.png': store_icon(512),
@@ -127,6 +127,8 @@ def outputs():
         'web/icons/Icon-maskable-512.png': store_icon(512),
         'web/favicon.png': legacy_icon(32),
         'tool/brand/out/play-store-icon-512.png': store_icon(512),
+        'landing/img/share.png': store_icon(512),
+        'admin/public/logo.png': legacy_icon(512),
     }
     for name, factor in densities.items():
         files[f'{res}/mipmap-{name}/ic_launcher_foreground.png'] = adaptive_foreground(int(108 * factor))
@@ -154,10 +156,17 @@ def main():
         sys.exit('Google Chrome is needed to render the PNGs.')
     out = os.path.join(ROOT, 'tool/brand/out')
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, 'nikah-mark-gold.svg'), 'w') as f:
-        f.write(fitted(512, 'gold', 0.80))
-    with open(os.path.join(out, 'nikah-icon.svg'), 'w') as f:
-        f.write(store_icon(512))
+    # The websites carry their own copies, so a change of brand reaches them too.
+    svgs = {
+        'tool/brand/out/nikah-mark-gold.svg': fitted(512, 'gold', 0.80),
+        'tool/brand/out/nikah-icon.svg': store_icon(512),
+        'landing/img/nikah-mark-gold.svg': fitted(512, 'gold', 0.80),
+        'landing/img/nikah-icon.svg': legacy_icon(512),
+    }
+    for path, text in svgs.items():
+        with open(os.path.join(ROOT, path), 'w') as f:
+            f.write(text)
+        print(f' svg  {path}')
     with tempfile.TemporaryDirectory() as work:
         for path, text in outputs().items():
             size = int(text.split('width="', 1)[1].split('"', 1)[0])

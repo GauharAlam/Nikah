@@ -13,6 +13,8 @@ const layout = readFileSync(join(root, 'src/layout.html'), 'utf8');
 // and no browser keeps an old copy after a deploy.
 const fingerprint = (file) => createHash('sha256').update(readFileSync(join(root, file))).digest('hex').slice(0, 10);
 const versions = { '/styles.css': `/styles.css?v=${fingerprint('styles.css')}`, '/script.js': `/script.js?v=${fingerprint('script.js')}` };
+// Images too, so a new logo or tab icon shows at once instead of after the day-long cache.
+for (const img of readdirSync(join(root, 'img'))) versions[`/img/${img}`] = `/img/${img}?v=${fingerprint(`img/${img}`)}`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 rmSync(dist, { recursive: true, force: true });
@@ -38,7 +40,7 @@ for (const file of pages) {
     .replaceAll('{{page}}', meta.page)
     .replace('{{content}}', source.slice(head[0].length));
   if (/\{\{[^}]+\}\}/.test(html)) throw new Error(`${file}: a placeholder was left unfilled`);
-  const stamped = html.replace(/(href|src)="(\/styles\.css|\/script\.js)"/g, (_, attr, url) => `${attr}="${versions[url]}"`);
+  const stamped = html.replace(/(href|src|content)="(\/styles\.css|\/script\.js|\/img\/[^"?]+)"/g, (all, attr, url) => (versions[url] ? `${attr}="${versions[url]}"` : all));
   writeFileSync(join(dist, file), stamped);
 }
 

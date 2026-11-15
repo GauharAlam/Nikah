@@ -117,12 +117,10 @@
         var name = cards[current].getAttribute('data-name');
         var act = button.getAttribute('data-act');
         if (act === 'propose') {
-          if (sent >= 5) { say('Daily limit reached in this example'); return; }
+          if (sent >= 5) { say('No proposals left today in this example'); return; }
           sent++;
-          if (sentLabel) sentLabel.textContent = sent + '/5 proposals sent';
+          if (sentLabel) sentLabel.textContent = (5 - sent) + ' left today';
           say('Proposal sent to ' + name);
-        } else if (act === 'contact') {
-          say('Request sent. ' + name + ' decides');
         }
         setTimeout(next, act === 'pass' ? 0 : 700);
       });

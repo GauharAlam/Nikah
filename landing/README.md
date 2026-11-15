@@ -32,11 +32,19 @@ link in the header and footer of `src/layout.html`.
 
 ## Brand
 
-Every colour in `styles.css` is a token from `lib/theme/app_theme.dart`, under the same name
-(`--green` is `AppTheme.green`, and so on). The hero uses `AppTheme.brandWash` and the phone mockup
-uses `AppTheme.deckPhotoScrim`. The font is Plus Jakarta Sans, the same files the app bundles
-(`fonts/OFL.txt` is its licence). If the app's theme changes, change the tokens at the top of
-`styles.css` to match.
+Midnight & Gold, the same identity as the app. Every colour in `styles.css` is a token from
+`lib/theme/app_theme.dart`, under the same name (`--brand` is `AppTheme.brand`, `--rose` is
+`AppTheme.rose`, and so on). The hero uses `AppTheme.brandWash`. Text is Plus Jakarta Sans and
+headings are DM Serif Display, the same files the app bundles (`fonts/OFL.txt` and
+`fonts/OFL-DMSerifDisplay.txt` are their licences). If the app's theme changes, change the tokens
+at the top of `styles.css` to match.
+
+The phone mock-ups show the app's Today screen: a light card with the photo in the arch of the logo,
+"Not for me" and "Send proposal". Keep them in step with `lib/screens/discovery_screen.dart`.
+
+`img/nikah-icon.svg`, `img/nikah-mark-gold.svg` and `img/share.png` are written by
+`python3 tool/brand/render_brand.py`, along with the app icons and `admin/public/logo.png`, so
+the logo is the same everywhere. Do not edit them by hand.
 
 ## Preview
 

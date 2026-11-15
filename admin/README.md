@@ -66,3 +66,10 @@ Once, in the Firebase console: **Authentication → Settings → Authorized doma
 `nikah-prod-admin.web.app`, or Google sign-in is refused.
 
 Staff are signed out when the browser closes. The site sends `noindex` and refuses to be framed.
+
+## Look
+
+Midnight & Gold, the app's colours: the tokens at the top of `src/styles.css` match
+`lib/theme/app_theme.dart`, with a dark mode that follows the browser. Page titles use DM Serif
+Display (`public/fonts`, with its licence). `public/logo.png` is written by
+`python3 tool/brand/render_brand.py`; do not edit it by hand.
