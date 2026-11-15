@@ -61,16 +61,34 @@ erDiagram
 | `family/{member}/history/{id}` | Append-only permission history | member | server | minimal, per policy |
 | `family/{member}/shortlist/{profile}` | Shared summaries | circle with permission | server | deleted with account |
 | `familyLinks/{uid}/circles/{member}` | Circles a guardian belongs to | that guardian | server | deleted with account |
-| `reports/{reporter}_{target}` | Report | reviewers through functions | server | see `FIREBASE_SECURITY.md` |
-| `auditLogs/{id}` | Privileged action record | console only | server | per policy |
+| `reports/{reporter}_{target}` | Report: `reason`, `details`, `context`, `status`, and `ref`, a random reference. Staff only ever see `{target}.{ref}`, never the document id, because it names the reporter | reviewers through functions | server | see `FIREBASE_SECURITY.md` |
+| `auditLogs/{id}` | Privileged action record: `actor`, `action`, `target`, `detail`, `at`. Read on the admin website by admins | admins through functions | server | per policy |
+| `staff/{uid}` | Admin website team: `email`, `role` (`admin`, `reviewer` or `none`), `owner`, `addedBy`. The role itself lives in the custom claims | admins through functions | server | until removed |
 | `purchases/{sha256}` | One store transaction | owner | server | kept for payment obligations |
 | `creditLedger/{id}` | Credit movements | owner | server | kept for payment obligations |
-| `deletionRequests/{uid}` | Deletion job state, no personal data | owner | server | minimal completion record |
+| `deletionRequests/{uid}` | Deletion job state, no personal data. `requestedBy` is `member` or `admin` | owner | server | minimal completion record |
 | `inviteCodes/{code}`, `inviteClaims/{uid}` | Member invites | server | server | removed with account |
 | `rateLimits/{action}_{uid}` | Short-lived counters | server | server | set a TTL policy on `expiresAt` |
 | `familyInviteIndex/{hash}` | Finds an invitation from its code | server | server | removed when used |
 | `subjectConfirmations/{hash}` | Confirmation by the person a family profile is about | server | server | deleted with account |
 | `familySubjects/{uid}` | Links a subject to the profile they confirmed | server | server | removed on withdrawal |
+
+### Moderation fields on `accounts/{uid}`
+
+| Field | Meaning |
+|---|---|
+| `held` | A reviewer, or three open reports, took the profile out of discovery |
+| `suspended`, `suspendedReason`, `suspendedBy`, `suspendedAt` | An admin stopped the member signing in. Lifting it deletes all four |
+
+`creditLedger` entries from the admin website have the reason `admin_grant`, with `by` and
+`reason`.
+
+### Partner preferences on `profiles/{uid}` and `drafts/{uid}`
+
+`partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`,
+`partnerCasteStrict`. Unset means any. They are copied from the draft at first approval, then
+changed only by `updatePartnerPrefs`, which writes both documents and needs no review. They are
+stripped from every card another member receives.
 
 ### Credits and boosts on `accounts/{uid}`
 

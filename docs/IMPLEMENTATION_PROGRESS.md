@@ -5,9 +5,12 @@ Each phase records what actually ran. Older stage-by-stage notes are in
 
 ## Where the project stands
 
-Every phase is complete. **The app is not ready for real members yet**, because nothing has run on
-a real Firebase project, a physical phone or real Play billing. The first release is Android
-only. See Definition of Done at the end of this file.
+Every phase is complete, and the backend is live on the real project `nikah-prod` (since
+2026-11-14). A test build runs on a real phone through Firebase App Distribution, and the admin
+website is live at `nikah-prod-admin.web.app` (since 2026-11-15). **The app is still for invited
+testers only:** there is no Play Store release, Play billing has never been called, and the
+policies have not had their legal review. The first release is Android only. See Definition of
+Done at the end of this file.
 
 ## Status
 
@@ -23,6 +26,7 @@ only. See Definition of Done at the end of this file.
 | 7 Notifications and premium | Done |
 | 8 Quality assurance | Done |
 | 9 Release preparation | Done, up to what needs accounts |
+| 10 Matching, first real deployment, admin website | Done (2026-11-13 to 15) |
 
 ## Phase 0 — Baseline
 
@@ -635,6 +639,103 @@ The init script was run only with `--dry-run`.
 **Needed at first deployment:** the new rules (meetings, push language), hosting, and the four
 new Play products.
 
+## Phase 10 — Matching, first real deployment, admin website
+
+Run from 2026-11-13 to 2026-11-15, in four commits.
+
+### Partner preferences and ranking (`9002ed9`)
+
+**Implemented**
+
+- Members say who they are looking for: an age range, the marital statuses and sects they would
+  accept, and a partner caste. Caste is soft by default, which only raises the match score, with
+  an "Only show this caste" switch that makes it strict. Asked in onboarding, changed later from
+  Settings or the Filters screen.
+- Preferences are private and take effect at once, with no review (`updatePartnerPrefs`). They
+  are copied from the draft at first approval and stripped from every card.
+- Matching is two-way: two people only see each other if each fits the other's preferences
+  (`mutuallyCompatible`). A strict caste also excludes hidden castes, so a hidden caste cannot be
+  inferred.
+- Introductions are ranked by match score, plus a little for new and recently active profiles
+  (`rankScore`). Before this, the order was newest approval only and the match % was a badge.
+- The paging cursor is now `<window start>.<served>`, so search pages through every ranked
+  result once. A window with nobody to show moves on, up to three per call. Old numeric cursors
+  still work.
+- The Filters age slider runs 18 to 70 and starts at "Any age", in place of a fixed 21 to 40.
+
+**Results:** `flutter test` 282 passed, `npm run test:unit` 49, `npm run test:emulator` 135.
+
+### Reel-style Discover (`ca757c4`)
+
+The deck pages vertically like a reel: swipe up for the next profile, down to go back, pull down on
+the first card to refresh, even with a single card. A light haptic tick per card, and a swipe-up
+hint on the first card until the member moves. The bottom link said "Explore next profile" but
+opened the full profile; it now says "View full profile". **Result:** `flutter test` 284 passed.
+
+### First real deployment (2026-11-14)
+
+| Step | Result |
+|---|---|
+| Project `nikah-prod` on Blaze, Android app, `google-services.json`, debug SHA-1 and SHA-256 | Done by the owner |
+| Phone and Google sign-in, SMS limited to India, Firestore and Storage in `asia-south1` | Done by the owner |
+| Firestore rules, indexes, Storage rules | Deployed |
+| Cloud Functions | 57 deployed. The first try failed (see below); three event functions needed a second try for Eventarc permissions |
+| Service Account Token Creator on the compute service account | Granted |
+| A function called from outside without signing in | Refused with "Please sign in.", as it should be |
+| Release APK against `nikah-prod` | Built (70.8 MB, debug-signed) and shared as release 1.0.0 (1) through App Distribution |
+| On a real phone | The app installed and two Google accounts signed in to `nikah-prod` |
+| Public website | Not deployed on purpose: its policies are still drafts |
+
+**Bug found by deploying (`468a180`):** `stores.ts` declared the three Apple billing secrets when it
+loaded, so every deploy looked them up in Secret Manager and stopped, though Apple billing is off.
+They are now declared only when it is turned on.
+
+### Admin website (`5439502`, live 2026-11-15)
+
+**Implemented**
+
+- `admin/`: a React, TypeScript and Vite site, hosted as `nikah-prod-admin`. Pages: Dashboard,
+  Profile reviews, Documents, Reports, Fraud and risk, Members and member files, and for admins
+  Payments, Team, Settings and Audit log. Light and dark, and usable at phone width.
+- `functions/src/admin.ts`: 17 callables. Each checks the role and writes to `auditLogs`. Owners in
+  `ADMIN_EMAILS` become admins on first sign-in, so no service account key is needed.
+- Reviews show automatic warnings for phone numbers, links, social handles and money talk in a
+  profile's text, odd names, ages, missing photos and a missing ID (`admin/src/checks.ts`).
+- Member deletion is shared between the member and an admin through `startDeletion`.
+
+**Bugs found while building it, all fixed with tests**
+
+1. **Reporter ids reached reviewers.** A report's document id is `{reporter}_{target}`, and
+   `listReports` sent it to reviewers. `resolveReport` also wrote it to the audit log. With member
+   search, a reviewer could have looked the reporter up, which `SAFETY_ESCALATION.md` forbids.
+   Staff now see `{target}.{ref}`, with `ref` random. Older ids still resolve, so the app's review
+   screen needed no update.
+2. **The random reference raced.** Two staff opening the reports list at once each made a
+   different reference for the same report, and deciding it then failed. It is now created once,
+   in a transaction, and new reports get it when they are made. Found by the browser test.
+3. **Suspended members could come back.** Releasing a hold, or the member un-pausing, set the
+   profile live again. Both are now refused while suspended.
+4. **Local testing could reach the real project.** Once `admin/.env.local` held the `nikah-prod`
+   settings, emulator mode used that project id too. Emulator mode now always uses `demo-nikah`.
+   Found while moving the browser test into `admin/e2e/`.
+
+**Results**
+
+| Check | Result |
+|---|---|
+| `npm run test:unit` (functions) | 54 passed |
+| `npm run test:emulator` | 151 passed, 17 of them new for the admin tools and privacy fixes |
+| `npm test` (admin) | 6 passed |
+| `npm run typecheck`, `npm run build` (admin) | Clean. The emulator-only test sign-in is absent from the production build |
+| `npm audit` (admin) | 0 vulnerabilities |
+| `admin/e2e` in headless Chrome against seeded emulators | 31 checks passed, with no console errors |
+| Live site | Served with `noindex`, `X-Frame-Options: DENY` and a content security policy. Admin functions refuse callers who are not signed in |
+
+**Deployed:** 17 new functions (74 in all), two new indexes and a field override, and the website.
+
+**Not yet run:** an owner's first real sign-in to the admin website, which needs
+`nikah-prod-admin.web.app` in Firebase's authorized domains.
+
 ## Definition of Done
 
 Status is what was run. Emulator means local Firebase emulators, on an Android virtual device
@@ -642,8 +743,8 @@ where the client is involved.
 
 | Requirement | Status |
 |---|---|
-| A real account can be created | Logic verified on emulator. Real SMS not run |
-| Real Firebase Authentication | Not run on a real project |
+| A real account can be created | Google accounts created on `nikah-prod` from a real phone. Real SMS not yet tried |
+| Real Firebase Authentication | Google sign-in seen working on a phone against `nikah-prod` |
 | Full onboarding works, and data persists | Verified on emulator |
 | Photos and documents upload securely | Verified on emulator, rules and byte checks included |
 | Approval is server-controlled | Verified on emulator |
@@ -660,7 +761,9 @@ where the client is involved.
 | Deletion complete and retryable | Verified on emulator |
 | Rules pass security tests | Yes |
 | Flutter tests pass; functions compile and pass | Yes |
-| Android build | Yes, unsigned for stores |
+| Android build | Release APK against `nikah-prod`, debug-signed, shared through App Distribution. Not yet signed for the Play Store |
+| Backend on the real project | Deployed to `nikah-prod`: rules, indexes, 74 functions |
+| Admin website | Live. Tested in a browser against emulators; first real sign-in not yet run |
 | iOS build | Out of scope for now: Android only |
 | No fake backend in production | Yes, proved from the built APK |
 | Documentation reflects the implementation | Yes |
@@ -669,7 +772,9 @@ where the client is involved.
 
 | Id | Item |
 |---|---|
-| X-1 | Firebase project and config files |
+| X-1 | Done 2026-11-14: `nikah-prod`. Still to add: the release key's SHA fingerprints |
+| X-7 | Add `nikah-prod-admin.web.app` to Firebase authorized domains, then sign in to the admin website as the owner and add reviewers |
+| X-8 | Try the full journey on real phones: SMS sign-in, onboarding, approval from the admin website, proposal, match, chat and push |
 | X-3 | Google Play account and products |
 | X-4 | Legal review: terms, privacy, retention, safety procedure |
 | X-5 | Confirm the name and app id before first publish |
@@ -686,3 +791,12 @@ where the client is involved.
   PDF library.
 - Guardians cannot take part in meeting planning. That needs a new family permission.
 - No performance measurement on a mid-range device.
+- Ranking works within each window of 60 profiles, not across the whole collection. That is enough
+  for a few thousand members; beyond that, precompute a ranked list per member or use a search
+  index.
+- Admin member search matches names from the start, case sensitive after the first letter.
+- A suspended member's open session can last up to an hour, until its token expires.
+- The risk score is a simple, explainable heuristic. It points at members; it does not judge.
+- The admin website relies on Google sign-in alone. Turn on 2-step verification for every staff
+  Google account.
+- The admin browser test needs emulators and a dev server started by hand; it is not in CI.

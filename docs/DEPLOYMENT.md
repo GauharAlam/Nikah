@@ -1,7 +1,8 @@
 # Deployment
 
-None of this has been run: there is no Firebase project or store account yet. Follow it in order.
-First-time Firebase setup is in `SETUP.md`.
+The production project `nikah-prod` exists and the backend is deployed to it (2026-11-14). The
+Play Store steps have not been done. First-time Firebase setup is in `SETUP.md`. What already ran
+is marked **Done** below, so a second environment can follow the same order.
 
 ## Environments
 
@@ -17,11 +18,14 @@ Use one Firebase project per environment, and never share data between them.
 
 | Item | Status | Owner |
 |---|---|---|
-| Firebase project on Blaze, config files added | Not done | You |
+| Firebase project `nikah-prod` on Blaze, Android app registered, `google-services.json` added (git ignores it) | Done | You |
+| Debug SHA-1 and SHA-256 added. The release key's fingerprints still need adding | Partly done | You |
+| Phone and Google sign-in on, SMS limited to India, Firestore and Storage in `asia-south1` | Done | You |
 | Final name and id. The app is `Nikah`, id `com.gauharalam.nikah`, which cannot change after first publish | Please confirm | You |
 | Terms, privacy policy, retention periods reviewed by a lawyer | Not done | You |
 | Launcher icon and logo | Done: two interlaced arches, drawn by `tool/brand/render_brand.py`. Landing artwork is still yours | You |
-| Reviewers named, and a real support address | Not done | You |
+| Owner of the admin website (`ADMIN_EMAILS`) | Done: set in `functions/.env.nikah-prod` | You |
+| Reviewers named, and a real support address | Not done. Reviewers are added on the admin website's Team page | You |
 | Real institution list and quota decisions | Not done | You |
 
 ## Backend
@@ -34,10 +38,21 @@ firebase use <project-id>
 firebase deploy --only firestore,storage,functions,hosting
 ```
 
+What happened on the first deploy, so the next one goes faster:
+
+- Deploying functions turns on Cloud Functions, Cloud Build, Artifact Registry and Eventarc. The
+  three event-triggered functions (`onMessageCreated`, `onNotificationCreated`,
+  `onPlayNotification`) failed the first time with an Eventarc permission error, which is normal
+  on a new project. Deploying just those three again a few minutes later worked.
+- The public website (`hosting:public`) was not deployed on purpose: its policies still carry
+  draft notices and `support@example.com`.
+
 Then, in the Google Cloud console:
 
 1. Give the Functions service account **Service Account Token Creator**. Without it, signed photo
-   and document links fail.
+   and document links fail. **Done** on `nikah-prod`: the account is
+   `<project number>-compute@developer.gserviceaccount.com`. On a new project it may not appear in
+   the IAM list until it has a role, so use **Grant access** and type it in.
 2. Give it Play Developer API access, for purchase checks.
 3. Turn on a **TTL policy** for `rateLimits` on the field `expiresAt`.
 4. Create the Pub/Sub topic `play-notifications`, and select it in Play Console under Real-time
@@ -108,6 +123,20 @@ Keep that key outside the repo. The reviewer signs out and back in. Follow
 
 Register both apps, then deploy with `ENFORCE_APP_CHECK=true` once real builds are sending tokens.
 Turning it on sooner blocks every client.
+
+## Test builds for invited testers
+
+Until the Play Store listing exists, share builds through **Firebase App Distribution**:
+
+```sh
+flutter build apk --release --dart-define=BACKEND=firebase
+npx firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+  --app <Android app id from google-services.json> --testers "a@gmail.com,b@gmail.com"
+```
+
+Testers get an email invite and install through App Tester. A build signed with the debug key works
+for sign-in only on machines whose SHA fingerprints are in Firebase. Play Billing never works in a
+build installed this way, so purchases cannot be tested here.
 
 ## Android release
 

@@ -7,6 +7,9 @@
 | Server logic | `functions/test/rules.test.ts` | Pure decision rules | `cd functions && npm run test:unit` |
 | Rules and callables | `functions/test/*.emulator.test.ts` | Security rules and functions, as real users on the emulators | `cd functions && npm run test:emulator` |
 | Device | `integration_test/` | The real Firebase SDK on Android, rules and functions together | `tool/integration_test.sh integration_test -d emulator-5554` |
+| Admin website checks | `admin/src/checks.test.ts` | The scam and profile warnings reviewers see | `cd admin && npm test` |
+| Admin website types | `admin/src` | Every page against the server's shapes | `cd admin && npm run typecheck` |
+| Admin website in a browser | `admin/e2e/` | Every page and the main actions in headless Chrome, against seeded emulators | see below |
 
 All Firebase tests use the isolated `demo-nikah` project. Nothing touches a real project.
 
@@ -30,6 +33,23 @@ For device tests, start an Android emulator first:
 `tool/screenshots.sh <dir>` captures the screen every two seconds, for reviewing
 `integration_test/app_ui_test.dart` by eye.
 
+## Admin website in a browser
+
+Needs Google Chrome (or set `CHROME_PATH`), and `npm ci` in both `functions/` and `admin/`. Run
+in three terminals:
+
+```sh
+firebase emulators:start --project demo-nikah --only auth,firestore,functions,storage
+cd admin && npm run dev:emulators -- --port 5173
+cd admin && npm run e2e:seed && npm run e2e
+```
+
+It signs in as the test owner, reviews two seeded profiles (one full of scam signs), approves a
+document, upholds a report, suspends a member, gives credits, adds a reviewer, changes a limit,
+reads the audit log, checks that a reviewer is turned away from admin pages, and checks phone
+width and dark mode. Each run changes the data, so start fresh emulators and seed again before the
+next. Screenshots of every page go to `admin/e2e/shots/`.
+
 ## Journeys
 
 | Journey | Where it runs |
@@ -42,6 +62,8 @@ For device tests, start an Android emulator first:
 | 6 Contact request | Device |
 | 7 Account deletion | Device, and every record in `account.emulator.test.ts` |
 | 8 Purchase | `purchases.emulator.test.ts`, with the store simulated |
+| 9 Partner preferences and ranking | `connections.emulator.test.ts`: both ways, private, strict caste, best match first, every profile paged once |
+| 10 Staff work | `admin.emulator.test.ts` and `admin/e2e/`: roles, suspension, grants, deletion, reporter anonymity |
 
 ## Rules for new tests
 
@@ -52,5 +74,6 @@ For device tests, start an Android emulator first:
 
 ## What no test here can prove
 
-Real SMS, real push, real App Check, signed URLs on real Storage, real Google sign-in, real Play
-purchases, and whether composite indexes are complete.
+Real SMS, real push, real App Check, signed URLs on real Storage, real Play purchases, and whether
+composite indexes are complete. Real Google sign-in has been seen working on a phone against
+`nikah-prod`, but no test runs it.

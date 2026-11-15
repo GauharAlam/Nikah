@@ -9,15 +9,17 @@ const env = import.meta.env;
 /** The web app's Firebase settings come from `.env.local`. See admin/README.md. */
 export const configured = Boolean(env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID);
 export const usingEmulators = env.VITE_USE_EMULATORS === 'true';
-export const projectId: string = env.VITE_FIREBASE_PROJECT_ID ?? (usingEmulators ? 'demo-nikah' : '');
+// The emulators always run the isolated demo project, whatever .env.local holds, so local testing
+// can never be pointed at real members.
+export const projectId: string = usingEmulators ? 'demo-nikah' : env.VITE_FIREBASE_PROJECT_ID ?? '';
 
 let app: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let functionsInstance: Functions | null = null;
 
 if (configured || usingEmulators) {
-  app = initializeApp({
-    apiKey: env.VITE_FIREBASE_API_KEY ?? 'demo-key',
+  app = initializeApp(usingEmulators ? { apiKey: 'demo-key', projectId } : {
+    apiKey: env.VITE_FIREBASE_API_KEY,
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
     projectId,
     storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,

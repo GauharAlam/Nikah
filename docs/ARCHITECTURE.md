@@ -11,6 +11,10 @@ flowchart LR
     B --> FB[FirebaseBackend]
     S -. debug only .-> DS[DemoAppStore]
   end
+  subgraph Browser
+    AW[Admin website, admin/] --> AU2[Google sign-in]
+  end
+  AW -->|callable, staff roles| CF
   FB -->|callable| CF[Cloud Functions]
   FB -->|read, own writes| FS[(Firestore)]
   FB -->|own uploads| ST[(Storage)]
@@ -33,6 +37,8 @@ flowchart LR
    entitlement.
 4. Screens never touch Firebase. They talk to a controller; a controller talks to
    `Backend`.
+5. The admin website has no power of its own and reads nothing directly. Every staff action is
+   a callable that checks the role and writes to `auditLogs`.
 
 ## Flutter layers
 
@@ -52,7 +58,9 @@ flowchart LR
 ## Backend
 
 `functions/src/rules.ts` holds pure decision logic with no Firebase dependency, so each rule
-has a unit test. The other modules hold Firebase code and call into it.
+has a unit test. The other modules hold Firebase code and call into it, one module per feature:
+`profiles`, `review`, `discovery`, `proposals`, `contacts`, `messaging`, `meetings`, `family`,
+`invites`, `safety`, `account`, `purchases` and `admin`. All run in `asia-south1`.
 
 ## Application start
 
@@ -96,7 +104,9 @@ The server snapshots a submission. Approval publishes that snapshot, never the l
 
 ## Discovery
 
-`fetchIntroductions` in `functions/src/discovery.ts` chooses who a member sees.
+`fetchIntroductions` in `functions/src/discovery.ts` chooses who a member sees. The app shows the
+result as a vertical, reel-style feed (`lib/screens/discovery_screen.dart`): one profile per
+screen, swiped up for the next and down to go back, pulled down on the first card to refresh.
 
 1. **Window.** It reads 60 live profiles of the opposite gender, newest approval first.
 2. **Hard rules.** It drops blocks in either direction, existing proposals and matches, hidden
@@ -121,6 +131,36 @@ Partner preferences live on the member's own `profiles/{uid}`, which only they c
 Ranking is per window, not across the whole collection. That is enough while there are a few
 thousand members. Beyond that, precompute a ranked list per member on a schedule, or move to a
 search index.
+
+## Admin website
+
+`admin/` is a React and TypeScript site, built with Vite and hosted as the `nikah-prod-admin`
+site. Staff sign in with Google; the session ends when the browser closes.
+
+```mermaid
+flowchart LR
+  Staff --> Site[admin website]
+  Site -->|adminSession| Role{role claim}
+  Role -->|reviewer| R[review, documents, reports, risk, members, hold]
+  Role -->|admin| A[also suspend, delete, grant, team, settings, payments, audit]
+  R --> Log[(auditLogs)]
+  A --> Log
+```
+
+- **Roles** are custom claims: `reviewer`, and `admin`, which also carries `reviewer`. Owners
+  listed in `ADMIN_EMAILS` (`functions/.env.nikah-prod`) become admins on their first sign-in, with a
+  verified email. Admins give and remove roles on the Team page, recorded in `staff/{uid}`.
+- **Nobody acts on their own account**, and staff must lose their role before they can be
+  suspended or deleted.
+- **Fraud and risk** (`riskScore` in `rules.ts`) scores members from upheld and open reports,
+  the message-volume flag, blocks, rejected documents and holds. It never acts by itself.
+- **Profile checks** (`admin/src/checks.ts`) warn a reviewer about phone numbers, links, social
+  handles and money talk in a profile's text, odd names, ages and missing documents.
+- **Suspension** disables sign-in, revokes sessions, removes the `approved` claim and hides the
+  profile. Lifting it restores the exact earlier state. A session already open can last up to
+  an hour, until its token expires.
+- **Deletion** by an admin runs `startDeletion`, the same job as a member's own request.
+- **Private messages are never readable.** See `SAFETY_ESCALATION.md`.
 
 ## Proposal to match
 

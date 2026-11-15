@@ -2,18 +2,25 @@
 
 A privacy-first matrimony app for educated Muslims, built with Flutter and Firebase.
 
-**Status:** Android first. Feature-complete against local Firebase emulators. It has not yet run
-on a real Firebase project, a physical phone or real Play billing. iOS is not planned for now. See
+**Status:** Android first. The backend is live on the Firebase project `nikah-prod` (Mumbai), and
+a test build runs on a real phone through Firebase App Distribution. Not yet done: Play Store
+release, real Play billing, and the legal review of the policies. It is for invited testers only
+until then. iOS is not planned for now. See
 [docs/IMPLEMENTATION_PROGRESS.md](docs/IMPLEMENTATION_PROGRESS.md).
 
 ## What it does
 
 - Phone sign-in, six-step onboarding, and human review of every profile.
-- Search and discovery, proposals, matches only on mutual acceptance, and chat.
+- Discovery as a vertical, reel-style feed, ranked by how well two people match.
+- Private partner preferences (age, marital status, sect, caste), applied both ways: two people
+  only see each other if each fits what the other asked for.
+- Search, proposals, matches only on mutual acceptance, and chat.
 - Contact sharing only on an accepted request.
 - Family access with per-person permissions the owner can revoke.
 - Reports, blocks, moderation tools, data export and full account deletion.
 - Subscriptions and credits, verified on the server.
+- A separate admin website for reviewers and admins: reviews with scam warnings, documents,
+  reports, fraud and risk, member files, suspension, team roles, settings and an audit log.
 
 ## Run it
 
@@ -23,7 +30,8 @@ flutter run                                  # Local demo, debug builds only
 flutter run --dart-define=BACKEND=emulator   # The real app on local Firebase emulators
 ```
 
-Release builds always use Firebase.
+Release builds always use Firebase. The admin website has its own instructions in
+[admin/README.md](admin/README.md).
 
 ## Documents
 
@@ -37,6 +45,7 @@ Release builds always use Firebase.
 | [TESTING.md](docs/TESTING.md) | Every test suite and how to run it |
 | [SETUP.md](docs/SETUP.md), [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Firebase setup and release |
 | [IMPLEMENTATION_PROGRESS.md](docs/IMPLEMENTATION_PROGRESS.md) | What was done and verified |
+| [admin/README.md](admin/README.md) | The admin website: roles, running, deploying |
 
 `docs/history` holds older documents that no longer match the code. `stitch/` holds the original
 design references.

@@ -34,6 +34,7 @@ cd admin && npm install
 npm run dev:emulators   # against local emulators: firebase emulators:start --project demo-nikah
 npm run dev             # against the real project, using .env.local
 npm test                # the profile checks
+npm run e2e:seed && npm run e2e   # the whole site in headless Chrome, see docs/TESTING.md
 npm run build
 ```
 
@@ -54,7 +55,8 @@ Get the values with `npx firebase apps:sdkconfig WEB <app-id>`.
 
 ## Deploy
 
-It is the `admin` hosting target, site `nikah-prod-admin`:
+Live at **https://nikah-prod-admin.web.app** since 2026-11-15. It is the `admin` hosting target,
+site `nikah-prod-admin`. The Firebase web app is "Nikah Admin":
 
 ```sh
 npx firebase deploy --only hosting:admin
