@@ -1,0 +1,17 @@
+{
+  "projects": {
+    "default": "nikah-prod"
+  },
+  "targets": {
+    "nikah-prod": {
+      "hosting": {
+        "public": [
+          "nikah-prod"
+        ],
+        "admin": [
+          "nikah-prod-admin"
+        ]
+      }
+    }
+  }
+}

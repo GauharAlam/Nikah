@@ -17,12 +17,18 @@ keep it.
 
 ## Steps
 
-1. Open **Review queue → Reports**. The reporter's identity is not shown, so judge the content.
+1. Open **Reports** in the admin website (`admin/`), or **Review queue → Reports** in the app. The
+   reporter's identity is not shown, so judge the content. A report's id is the target plus a random
+   reference, so it never names the reporter either.
 2. Read the reason, details and context. Three open reports hold a profile automatically.
 3. Decide:
    - **Dismiss** if nothing breaks the rules.
    - **Uphold** if it does. Then reject the profile from the queue if the member should leave.
    - **Release hold** if a held profile did nothing wrong. This restores approval.
+   - **Suspend** (admins) for clear fraud or abuse: the member cannot sign in and is hidden. It can be
+     lifted. **Delete** is final and runs the same deletion as a member's own request.
+   - The **Fraud & risk** page ranks members by reports, flags, blocks and holds. It points at
+     someone to look at; it never decides.
 4. Reviewers do not read conversations from the app. If evidence from a conversation is
    needed, ask the reporter for screenshots. No tool gives reviewers access to private messages,
    and none should be added without legal review.

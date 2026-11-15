@@ -1,0 +1,165 @@
+import { useEffect, useState } from 'react';
+import { api, type LimitRule, type LimitValue } from '../api';
+import { Badge, Button, ErrorBox, Loading, PageHead, useAction, useLoad } from '../components/ui';
+
+/** Every limit in functions/src/rules.ts, grouped and explained. */
+const GROUPS: { title: string; keys: [string, string, string][] }[] = [
+  {
+    title: 'Who can join',
+    keys: [
+      ['minAge', 'Minimum age', 'Never below 18.'],
+      ['graduatesOnly', 'Graduates only', 'Members must have a degree or be studying for one.'],
+      ['firstMarriageOnly', 'First marriages only', 'Turn on to refuse divorced and widowed members.'],
+      ['minPhotos', 'Photos required', 'At submission.'],
+      ['requireIdProof', 'Government ID required', ''],
+    ],
+  },
+  {
+    title: 'Daily limits',
+    keys: [
+      ['proposalsPerDay', 'Proposals per day', 'Free members. Boosts add to this.'],
+      ['decisionsPerDay', '"Don\'t show" per day', ''],
+      ['pendingLimit', 'Waiting proposals', 'Sent proposals still unanswered.'],
+      ['monthlyContactCredits', 'Free contact requests per month', ''],
+    ],
+  },
+  {
+    title: 'Free plan',
+    keys: [
+      ['freeProfileLimit', 'Free profiles to view', ''],
+      ['freeProfileWindow', 'Counted per', 'day, month, or total for the account.'],
+    ],
+  },
+  {
+    title: 'Timing',
+    keys: [
+      ['proposalExpiryDays', 'Proposals expire after (days)', ''],
+      ['contactExpiryDays', 'Contact requests expire after (days)', ''],
+      ['hideDays', '"Don\'t show" lasts (days)', ''],
+      ['staleDays', 'Hide inactive profiles after (days)', ''],
+    ],
+  },
+  {
+    title: 'Safety',
+    keys: [
+      ['reportHoldThreshold', 'Open reports before an automatic hold', 'From different members.'],
+      ['suspiciousMessagesPerDay', 'Messages per day before a system flag', 'A flag only asks a reviewer to look.'],
+    ],
+  },
+  {
+    title: 'Invites',
+    keys: [
+      ['inviteRewardCredits', 'Credits per approved invite', ''],
+      ['inviteRewardCap', 'Most invite credits per member', ''],
+    ],
+  },
+];
+
+export function Settings() {
+  const config = useLoad(api.config, []);
+  const [draft, setDraft] = useState<Record<string, LimitValue>>({});
+  const { busy, run } = useAction();
+
+  useEffect(() => { if (config.data) setDraft(config.data.limits); }, [config.data]);
+
+  if (config.error && !config.data) return <ErrorBox error={config.error} onRetry={() => void config.reload()} />;
+  if (!config.data) return <Loading />;
+  const c = config.data;
+  const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => c.limits[k] !== v));
+  const count = Object.keys(changed).length;
+
+  const save = async () => {
+    if (!window.confirm(`Change ${count} setting${count === 1 ? '' : 's'}? It applies to every member at once.`)) return;
+    if (await run('save', () => api.updateLimits(changed), 'Settings saved.')) await config.reload();
+  };
+
+  return (
+    <div className="stack">
+      <PageHead
+        title="Settings"
+        intro="Limits for the whole app. Changes apply at once and are logged. A value matching the default is marked."
+        actions={(
+          <>
+            <Button disabled={count === 0} onClick={() => setDraft(c.limits)}>Undo changes</Button>
+            <Button variant="primary" busy={busy === 'save'} disabled={count === 0} onClick={() => void save()}>Save {count || ''} change{count === 1 ? '' : 's'}</Button>
+          </>
+        )}
+      />
+      <div className="grid-2" style={{ alignItems: 'start' }}>
+        {GROUPS.map((g) => (
+          <section key={g.title} className="card card-pad stack" style={{ gap: 14 }}>
+            <h2>{g.title}</h2>
+            {g.keys.map(([key, label, help]) => (
+              <Setting
+                key={key} name={key} label={label} help={help} rule={c.rules[key]} value={draft[key]}
+                isDefault={draft[key] === c.defaults[key]} defaultValue={c.defaults[key]} changed={key in changed}
+                onChange={(v) => setDraft((d) => ({ ...d, [key]: v }))}
+              />
+            ))}
+          </section>
+        ))}
+      </div>
+      <section className="card">
+        <div className="card-head"><h2>Store products</h2><span className="faint">Prices are set in Play Console</span></div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Product id</th><th>Gives</th></tr></thead>
+            <tbody>
+              {Object.entries(c.products).map(([id, p]) => (
+                <tr key={id}>
+                  <td className="mono">{id}</td>
+                  <td>{p.kind === 'subscription' ? 'Premium until the store says it ends'
+                    : p.kind === 'credits' ? `${p.credits} contact credit${p.credits === 1 ? '' : 's'}`
+                      : `${p.kind.replace(/_/g, ' ')}: ${p.amount ?? ''}${p.days ? ` for ${p.days} days` : ''}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p className="faint">Policy version: {c.policyVersion}</p>
+    </div>
+  );
+}
+
+function Setting({ name, label, help, rule, value, isDefault, defaultValue, changed, onChange }: {
+  name: string; label: string; help: string; rule: LimitRule | undefined; value: LimitValue | undefined;
+  isDefault: boolean; defaultValue: LimitValue | undefined; changed: boolean; onChange: (v: LimitValue) => void;
+}) {
+  if (!rule || value === undefined) return null;
+  const id = `setting-${name}`;
+  const note = (
+    <span className="faint">
+      {help}{help ? ' ' : ''}
+      {isDefault ? <Badge>default</Badge> : <>Default: {String(defaultValue)}.</>}
+      {changed && <> <Badge tone="gold">changed</Badge></>}
+    </span>
+  );
+  if (rule.kind === 'bool') {
+    return (
+      <div>
+        <label className="check" htmlFor={id}>
+          <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+          <b>{label}</b>
+        </label>
+        <div>{note}</div>
+      </div>
+    );
+  }
+  return (
+    <label className="field" htmlFor={id}>
+      <span>{label}</span>
+      {rule.kind === 'enum' ? (
+        <select id={id} className="input" value={String(value)} onChange={(e) => onChange(e.target.value)}>
+          {rule.values.map((v) => <option key={v} value={v}>{v}</option>)}
+        </select>
+      ) : (
+        <input
+          id={id} className="input" type="number" min={rule.min} max={rule.max} value={Number(value)}
+          onChange={(e) => onChange(Math.min(rule.max, Math.max(rule.min, Math.trunc(Number(e.target.value) || rule.min))))}
+        />
+      )}
+      {note}
+    </label>
+  );
+}

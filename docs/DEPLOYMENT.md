@@ -90,7 +90,12 @@ or a placeholder.
 App Links also need an intent filter for the final domain in `AndroidManifest.xml`, with
 `android:autoVerify="true"`. It is not added yet, because the domain is not known.
 
-## Reviewers
+## Admin website
+
+The staff website is in `admin/`. Setup, roles and deployment are in `admin/README.md`. Owners are
+set with `ADMIN_EMAILS` in `functions/.env.nikah-prod`, so no service account key is needed.
+
+## Reviewers (without the admin website)
 
 ```sh
 cd functions && GOOGLE_APPLICATION_CREDENTIALS=/secure/path/key.json npx ts-node scripts/grant-reviewer.ts <uid>

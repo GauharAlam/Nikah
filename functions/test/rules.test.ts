@@ -490,3 +490,58 @@ test('the deck cursor round-trips, and old numeric cursors still work', () => {
   assert.deepEqual(r.parseCursor(1700000000000, t), { at: 1700000000000, skip: 0 });
   for (const bad of ['', 'abc', '1.2.3', '-1.0', '1.99999', 1.5, -4, {}]) assert.equal(r.parseCursor(bad, t), null, String(bad));
 });
+
+test('staff roles change only their own claims', () => {
+  assert.deepEqual(r.claimsForRole({ approved: true }, 'admin'), { approved: true, admin: true, reviewer: true });
+  assert.deepEqual(r.claimsForRole({ approved: true, admin: true, reviewer: true }, 'reviewer'), { approved: true, reviewer: true });
+  assert.deepEqual(r.claimsForRole({ approved: true, admin: true, reviewer: true }, 'none'), { approved: true });
+  assert.equal(r.roleOf({ admin: true, reviewer: true }), 'admin');
+  assert.equal(r.roleOf({ reviewer: true }), 'reviewer');
+  assert.equal(r.roleOf(undefined), 'none');
+});
+
+test('only a verified owner email becomes an admin', () => {
+  const owners = r.parseAdminEmails(' Owner@Example.com, , not-an-email ,two@example.org');
+  assert.deepEqual(owners, ['owner@example.com', 'two@example.org']);
+  assert.equal(r.isOwner('OWNER@example.com', true, owners), true);
+  assert.equal(r.isOwner('owner@example.com', false, owners), false, 'an unverified address proves nothing');
+  assert.equal(r.isOwner('other@example.com', true, owners), false);
+  assert.deepEqual(r.parseAdminEmails(undefined), []);
+});
+
+test('limit changes are checked one by one', () => {
+  assert.deepEqual(r.parseLimitChanges({ proposalsPerDay: 7, graduatesOnly: false, freeProfileWindow: 'month' }),
+    { changes: { proposalsPerDay: 7, graduatesOnly: false, freeProfileWindow: 'month' }, problems: [] });
+  const bad = r.parseLimitChanges({ proposalsPerDay: 0, minAge: 17, graduatesOnly: 'no', freeProfileWindow: 'week', unknown: 1 });
+  assert.deepEqual(bad.changes, {});
+  assert.equal(bad.problems.length, 5);
+  // Every limit has a rule, so the settings page can show them all.
+  assert.deepEqual(Object.keys(r.LIMIT_RULES).sort(), Object.keys(r.DEFAULT_LIMITS).sort());
+  assert.deepEqual(r.parseLimitChanges(r.DEFAULT_LIMITS).problems, [], 'the defaults are within range');
+});
+
+test('the risk score explains itself and never exceeds 100', () => {
+  const quiet: r.RiskSignals = {
+    openReports: 0, upheldReports: 0, systemFlags: 0, blockedBy: 0, rejectedDocuments: 0,
+    accountAgeDays: 1, held: false, messagesToday: 0, proposalsToday: 0,
+  };
+  assert.deepEqual(r.riskScore(quiet, r.DEFAULT_LIMITS), { score: 0, level: 'low', reasons: [] }, 'a new account alone is not suspicious');
+  const one = r.riskScore({ ...quiet, accountAgeDays: 30, openReports: 1 }, r.DEFAULT_LIMITS);
+  assert.equal(one.level, 'low');
+  assert.deepEqual(one.reasons, ['1 open report']);
+  const bad = r.riskScore({ ...quiet, openReports: 3, upheldReports: 2, systemFlags: 1, blockedBy: 9, held: true }, r.DEFAULT_LIMITS);
+  assert.equal(bad.score, 100);
+  assert.equal(bad.level, 'high');
+  assert.ok(bad.reasons.includes('Account is less than 3 days old'));
+  assert.equal(r.riskScore({ ...quiet, accountAgeDays: 30, openReports: 3 }, r.DEFAULT_LIMITS).level, 'medium');
+});
+
+test('a member search says what kind of value it was given', () => {
+  assert.deepEqual(r.classifyMemberQuery(' Sara@Example.com '), { kind: 'email', value: 'sara@example.com' });
+  assert.deepEqual(r.classifyMemberQuery('98765 43210'), { kind: 'phone', value: '+919876543210' });
+  assert.deepEqual(r.classifyMemberQuery('+44 7700 900123'), { kind: 'phone', value: '+447700900123' });
+  assert.deepEqual(r.classifyMemberQuery('PKw5bYU2obRJ4MPG2HRcFHcAeBk1'), { kind: 'uid', value: 'PKw5bYU2obRJ4MPG2HRcFHcAeBk1' });
+  assert.deepEqual(r.classifyMemberQuery('sara'), { kind: 'name', value: 'sara' });
+  assert.equal(r.classifyMemberQuery('a'), null);
+  assert.equal(r.classifyMemberQuery(42), null);
+});

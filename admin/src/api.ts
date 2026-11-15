@@ -1,0 +1,136 @@
+// Every server call the website makes, with the shapes it gets back. Names
+// match the exports of functions/src.
+import { call } from './firebase';
+
+export type Role = 'admin' | 'reviewer' | 'none';
+export type Millis = number | null;
+
+export interface Stats {
+  users: number; newThisWeek: number; disabled: number;
+  stages: { submitted: number; approved: number; changesRequested: number; rejected: number };
+  live: number; held: number; queue: number; edits: number; reports: number; documents: number;
+  activeMatches: number; pendingProposals: number; purchasesLast30Days: number;
+  deletionsPending: number; suspended: number;
+}
+
+export interface QueueItem {
+  uid: string; version: number; isEdit: boolean;
+  draft: Record<string, unknown>;
+  photos: { path: string; url: string }[];
+  documents: { type: string; status: string; count: number }[];
+}
+export interface HeldProfile { uid: string; name: string; reports: number }
+
+export interface ReportItem {
+  id: string; target: string; name: string; reason: string; details: string;
+  context: string; held: boolean; count: number;
+}
+
+export interface DocumentItem {
+  uid: string; type: string; status: string; count: number; submittedAt: Millis; name: string | null;
+}
+
+export interface MemberSummary {
+  uid: string; name: string | null; email: string | null; phone: string | null; stage: string;
+  live: boolean; held: boolean; suspended: boolean; disabled: boolean; gender: string | null; createdAt: Millis;
+}
+
+export interface RiskSignals {
+  openReports: number; upheldReports: number; systemFlags: number; blockedBy: number;
+  rejectedDocuments: number; accountAgeDays: number | null; held: boolean;
+  messagesToday: number; proposalsToday: number;
+}
+export type RiskLevel = 'high' | 'medium' | 'low';
+export interface Risk { score: number; level: RiskLevel; reasons: string[]; signals: RiskSignals }
+export type RiskRow = MemberSummary & Risk;
+
+export interface MemberFile {
+  uid: string;
+  auth: {
+    email: string | null; phone: string | null; disabled: boolean; providers: string[];
+    createdAt: Millis; lastSignInAt: Millis; role: Role; approvedClaim: boolean;
+  } | null;
+  account: {
+    stage: string; held: boolean; paused: boolean; suspended: boolean; suspendedReason: string | null;
+    editsPending: boolean; rejectionReason: string | null; submittedAt: Millis; approvedAt: Millis;
+    premiumUntil: Millis; plan: string | null; purchasedCredits: number; creditsSpentThisMonth: number;
+    invitedCount: number;
+  };
+  profile: Record<string, unknown> | null;
+  draft: Record<string, unknown> | null;
+  documents: { type: string; status: string; count: number; submittedAt: Millis; rejectionReason: string | null }[];
+  reports: { id: string; reason: string; details: string; context: string; status: string; system: boolean; createdAt: Millis }[];
+  activity: { reportsMade: number; proposalsSent: number; proposalsReceived: number; matches: number; activeMatches: number };
+  purchases: Purchase[];
+  risk: Risk;
+  audit: { id: string; actor: string; action: string; detail: string; at: Millis }[];
+  deletion: { status: string; done: string[] } | null;
+  staffRole: Role | null;
+}
+
+export interface Purchase {
+  id: string; uid?: string; productId: string; kind: string; state: string;
+  platform: string; createdAt: Millis; expiresAt: Millis;
+}
+
+export interface TeamMember { uid: string; email: string | null; role: Role; owner: boolean; updatedAt: Millis }
+
+export type LimitRule =
+  | { kind: 'int'; min: number; max: number }
+  | { kind: 'bool' }
+  | { kind: 'enum'; values: string[] };
+export type LimitValue = number | boolean | string;
+export interface AppConfig {
+  limits: Record<string, LimitValue>;
+  overrides: Record<string, LimitValue>;
+  defaults: Record<string, LimitValue>;
+  rules: Record<string, LimitRule>;
+  products: Record<string, { kind: string; credits?: number; amount?: number; days?: number }>;
+  policyVersion: string;
+}
+
+export interface AuditEntry {
+  id: string; actor: string; actorEmail: string | null; action: string; target: string; detail: string; at: Millis;
+}
+
+export type ReviewDecision = 'approve' | 'changes' | 'reject';
+export type DocDecision = 'approve' | 'reject' | 'resubmit';
+
+export const api = {
+  session: () => call<{ uid: string; email: string | null; role: Role; promoted: boolean }>('adminSession'),
+  stats: () => call<Stats>('adminStats'),
+
+  reviewQueue: () => call<{ items: QueueItem[]; held: HeldProfile[] }>('listReviewQueue'),
+  reviewProfile: (uid: string, version: number, decision: ReviewDecision, reason?: string, rejectedPhotos?: string[]) =>
+    call<{ ok: true }>('reviewProfile', { uid, version, decision, reason, rejectedPhotos }),
+  documentUrls: (uid: string, type: string) => call<{ urls: string[] }>('getDocumentUrl', { uid, type }),
+  reviewDocument: (uid: string, type: string, decision: DocDecision, reason?: string) =>
+    call<{ ok: true }>('reviewDocument', { uid, type, decision, reason }),
+  documents: () => call<{ documents: DocumentItem[] }>('adminListDocuments'),
+
+  reports: () => call<{ reports: ReportItem[] }>('listReports'),
+  resolveReport: (id: string, decision: 'dismiss' | 'uphold', note?: string) =>
+    call<{ ok: true }>('resolveReport', { id, decision, note: note || undefined }),
+  releaseHold: (uid: string) => call<{ ok: true }>('releaseHold', { uid }),
+  hold: (uid: string, reason: string) => call<{ ok: true }>('adminHoldProfile', { uid, reason }),
+  risk: () => call<{ members: RiskRow[] }>('adminRiskList'),
+
+  search: (query: string) => call<{ members: MemberSummary[] }>('adminSearchMembers', { query }),
+  member: (uid: string) => call<MemberFile>('adminGetMember', { uid }),
+  photos: (uid: string) => call<{ published: string[]; draft: string[] }>('adminPhotoUrls', { uid }),
+  setSuspended: (uid: string, suspended: boolean, reason: string) =>
+    call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason }),
+  grant: (uid: string, credits: number, premiumDays: number, reason: string) =>
+    call<{ ok: true }>('adminGrant', { uid, credits, premiumDays, reason }),
+  deleteMember: (uid: string, confirm: string, reason: string) =>
+    call<{ status: string }>('adminDeleteMember', { uid, confirm, reason }),
+  resumeDeletion: (uid: string) => call<{ ok: true }>('resumeDeletion', { uid }),
+
+  purchases: () => call<{ purchases: Purchase[] }>('adminListPurchases'),
+  team: () => call<{ team: TeamMember[] }>('adminListTeam'),
+  setRole: (email: string, role: Role) => call<{ ok: true; uid: string }>('adminSetRole', { email, role }),
+  config: () => call<AppConfig>('adminGetConfig'),
+  updateLimits: (limits: Record<string, LimitValue>) => call<{ ok: true }>('adminUpdateLimits', { limits }),
+  audit: (target?: string, before?: number) =>
+    call<{ entries: AuditEntry[] }>('adminAuditLog', { target: target || undefined, before }),
+};

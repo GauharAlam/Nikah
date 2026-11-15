@@ -1,0 +1,91 @@
+import { Link } from 'react-router';
+import { api, type DocDecision, type DocumentItem } from '../api';
+import { useStats } from '../App';
+import {
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ago, useAction, useAskReason, useLoad,
+} from '../components/ui';
+
+const REASONS = [
+  'The document is blurry or cut off. Please upload a clear photo of the whole page.',
+  'The name on the document does not match your profile.',
+  'This document type is not accepted. Please upload a government ID.',
+  'The document appears to be edited.',
+];
+
+export function Documents() {
+  const list = useLoad(api.documents, []);
+  const stats = useStats();
+  const ask = useAskReason();
+  const { busy, run } = useAction();
+
+  const view = (d: DocumentItem) => run(`view-${d.uid}-${d.type}`, async () => {
+    const { urls } = await api.documentUrls(d.uid, d.type);
+    urls.forEach((u) => window.open(u, '_blank', 'noopener,noreferrer'));
+  });
+
+  const decide = async (d: DocumentItem, decision: DocDecision) => {
+    let reason: string | undefined;
+    if (decision !== 'approve') {
+      const answer = await ask({
+        title: decision === 'resubmit' ? 'Ask for a new upload' : 'Reject document',
+        body: 'The member sees this message.',
+        templates: REASONS,
+        confirm: decision === 'resubmit' ? 'Ask for new upload' : 'Reject',
+        tone: decision === 'resubmit' ? 'warn' : 'danger',
+      });
+      if (answer === null) return;
+      reason = answer;
+    }
+    const ok = await run(`${decision}-${d.uid}-${d.type}`, () => api.reviewDocument(d.uid, d.type, decision, reason),
+      decision === 'approve' ? 'Document approved.' : 'The member has been told.');
+    if (ok) {
+      await list.reload();
+      void stats.reload();
+    }
+  };
+
+  const docs = list.data?.documents ?? [];
+  return (
+    <div className="stack">
+      <PageHead
+        title="Documents"
+        intro="Government ID, degree and employment proof. A member is marked verified once their ID and degree are approved. Open each file before deciding."
+        actions={<Button small busy={list.loading} onClick={() => void list.reload()}>Refresh</Button>}
+      />
+      {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
+      {!list.data && !list.error && <Loading />}
+      {list.data && (
+        <div className="card">
+          {docs.length === 0 ? <Empty title="No documents waiting" /> : (
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Member</th><th>Document</th><th>Status</th><th>Uploaded</th><th /></tr></thead>
+                <tbody>
+                  {docs.map((d) => {
+                    const key = `${d.uid}-${d.type}`;
+                    return (
+                      <tr key={key}>
+                        <td><Link to={`/members/${d.uid}`}>{d.name ?? d.uid}</Link></td>
+                        <td>{DOC_LABEL[d.type] ?? d.type}<div className="faint">{d.count} file{d.count === 1 ? '' : 's'}</div></td>
+                        <td><Badge tone={DOC_STATUS_TONE[d.status] ?? 'plain'}>{d.status.replace('_', ' ')}</Badge></td>
+                        <td className="nowrap">{ago(d.submittedAt)}</td>
+                        <td>
+                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                            <Button small busy={busy === `view-${key}`} onClick={() => void view(d)}>View</Button>
+                            <Button small variant="primary" busy={busy === `approve-${key}`} disabled={!!busy} onClick={() => void decide(d, 'approve')}>Approve</Button>
+                            <Button small variant="warn" busy={busy === `resubmit-${key}`} disabled={!!busy} onClick={() => void decide(d, 'resubmit')}>New upload</Button>
+                            <Button small variant="danger" busy={busy === `reject-${key}`} disabled={!!busy} onClick={() => void decide(d, 'reject')}>Reject</Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

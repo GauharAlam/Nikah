@@ -11,3 +11,4 @@ export * from './account';
 export * from './messaging';
 export * from './meetings';
 export * from './purchases';
+export * from './admin';

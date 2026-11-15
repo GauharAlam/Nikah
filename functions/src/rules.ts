@@ -122,6 +122,7 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
   "Your profile needs attention": ["आपकी प्रोफ़ाइल पर ध्यान दें", "Aapki profile par dhyan dein"],
   "Purchase confirmed": ["ख़रीद की पुष्टि हुई", "Purchase confirm hua"],
+  "A gift from the team": ["टीम की ओर से एक तोहफ़ा", "Team ki taraf se ek tohfa"],
   "Purchase refunded": ["ख़रीद की धनवापसी हुई", "Purchase refund hua"],
   "Document approved": ["दस्तावेज़ स्वीकृत", "Document approved"],
   "Document needs attention": ["दस्तावेज़ पर ध्यान दें", "Document par dhyan dein"],
@@ -767,4 +768,136 @@ export function initialAppConfig(appId: string): {
 } {
   if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(appId)) throw new Error(`"${appId}" is not an Android application id.`);
   return { appId, policyVersion: POLICY_VERSION, limits: { ...DEFAULT_LIMITS }, products: { ...DEFAULT_PRODUCTS } };
+}
+
+// ─── Admin website ───────────────────────────────────────────────────────────
+
+/** Staff roles. An admin can also review. */
+export type StaffRole = 'admin' | 'reviewer' | 'none';
+export const STAFF_ROLES: StaffRole[] = ['admin', 'reviewer', 'none'];
+
+/** The claims a role carries. Every other claim, such as `approved`, is kept. */
+export function claimsForRole(existing: Record<string, unknown> | undefined, role: StaffRole): Record<string, unknown> {
+  const { admin, reviewer, ...rest } = existing ?? {};
+  if (role === 'admin') return { ...rest, admin: true, reviewer: true };
+  if (role === 'reviewer') return { ...rest, reviewer: true };
+  return rest;
+}
+
+export function roleOf(claims: Record<string, unknown> | undefined): StaffRole {
+  if (claims?.admin === true) return 'admin';
+  if (claims?.reviewer === true) return 'reviewer';
+  return 'none';
+}
+
+/**
+ * The owners named at deploy time in `ADMIN_EMAILS`, comma separated. They
+ * become admins when they first sign in to the admin website, so no service
+ * account key is ever needed to start.
+ */
+export function parseAdminEmails(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+}
+
+/** Only a verified address counts, so nobody can claim an owner's email. */
+export function isOwner(email: unknown, verified: unknown, owners: string[]): boolean {
+  return typeof email === 'string' && verified === true && owners.includes(email.toLowerCase());
+}
+
+/** What an admin may change in config/app limits, and the sane range of each. */
+export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: number } | { kind: 'bool' } | { kind: 'enum'; values: string[] }> = {
+  proposalsPerDay: { kind: 'int', min: 1, max: 100 },
+  decisionsPerDay: { kind: 'int', min: 1, max: 500 },
+  pendingLimit: { kind: 'int', min: 1, max: 200 },
+  monthlyContactCredits: { kind: 'int', min: 0, max: 500 },
+  hideDays: { kind: 'int', min: 1, max: 365 },
+  proposalExpiryDays: { kind: 'int', min: 1, max: 365 },
+  minPhotos: { kind: 'int', min: 0, max: 6 },
+  requireIdProof: { kind: 'bool' },
+  graduatesOnly: { kind: 'bool' },
+  staleDays: { kind: 'int', min: 7, max: 3650 },
+  reportHoldThreshold: { kind: 'int', min: 1, max: 50 },
+  contactExpiryDays: { kind: 'int', min: 1, max: 365 },
+  freeProfileLimit: { kind: 'int', min: 0, max: 1000 },
+  freeProfileWindow: { kind: 'enum', values: ['day', 'month', 'total'] },
+  inviteRewardCredits: { kind: 'int', min: 0, max: 50 },
+  inviteRewardCap: { kind: 'int', min: 0, max: 1000 },
+  minAge: { kind: 'int', min: 18, max: 40 },
+  firstMarriageOnly: { kind: 'bool' },
+  suspiciousMessagesPerDay: { kind: 'int', min: 10, max: 10000 },
+};
+
+/** The valid limit changes in [raw], and a message for each bad one. Unknown keys are refused. */
+export function parseLimitChanges(raw: unknown): { changes: Partial<Limits>; problems: string[] } {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const changes: Record<string, unknown> = {};
+  const problems: string[] = [];
+  for (const [key, value] of Object.entries(d)) {
+    const rule = LIMIT_RULES[key as keyof Limits];
+    if (!rule) {
+      problems.push(`${key} is not a setting`);
+    } else if (rule.kind === 'int') {
+      if (typeof value === 'number' && Number.isInteger(value) && value >= rule.min && value <= rule.max) changes[key] = value;
+      else problems.push(`${key} must be a whole number from ${rule.min} to ${rule.max}`);
+    } else if (rule.kind === 'bool') {
+      if (typeof value === 'boolean') changes[key] = value;
+      else problems.push(`${key} must be on or off`);
+    } else if (typeof value === 'string' && rule.values.includes(value)) {
+      changes[key] = value;
+    } else {
+      problems.push(`${key} must be one of ${rule.values.join(', ')}`);
+    }
+  }
+  return { changes: changes as Partial<Limits>, problems };
+}
+
+/** What the fraud view knows about one member. */
+export interface RiskSignals {
+  openReports: number; upheldReports: number; systemFlags: number; blockedBy: number;
+  rejectedDocuments: number; accountAgeDays: number | null; held: boolean;
+  messagesToday: number; proposalsToday: number;
+}
+
+export type RiskLevel = 'high' | 'medium' | 'low';
+
+/**
+ * A score from 0 to 100 with the reasons behind it. It points a reviewer at a
+ * member to look at. It is never a decision, and nothing happens because of it.
+ */
+export function riskScore(s: RiskSignals, limits: Limits): { score: number; level: RiskLevel; reasons: string[] } {
+  let score = 0;
+  const reasons: string[] = [];
+  const add = (points: number, reason: string) => {
+    score += points;
+    reasons.push(reason);
+  };
+  if (s.upheldReports > 0) add(Math.min(40, 25 * s.upheldReports), `${s.upheldReports} upheld report${s.upheldReports > 1 ? 's' : ''}`);
+  if (s.openReports > 0) add(Math.min(30, 12 * s.openReports), `${s.openReports} open report${s.openReports > 1 ? 's' : ''}`);
+  if (s.systemFlags > 0) add(15, 'Unusual message volume flagged');
+  if (s.blockedBy >= 3) add(Math.min(20, 4 * s.blockedBy), `Blocked by ${s.blockedBy} members`);
+  if (s.rejectedDocuments > 0) add(10, `${s.rejectedDocuments} document${s.rejectedDocuments > 1 ? 's' : ''} rejected`);
+  if (s.held) add(10, 'Profile on hold');
+  if (s.messagesToday > limits.suspiciousMessagesPerDay / 2) add(10, `${s.messagesToday} messages today`);
+  if (s.proposalsToday >= limits.proposalsPerDay) add(5, 'Used every proposal today');
+  if (s.accountAgeDays !== null && s.accountAgeDays < 3 && score > 0) add(10, 'Account is less than 3 days old');
+  score = Math.min(100, score);
+  return { score, level: score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low', reasons };
+}
+
+/** Accepts an email, a phone number, an account id or a name, and says which. */
+export type MemberQuery =
+  | { kind: 'email'; value: string } | { kind: 'phone'; value: string }
+  | { kind: 'uid'; value: string } | { kind: 'name'; value: string };
+
+export function classifyMemberQuery(raw: unknown): MemberQuery | null {
+  if (typeof raw !== 'string') return null;
+  const q = raw.trim();
+  if (q.length < 2 || q.length > 128) return null;
+  if (q.includes('@')) return { kind: 'email', value: q.toLowerCase() };
+  const digits = q.replace(/[\s()-]/g, '');
+  if (/^\+\d{8,15}$/.test(digits)) return { kind: 'phone', value: digits };
+  // A ten-digit number is taken as Indian, the first market.
+  if (/^\d{10}$/.test(digits)) return { kind: 'phone', value: `+91${digits}` };
+  if (/^[A-Za-z0-9]{20,40}$/.test(q) && /\d/.test(q)) return { kind: 'uid', value: q };
+  return { kind: 'name', value: q };
 }
