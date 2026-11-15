@@ -174,13 +174,6 @@
     window.addEventListener('resize', update);
     update();
 
-    // The closing band shows the same phone, still.
-    var band = document.querySelector('[data-band-phone]');
-    if (band && storyPhone) {
-      var copy = storyPhone.cloneNode(true);
-      copy.classList.remove('phone-story');
-      band.appendChild(copy);
-    }
   }
 
   var year = document.querySelector('[data-year]');

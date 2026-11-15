@@ -86,13 +86,10 @@
     },
     {
       "target": "landing",
-      "public": "landing",
-      "ignore": [
-        "README.md",
-        "**/.*"
-      ],
+      "public": "landing/dist",
       "predeploy": [
-        "node -e \"const t=require('fs').readFileSync('landing/index.html','utf8');if(t.includes('support@example.com')){console.error('landing: replace support@example.com in landing/index.html first');process.exit(1)}\""
+        "node landing/build.mjs",
+        "node -e \"const fs=require('fs');const bad=fs.readdirSync('landing/dist').filter(f=>f.endsWith('.html')&&fs.readFileSync('landing/dist/'+f,'utf8').includes('support@example.com'));if(bad.length){console.error('landing: replace support@example.com in '+bad.join(', '));process.exit(1)}\""
       ],
       "headers": [
         {
@@ -121,7 +118,8 @@
             }
           ]
         }
-      ]
+      ],
+      "cleanUrls": true
     }
   ],
   "functions": [

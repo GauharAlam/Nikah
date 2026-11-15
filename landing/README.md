@@ -1,7 +1,22 @@
 # Nikah landing page
 
-The marketing page for the app. Plain HTML, CSS and a little JavaScript: no framework and no build
-step. It is separate from `public/`, which holds the privacy policy, terms and account deletion page.
+The marketing site for the app: six pages in plain HTML, CSS and a little JavaScript, with no
+framework. It is separate from `public/`, which holds the privacy policy, terms and account
+deletion page.
+
+## Structure
+
+| Path | What |
+|---|---|
+| `src/layout.html` | The shared head, header, **Download the app** section and footer, written once |
+| `src/pages/*.html` | One file per page. The first line names it: `<!-- page: x \| title: y \| description: z -->` |
+| `styles.css`, `script.js`, `fonts/`, `img/` | Shared by every page |
+| `build.mjs` | Puts each page inside the layout and writes `dist/`. No dependencies |
+| `dist/` | The built site. Git ignores it; the deploy rebuilds it |
+
+Pages, and the address each has: Home `/`, Inside the app `/app`, How it works `/how-it-works`,
+Family `/family`, Safety `/safety`, FAQ `/faq`. To add a page, add a file in `src/pages` and a
+link in the header and footer of `src/layout.html`.
 
 ## Brand
 
@@ -14,15 +29,22 @@ uses `AppTheme.deckPhotoScrim`. The font is Plus Jakarta Sans, the same files th
 ## Preview
 
 ```sh
-cd landing && python3 -m http.server 5180
+node landing/build.mjs
+npx firebase emulators:start --only hosting:landing --project nikah-prod
 ```
 
-Then open http://127.0.0.1:5180.
+Then open http://127.0.0.1:5002. The hosting emulator serves the clean addresses (`/app`, `/faq`)
+the way Firebase does, and only serves local files.
 
 ## Live
 
-https://nikah-landing.web.app, since 2026-11-15. The contact address is set in `index.html` (four
-`mailto:` links). The deploy refuses to run if `support@example.com` ever comes back.
+https://nikah-landing.web.app, since 2026-11-15. The contact address is in `src/layout.html` and in
+the home and FAQ pages. The deploy refuses to run if `support@example.com` ever comes back.
+
+**Early access is by email on purpose, not an APK link.** The test APK is signed with a development
+key, so anyone who installed it would have to uninstall it before the Play Store version; anyone
+could join while the policies are drafts; and Play billing does not work in a side-loaded app.
+People who write in are added as testers in Firebase App Distribution instead.
 
 The footer links to `https://nikah-prod.web.app/privacy`, `/terms` and `/delete-account`. They work
 only once the `public` site is deployed, which waits for the legal review.
