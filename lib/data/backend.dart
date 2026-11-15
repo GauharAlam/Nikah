@@ -110,7 +110,7 @@ class AppLimits {
     this.monthlyContactCredits = 30,
     this.requireIdProof = true,
     this.graduatesOnly = true,
-    this.subscriptionIds = const <String>{'nikah_monthly', 'nikah_weekly'},
+    this.subscriptionIds = const <String>{'nikah_weekly', 'nikah_monthly', 'nikah_quarterly'},
     this.creditIds = const <String>{'nikah_credit_single', 'nikah_credits_small'},
     this.boostKinds = const <String, String>{
       'nikah_daily_intro_boost': 'daily_proposal_boost',

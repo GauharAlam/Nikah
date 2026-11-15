@@ -13,6 +13,7 @@ import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
+import 'package:nikah_app/services/purchase_service.dart';
 import 'package:nikah_app/screens/account_screens.dart';
 import 'package:nikah_app/screens/chat_screen.dart';
 import 'package:nikah_app/screens/edit_profile_screen.dart';
@@ -22,6 +23,7 @@ import 'package:nikah_app/screens/match_detail_screen.dart';
 import 'package:nikah_app/screens/partner_preferences_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
 import 'package:nikah_app/screens/plans_screen.dart';
+import 'package:nikah_app/screens/premium_screen.dart';
 import 'package:nikah_app/screens/proposals_screen.dart';
 import 'package:nikah_app/screens/review_status_screen.dart';
 import 'package:nikah_app/screens/saved_profiles_screen.dart';
@@ -225,7 +227,7 @@ void main() {
           id: id, title: 'Title $id', description: 'Store text', price: '₹${id.length}', rawPrice: 1, currencyCode: 'INR',
         );
 
-    testWidgets('products are grouped, and say what they give', (WidgetTester tester) async {
+    testWidgets('extras say what they give, at the store price', (WidgetTester tester) async {
       await signIn(tester);
       final List<String> bought = <String>[];
       await show(tester, Scaffold(
@@ -240,20 +242,89 @@ void main() {
         ),
       ));
 
-      final double plans = tester.getTopLeft(find.text('Membership plans')).dy;
-      final double extras = tester.getTopLeft(find.text('Instant boosts and credits')).dy;
-      double at(String id) => tester.getTopLeft(find.byKey(Key('plan_$id'))).dy;
-      expect(at('nikah_monthly'), inInclusiveRange(plans, extras));
+      // Memberships belong to the plan cards, never this list.
+      expect(find.byKey(const Key('plan_nikah_monthly')), findsNothing);
       for (final String id in <String>['nikah_unlock_profile', 'nikah_credits_small', 'nikah_daily_intro_boost']) {
-        expect(at(id), greaterThan(extras), reason: id);
+        expect(find.byKey(Key('plan_$id')), findsOneWidget, reason: id);
       }
       expect(find.text('More proposals for today only.'), findsOneWidget);
       expect(find.text('Opens more profiles to view.'), findsOneWidget);
-      // The price is whatever the store says.
-      expect(find.text('₹${'nikah_monthly'.length}'), findsOneWidget);
-
       await tester.tap(find.text('₹${'nikah_daily_intro_boost'.length}'));
       expect(bought, <String>['nikah_daily_intro_boost']);
+    });
+
+    ProductDetails priced(String id, double price) => ProductDetails(
+          id: id, title: id, description: '', price: '₹${price.toStringAsFixed(0)}', rawPrice: price,
+          currencyCode: 'INR', currencySymbol: '₹',
+        );
+
+    testWidgets('the paywall compares real limits, and buys the chosen plan', (WidgetTester tester) async {
+      await signIn(tester);
+      final _FakePurchases purchases = _FakePurchases(store, <ProductDetails>[
+        priced('nikah_quarterly', 2700), priced('nikah_weekly', 300), priced('nikah_monthly', 1000),
+        priced('nikah_credits_small', 199),
+      ]);
+      await show(tester, PlansScreen(purchases: purchases));
+
+      // The comparison uses this app's limits, not anyone else's.
+      final Finder compare = find.byKey(const Key('paywall_compare'));
+      expect(find.descendant(of: compare, matching: find.text('Proposals a day')), findsOneWidget);
+      expect(find.descendant(of: compare, matching: find.text('${store.dailyProposalLimit}')), findsOneWidget);
+      expect(find.descendant(of: compare, matching: find.text('Profiles you can open')), findsOneWidget);
+      expect(find.descendant(of: compare, matching: find.text('${store.freeProfileAllowance}')), findsWidgets);
+
+      // Shortest first, monthly chosen, and the saving is worked out from store prices.
+      final double weekly = tester.getTopLeft(find.byKey(const Key('plan_nikah_weekly'))).dx;
+      final double monthly = tester.getTopLeft(find.byKey(const Key('plan_nikah_monthly'))).dx;
+      final double quarterly = tester.getTopLeft(find.byKey(const Key('plan_nikah_quarterly'))).dx;
+      expect(weekly < monthly && monthly < quarterly, isTrue);
+      expect(find.text('Get Premium · ₹1000/month'), findsOneWidget);
+      expect(find.text('BEST VALUE'), findsOneWidget);
+      expect(find.text('SAVE 23%'), findsOneWidget);
+      expect(find.text('₹900/month'), findsOneWidget);
+      expect(find.text('Renews automatically at ₹1000/month until you cancel in Google Play.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('plan_nikah_weekly')));
+      await tester.pump();
+      expect(find.text('Get Premium · ₹300/week'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('paywall_buy')));
+      await tester.pump();
+      expect(purchases.bought, <String>['nikah_weekly']);
+      expect(find.text('Confirming your payment…'), findsOneWidget);
+
+      // Cancelling in Google Play gives the button back.
+      purchases.cancel!();
+      await tester.pump();
+      expect(find.text('Get Premium · ₹300/week'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('paywall_restore')));
+      expect(purchases.restored, isTrue);
+    });
+
+    testWidgets('a Premium member is sent to Google Play to change plans, not charged twice', (WidgetTester tester) async {
+      await signIn(tester, account: AccountState(
+        stage: ReviewStage.approved, premiumUntil: DateTime.now().add(const Duration(days: 20)), plan: 'nikah_monthly',
+      ));
+      await show(tester, PlansScreen(purchases: _FakePurchases(store, <ProductDetails>[priced('nikah_monthly', 1000)])));
+      expect(find.byKey(const Key('paywall_active')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_manage')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_buy')), findsNothing);
+    });
+
+    testWidgets('with nothing from the store, the paywall says so instead of a dead button', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, PlansScreen(purchases: _FakePurchases(store, const <ProductDetails>[])));
+      expect(find.byKey(const Key('paywall_compare')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_unavailable')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_buy')), findsNothing);
+    });
+
+    testWidgets('the Premium tab leads to the paywall', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const PremiumScreen());
+      expect(find.byKey(const Key('premium_hero')), findsOneWidget);
+      expect(find.text('What you get with Premium'), findsOneWidget);
+      expect(find.text('Upgrade to Premium'), findsOneWidget);
     });
 
     testWidgets('the entitlement card shows boosted limits', (WidgetTester tester) async {
@@ -718,4 +789,34 @@ void main() {
     expect(backend.calls, contains('unblock:b'));
     expect(find.text('Nobody is blocked'), findsOneWidget);
   });
+}
+
+/// The store, without Google Play: fixed products, and a record of what was asked.
+class _FakePurchases extends PurchaseService {
+  _FakePurchases(super.store, this.products);
+
+  final List<ProductDetails> products;
+  final List<String> bought = <String>[];
+  bool restored = false;
+  void Function()? cancel;
+
+  @override
+  Future<List<ProductDetails>> loadProducts() async => products;
+
+  @override
+  void listen({
+    required void Function(String) onError,
+    required void Function() onDone,
+    void Function()? onPending,
+    void Function()? onCancel,
+  }) => cancel = onCancel;
+
+  @override
+  Future<void> buy(ProductDetails product) async => bought.add(product.id);
+
+  @override
+  Future<void> restore() async => restored = true;
+
+  @override
+  void dispose() {}
 }

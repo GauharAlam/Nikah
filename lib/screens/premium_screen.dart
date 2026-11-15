@@ -1,16 +1,19 @@
-// Premium tab — white plan card with the AVAILABLE credits
-// panel, WHAT'S INCLUDED checklist and WHY UPGRADE section.
+// Premium tab — the member's own card with what Premium unlocks, then the
+// plan card with the AVAILABLE credits panel and WHAT'S INCLUDED checklist.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../app_router.dart';
+import '../data/backend.dart';
 import '../l10n/app_strings.dart';
+import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
-import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 
 /// Premium tab of the home shell.
@@ -55,6 +58,8 @@ class PremiumScreen extends StatelessWidget {
             style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500),
           ),
           const SizedBox(height: 14),
+          const _UpgradeHero(),
+          const SizedBox(height: 18),
 
           // ── Plan card: current plan · contact requests · what's included ─
           AppCard(
@@ -207,43 +212,6 @@ class PremiumScreen extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 22),
-
-          // ── Why upgrade ─────────────────────────────────────────────────
-          Center(
-            child: Text(
-              tr('WHY UPGRADE'),
-              style: AppTheme.ts(
-                10.5,
-                FontWeight.w800,
-                color: AppTheme.green,
-              ).copyWith(letterSpacing: 1.4),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr('See more. Decide sooner.'),
-            textAlign: TextAlign.center,
-            style: AppTheme.ts(21, FontWeight.w800, color: AppTheme.slate900),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr('Upgrade to see every profile and send as many proposals as you '
-            'need each day.'),
-            textAlign: TextAlign.center,
-            style: AppTheme.ts(
-              12.5,
-              FontWeight.w500,
-              color: AppTheme.slate500,
-              height: 1.55,
-            ),
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            label: tr('Compare Plans'),
-            icon: Icons.workspace_premium_outlined,
-            onPressed: () => context.push(AppRoutes.plans),
           ),
         ],
       ),
@@ -423,6 +391,286 @@ class _QuotaTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The member's own card on dark green, with what Premium unlocks and the way
+/// to it. A Premium member sees when it renews instead.
+class _UpgradeHero extends StatefulWidget {
+  const _UpgradeHero();
+
+  @override
+  State<_UpgradeHero> createState() => _UpgradeHeroState();
+}
+
+class _UpgradeHeroState extends State<_UpgradeHero> {
+  String _photo = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final AppStore store = context.read<AppStore>();
+    final List<String> photos = store.profile?.photos ?? const <String>[];
+    if (photos.isNotEmpty) unawaited(_loadPhoto(store, photos.first));
+  }
+
+  Future<void> _loadPhoto(AppStore store, String stored) async {
+    try {
+      final String url = await store.photoSource(stored);
+      if (mounted && url.startsWith('http')) setState(() => _photo = url);
+    } on BackendException {
+      // The monogram stands in.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppStore store = context.watch<AppStore>();
+    final WardProfile? p = store.profile;
+    final bool premium = store.isPremium;
+    final String name = (p?.displayName.trim().isNotEmpty ?? false) ? p!.displayName.trim() : tr('You');
+    final int? age = p?.age;
+    final List<(IconData, String)> facts = <(IconData, String)>[
+      if ((p?.profession ?? '').isNotEmpty) (Icons.work_outline_rounded, p!.profession),
+      if ((p?.education ?? '').isNotEmpty || (p?.almaMaters.isNotEmpty ?? false))
+        (
+          Icons.school_outlined,
+          <String>[
+            if ((p?.education ?? '').isNotEmpty) p!.education,
+            if (p?.almaMaters.isNotEmpty ?? false) p!.almaMaters.first,
+          ].join(' · '),
+        ),
+      if ((p?.city ?? '').isNotEmpty) (Icons.location_on_outlined, p!.city),
+    ];
+    final List<(IconData, String)> perks = <(IconData, String)>[
+      (Icons.person_search_outlined, tr('Every profile')),
+      (Icons.favorite_border_rounded, tr('Unlimited proposals')),
+      (Icons.hourglass_empty_rounded, tr('No waiting limit')),
+      (Icons.tune_rounded, tr('Premium filters')),
+    ];
+
+    return Container(
+      key: const Key('premium_hero'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[AppTheme.emerald, AppTheme.emeraldDeep],
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: AppTheme.emeraldDeep.withValues(alpha: 0.25), blurRadius: 22, offset: const Offset(0, 10)),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
+      child: Column(
+        children: <Widget>[
+          // The member's card, framed in gold.
+          Container(
+            decoration: BoxDecoration(
+              color: AppTheme.slate900,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.goldAccent, width: 2),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  height: 210,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      if (_photo.isNotEmpty)
+                        Image.network(_photo, fit: BoxFit.cover, alignment: const Alignment(0, -0.4),
+                            errorBuilder: (_, _, _) => _Monogram(name))
+                      else
+                        _Monogram(name),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: <double>[0.45, 1],
+                            colors: <Color>[Colors.transparent, AppTheme.slate900],
+                          ),
+                        ),
+                      ),
+                      if (premium)
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppTheme.goldAccent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                const Icon(Icons.workspace_premium_rounded, size: 14, color: AppTheme.goldInk),
+                                const SizedBox(width: 4),
+                                Text(tr('Premium'),
+                                    style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.goldInk)),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text.rich(
+                        TextSpan(children: <TextSpan>[
+                          TextSpan(text: name, style: AppTheme.ts(22, FontWeight.w800, color: Colors.white)),
+                          if (age != null)
+                            TextSpan(text: ', $age', style: AppTheme.ts(22, FontWeight.w800, color: AppTheme.mint)),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      for (final (IconData icon, String text) in facts)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(icon, size: 15, color: AppTheme.mint),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.ts(13, FontWeight.w600, color: Colors.white)),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            premium ? tr('Premium is active') : tr('What you get with Premium'),
+            style: AppTheme.ts(17, FontWeight.w800, color: AppTheme.gold),
+          ),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 3.1,
+            padding: EdgeInsets.zero,
+            children: <Widget>[
+              for (final (IconData icon, String label) in perks)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(premium ? Icons.check_rounded : icon, size: 17, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.ts(12.5, FontWeight.w600, color: Colors.white, height: 1.2)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            premium
+                ? trArgs('Renews on {date}. Change or cancel any time in Google Play.',
+                    <String, Object>{'date': DateFormat.yMMMd().format(store.premiumUntil!)})
+                : tr('Open every profile that fits you, and send as many proposals as you need.'),
+            textAlign: TextAlign.center,
+            style: AppTheme.ts(13, FontWeight.w500, color: Colors.white70, height: 1.5),
+          ),
+          const SizedBox(height: 16),
+          Material(
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              height: 54,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(colors: <Color>[AppTheme.ivoryWarm, AppTheme.gold, AppTheme.goldAccent]),
+              ),
+              child: InkWell(
+                key: const Key('premium_upgrade'),
+                onTap: () => context.push(AppRoutes.plans),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        child: const Icon(Icons.diamond_outlined, size: 20, color: AppTheme.slate900),
+                      ),
+                      Expanded(
+                        child: Text(
+                          premium ? tr('See your plan') : tr('Upgrade to Premium'),
+                          textAlign: TextAlign.center,
+                          style: AppTheme.ts(16.5, FontWeight.w800, color: AppTheme.slate900),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: AppTheme.slate900),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (!premium) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              tr('Paid securely through Google Play. Cancel any time.'),
+              textAlign: TextAlign.center,
+              style: AppTheme.ts(11.5, FontWeight.w500, color: Colors.white54),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Monogram extends StatelessWidget {
+  const _Monogram(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppTheme.emerald,
+      child: Center(
+        child: Text(
+          name.characters.first.toUpperCase(),
+          style: AppTheme.ts(72, FontWeight.w800, color: AppTheme.gold),
+        ),
       ),
     );
   }

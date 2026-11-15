@@ -347,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('unlock_more')), findsOneWidget);
     await tap(tester, find.byKey(const Key('see_plans')));
-    expect(find.text('Plans'), findsOneWidget);
+    expect(find.byKey(const Key('paywall_compare')), findsOneWidget);
     await drain(tester);
   });
 

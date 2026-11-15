@@ -80,6 +80,7 @@ export interface Product { kind: ProductKind; credits?: number; amount?: number;
 export const DEFAULT_PRODUCTS: Record<string, Product> = {
   nikah_monthly: { kind: 'subscription' },
   nikah_weekly: { kind: 'subscription' },
+  nikah_quarterly: { kind: 'subscription' },
   nikah_credit_single: { kind: 'credits', credits: 1 },
   nikah_credits_small: { kind: 'credits', credits: 5 },
   nikah_daily_intro_boost: { kind: 'daily_proposal_boost', amount: 5 },

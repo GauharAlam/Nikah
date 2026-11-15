@@ -407,7 +407,7 @@ test('a new project starts with the code\'s own limits and every product', () =>
   assert.deepEqual(config.limits, r.DEFAULT_LIMITS);
   assert.deepEqual(Object.keys(config.products).sort(), [
     'nikah_credit_single', 'nikah_credits_small', 'nikah_daily_intro_boost', 'nikah_monthly',
-    'nikah_pending_limit_boost', 'nikah_unlock_profile', 'nikah_weekly',
+    'nikah_pending_limit_boost', 'nikah_quarterly', 'nikah_unlock_profile', 'nikah_weekly',
   ]);
   assert.equal(config.policyVersion, r.POLICY_VERSION);
   // No price is ever stored: the store sets it.

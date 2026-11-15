@@ -76,7 +76,7 @@ anything left out falls back to the default in `rules.ts`.
 
 | Product id | Kind | Grants |
 |---|---|---|
-| `nikah_weekly`, `nikah_monthly` | Subscription | Premium until the store's expiry date |
+| `nikah_weekly`, `nikah_monthly`, `nikah_quarterly` | Subscription | Premium until the store's expiry date |
 | `nikah_credit_single`, `nikah_credits_small` | Consumable | 1 or 5 contact credits that never expire |
 | `nikah_daily_intro_boost` | Consumable | 5 more proposals, for the day bought |
 | `nikah_pending_limit_boost` | Consumable | 10 more waiting proposals, for 30 days |
@@ -84,6 +84,43 @@ anything left out falls back to the default in `rules.ts`.
 
 Create each in Play Console with the same id. Prices live only in the store. 5, 10 and 15 were seen
 in the reference app; every other value is a placeholder for you to decide.
+
+### Taking payments
+
+Payment is Google Play Billing only: Play's policy requires it for subscriptions and in-app extras
+in an app installed from Play. The app shows Play's own prices and Play's payment sheet (UPI,
+cards and so on); the server (`validatePurchase`) checks every purchase with Google before anything
+is granted, and refunds arrive through `onPlayNotification`.
+
+The paywall (`lib/screens/plans_screen.dart`) reads everything from Play: one card per subscription
+period, sorted shortest first. A Play **offer**, such as a lower first month, shows as the price with
+the regular price struck through, and "then ₹X". "Save N%" compares regular prices per month, so an
+offer never inflates it. A Premium member gets "Change or cancel in Google Play" instead of a buy
+button, so no one pays for two subscriptions at once.
+
+Purchases only work in a build **installed from Google Play** (any test track). A sideloaded APK
+shows "Plans are not available". To switch payments on:
+
+1. Upload a signed release (AAB) to the **Internal testing** track in Play Console, and add your
+   Google account as a tester and as a **licence tester** (Setup → License testing), so test
+   purchases are free.
+2. Set up a payments profile (Play Console → Settings → Payments profile) to receive money.
+3. Create each subscription under **Monetize → Subscriptions** with the ids above: one base plan
+   each, auto-renewing, billing period P1W, P1M and P3M. Set prices in INR. Add an introductory
+   offer on a base plan if you want one; the paywall picks it up.
+4. Create the one-off extras under **Monetize → In-app products** with the ids above.
+5. Let the server ask Google about purchases. Enable the **Google Play Android Developer API** in
+   Google Cloud for `nikah-prod`. Then, in Play Console → Users and permissions, invite the account
+   the functions run as, `725810090240-compute@developer.gserviceaccount.com`, with **View
+   financial data** and **Manage orders and subscriptions**. Without it every purchase fails
+   verification.
+6. Real-time notifications: create the Pub/Sub topic `play-notifications`, give
+   `google-play-developer-notifications@system.gserviceaccount.com` the Publisher role on it, and
+   enter the topic in Play Console → Monetize → Monetization setup.
+7. **`config/app` already exists in production**, so add the new plan by hand in the Firestore
+   console: `products.nikah_quarterly = { kind: "subscription" }`. The app only offers plans listed
+   there.
+8. Deploy functions (`npx firebase deploy --only functions`) so the server knows `nikah_quarterly`.
 
 ## Websites
 

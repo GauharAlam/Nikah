@@ -13,7 +13,12 @@ class PurchaseService {
   PurchaseService(this._store);
 
   final AppStore _store;
-  final InAppPurchase _iap = InAppPurchase.instance;
+  // Late, so a test can stand in for the service without a store plugin.
+  late final InAppPurchase _iap = InAppPurchase.instance;
+
+  /// Where a member changes or cancels a subscription. Play owns both.
+  static final Uri manageSubscriptions =
+      Uri.parse('https://play.google.com/store/account/subscriptions?package=com.gauharalam.nikah');
   StreamSubscription<List<PurchaseDetails>>? _sub;
 
   Future<List<ProductDetails>> loadProducts() async {
@@ -32,6 +37,7 @@ class PurchaseService {
     required void Function(String) onError,
     required void Function() onDone,
     void Function()? onPending,
+    void Function()? onCancel,
   }) {
     _sub = _iap.purchaseStream.listen((List<PurchaseDetails> updates) async {
       for (final PurchaseDetails p in updates) {
@@ -42,6 +48,7 @@ class PurchaseService {
             onError('The purchase did not complete.');
             if (p.pendingCompletePurchase) await _iap.completePurchase(p);
           case PurchaseStatus.canceled:
+            onCancel?.call();
             if (p.pendingCompletePurchase) await _iap.completePurchase(p);
           case PurchaseStatus.purchased:
           case PurchaseStatus.restored:
