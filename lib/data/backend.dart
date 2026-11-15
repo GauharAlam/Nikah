@@ -160,6 +160,7 @@ const Map<String, String> notificationCategories = <String, String>{
   'contacts': 'Contact requests',
   'family': 'Family circle',
   'visitors': 'Profile visitors',
+  'suggestions': 'Profile of the day and weekly picks',
 };
 
 /// One visit to the member's profile. [profile] is set for Premium members only:

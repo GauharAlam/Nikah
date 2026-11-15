@@ -893,7 +893,7 @@ class FirebaseBackend implements Backend {
             return NotificationItem(
               id: s.id,
               type: switch (d['type']) {
-                'match' => NotificationType.match,
+                'match' || 'suggestion' || 'visit' => NotificationType.match,
                 'proposal' || 'contact' => NotificationType.intro,
                 'message' => NotificationType.chat,
                 _ => NotificationType.system,

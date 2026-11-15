@@ -140,4 +140,16 @@ void main() {
     await pull(tester);
     expect(deckCard('d'), findsOneWidget);
   });
+
+  testWidgets('the profile of the day leads the deck with its own tag', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[
+      IntroductionPage(<MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{'id': 'potd', 'name': 'Sara', 'age': 27, 'profileOfDay': true}),
+        card('b'),
+      ], null),
+    ]);
+    expect(deckCard('potd'), findsOneWidget);
+    expect(find.byKey(const Key('profile_of_day_tag')), findsOneWidget);
+    expect(find.text('Profile of the day'), findsOneWidget);
+  });
 }

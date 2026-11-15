@@ -661,7 +661,7 @@ class _IntroCard extends StatelessWidget {
                                 : tr('Family-run profile'),
                           ),
                         ),
-                      if (profile.isNew && !showSwipeHint)
+                      if (profile.isNew && !profile.isProfileOfDay && !showSwipeHint)
                         Positioned(
                           right: 12,
                           bottom: 12,
@@ -682,6 +682,15 @@ class _IntroCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (profile.isProfileOfDay) ...<Widget>[
+                  const _PhotoTag(
+                    key: Key('profile_of_day_tag'),
+                    icon: Icons.star_rounded,
+                    label: 'Profile of the day',
+                    gold: true,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
@@ -831,7 +840,7 @@ class _HiddenPhoto extends StatelessWidget {
 }
 
 class _PhotoTag extends StatelessWidget {
-  const _PhotoTag({required this.icon, required this.label, this.gold = false});
+  const _PhotoTag({super.key, required this.icon, required this.label, this.gold = false});
 
   final IconData icon;
   final String label;
@@ -851,7 +860,7 @@ class _PhotoTag extends StatelessWidget {
         children: <Widget>[
           Icon(icon, size: 12, color: fg),
           const SizedBox(width: 4),
-          Text(label, style: AppTheme.ts(10.5, FontWeight.w700, color: fg)),
+          Text(tr(label), style: AppTheme.ts(10.5, FontWeight.w700, color: fg)),
         ],
       ),
     );
