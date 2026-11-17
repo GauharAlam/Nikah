@@ -284,3 +284,21 @@ https://nikah-landing.web.app/delete-account, which Google Play requires.
 
 Firestore and Storage rules: redeploy the previous commit. Functions: redeploy the previous
 commit. The app: halt the staged rollout. Keep schema changes additive, so old apps keep working.
+
+## Sharing the app before Google Play
+
+Testers install from Firebase App Distribution. Anyone who signs up through the public invite link
+(created in the Console under App Distribution → Testers & Groups → Invite links) joins the
+**Early users** group (`early-users`), so send every new build to that group:
+
+```sh
+flutter build apk --release --dart-define=BACKEND=firebase \
+  --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
+  --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
+  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com --dart-define=APP_LINK=https://nikah-landing.web.app
+functions/node_modules/.bin/firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+  --app 1:725810090240:android:5ecf3ce9997f6729d923e5 --groups early-users --release-notes "..." --project nikah-prod
+```
+
+Raise the build number in `pubspec.yaml` first, so phones install it as an update. The app is still
+signed with the debug key; create a release key before publishing on Google Play.
