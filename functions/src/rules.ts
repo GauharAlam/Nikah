@@ -982,3 +982,19 @@ export function inNudgeWindow(createdAt: number, now: number): boolean {
 export function weekKey(now: Date): string {
   return dayKey(new Date(now.getTime() - now.getUTCDay() * DAY_MS));
 }
+
+// ─── Admin dashboard ───────────────────────────────────────────────────────
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** How many of [times] fall on each of the last [days] days in India, oldest first. */
+export function dailyCounts(times: number[], now: number, days = 14): number[] {
+  const day = 24 * 60 * 60 * 1000;
+  const today = Math.floor((now + IST_OFFSET_MS) / day);
+  const out = new Array<number>(days).fill(0);
+  for (const t of times) {
+    const i = days - 1 - (today - Math.floor((t + IST_OFFSET_MS) / day));
+    if (i >= 0 && i < days) out[i]++;
+  }
+  return out;
+}

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { api, type Stats } from './api';
+import { Icon } from './components/icons';
 import { Button, DialogProvider, Loading, ToastProvider, useLoad, type Loaded } from './components/ui';
 import { configured, projectId, usingEmulators } from './firebase';
 import { AuditLog } from './pages/AuditLog';
@@ -85,24 +86,25 @@ function Shell() {
             <img src="/logo.png" alt="" />
             <div><b>Nikah Admin</b><small>{usingEmulators ? 'Local emulators' : projectId}</small></div>
           </div>
-          <Link to="/" label="Dashboard" />
+          <Link to="/" icon="dashboard" label="Dashboard" />
           <div className="nav-group">Review</div>
-          <Link to="/review" label="Profile reviews" count={s?.queue} />
-          <Link to="/documents" label="Documents" count={s?.documents} />
+          <Link to="/review" icon="review" label="Profile reviews" count={s?.queue} />
+          <Link to="/documents" icon="documents" label="Documents" count={s?.documents} />
           <div className="nav-group">Safety</div>
-          <Link to="/reports" label="Reports" count={s?.reports} />
-          <Link to="/risk" label="Fraud & risk" />
-          <Link to="/members" label="Members" />
+          <Link to="/reports" icon="reports" label="Reports" count={s?.reports} />
+          <Link to="/risk" icon="risk" label="Fraud & risk" />
+          <Link to="/members" icon="members" label="Members" />
           {isAdmin && (
             <>
               <div className="nav-group">Admin</div>
-              <Link to="/payments" label="Payments" />
-              <Link to="/team" label="Team" />
-              <Link to="/settings" label="Settings" />
-              <Link to="/audit" label="Audit log" />
+              <Link to="/payments" icon="payments" label="Payments" />
+              <Link to="/team" icon="team" label="Team" />
+              <Link to="/settings" icon="settings" label="Settings" />
+              <Link to="/audit" icon="audit" label="Audit log" />
             </>
           )}
           <div className="side-foot">
+            <span className="avatar" aria-hidden="true">{(staff.email ?? '?').charAt(0)}</span>
             <div className="who">{staff.email}</div>
             <div style={{ color: 'var(--side-muted)' }}>{isAdmin ? 'Admin' : 'Reviewer'}</div>
             <Button small onClick={() => void signOut()}>Sign out</Button>
@@ -129,9 +131,10 @@ function Shell() {
   );
 }
 
-function Link({ to, label, count }: { to: string; label: string; count?: number }) {
+function Link({ to, icon, label, count }: { to: string; icon: string; label: string; count?: number }) {
   return (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+      <Icon name={icon} />
       {label}
       {count !== undefined && count > 0 && <span className="count" aria-label={`${count} waiting`}>{count}</span>}
     </NavLink>

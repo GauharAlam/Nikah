@@ -67,13 +67,16 @@ export const adminStats = onCall(async (req) => {
   let users = 0;
   let newThisWeek = 0;
   let disabled = 0;
+  const joined: number[] = [];
   let pageToken: string | undefined;
   // Counted from sign-in records, so people who never finished a profile count too.
   for (let page = 0; page < 20; page++) {
     const res = await getAuth().listUsers(1000, pageToken);
     for (const u of res.users) {
       users++;
-      if (now - Date.parse(u.metadata.creationTime) < 7 * DAY) newThisWeek++;
+      const created = Date.parse(u.metadata.creationTime);
+      if (now - created < 7 * DAY) newThisWeek++;
+      if (now - created < 15 * DAY) joined.push(created);
       if (u.disabled) disabled++;
     }
     pageToken = res.pageToken;
@@ -100,7 +103,22 @@ export const adminStats = onCall(async (req) => {
     count(db.collection('deletionRequests').where('status', '==', 'pending')),
     count(db.collection('accounts').where('suspended', '==', true)),
   ]);
+  // The last two weeks, day by day, and how long the oldest profile has waited.
+  const fortnight = Timestamp.fromMillis(now - 15 * DAY);
+  const [approvals, reported, oldest] = await Promise.all([
+    db.collection('profiles').where('approvedAt', '>=', fortnight).select('approvedAt').get(),
+    db.collection('reports').where('createdAt', '>=', fortnight).select('createdAt').get(),
+    db.collection('submissions').orderBy('createdAt').limit(1).get(),
+  ]);
+  const times = (snap: FirebaseFirestore.QuerySnapshot, field: string) =>
+    snap.docs.map((d) => (d.get(field) as Timestamp | undefined)?.toMillis()).filter((t): t is number => t !== undefined);
   return {
+    trend: {
+      signups: R.dailyCounts(joined, now),
+      approvals: R.dailyCounts(times(approvals, 'approvedAt'), now),
+      reports: R.dailyCounts(times(reported, 'createdAt'), now),
+    },
+    oldestWaitingAt: (oldest.docs[0]?.get('createdAt') as Timestamp | undefined)?.toMillis() ?? null,
     users, newThisWeek, disabled,
     stages: { submitted, approved, changesRequested: changes, rejected },
     live, held, queue, edits, reports, documents, activeMatches, pendingProposals,

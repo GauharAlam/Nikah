@@ -601,3 +601,11 @@ test('the finish-your-profile nudge falls on one daily run only', () => {
   }
   assert.equal(r.NOTIFICATION_CATEGORIES.suggestion, 'suggestions', 'suggestions can be turned off');
 });
+
+test('dashboard trends count by day in India, oldest first', () => {
+  const day = 86400000;
+  const now = Date.UTC(2026, 10, 17, 12); // 17:30 in India
+  const counts = r.dailyCounts([now, now - day, now - day, now - 20 * day, Date.UTC(2026, 10, 16, 19)], now, 3);
+  // 19:00 UTC on the 16th is 00:30 on the 17th in India.
+  assert.deepEqual(counts, [0, 2, 2]);
+});

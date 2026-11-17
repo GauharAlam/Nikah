@@ -28,7 +28,7 @@ const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} 
   await settle();
   await shot('01-dashboard');
   check('owner becomes admin and sees admin nav', await page.getByRole('link', { name: 'Settings' }).isVisible());
-  check('dashboard shows 2 profiles to review', (await page.locator('a.tile', { hasText: 'Profiles to review' }).innerText()).includes('2'));
+  check('dashboard shows 2 profiles to review', (await page.locator('a.todo-card', { hasText: 'Profiles to review' }).innerText()).includes('2'));
 
   // Review queue: the scam profile carries flags.
   await page.getByRole('link', { name: /Profile reviews/ }).click();

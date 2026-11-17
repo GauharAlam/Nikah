@@ -29,6 +29,21 @@ export function ReviewQueue() {
   const items = queue.data?.items ?? [];
   const current = items.find((i) => i.uid === selected) ?? items[0] ?? null;
 
+  // J / K (or the arrow keys) move through the queue.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || items.length === 0 || !current) return;
+      const at = items.findIndex((i) => i.uid === current.uid);
+      const step = e.key === 'j' || e.key === 'ArrowDown' ? 1 : e.key === 'k' || e.key === 'ArrowUp' ? -1 : 0;
+      if (step === 0) return;
+      e.preventDefault();
+      const next = items[Math.min(items.length - 1, Math.max(0, at + step))];
+      setSelected(next.uid);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [items, current]);
+
   const after = async () => {
     await queue.reload();
     void stats.reload();
@@ -38,7 +53,7 @@ export function ReviewQueue() {
     <div className="stack">
       <PageHead
         title="Profile reviews"
-        intro="New profiles and edits wait here. What you approve is exactly what members will see."
+        intro={<>New profiles and edits wait here. What you approve is exactly what members will see.{items.length > 0 && <> <b>{items.length} waiting.</b></>}</>}
         actions={<Button small busy={queue.loading} onClick={() => void queue.reload()}>Refresh</Button>}
       />
       {queue.error && <ErrorBox error={queue.error} onRetry={() => void queue.reload()} />}
@@ -60,11 +75,16 @@ export function ReviewQueue() {
                   className={`list-item ${item.uid === current.uid ? 'selected' : ''}`}
                   onClick={() => setSelected(item.uid)}
                 >
-                  <b>{String(d.fullName ?? 'No name')}{age !== null ? `, ${age}` : ''}</b>
-                  <span className="faint">{[d.homeCity, d.profession].filter(Boolean).join(' · ') || '—'}</span>
-                  <span className="chips">
-                    {item.isEdit ? <Badge tone="info">Edit</Badge> : <Badge tone="gold">New</Badge>}
-                    {d.gender ? <Badge>{d.gender === 'female' ? 'Woman' : 'Man'}</Badge> : null}
+                  <span className="list-row">
+                    <span className="initial" aria-hidden="true">{String(d.fullName ?? '?').trim().charAt(0).toUpperCase() || '?'}</span>
+                    <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+                      <b>{String(d.fullName ?? 'No name')}{age !== null ? `, ${age}` : ''}</b>
+                      <span className="faint">{[d.homeCity, d.profession].filter(Boolean).join(' · ') || '—'}</span>
+                      <span className="chips">
+                        {item.isEdit ? <Badge tone="info">Edit</Badge> : <Badge tone="gold">New</Badge>}
+                        {d.gender ? <Badge>{d.gender === 'female' ? 'Woman' : 'Man'}</Badge> : null}
+                      </span>
+                    </span>
                   </span>
                 </button>
               );
@@ -80,12 +100,13 @@ export function ReviewQueue() {
 
 function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void> }) {
   const [rejected, setRejected] = useState<Set<string>>(new Set());
+  const [preview, setPreview] = useState<{ type: string; urls: string[] } | null>(null);
   const ask = useAskReason();
   const { busy, run } = useAction();
   const d = item.draft;
   const flags = useMemo(() => profileFlags(d, { photos: item.photos.length, documents: item.documents, isEdit: item.isEdit }), [item]);
 
-  useEffect(() => setRejected(new Set()), [item.uid]);
+  useEffect(() => { setRejected(new Set()); setPreview(null); }, [item.uid]);
 
   const toggle = (path: string) => setRejected((r) => {
     const next = new Set(r);
@@ -93,9 +114,10 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
     return next;
   });
 
+  // Shown beside the profile, so a name and face can be compared with the ID.
   const openDocument = (type: string) => run(`doc-${type}`, async () => {
     const { urls } = await api.documentUrls(item.uid, type);
-    urls.forEach((u) => window.open(u, '_blank', 'noopener,noreferrer'));
+    setPreview({ type, urls });
   });
 
   const decide = async (decision: 'approve' | 'changes' | 'reject') => {
@@ -119,6 +141,19 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
     if (ok) await onDone();
   };
 
+  // A approves, C asks for changes, R rejects. Never while typing or in a dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || busy || document.querySelector('dialog[open]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'a' && rejected.size === 0) { e.preventDefault(); void decide('approve'); }
+      if (k === 'c') { e.preventDefault(); void decide('changes'); }
+      if (k === 'r') { e.preventDefault(); void decide('reject'); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   return (
     <div className="card">
       <div className="card-head">
@@ -128,7 +163,8 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
         </div>
         <Link to={`/members/${item.uid}`} className="btn small">Member file</Link>
       </div>
-      <div className="card-pad stack">
+      <div className="card-pad review-body">
+      <div className="stack">
         {flags.length > 0 && (
           <div className="stack" style={{ gap: 8 }} aria-label="Things to check">
             {flags.map((f) => (
@@ -158,32 +194,43 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
           )}
         </section>
 
-        <section>
-          <h3 className="section-title">Documents</h3>
-          {item.documents.length === 0 ? <p className="muted">None uploaded.</p> : (
-            <div className="chips">
+        <ProfileFacts data={d} />
+      </div>
+
+        <aside className="doc-panel" aria-label="Documents">
+          <h3 className="section-title" style={{ margin: 0 }}>Documents</h3>
+          {item.documents.length === 0 ? <p className="muted" style={{ margin: 0 }}>None uploaded.</p> : (
+            <div className="stack" style={{ gap: 8 }}>
               {item.documents.map((doc) => (
-                <span key={doc.type} className="chips" style={{ alignItems: 'center' }}>
+                <span key={doc.type} className="chips" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
                   <Badge tone={DOC_STATUS_TONE[doc.status] ?? 'plain'}>{DOC_LABEL[doc.type] ?? doc.type}: {doc.status.replace('_', ' ')}</Badge>
                   {doc.count > 0 && <Button small busy={busy === `doc-${doc.type}`} onClick={() => void openDocument(doc.type)}>View</Button>}
                 </span>
               ))}
             </div>
           )}
-          <p className="faint">Document links last 5 minutes and every view is logged. Decide documents on the Documents page.</p>
-        </section>
-
-        <ProfileFacts data={d} />
+          {preview && preview.urls.map((u, i) => (
+            <iframe key={u} src={u} title={`${DOC_LABEL[preview.type] ?? preview.type}, page ${i + 1}`} />
+          ))}
+          {preview && preview.urls.length > 0 && (
+            <a className="faint" href={preview.urls[0]} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+          )}
+          <p className="faint" style={{ margin: 0 }}>Links last 5 minutes and every view is logged. Decide documents on the Documents page.</p>
+        </aside>
       </div>
       <div className="decision-bar">
         <Button variant="primary" busy={busy === 'approve'} disabled={!!busy || rejected.size > 0} onClick={() => void decide('approve')}
           title={rejected.size > 0 ? 'Some photos are marked rejected. Ask for changes instead.' : undefined}>
-          Approve
+          Approve <kbd aria-hidden="true">A</kbd>
         </Button>
         <Button variant="warn" busy={busy === 'changes'} disabled={!!busy} onClick={() => void decide('changes')}>
-          Ask for changes{rejected.size > 0 ? ` (${rejected.size} photo${rejected.size > 1 ? 's' : ''})` : ''}
+          Ask for changes{rejected.size > 0 ? ` (${rejected.size} photo${rejected.size > 1 ? 's' : ''})` : ''} <kbd aria-hidden="true">C</kbd>
         </Button>
-        <Button variant="danger" busy={busy === 'reject'} disabled={!!busy} onClick={() => void decide('reject')}>Reject</Button>
+        <Button variant="danger" busy={busy === 'reject'} disabled={!!busy} onClick={() => void decide('reject')}>Reject <kbd aria-hidden="true">R</kbd></Button>
+        <span className="spacer" />
+        <span className="shortcuts" aria-hidden="true">
+          <span><span className="kbd">J</span><span className="kbd">K</span> next / previous</span>
+        </span>
       </div>
     </div>
   );
@@ -214,4 +261,10 @@ function HeldList({ held, onDone }: { held: { uid: string; name: string; reports
       </div>
     </div>
   );
+}
+
+/** True while the member is typing, so a letter never triggers a decision. */
+function typing(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  return e.metaKey || e.ctrlKey || e.altKey || !!el?.closest('input, textarea, select, [contenteditable="true"]');
 }

@@ -11,6 +11,10 @@ export interface Stats {
   live: number; held: number; queue: number; edits: number; reports: number; documents: number;
   activeMatches: number; pendingProposals: number; purchasesLast30Days: number;
   deletionsPending: number; suspended: number;
+  /** The last 14 days in India, oldest first. Missing from an older server. */
+  trend?: { signups: number[]; approvals: number[]; reports: number[] };
+  /** When the profile that has waited longest was sent for review. */
+  oldestWaitingAt?: Millis;
 }
 
 export interface QueueItem {
