@@ -41,6 +41,7 @@ class RemoteAppStore extends AppStore {
     inbox = NotificationsController(_backend, _report, session);
     settings = SettingsController(prefs);
     visitorsController = VisitorsController(_backend, _report, session, prefs);
+    discovery.canPreview = () => isExplorer;
     session.onFamilyLink = circle.link;
     <StoreArea, Listenable>{
       StoreArea.session: session,

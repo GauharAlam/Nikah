@@ -939,7 +939,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       3 => (tr('Education & profession'), null, _educationStep()),
       4 => (tr('Add your photos'), tr('A clear photo helps your profile get noticed.'), _photoStep()),
       5 => (tr('Verification'), null, _verificationStep()),
-      _ => (tr('Review and submit'), 'Our team reviews every profile before it goes live.', _reviewStep()),
+      _ => (tr('Review and submit'), 'Our team checks every profile.', _reviewStep()),
     };
     final bool needsPhotos = _step == 4 && _d.photos.isEmpty;
     return OnboardingShell(

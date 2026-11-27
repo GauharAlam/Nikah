@@ -2,7 +2,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import { seenOf, toPublicCard, withPhotos } from './cards';
-import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify } from './shared';
+import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify, rateLimit, uidOf } from './shared';
 
 /** Profiles read per window, and windows read per call when one has nobody to show. */
 const WINDOW = 60;
@@ -289,4 +289,32 @@ export const listVisitors = onCall(async (req) => {
     // Free members learn when, never who.
     : page.map((r) => ({ at: r.at, count: r.count }));
   return { private: false, premium, ...summary, visitors };
+});
+
+// ─── Explore before a profile ──────────────────────────────────────────────
+
+/**
+ * A look at Nikah for someone signed in who has not made a profile yet: a few
+ * profiles of the side they are looking for, with no photos, and nothing
+ * recorded as a view or a visit. Sending, saving and photos need a profile.
+ */
+export const previewIntroductions = onCall(async (req) => {
+  const uid = uidOf(req);
+  await rateLimit(uid, 'preview', 30, 3600000);
+  const [draft, blocksOut, blocksIn] = await Promise.all([
+    db.doc(`drafts/${uid}`).get(),
+    accountRef(uid).collection('blocks').get(),
+    db.collectionGroup('blocks').where('target', '==', uid).get(),
+  ]);
+  const seeking = R.lookingFor(draft.data()?.gender);
+  if (!seeking) throw new HttpsError('failed-precondition', 'Tell us who you are looking for first.');
+  const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
+  const now = new Date();
+  const snap = await db.collection('profiles').where('gender', '==', seeking).where('live', '==', true)
+    .orderBy('approvedAt', 'desc').limit(R.PREVIEW_LIMIT + blocked.size + 1).get();
+  const profiles = snap.docs
+    .filter((d) => d.id !== uid && !blocked.has(d.id))
+    .slice(0, R.PREVIEW_LIMIT)
+    .map((d) => ({ ...toPublicCard(d.id, d.data(), now, false), photos: [], photosHidden: true, preview: true }));
+  return { profiles };
 });

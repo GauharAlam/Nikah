@@ -109,6 +109,9 @@ class WardProfile {
   final bool intentConfirmed;
   final bool dataConsent;
   final bool candidateConsent;
+
+  /// Name, email and who they are looking for are given, so they may look around.
+  final bool quickStart;
   final String inviteCode;
   final bool nearbyOptIn;
   final bool allowContactRequests;
@@ -170,6 +173,7 @@ class WardProfile {
     this.intentConfirmed = false,
     this.dataConsent = false,
     this.candidateConsent = false,
+    this.quickStart = false,
     this.inviteCode = '',
     this.nearbyOptIn = false,
     this.allowContactRequests = true,
@@ -232,6 +236,7 @@ class WardProfile {
     bool? intentConfirmed,
     bool? dataConsent,
     bool? candidateConsent,
+    bool? quickStart,
     String? inviteCode,
     bool? nearbyOptIn,
     bool? allowContactRequests,
@@ -293,6 +298,7 @@ class WardProfile {
       intentConfirmed: intentConfirmed ?? this.intentConfirmed,
       dataConsent: dataConsent ?? this.dataConsent,
       candidateConsent: candidateConsent ?? this.candidateConsent,
+      quickStart: quickStart ?? this.quickStart,
       inviteCode: inviteCode ?? this.inviteCode,
       nearbyOptIn: nearbyOptIn ?? this.nearbyOptIn,
       allowContactRequests: allowContactRequests ?? this.allowContactRequests,
@@ -371,6 +377,7 @@ class WardProfile {
     'intentConfirmed': intentConfirmed,
     'dataConsent': dataConsent,
     'candidateConsent': candidateConsent,
+    'quickStart': quickStart,
     'inviteCode': inviteCode,
     'preferredLanguage': preferredLanguage,
     'familyType': familyType,
@@ -443,6 +450,7 @@ class WardProfile {
     intentConfirmed: json['intentConfirmed'] as bool? ?? false,
     dataConsent: json['dataConsent'] as bool? ?? false,
     candidateConsent: json['candidateConsent'] as bool? ?? false,
+    quickStart: json['quickStart'] as bool? ?? false,
     inviteCode: json['inviteCode'] as String? ?? '',
     preferredLanguage: json['preferredLanguage'] as String? ?? '',
     familyType: json['familyType'] as String? ?? '',
@@ -502,6 +510,8 @@ class WardProfile {
         'intentConfirmed': intentConfirmed,
         'dataConsent': dataConsent,
         'candidateConsent': candidateConsent,
+        'quickStart': quickStart,
+        if (email.isNotEmpty) 'email': email,
         'inviteCode': inviteCode,
         'preferredLanguage': preferredLanguage,
         'familyType': familyType,
@@ -569,6 +579,8 @@ class WardProfile {
         intentConfirmed: d['intentConfirmed'] as bool? ?? false,
         dataConsent: d['dataConsent'] as bool? ?? false,
         candidateConsent: d['candidateConsent'] as bool? ?? false,
+        quickStart: d['quickStart'] as bool? ?? false,
+        email: d['email'] as String? ?? '',
         inviteCode: d['inviteCode'] as String? ?? '',
         nearbyOptIn: d['nearbyOptIn'] as bool? ?? false,
         allowContactRequests: d['allowContactRequests'] as bool? ?? true,

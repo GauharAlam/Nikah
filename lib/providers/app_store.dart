@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -313,6 +314,31 @@ abstract class AppStore extends ChangeNotifier {
   bool privacy(String key) => false;
   void togglePrivacy(String key, bool value) {}
 
+  // ─── Looking around before a profile ──────────────────────────────────────
+  /// Signed in, with name, email and who they look for given, but no profile
+  /// yet: they may look around, and any real action asks them to make one.
+  bool get isExplorer =>
+      isSignedIn && !isLoggedIn && reviewStage == ReviewStage.draft && (profile?.quickStart ?? false);
+
+  static const String _intentKey = 'pending_intent';
+
+  /// What the member tried to do before they had a profile, offered again once they do.
+  PendingIntent? get pendingIntent {
+    final String? raw = prefs.getString(_intentKey);
+    if (raw == null) return null;
+    try {
+      final Map<String, dynamic> j = jsonDecode(raw) as Map<String, dynamic>;
+      return PendingIntent(j['profileId'] as String, j['name'] as String? ?? '');
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> rememberIntent(PendingIntent intent) =>
+      prefs.setString(_intentKey, jsonEncode(<String, String>{'profileId': intent.profileId, 'name': intent.name}));
+
+  Future<void> clearIntent() => prefs.remove(_intentKey);
+
   // ─── Profile visitors ─────────────────────────────────────────────────────
   /// Who visited the member's profile, as the server allows them to see it.
   VisitorsPage get visitors => const VisitorsPage();
@@ -388,4 +414,11 @@ abstract class AppStore extends ChangeNotifier {
     ];
     return '${days[dt.weekday - 1]}, ${months[dt.month - 1]} ${dt.day}, ${dt.year}';
   }
+}
+
+/// A proposal someone wanted to send before they had a profile.
+class PendingIntent {
+  const PendingIntent(this.profileId, this.name);
+  final String profileId;
+  final String name;
 }

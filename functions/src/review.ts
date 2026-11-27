@@ -37,6 +37,35 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
   };
 }
 
+/**
+ * Puts a just-submitted profile live before anyone reviews it. The submission
+ * stays in the queue, marked live, so the team still checks it: approving then
+ * marks it checked, and asking for changes or rejecting takes it down.
+ */
+export async function goLiveBeforeReview(uid: string, draft: Record<string, any>, version: number): Promise<void> {
+  const paths: string[] = draft.photos ?? [];
+  if (!paths.every((p) => p.startsWith(`photos/${uid}/`) && !p.includes('..'))) {
+    throw new HttpsError('failed-precondition', 'Photos must belong to this member.');
+  }
+  const published = await publishPhotos(uid, paths, version);
+  const staff = await db.collection('staff').where('role', 'in', ['admin', 'reviewer']).get();
+  const batch = db.batch();
+  batch.set(db.doc(`profiles/${uid}`), { ...cardFrom(uid, draft, published), ...prefsFrom(draft), held: FieldValue.delete() }, { merge: true });
+  batch.set(accountRef(uid), {
+    stage: 'approved', approvedAt: FieldValue.serverTimestamp(), reviewPending: true,
+    rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
+  }, { merge: true });
+  batch.set(db.doc(`submissions/${uid}`), { live: true }, { merge: true });
+  notify(batch, uid, 'review', 'Your profile is live', 'Members can now see you. Our team will also check it soon.', '/home/discovery');
+  for (const s of staff.docs) {
+    if (s.id !== uid) notify(batch, s.id, 'review', 'New profile to check', 'A new member is live. Check them on the admin site.', '/notifications');
+  }
+  await batch.commit();
+  await removeOldPublished(uid, published);
+  const user = await getAuth().getUser(uid);
+  await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved: true });
+}
+
 export const listReviewQueue = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const submissions = await db.collection('submissions').orderBy('createdAt').limit(50).get();
@@ -49,7 +78,7 @@ export const listReviewQueue = onCall(async (req) => {
     const paths: string[] = (draft.photos ?? []).filter((p: string) => p.startsWith(`photos/${s.id}/`));
     const photoUrls = await Promise.all(paths.map((p) => readUrl(p, 15).catch(() => '')));
     return {
-      uid: s.id, draft, version: s.data().version, isEdit: s.data().kind === 'edit',
+      uid: s.id, draft, version: s.data().version, isEdit: s.data().kind === 'edit', live: s.data().live === true,
       photos: paths.map((path, i) => ({ path, url: photoUrls[i] })),
       documents: docs.docs.map((x) => ({
         type: x.id, status: x.data().status, count: (x.data().paths ?? []).length,
@@ -109,7 +138,7 @@ export const reviewProfile = onCall(async (req) => {
   const [subSnap, accSnap] = await Promise.all([db.doc(`submissions/${uid}`).get(), accountRef(uid).get()]);
   const sub = subSnap.data();
   const account = accSnap.data() ?? {};
-  if (!sub || (account.stage !== 'submitted' && account.editsPending !== true)) {
+  if (!sub || (account.stage !== 'submitted' && account.editsPending !== true && account.reviewPending !== true)) {
     throw new HttpsError('failed-precondition', 'This profile is not waiting for review.');
   }
   if (req.data?.version !== sub.version) {
@@ -117,6 +146,8 @@ export const reviewProfile = onCall(async (req) => {
   }
   const draft = sub.draft as Record<string, any>;
   const isEdit = sub.kind === 'edit';
+  // Already live before review: approving only marks it checked.
+  const wasLive = sub.live === true;
   const lim = await limits();
 
   const batch = db.batch();
@@ -143,16 +174,23 @@ export const reviewProfile = onCall(async (req) => {
       ...cardFrom(uid, draft, published), ...(isEdit ? {} : prefsFrom(draft)), held: FieldValue.delete(),
     }, { merge: true });
     batch.set(accountRef(uid), {
-      stage: 'approved', approvedAt: FieldValue.serverTimestamp(), reviewedBy: reviewer, editsPending: false,
+      stage: 'approved', ...(wasLive ? {} : { approvedAt: FieldValue.serverTimestamp() }), reviewedBy: reviewer,
+      editsPending: false, reviewPending: FieldValue.delete(),
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
     }, { merge: true });
-    notify(batch, uid, 'review', isEdit ? 'Your changes are live' : 'Your profile is approved',
-      isEdit ? 'Your profile was updated.' : 'Your profile is now live.', '/home/discovery');
+    if (wasLive) {
+      notify(batch, uid, 'review', 'Your profile was checked', 'Our team checked your profile. Thank you.', '/home/discovery');
+    } else {
+      notify(batch, uid, 'review', isEdit ? 'Your changes are live' : 'Your profile is approved',
+        isEdit ? 'Your profile was updated.' : 'Your profile is now live.', '/home/discovery');
+    }
     await batch.commit();
     await removeOldPublished(uid, published);
   } else {
     const stage = decision === 'changes' ? 'changes_requested' : 'rejected';
-    batch.set(accountRef(uid), { stage, rejectionReason: reason, rejectedPhotos, reviewedBy: reviewer }, { merge: true });
+    batch.set(accountRef(uid), {
+      stage, rejectionReason: reason, rejectedPhotos, reviewedBy: reviewer, reviewPending: FieldValue.delete(),
+    }, { merge: true });
     if ((await db.doc(`profiles/${uid}`).get()).exists) batch.update(db.doc(`profiles/${uid}`), { live: false });
     notify(batch, uid, 'review', 'Your profile needs changes', reason, '/review/status');
     await batch.commit();

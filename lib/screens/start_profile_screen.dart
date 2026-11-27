@@ -67,7 +67,7 @@ class StartProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                tr('Takes a few minutes. Reviewed before you go live.'),
+                tr('Takes a few minutes. Our team checks every profile.'),
                 textAlign: TextAlign.center,
                 style: AppTheme.bodySmall,
               ),

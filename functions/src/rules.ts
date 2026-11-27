@@ -25,6 +25,8 @@ export interface Limits {
   minAge: number;
   firstMarriageOnly: boolean;
   suspiciousMessagesPerDay: number;
+  /** On: nobody is visible until a reviewer approves. Off: live at once, reviewed after. */
+  reviewBeforeLive: boolean;
 }
 
 // 5 (0/5 PROPOSALS SENT), 10 decisions and 15 waiting are observed in the
@@ -50,6 +52,7 @@ export const DEFAULT_LIMITS: Limits = {
   minAge: 18,
   firstMarriageOnly: false,
   suspiciousMessagesPerDay: 300,
+  reviewBeforeLive: false,
 };
 
 /** Version of the terms and privacy policy a member accepts. Overridden by config/app. */
@@ -129,6 +132,12 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "It closes in 2 days unless you answer.": ["जवाब न देने पर यह 2 दिन में बंद हो जाएगा।", "Jawab na dene par yeh 2 din mein band ho jayega."],
   "Finish your profile": ["अपनी प्रोफ़ाइल पूरी करें", "Apni profile poori karein"],
   "Add your photos and ID, then send it for review.": ["अपनी फ़ोटो और ID जोड़ें, फिर जाँच के लिए भेजें।", "Apni photos aur ID jodein, phir review ke liye bhejein."],
+  "Your profile is live": ["आपकी प्रोफ़ाइल लाइव है", "Aapki profile live hai"],
+  "Members can now see you. Our team will also check it soon.": ["अब सदस्य आपको देख सकते हैं। हमारी टीम जल्द इसे जाँचेगी भी।", "Ab members aapko dekh sakte hain. Hamari team jald ise check bhi karegi."],
+  "Your profile was checked": ["आपकी प्रोफ़ाइल जाँच ली गई", "Aapki profile check ho gayi"],
+  "Our team checked your profile. Thank you.": ["हमारी टीम ने आपकी प्रोफ़ाइल जाँच ली। शुक्रिया।", "Hamari team ne aapki profile check kar li. Shukriya."],
+  "New profile to check": ["जाँचने के लिए नई प्रोफ़ाइल", "Check karne ke liye nayi profile"],
+  "A new member is live. Check them on the admin site.": ["एक नया सदस्य लाइव है। एडमिन साइट पर जाँचें।", "Ek naya member live hai. Admin site par check karein."],
   "Someone visited your profile": ["किसी ने आपकी प्रोफ़ाइल देखी", "Kisi ne aapki profile dekhi"],
   "See who in Activity.": ["एक्टिविटी में देखें कौन।", "Activity mein dekhein kaun."],
   "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
@@ -837,6 +846,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   minAge: { kind: 'int', min: 18, max: 40 },
   firstMarriageOnly: { kind: 'bool' },
   suspiciousMessagesPerDay: { kind: 'int', min: 10, max: 10000 },
+  reviewBeforeLive: { kind: 'bool' },
 };
 
 /** The valid limit changes in [raw], and a message for each bad one. Unknown keys are refused. */
@@ -997,4 +1007,14 @@ export function dailyCounts(times: number[], now: number, days = 14): number[] {
     if (i >= 0 && i < days) out[i]++;
   }
   return out;
+}
+
+// ─── Explore before a profile ──────────────────────────────────────────────
+
+/** Profiles someone who has not made a profile may scroll, photos hidden. */
+export const PREVIEW_LIMIT = 15;
+
+/** The gender a member is looking for, from their own. */
+export function lookingFor(gender: unknown): 'male' | 'female' | null {
+  return gender === 'male' ? 'female' : gender === 'female' ? 'male' : null;
 }

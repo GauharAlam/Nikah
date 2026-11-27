@@ -16,6 +16,13 @@ class DiscoveryController extends FeatureController {
   final SessionController _session;
   final SharedPreferences _prefs;
 
+  /// True for someone signed in who may look around before making a profile.
+  bool Function() canPreview = () => false;
+
+  /// The cards came from the preview: no photos, and acting needs a profile.
+  bool _preview = false;
+  bool get isPreview => _preview;
+
   final Map<String, MatchProfile> _cache = <String, MatchProfile>{};
 
   /// Photo links last an hour, so cards are refreshed before they expire.
@@ -140,8 +147,29 @@ class DiscoveryController extends FeatureController {
 
   Future<void> loadMore() => _load();
 
+  /// One short page, once: the preview has no paging.
+  Future<void> _loadPreview() async {
+    if (_loading || (_preview && _exhausted)) return;
+    _loading = true;
+    _error = null;
+    scheduleMicrotask(notifyListeners);
+    try {
+      _introductions = await backend.previewIntroductions();
+      _preview = true;
+      _exhausted = true;
+      _cursor = null;
+    } on Object catch (e) {
+      _error = e is BackendException ? e.message : 'Could not load introductions.';
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> _load({bool replace = false}) async {
+    if (!_session.hasApprovedClaim && canPreview()) return _loadPreview();
     if (_loading || _exhausted || !_session.hasApprovedClaim) return;
+    _preview = false;
     _loading = true;
     _error = null;
     // A screen starts this from initState, where notifying would throw.

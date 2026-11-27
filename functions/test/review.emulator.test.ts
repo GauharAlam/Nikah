@@ -1,4 +1,5 @@
-// Review integrity: what a reviewer saw is what gets published, and nobody reviews themselves.
+// Review integrity, with review before going live: what a reviewer saw is what
+// gets published, and nobody reviews themselves.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { admin, code, user, validDraft } from './helpers';
@@ -9,7 +10,7 @@ async function submitted(uid: string, draft: object = {}) {
   await db.doc(`drafts/${uid}`).set(validDraft({ photos: [], ...draft }));
   await db.doc(`accounts/${uid}/documents/name-proof`).set({ status: 'pending' });
   const u = await user(uid, {}, `+9199${String(Math.abs(hash(uid))).padEnd(8, '0').slice(0, 8)}`);
-  await db.doc('config/app').set({ limits: { minPhotos: 0 } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, reviewBeforeLive: true } });
   const res = await u('submitProfile');
   return { u, version: res.version as number };
 }
@@ -74,7 +75,7 @@ test('SEC-04: a decision on an older version is refused', async () => {
 test('SEC-06: submitting needs a verified phone, and only that number is stored', async () => {
   await db.doc('drafts/nophone').set(validDraft({ photos: [], phone: '+910000000000' }));
   await db.doc('accounts/nophone/documents/name-proof').set({ status: 'pending' });
-  await db.doc('config/app').set({ limits: { minPhotos: 0 } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, reviewBeforeLive: true } });
   const u = await user('nophone', {});
   assert.equal(await code(u('submitProfile')), 'functions/failed-precondition');
 

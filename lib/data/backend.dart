@@ -458,6 +458,8 @@ abstract class Backend {
   // Discovery
   /// [cursor] is opaque: pass back what the previous page returned.
   Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false});
+  /// A look around before a profile exists: a few profiles, never any photos.
+  Future<List<MatchProfile>> previewIntroductions();
   Future<List<MatchProfile>> getProfiles(List<String> ids);
   Future<void> hideProfile(String target);
 

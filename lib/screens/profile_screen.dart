@@ -16,6 +16,7 @@ import '../services/profile_strength.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/arch.dart';
+import '../widgets/create_profile_gate.dart';
 
 /// Me tab: the member's own card, membership, and everything about their
 /// profile, family, safety and account, in grouped lists.
@@ -65,8 +66,15 @@ class ProfileScreen extends StatelessWidget {
               age: profile.age,
               verified: store.isVerifiedMember,
               photo: profile.photos.isEmpty ? null : profile.photos.first,
-              onEdit: () => context.push(AppRoutes.editProfile),
+              onEdit: () => store.isExplorer ? context.go(AppRoutes.startProfile) : context.push(AppRoutes.editProfile),
             ),
+            if (store.isExplorer) ...<Widget>[
+              const SizedBox(height: 14),
+              CreateProfileBanner(
+                title: tr('Finish your profile'),
+                body: tr('Photos, proposals, matches and your daily introductions open once your profile is made. It takes about 5 minutes.'),
+              ),
+            ] else ...<Widget>[
             const SizedBox(height: 14),
             _StrengthCard(store: store),
             const SizedBox(height: 14),
@@ -143,6 +151,7 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => context.push(AppRoutes.invite),
               ),
             ]),
+            ],
             const SizedBox(height: 20),
             _GroupTitle(tr('Safety and privacy')),
             _Group(children: <Widget>[
@@ -158,6 +167,7 @@ class ProfileScreen extends StatelessWidget {
                 subtitle: store.privacy('blurPhotos') ? tr('Photo blur is ON') : tr('Photo blur is OFF'),
                 onTap: () => context.push(AppRoutes.settings),
               ),
+              if (!store.isExplorer)
               _Row(
                 key: const Key('open_saved_profiles'),
                 icon: Icons.bookmark_border_rounded,

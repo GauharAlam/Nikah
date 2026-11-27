@@ -19,6 +19,7 @@ import '../widgets/app_banners.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/arch.dart';
+import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 
 enum _ActivityTab { visitors, timeline, notifications }
@@ -164,6 +165,17 @@ class _VisitorsViewState extends State<_VisitorsView> {
     final AppStore store = context.watchStore(const <StoreArea>{StoreArea.visitors, StoreArea.session});
     final VisitorsPage page = store.visitors;
 
+    if (store.isExplorer) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: <Widget>[
+          CreateProfileBanner(
+            title: tr('See who visits your profile'),
+            body: tr('Once your profile is made, members can find you, and you will see who opened it.'),
+          ),
+        ],
+      );
+    }
     if (page.private) return _PrivateNote(onTurnOff: () => store.setBrowsePrivately(false));
     if (!store.visitorsLoaded) {
       if (store.visitorsError != null) {

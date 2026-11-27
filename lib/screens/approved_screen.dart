@@ -60,8 +60,14 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
               const Icon(Icons.star_rounded, size: 56, color: AppTheme.goldAccent),
               const SizedBox(height: 8),
               Text(
-                tr('Your profile is approved!'),
-                style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.slate900),
+                tr('Your profile is live!'),
+                style: AppTheme.serif(28, color: AppTheme.night),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('Members can see you now. Our team also checks every profile.'),
+                textAlign: TextAlign.center,
+                style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate500),
               ),
               const SizedBox(height: 20),
               Expanded(

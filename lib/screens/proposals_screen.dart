@@ -14,6 +14,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
+import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 
 enum _ProposalTab { received, sent }
@@ -54,6 +55,13 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
               tr('Proposals take a yes from both sides. Nothing is shared until then.'),
               style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
             ),
+            if (store.isExplorer) ...<Widget>[
+              const SizedBox(height: 16),
+              CreateProfileBanner(
+                title: tr('Send and receive proposals'),
+                body: tr('Make your profile and members can send you proposals, and you can send them yours.'),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,

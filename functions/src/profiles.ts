@@ -1,6 +1,7 @@
 import { FieldValue, Transaction } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { issueSubjectCode } from './family';
+import { goLiveBeforeReview } from './review';
 import * as R from './rules';
 import { accountRef, approvedUid, checkUpload, db, limits, rateLimit, stringArg, uidOf } from './shared';
 
@@ -33,6 +34,7 @@ export const submitProfile = onCall(async (req) => {
     throw new HttpsError('failed-precondition', 'Upload your ID before submitting.');
   }
   let needsSubjectCode: string | undefined;
+  let submitted: Record<string, any> | undefined;
   const result = await db.runTransaction(async (tx) => {
     const [draftSnap, accSnap] = await Promise.all([tx.get(db.doc(`drafts/${uid}`)), tx.get(accountRef(uid))]);
     const draft = draftSnap.data() as R.Draft | undefined;
@@ -51,8 +53,20 @@ export const submitProfile = onCall(async (req) => {
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
     }, { merge: true });
     recordConsents(tx, uid, draft, version);
+    submitted = draft as Record<string, any>;
     return { stage: 'submitted', version: next };
   });
+  // Live at once, reviewed after, unless the setting asks for review first or
+  // the person the profile is about has not confirmed it yet.
+  if (result.stage === 'submitted' && submitted && !lim.reviewBeforeLive && !needsSubjectCode) {
+    try {
+      await goLiveBeforeReview(uid, submitted, result.version);
+      return { stage: 'approved', version: result.version, live: true };
+    } catch (e) {
+      // Saved and in the queue either way: if publishing fails, it waits for review as before.
+      console.error('go live failed', uid, e);
+    }
+  }
   // The person the profile is about confirms from their own phone.
   if (result.stage === 'submitted' && needsSubjectCode) {
     const subjectCode = await issueSubjectCode(uid, needsSubjectCode);
@@ -73,7 +87,11 @@ export const submitEdits = onCall(async (req) => {
     const problems = R.draftProblems(draft, lim, new Date());
     if (problems.length > 0) throw new HttpsError('failed-precondition', problems[0], { problems });
     const next = (accSnap.data()?.submissionVersion ?? 0) + 1;
-    tx.set(db.doc(`submissions/${uid}`), { kind: 'edit', version: next, draft, createdAt: FieldValue.serverTimestamp() });
+    // A profile still waiting for its first check stays a first check, with these edits in it.
+    const unchecked = accSnap.data()?.reviewPending === true;
+    tx.set(db.doc(`submissions/${uid}`), {
+      kind: unchecked ? 'new' : 'edit', live: unchecked, version: next, draft, createdAt: FieldValue.serverTimestamp(),
+    });
     tx.set(accountRef(uid), {
       editsPending: true, editsAt: FieldValue.serverTimestamp(), submissionVersion: next,
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),

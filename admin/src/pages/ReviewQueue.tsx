@@ -82,6 +82,7 @@ export function ReviewQueue() {
                       <span className="faint">{[d.homeCity, d.profession].filter(Boolean).join(' · ') || '—'}</span>
                       <span className="chips">
                         {item.isEdit ? <Badge tone="info">Edit</Badge> : <Badge tone="gold">New</Badge>}
+                        {item.live ? <Badge tone="warn">Live · not checked</Badge> : null}
                         {d.gender ? <Badge>{d.gender === 'female' ? 'Woman' : 'Man'}</Badge> : null}
                       </span>
                     </span>
@@ -165,6 +166,11 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
       </div>
       <div className="card-pad review-body">
       <div className="stack">
+        {item.live && (
+          <div className="flag ok" role="note">
+            <span aria-hidden="true">i</span>This profile is already live. Approve marks it checked; Ask for changes or Reject takes it down at once.
+          </div>
+        )}
         {flags.length > 0 && (
           <div className="stack" style={{ gap: 8 }} aria-label="Things to check">
             {flags.map((f) => (

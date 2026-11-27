@@ -281,7 +281,7 @@ class _HowItWorks extends StatelessWidget {
             point(
               Icons.edit_note_rounded,
               tr('Create your profile'),
-              tr('Our team reviews every profile before it goes live.'),
+              tr('Our team checks every profile.'),
             ),
             point(
               Icons.verified_outlined,

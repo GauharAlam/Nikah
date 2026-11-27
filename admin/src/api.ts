@@ -19,6 +19,8 @@ export interface Stats {
 
 export interface QueueItem {
   uid: string; version: number; isEdit: boolean;
+  /** Already visible to members, waiting only for the team's check. */
+  live?: boolean;
   draft: Record<string, unknown>;
   photos: { path: string; url: string }[];
   documents: { type: string; status: string; count: number }[];

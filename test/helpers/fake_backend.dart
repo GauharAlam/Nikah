@@ -111,6 +111,13 @@ class FakeBackend implements Backend {
   @override
   Future<void> deletePhoto(String storagePath) => _record('deletePhoto');
 
+  List<MatchProfile> preview = <MatchProfile>[];
+  @override
+  Future<List<MatchProfile>> previewIntroductions() async {
+    await _record('previewIntroductions');
+    return preview;
+  }
+
   @override
   Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false}) async {
     lastQuery = filters.query;

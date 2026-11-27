@@ -12,9 +12,12 @@ import 'package:provider/provider.dart';
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
+import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
+import '../services/profile_strength.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arch.dart';
+import '../widgets/create_profile_gate.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/upsell_sheet.dart';
@@ -41,10 +44,47 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final AppStore store = context.read<AppStore>();
     unawaited(store.refreshIntroductions());
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final List<MatchProfile> deck = store.discoveredProfiles;
-      if (mounted && deck.isNotEmpty) store.markProfileViewed(deck.first.id);
+      if (!store.isExplorer && deck.isNotEmpty) store.markProfileViewed(deck.first.id);
+      unawaited(_offerRemembered(store));
     });
   }
+
+  /// Someone who tried to send a proposal before they had a profile is offered
+  /// it again once their profile is live.
+  Future<void> _offerRemembered(AppStore store) async {
+    final PendingIntent? intent = store.pendingIntent;
+    if (intent == null || !store.isLoggedIn) return;
+    await store.clearIntent();
+    if (!mounted) return;
+    final bool? send = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        key: const Key('remembered_proposal'),
+        title: Text(tr('Your profile is live')),
+        content: Text(trArgs('You wanted to send {name} a proposal. Send it now?', <String, Object>{'name': intent.name})),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Not now'))),
+          FilledButton(
+            key: const Key('remembered_send'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('Send proposal')),
+          ),
+        ],
+      ),
+    );
+    if (send != true || !mounted) return;
+    if (store.sendProposal(intent.profileId)) {
+      showSuccessSnack(context, trArgs('Proposal sent to {name}.', <String, Object>{'name': intent.name}));
+    }
+  }
+
+  void _gate(String reason, [MatchProfile? wanted]) => unawaited(showCreateProfileGate(
+        context,
+        reason: reason,
+        intent: wanted == null ? null : PendingIntent(wanted.id, wanted.firstName),
+      ));
 
   @override
   void dispose() {
@@ -83,6 +123,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   void _sendProposal(MatchProfile profile, int index) {
     final AppStore store = context.read<AppStore>();
+    if (store.isExplorer) {
+      _gate(trArgs('Make your profile to send {name} a proposal. We will remind you once it is live.',
+          <String, Object>{'name': profile.firstName}), profile);
+      return;
+    }
     final bool ok = store.sendProposal(profile.id);
     if (!ok) {
       unawaited(
@@ -106,6 +151,13 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
 
   void _markIncompatible(MatchProfile profile, int index) {
     final AppStore store = context.read<AppStore>();
+    if (store.isExplorer) {
+      // Nothing to remember before a profile: just the next one.
+      if (_pageController.hasClients) {
+        _pageController.nextPage(duration: const Duration(milliseconds: 340), curve: Curves.easeOutCubic);
+      }
+      return;
+    }
     store.markIncompatible(profile.id);
     showAppSnack(
       context,
@@ -127,7 +179,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       StoreArea.inbox,
     });
     final List<MatchProfile> profiles = store.discoveredProfiles;
+    final bool explorer = store.isExplorer;
     final bool hasEndCard =
+        explorer ||
         store.reachedProfileLimit ||
         store.isLoadingIntroductions ||
         store.introductionsError != null;
@@ -146,7 +200,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               unread: store.unreadNotificationCount,
               activeFilters: store.filters.activeCount,
               premium: store.isPremium,
+              gate: explorer ? _gate : null,
             ),
+            if (explorer)
+              _ExploreProgress(percent: profileStrength(store.profile ?? const WardProfile(), store.verificationDocs).percent)
+            else
             _TodayStrip(
               left: store.proposalsLeft,
               quota: store.dailyProposalLimit,
@@ -201,7 +259,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         onPageChanged: (int index) {
                           HapticFeedback.selectionClick();
                           if (!_hasSwiped) setState(() => _hasSwiped = true);
-                          if (index < profiles.length) {
+                          if (index < profiles.length && !explorer) {
                             store.markProfileViewed(profiles[index].id);
                           }
                           if (index >= profiles.length - 2 &&
@@ -211,6 +269,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         },
                         itemBuilder: (BuildContext context, int index) {
                           if (index >= profiles.length) {
+                            if (explorer && !store.isLoadingIntroductions) return const _ExploreEndCard();
                             if (store.reachedProfileLimit) {
                               return _UnlockMoreCard(
                                 limit: store.freeProfileAllowance,
@@ -229,6 +288,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           }
                           return _IntroCard(
                             profile: profiles[index],
+                            locked: explorer,
                             showSwipeHint:
                                 index == 0 &&
                                 !_hasSwiped &&
@@ -237,9 +297,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                 _markIncompatible(profiles[index], index),
                             onProposal: () =>
                                 _sendProposal(profiles[index], index),
-                            onOpen: () => context.push(
-                              AppRoutes.matchDetail(profiles[index].id),
-                            ),
+                            onOpen: () => explorer
+                                ? _gate(trArgs('Make your profile to see all about {name}, and their photos.',
+                                    <String, Object>{'name': profiles[index].firstName}))
+                                : context.push(AppRoutes.matchDetail(profiles[index].id)),
                           );
                         },
                       ),
@@ -260,12 +321,16 @@ class _TodayHeader extends StatelessWidget {
     required this.unread,
     required this.activeFilters,
     required this.premium,
+    this.gate,
   });
 
   final String firstName;
   final int unread;
   final int activeFilters;
   final bool premium;
+
+  /// Set while looking around before a profile: these buttons ask for one.
+  final void Function(String reason)? gate;
 
   @override
   Widget build(BuildContext context) {
@@ -309,13 +374,17 @@ class _TodayHeader extends StatelessWidget {
               tooltip: tr('Premium'),
               icon: Icons.workspace_premium_outlined,
               color: AppTheme.goldDeep,
-              onTap: () => context.push(AppRoutes.plans),
+              onTap: () => gate != null
+                  ? gate!(tr('Make your profile first. Premium opens every profile once you are a member.'))
+                  : context.push(AppRoutes.plans),
             ),
           _RoundButton(
             key: const Key('discovery_open_search'),
             tooltip: tr('Search'),
             icon: Icons.search_rounded,
-            onTap: () => context.push(AppRoutes.search),
+            onTap: () => gate != null
+                ? gate!(tr('Make your profile to search members by name, place and more.'))
+                : context.push(AppRoutes.search),
           ),
           _RoundButton(
             key: const Key('notifications_bell'),
@@ -329,7 +398,9 @@ class _TodayHeader extends StatelessWidget {
             tooltip: tr('Search & Filters'),
             icon: Icons.tune_rounded,
             badge: activeFilters,
-            onTap: () => context.push(AppRoutes.filters),
+            onTap: () => gate != null
+                ? gate!(tr('Make your profile to choose who you are introduced to.'))
+                : context.push(AppRoutes.filters),
           ),
         ],
       ),
@@ -578,10 +649,14 @@ class _IntroCard extends StatelessWidget {
     required this.onProposal,
     required this.onOpen,
     this.showSwipeHint = false,
+    this.locked = false,
   });
 
   final MatchProfile profile;
   final bool showSwipeHint;
+
+  /// Looking around before a profile: photos stay locked.
+  final bool locked;
   final VoidCallback onPass;
   final VoidCallback onProposal;
   final VoidCallback onOpen;
@@ -644,7 +719,7 @@ class _IntroCard extends StatelessWidget {
                           child:
                               profile.photosHidden ||
                                   profile.imageUrl.trim().isEmpty
-                              ? _HiddenPhoto(name: profile.name)
+                              ? _HiddenPhoto(name: profile.name, locked: locked)
                               : AppNetworkImage(url: profile.imageUrl),
                         ),
                       ),
@@ -809,9 +884,10 @@ class _IntroCard extends StatelessWidget {
 
 /// Stands in for a photo that is shown only after a match, or missing.
 class _HiddenPhoto extends StatelessWidget {
-  const _HiddenPhoto({required this.name});
+  const _HiddenPhoto({required this.name, this.locked = false});
 
   final String name;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -825,8 +901,9 @@ class _HiddenPhoto extends StatelessWidget {
             style: AppTheme.serif(64, color: AppTheme.gold),
           ),
           const SizedBox(height: 4),
+          if (locked) const Icon(Icons.lock_outline_rounded, size: 16, color: AppTheme.moonlight),
           Text(
-            tr('Photos shown after you match'),
+            locked ? tr('Make your profile to see photos') : tr('Photos shown after you match'),
             style: AppTheme.ts(
               11.5,
               FontWeight.w600,
@@ -1065,6 +1142,84 @@ class _SwipeHintState extends State<_SwipeHint>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How far their profile is, and the way back to it, while they look around.
+class _ExploreProgress extends StatelessWidget {
+  const _ExploreProgress({required this.percent});
+
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    final int minutes = (5 * (100 - percent) / 100).ceil().clamp(1, 5);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      child: Material(
+        key: const Key('explore_progress'),
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppTheme.gold),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => context.go(AppRoutes.startProfile),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        trArgs('Your profile: {percent}% · about {minutes} min left',
+                            <String, Object>{'percent': percent, 'minutes': minutes}),
+                        style: AppTheme.ts(12.5, FontWeight.w700, color: AppTheme.slate800),
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: percent / 100,
+                          minHeight: 5,
+                          backgroundColor: AppTheme.slate100,
+                          color: AppTheme.goldAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(tr('Continue'), style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.brand)),
+                const Icon(Icons.chevron_right_rounded, color: AppTheme.brand),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The last card of the look around: the way in.
+class _ExploreEndCard extends StatelessWidget {
+  const _ExploreEndCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const Key('explore_end'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Center(
+        child: CreateProfileBanner(
+          title: tr('Like what you see?'),
+          body: tr('Make your profile to see photos, send proposals and get introductions picked for you every day.'),
         ),
       ),
     );

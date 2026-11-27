@@ -18,6 +18,7 @@ import 'package:nikah_app/screens/account_screens.dart';
 import 'package:nikah_app/screens/activities_screen.dart';
 import 'package:nikah_app/screens/settings_screen.dart';
 import 'package:nikah_app/screens/chat_screen.dart';
+import 'package:nikah_app/screens/discovery_screen.dart';
 import 'package:nikah_app/screens/edit_profile_screen.dart';
 import 'package:nikah_app/screens/family_circle_screen.dart';
 import 'package:nikah_app/screens/landing_front_screen.dart';
@@ -592,6 +593,61 @@ void main() {
     await tester.drag(find.byKey(const Key('photo_p')), const Offset(-400, 0));
     await tester.pumpAndSettle();
     expect(position(), 'Photo 2 of 3');
+  });
+
+  group('looking around before a profile', () {
+    Future<void> explorer(WidgetTester tester) async {
+      await signIn(
+        tester,
+        approved: false,
+        account: const AccountState(stage: ReviewStage.draft),
+        draft: <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'},
+      );
+      backend.preview = <MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{'id': 'sara', 'name': 'Sara', 'age': 27, 'photosHidden': true, 'preview': true}),
+        MatchProfile.fromCard(<String, dynamic>{'id': 'hiba', 'name': 'Hiba', 'age': 26, 'photosHidden': true, 'preview': true}),
+      ];
+    }
+
+    testWidgets('Today shows a few profiles with photos locked, and asks for a profile to act', (WidgetTester tester) async {
+      await explorer(tester);
+      expect(store.isExplorer, isTrue);
+      await showRouted(tester, const DiscoveryScreen());
+      expect(backend.calls, contains('previewIntroductions'));
+      expect(backend.calls.where((String c) => c.startsWith('fetchIntroductions')), isEmpty, reason: 'member-only list is never asked for');
+      expect(find.byKey(const Key('discovery_card_sara')), findsOneWidget);
+      expect(find.text('Make your profile to see photos'), findsOneWidget);
+      expect(find.byKey(const Key('explore_progress')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('discovery_intro_sara')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('create_profile_gate')), findsOneWidget);
+      expect(store.pendingIntent?.profileId, 'sara', reason: 'what they wanted is remembered');
+      expect(backend.calls.where((String c) => c.startsWith('sendProposal')), isEmpty);
+      await tester.tap(find.byKey(const Key('gate_later')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('discovery_open_filters')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('create_profile_gate')), findsOneWidget);
+    });
+
+    testWidgets('member tabs offer to make a profile', (WidgetTester tester) async {
+      await explorer(tester);
+      await showRouted(tester, const ProposalsScreen());
+      expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
+    });
+
+    testWidgets('once live, the proposal they tried to send is offered', (WidgetTester tester) async {
+      await signIn(tester);
+      await store.rememberIntent(const PendingIntent('p', 'Sara'));
+      await showRouted(tester, const DiscoveryScreen());
+      expect(find.byKey(const Key('remembered_proposal')), findsOneWidget);
+      expect(find.text('You wanted to send Sara a proposal. Send it now?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('remembered_send')));
+      await tester.pumpAndSettle();
+      expect(store.pendingIntent, isNull, reason: 'offered once');
+    });
   });
 
   group('profile visitors', () {

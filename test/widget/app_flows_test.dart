@@ -73,15 +73,29 @@ void main() {
     await tap(tester, find.byKey(const Key('auth_submit')));
     expect(store.isSignedIn, isTrue);
 
+    // Quick start: name, email and who they look for, then a look around.
+    expect(find.byKey(const Key('quick_continue')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('quick_name')), 'Sara Khan');
+    await tester.enterText(find.byKey(const Key('quick_email')), 'not-an-email');
+    await tap(tester, find.byKey(const Key('quick_groom')));
+    await tap(tester, find.byKey(const Key('quick_continue')));
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('quick_email')), 'sara@example.com');
+    await tap(tester, find.byKey(const Key('quick_continue')));
+    expect(store.isExplorer, isTrue);
+    expect(store.profile?.email, 'sara@example.com');
+    expect(find.byKey(const Key('explore_progress')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('explore_progress')));
+
     await tap(tester, find.byKey(const Key('start_profile')));
     final Finder next = find.byKey(const Key('onboarding_next'));
 
     // 1 — basic information: empty fields are refused.
     await tap(tester, next);
     expect(find.text('Basic information'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('full_name')), 'Sara Khan');
-    await tap(tester, find.byKey(const Key('pick_gender')));
-    await tap(tester, find.text('Female'));
+    // Name and gender come from quick start.
+    expect(find.text('Sara Khan'), findsOneWidget);
+    expect(find.text('Female'), findsOneWidget);
     await tap(tester, find.byKey(const Key('pick_dob')));
     await tap(tester, find.text('OK'));
     await tap(tester, find.byKey(const Key('pick_marital')));
@@ -136,7 +150,7 @@ void main() {
     await tap(tester, next);
 
     expect(store.isLoggedIn, isTrue);
-    expect(find.text('Your profile is approved!'), findsOneWidget);
+    expect(find.text('Your profile is live!'), findsOneWidget);
     await tap(tester, find.byKey(const Key('start_bismillah')));
     await tap(tester, find.byKey(const Key('how_to_got_it')));
     expect(find.byKey(const Key('tab_today')), findsOneWidget);
@@ -151,7 +165,7 @@ void main() {
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
         'bk_profile': WardProfile.encode(
-          const WardProfile(onboardingStep: 4, displayName: 'Sara'),
+          const WardProfile(onboardingStep: 4, displayName: 'Sara', quickStart: true),
         ),
       },
     );
@@ -400,7 +414,7 @@ void main() {
       tester,
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
-        'bk_profile': WardProfile.encode(const WardProfile(onboardingStep: 2, height: '5\'4"')),
+        'bk_profile': WardProfile.encode(const WardProfile(onboardingStep: 2, height: '5\'4"', quickStart: true)),
       },
     );
     router.go(AppRoutes.onboarding);

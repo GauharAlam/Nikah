@@ -31,9 +31,11 @@ service cloud.firestore {
           'halalLifestyle', 'preferredLanguage', 'familyType', 'familyBackground', 'familyValues',
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',
           'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests',
-          'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict'
+          'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict',
+          'email', 'quickStart'
         ])
-        && under(d, 'fullName', 80) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
+        && under(d, 'fullName', 80) && under(d, 'email', 120)
+        && (!('quickStart' in d) || d.quickStart is bool) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
         && under(d, 'familyBackground', 1000) && under(d, 'familyValues', 500)
         && under(d, 'careerDescription', 1000) && under(d, 'familyLocation', 120)
         && (!('photos' in d) || (d.photos is list && d.photos.size() <= 6))

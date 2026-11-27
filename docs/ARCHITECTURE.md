@@ -89,6 +89,24 @@ when the phone asks for reduced motion. It stays until the session is restored (
 fails), so the plain loading screen never flashes, then fades out. Tests build `NikahApp`
 with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 
+## Sign-up, looking around, and review
+
+1. **Sign in** with a phone OTP (India only) or Google.
+2. **Quick start** (`/quick-start`): name, email (required), a verified mobile number (Google
+   sign-ins verify one there), who they are looking for, and who the profile is for. Saved to
+   the draft with `quickStart: true`, so the full profile form starts pre-filled.
+3. **Looking around** (`AppStore.isExplorer`): the tabs open. Today calls
+   `previewIntroductions`: up to 15 profiles of the side they look for, **never with photos**,
+   nothing recorded as a view or visit. Any real action (proposal, photos, full profile,
+   search, filters, saving, chat) opens the "Create your profile to continue" sheet. A proposal
+   they tried is remembered and offered again once they are live.
+4. **Live at once, reviewed after.** `submitProfile` publishes the profile immediately
+   (`reviewPending` on the account, `live` on the submission) and notifies everyone in `staff`.
+   The review queue marks it "Live · not checked": approving marks it checked, asking for
+   changes or rejecting takes it down. Edits by live members are still checked before they are
+   shown. The admin setting **Review before profiles go live** (`reviewBeforeLive`) switches
+   back to approval first. A family-run profile always waits until the person confirms it.
+
 ## Look and navigation
 
 The app has its own identity, chosen on 2026-11-15 so it no longer resembles the reference

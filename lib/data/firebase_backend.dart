@@ -328,6 +328,10 @@ class FirebaseBackend implements Backend {
   // ─── Discovery ─────────────────────────────────────────────────────────────
 
   @override
+  Future<List<MatchProfile>> previewIntroductions() async =>
+      _cards((await _call('previewIntroductions'))['profiles']);
+
+  @override
   Future<IntroductionPage> fetchIntroductions(MatchFilters f, String? cursor, {bool nearby = false}) async {
     final Map<String, dynamic> res = await _call('fetchIntroductions', <String, dynamic>{
       if (nearby) 'mode': 'nearby',

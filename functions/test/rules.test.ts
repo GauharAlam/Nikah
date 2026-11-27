@@ -609,3 +609,13 @@ test('dashboard trends count by day in India, oldest first', () => {
   // 19:00 UTC on the 16th is 00:30 on the 17th in India.
   assert.deepEqual(counts, [0, 2, 2]);
 });
+
+test('live at once by default, and review first can be switched on', () => {
+  assert.equal(r.DEFAULT_LIMITS.reviewBeforeLive, false);
+  assert.deepEqual(r.parseLimitChanges({ reviewBeforeLive: true }).changes, { reviewBeforeLive: true });
+  assert.ok(r.parseLimitChanges({ reviewBeforeLive: 'yes' }).problems.length > 0);
+  assert.equal(r.lookingFor('male'), 'female');
+  assert.equal(r.lookingFor('female'), 'male');
+  assert.equal(r.lookingFor(undefined), null);
+  assert.ok(r.PUSH_TEXT['Your profile is live']);
+});

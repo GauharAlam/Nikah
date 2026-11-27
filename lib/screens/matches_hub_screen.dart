@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
+import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 
 /// Which list the Journey tab is showing.
@@ -120,6 +121,13 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
               tr('Every match, step by step toward nikah. Your families can join at any step.'),
               style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
             ),
+            if (store.isExplorer) ...<Widget>[
+              const SizedBox(height: 16),
+              CreateProfileBanner(
+                title: tr('Your journeys start here'),
+                body: tr('When a proposal is accepted on both sides, you talk, involve your families and decide, step by step.'),
+              ),
+            ],
             const SizedBox(height: 16),
             Wrap(
               spacing: 8,

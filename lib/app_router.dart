@@ -10,6 +10,7 @@ import 'screens/account_screens.dart';
 import 'screens/contact_details_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/phone_signin_screen.dart';
+import 'screens/quick_start_screen.dart';
 import 'screens/plans_screen.dart';
 import 'screens/review_queue_screen.dart';
 import 'screens/review_status_screen.dart';
@@ -54,6 +55,9 @@ class AppRoutes {
   static const String landing = '/landing';
   static const String signIn = '/signin';
   static const String startProfile = '/start';
+
+  /// Name, email and who they look for, before looking around.
+  static const String quickStart = '/quick-start';
   static const String onboarding = '/onboarding';
   static const String reviewStatus = '/review/status';
   static const String approved = '/approved';
@@ -163,10 +167,25 @@ String? guardRoute(AppStore store, String location) {
       at(AppRoutes.reviewStatus) || at(AppRoutes.onboarding)
           ? null
           : AppRoutes.reviewStatus,
-    _ => at(AppRoutes.startProfile) || at(AppRoutes.onboarding)
-        ? null
-        : AppRoutes.startProfile,
+    _ => _draftRoute(store, location),
   };
+}
+
+/// No profile yet: quick start first, then they may look around the tabs and
+/// begin the full profile. Anything else waits until they have one.
+String? _draftRoute(AppStore store, String location) {
+  bool at(String path) => location == path;
+  if (!(store.profile?.quickStart ?? false)) {
+    return at(AppRoutes.quickStart) ? null : AppRoutes.quickStart;
+  }
+  final bool allowed = location.startsWith('/home/') ||
+      at(AppRoutes.startProfile) ||
+      at(AppRoutes.onboarding) ||
+      at(AppRoutes.notifications) ||
+      at(AppRoutes.settings) ||
+      at(AppRoutes.about) ||
+      at(AppRoutes.quickStart);
+  return allowed ? null : AppRoutes.homeDiscovery;
 }
 
 /// Builds the application router. [store] drives every redirect.
@@ -180,6 +199,7 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const _SplashScreen()),
       GoRoute(path: AppRoutes.landing, builder: (_, _) => const LandingScreen()),
       GoRoute(path: AppRoutes.signIn, builder: (_, _) => const PhoneSignInScreen()),
+      GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
       GoRoute(
         path: AppRoutes.verifyPhone,
         builder: (_, _) => const PhoneSignInScreen(linking: true),
