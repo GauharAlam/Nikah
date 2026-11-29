@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -58,6 +59,7 @@ void main() async {
       runApp(const _SetupRequiredApp());
       return;
     }
+    _reportCrashes();
     // A failure here must not stop the app. The server decides whether to require it.
     unawaited(FirebaseAppCheck.instance.activate().catchError((Object _) {}));
     store = RemoteAppStore(prefs, FirebaseBackend());
@@ -73,6 +75,19 @@ void main() async {
       child: NikahApp(router: router),
     ),
   );
+}
+
+/// Sends crashes and uncaught errors to Firebase Crashlytics, from release
+/// builds only. Reports carry the device and app version, never profile data.
+void _reportCrashes() {
+  final FirebaseCrashlytics crashlytics = FirebaseCrashlytics.instance;
+  unawaited(crashlytics.setCrashlyticsCollectionEnabled(kReleaseMode).catchError((Object _) {}));
+  if (!kReleaseMode) return;
+  FlutterError.onError = crashlytics.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    unawaited(crashlytics.recordError(error, stack, fatal: true));
+    return true;
+  };
 }
 
 /// The local emulators accept any values for an isolated `demo-` project. The

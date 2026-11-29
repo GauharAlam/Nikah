@@ -66,6 +66,19 @@ export async function goLiveBeforeReview(uid: string, draft: Record<string, any>
   await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved: true });
 }
 
+/** A submission with warning signs: hidden until checked, and the team told why. */
+export async function holdForReview(uid: string, reasons: string[]): Promise<void> {
+  const staff = await db.collection('staff').where('role', 'in', ['admin', 'reviewer']).get();
+  const batch = db.batch();
+  batch.set(db.doc(`submissions/${uid}`), { holdReasons: reasons }, { merge: true });
+  for (const s of staff.docs) {
+    if (s.id !== uid) {
+      notify(batch, s.id, 'review', 'Profile held for your check', 'A new profile has warning signs. It stays hidden until you check it.', '/notifications');
+    }
+  }
+  await batch.commit();
+}
+
 export const listReviewQueue = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const submissions = await db.collection('submissions').orderBy('createdAt').limit(50).get();
@@ -79,6 +92,7 @@ export const listReviewQueue = onCall(async (req) => {
     const photoUrls = await Promise.all(paths.map((p) => readUrl(p, 15).catch(() => '')));
     return {
       uid: s.id, draft, version: s.data().version, isEdit: s.data().kind === 'edit', live: s.data().live === true,
+      holdReasons: (s.data().holdReasons as string[] | undefined) ?? [],
       photos: paths.map((path, i) => ({ path, url: photoUrls[i] })),
       documents: docs.docs.map((x) => ({
         type: x.id, status: x.data().status, count: (x.data().paths ?? []).length,

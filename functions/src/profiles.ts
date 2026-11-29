@@ -1,7 +1,7 @@
 import { FieldValue, Transaction } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { issueSubjectCode } from './family';
-import { goLiveBeforeReview } from './review';
+import { goLiveBeforeReview, holdForReview } from './review';
 import * as R from './rules';
 import { accountRef, approvedUid, checkUpload, db, limits, rateLimit, stringArg, uidOf } from './shared';
 
@@ -58,7 +58,12 @@ export const submitProfile = onCall(async (req) => {
   });
   // Live at once, reviewed after, unless the setting asks for review first or
   // the person the profile is about has not confirmed it yet.
-  if (result.stage === 'submitted' && submitted && !lim.reviewBeforeLive && !needsSubjectCode) {
+  // Warning signs keep a profile hidden until a person has checked it.
+  const hold = submitted ? R.holdReasons(submitted) : [];
+  if (result.stage === 'submitted' && hold.length > 0 && !lim.reviewBeforeLive) {
+    await holdForReview(uid, hold);
+  }
+  if (result.stage === 'submitted' && submitted && !lim.reviewBeforeLive && !needsSubjectCode && hold.length === 0) {
     try {
       await goLiveBeforeReview(uid, submitted, result.version);
       return { stage: 'approved', version: result.version, live: true };

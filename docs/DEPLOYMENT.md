@@ -257,6 +257,7 @@ Declare these in Play Data safety, and have them checked against the final priva
 | Messages | Conversations | Yes | With the match only |
 | Purchase history | Entitlement | Yes | Never |
 | Device token | Notifications | Yes | Never |
+| Crash logs and diagnostics (Crashlytics) | App stability | No | Never |
 
 Data is encrypted in transit. Members can delete their account in the app, or at
 https://nikah-landing.web.app/delete-account, which Google Play requires.
@@ -279,6 +280,35 @@ https://nikah-landing.web.app/delete-account, which Google Play requires.
 - [ ] Signed photo and document links work on real Storage
 - [ ] A full deletion on staging, checked by hand
 - [ ] Performance on a mid-range Android phone
+
+## Backups
+
+Firestore makes a backup of the whole database every day, kept for 7 days (set up 29 Nov 2026).
+Check it with:
+
+```sh
+functions/node_modules/.bin/firebase firestore:backups:schedules:list --project nikah-prod
+functions/node_modules/.bin/firebase firestore:backups:list --project nikah-prod
+```
+
+To restore, create a new database from a backup (it never overwrites the live one), check it,
+then point the app at it or copy the needed documents back:
+
+```sh
+functions/node_modules/.bin/firebase firestore:databases:restore \
+  --backup projects/nikah-prod/locations/asia-south1/backups/<id> --database restored --project nikah-prod
+```
+
+Storage (photos and documents) is not part of these backups.
+
+The app signing key is `~/.android/debug.keystore`. A copy and its fingerprints are in
+`~/Documents/Nikah-signing-key-backup`; keep another copy off this computer. Without that key,
+installed copies cannot be updated.
+
+## Crash reports
+
+Release builds send crashes to Firebase Crashlytics (Console → Crashlytics). Debug and test builds
+send nothing.
 
 ## Rollback
 

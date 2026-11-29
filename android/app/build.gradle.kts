@@ -9,6 +9,7 @@ plugins {
 // Applied only once the Firebase config file is in place, so demo builds work.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 android {

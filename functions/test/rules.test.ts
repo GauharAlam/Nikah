@@ -619,3 +619,13 @@ test('live at once by default, and review first can be switched on', () => {
   assert.equal(r.lookingFor(undefined), null);
   assert.ok(r.PUSH_TEXT['Your profile is live']);
 });
+
+test('warning signs hold a profile back; a plain one goes live', () => {
+  assert.deepEqual(r.holdReasons({ fullName: 'Aisha Khan', aboutMe: 'I teach physics at a school in Aligarh.' }), []);
+  assert.deepEqual(r.holdReasons({ fullName: 'Aisha', aboutMe: 'Born in 1998, graduated in 2020.' }), [], 'years are not phone numbers');
+  assert.ok(r.holdReasons({ fullName: 'A', aboutMe: 'Call +91 98765-43210' }).includes('A phone number in their text'));
+  assert.ok(r.holdReasons({ fullName: 'A', familyBackground: 'Find us on insta @aisha_k' }).includes('Links, emails or social handles in their text'));
+  assert.ok(r.holdReasons({ fullName: 'A', company: 'see www.example.com' }).includes('Links, emails or social handles in their text'));
+  assert.ok(r.holdReasons({ fullName: 'A', aboutMe: 'I can help you with crypto investment' }).includes('Money, loans or investing in their text'));
+  assert.ok(r.holdReasons({ fullName: '  ' }).includes('No name'));
+});

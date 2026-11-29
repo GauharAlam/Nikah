@@ -83,6 +83,7 @@ export function ReviewQueue() {
                       <span className="chips">
                         {item.isEdit ? <Badge tone="info">Edit</Badge> : <Badge tone="gold">New</Badge>}
                         {item.live ? <Badge tone="warn">Live · not checked</Badge> : null}
+                        {item.holdReasons?.length ? <Badge tone="danger">Held</Badge> : null}
                         {d.gender ? <Badge>{d.gender === 'female' ? 'Woman' : 'Man'}</Badge> : null}
                       </span>
                     </span>
@@ -169,6 +170,11 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
         {item.live && (
           <div className="flag ok" role="note">
             <span aria-hidden="true">i</span>This profile is already live. Approve marks it checked; Ask for changes or Reject takes it down at once.
+          </div>
+        )}
+        {!item.live && (item.holdReasons?.length ?? 0) > 0 && (
+          <div className="flag danger" role="note">
+            <span aria-hidden="true">!</span>Held back and hidden from members: {item.holdReasons!.join('; ')}. Approve puts it live.
           </div>
         )}
         {flags.length > 0 && (

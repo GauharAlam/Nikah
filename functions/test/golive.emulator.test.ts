@@ -12,9 +12,9 @@ before(() => { db = admin().db; });
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
 const phoneOf = (uid: string) => `+9188${String(Math.abs(hash(uid))).padEnd(8, '0').slice(0, 8)}`;
 
-async function submit(uid: string, limits: object = {}) {
+async function submit(uid: string, limits: object = {}, draft: object = {}) {
   await db.doc('config/app').set({ limits: { minPhotos: 0, ...limits } });
-  await db.doc(`drafts/${uid}`).set(validDraft({ photos: [], fullName: `Member ${uid}` }));
+  await db.doc(`drafts/${uid}`).set(validDraft({ photos: [], fullName: `Member ${uid}`, ...draft }));
   await db.doc(`accounts/${uid}/documents/name-proof`).set({ status: 'pending' });
   const u = await user(uid, {}, phoneOf(uid));
   return { u, res: await u('submitProfile') };
@@ -67,6 +67,25 @@ test('with review first switched on, nothing is visible until approved', async (
   assert.equal(res.stage, 'submitted');
   assert.equal((await db.doc('profiles/gl4').get()).exists, false);
   assert.equal((await db.doc('accounts/gl4').get()).data()?.stage, 'submitted');
+});
+
+test('a profile with warning signs stays hidden until the team checks it', async () => {
+  await db.doc('staff/gl-staff').set({ email: 'staff@nikah.test', role: 'reviewer' });
+  const { res } = await submit('gl5', {}, { aboutMe: 'Call me on 98765 43210 or message on WhatsApp.' });
+  assert.equal(res.stage, 'submitted');
+  assert.notEqual(res.live, true);
+  assert.equal((await db.doc('profiles/gl5').get()).exists, false, 'not visible to members');
+  assert.equal((await db.doc('accounts/gl5').get()).data()?.stage, 'submitted');
+  const sub = (await db.doc('submissions/gl5').get()).data();
+  assert.ok((sub?.holdReasons as string[]).length >= 2, 'the team sees why');
+  const staff = await db.collection('accounts/gl-staff/notifications').where('title', '==', 'Profile held for your check').get();
+  assert.ok(staff.size >= 1);
+
+  const r = await user('gl-rev', { reviewer: true });
+  const item = (await r('listReviewQueue')).items.find((i: { uid: string }) => i.uid === 'gl5');
+  assert.ok(item.holdReasons.includes('A phone number in their text'));
+  await r('reviewProfile', { uid: 'gl5', decision: 'approve', version: res.version });
+  assert.equal((await db.doc('profiles/gl5').get()).data()?.live, true, 'live once approved');
 });
 
 test('before a profile: a few profiles of the right side, no photos, no trace', async () => {

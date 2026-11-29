@@ -138,6 +138,8 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Our team checked your profile. Thank you.": ["हमारी टीम ने आपकी प्रोफ़ाइल जाँच ली। शुक्रिया।", "Hamari team ne aapki profile check kar li. Shukriya."],
   "New profile to check": ["जाँचने के लिए नई प्रोफ़ाइल", "Check karne ke liye nayi profile"],
   "A new member is live. Check them on the admin site.": ["एक नया सदस्य लाइव है। एडमिन साइट पर जाँचें।", "Ek naya member live hai. Admin site par check karein."],
+  "Profile held for your check": ["आपकी जाँच के लिए रोकी गई प्रोफ़ाइल", "Aapke check ke liye roki gayi profile"],
+  "A new profile has warning signs. It stays hidden until you check it.": ["एक नई प्रोफ़ाइल में चेतावनी के संकेत हैं। जाँच तक यह छिपी रहेगी।", "Ek nayi profile mein warning signs hain. Check tak yeh chhupi rahegi."],
   "Someone visited your profile": ["किसी ने आपकी प्रोफ़ाइल देखी", "Kisi ne aapki profile dekhi"],
   "See who in Activity.": ["एक्टिविटी में देखें कौन।", "Activity mein dekhein kaun."],
   "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
@@ -1017,4 +1019,26 @@ export const PREVIEW_LIMIT = 15;
 /** The gender a member is looking for, from their own. */
 export function lookingFor(gender: unknown): 'male' | 'female' | null {
   return gender === 'male' ? 'female' : gender === 'female' ? 'male' : null;
+}
+
+// ─── Holding risky profiles back ───────────────────────────────────────────
+// The same signals the admin site shows reviewers (admin/src/checks.ts). A
+// profile with any of them waits for a person instead of going live at once.
+
+const HOLD_PHONE = /(\+?\d[\d\s-]{8,}\d)/;
+const HOLD_CONTACT = /(https?:\/\/|www\.|\b[a-z0-9.-]+\.(com|in|net|org|me|io)\b|@[a-z0-9_.]{3,}|\b(insta(gram)?|telegram|whats\s?app|wa\.me|t\.me|snap(chat)?|facebook|fb\.com)\b)/i;
+const HOLD_MONEY = /\b(invest(ment|ing)?|crypto|bitcoin|btc|usdt|forex|trading|loan|profit|returns?|gift\s?card|western\s?union|paytm|upi|bank\s?transfer|send\s?money)\b/i;
+
+/** Why [draft] should wait for a reviewer before anyone sees it. Empty when it may go live. */
+export function holdReasons(draft: Record<string, unknown>): string[] {
+  const text = ['aboutMe', 'careerDescription', 'familyBackground', 'familyValues', 'company', 'familyLocation']
+    .map((k) => (typeof draft[k] === 'string' ? (draft[k] as string) : ''))
+    .join('\n');
+  const name = typeof draft.fullName === 'string' ? draft.fullName.trim() : '';
+  const reasons: string[] = [];
+  if (HOLD_PHONE.test(text)) reasons.push('A phone number in their text');
+  if (HOLD_CONTACT.test(text)) reasons.push('Links, emails or social handles in their text');
+  if (HOLD_MONEY.test(text)) reasons.push('Money, loans or investing in their text');
+  if (!name) reasons.push('No name');
+  return reasons;
 }
