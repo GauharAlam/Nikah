@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api, type MemberSummary } from '../api';
-import { Badge, Button, Empty, ErrorBox, PageHead, StageBadge, fmtDate } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, PageHead, StageBadge, fmtDate, Loading, SkTable } from '../components/ui';
 import { messageOf } from '../firebase';
 
 export function Members() {
@@ -48,6 +48,7 @@ export function Members() {
       </form>
       <p className="faint" style={{ margin: 0 }}>Names match from the start and are case sensitive after the first letter. A ten-digit number is read as Indian (+91).</p>
       {error && <ErrorBox error={error} />}
+      {busy && !results && <Loading><SkTable cols={4} rows={4} /></Loading>}
       {results && (
         <div className="card">
           {results.length === 0 ? <Empty title="No one found">Check the spelling, or try their email or phone.</Empty> : (

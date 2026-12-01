@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { api } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, fmtDate, fmtTime, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, fmtDate, fmtTime, useLoad, SkTable } from '../components/ui';
 
 export function Payments() {
   const list = useLoad(api.purchases, []);
@@ -13,7 +13,7 @@ export function Payments() {
         actions={<Button small busy={list.loading} onClick={() => void list.reload()}>Refresh</Button>}
       />
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
-      {!list.data && !list.error && <Loading />}
+      {!list.data && !list.error && <Loading><SkTable cols={5} rows={8} /></Loading>}
       {list.data && (
         <div className="card">
           {rows.length === 0 ? <Empty title="No purchases yet">They appear here once Play billing is live.</Empty> : (

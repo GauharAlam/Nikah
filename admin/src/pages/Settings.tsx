@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type LimitRule, type LimitValue } from '../api';
-import { Badge, Button, ErrorBox, Loading, PageHead, useAction, useLoad } from '../components/ui';
+import { Badge, Button, ErrorBox, PageHead, useAction, useLoad, SkPage, SkPanel, SkTable } from '../components/ui';
 
 /** Every limit in functions/src/rules.ts, grouped and explained. */
 const GROUPS: { title: string; keys: [string, string, string][] }[] = [
@@ -64,7 +64,14 @@ export function Settings() {
   useEffect(() => { if (config.data) setDraft(config.data.limits); }, [config.data]);
 
   if (config.error && !config.data) return <ErrorBox error={config.error} onRetry={() => void config.reload()} />;
-  if (!config.data) return <Loading />;
+  if (!config.data) {
+    return (
+      <SkPage>
+        <div className="grid-2" style={{ alignItems: 'start' }}>{[5, 4, 4, 3].map((rows, i) => <SkPanel key={i} rows={rows} />)}</div>
+        <SkTable cols={2} rows={4} />
+      </SkPage>
+    );
+  }
   const c = config.data;
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => c.limits[k] !== v));
   const count = Object.keys(changed).length;

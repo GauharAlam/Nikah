@@ -4,8 +4,7 @@ import { api, type MemberFile } from '../api';
 import { useStats } from '../App';
 import { ProfileFacts } from '../components/Fields';
 import {
-  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, ErrorBox, Loading, PageHead, StageBadge, ago, fmtDate, fmtTime,
-  useAction, useAskReason, useLoad,
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, ErrorBox, PageHead, StageBadge, ago, fmtDate, fmtTime, useAction, useAskReason, useLoad, Sk, SkPage, SkPanel,
 } from '../components/ui';
 import { useStaff } from '../session';
 import { LEVEL_TONE, RiskMeter } from './Risk';
@@ -18,7 +17,14 @@ export function MemberDetail() {
   const stats = useStats();
 
   if (file.error && !file.data) return <ErrorBox error={file.error} onRetry={() => void file.reload()} />;
-  if (!file.data) return <Loading label="Opening member file…" />;
+  if (!file.data) {
+    return (
+      <SkPage>
+        <div className="grid-2" style={{ alignItems: 'start' }}><SkPanel rows={7} /><SkPanel rows={7} /></div>
+        <div className="grid-2" style={{ alignItems: 'start' }}><SkPanel rows={4} /><SkPanel rows={4} /></div>
+      </SkPage>
+    );
+  }
   const m = file.data;
   const name = String(m.profile?.name ?? m.draft?.fullName ?? m.auth?.email ?? 'Unnamed member');
   const refresh = async () => {
@@ -220,6 +226,12 @@ function Photos({ uid }: { uid: string }) {
         <h2>Photos</h2>
         {!urls && <Button small busy={busy === 'p'} onClick={() => void run('p', async () => setUrls(await api.photos(uid)))}>Show photos</Button>}
       </div>
+      {!urls && busy === 'p' && (
+        <div className="photos" style={{ marginTop: 12 }} role="status">
+          <span className="sr-only">Loading</span>
+          {[0, 1, 2].map((i) => <Sk key={i} h="auto" r={10} style={{ aspectRatio: '3 / 4' }} />)}
+        </div>
+      )}
       {urls && (
         <>
           {urls.published.length > 0 && <h3 className="section-title">Published</h3>}

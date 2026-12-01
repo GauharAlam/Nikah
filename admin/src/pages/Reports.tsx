@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import { api, type ReportItem } from '../api';
 import { useStats } from '../App';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, useAction, useAskReason, useLoad, type Tone } from '../components/ui';
+import {
+  Badge, Button, Empty, ErrorBox, Loading, PageHead, useAction, useAskReason, useLoad, type Tone, SkCards,
+} from '../components/ui';
 
 /** From docs/SAFETY_ESCALATION.md. */
 const LEVEL: Record<string, { label: string; tone: Tone }> = {
@@ -65,7 +67,7 @@ export function Reports() {
       />
       <div className="flag ok">Reviewers cannot read private messages. If you need proof from a conversation, ask the reporter for screenshots.</div>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
-      {!list.data && !list.error && <Loading />}
+      {!list.data && !list.error && <Loading><SkCards count={3} /></Loading>}
       {list.data && reports.length === 0 && <div className="card"><Empty title="No open reports" /></div>}
       {reports.map((r) => {
         const level = LEVEL[r.reason] ?? { label: 'Normal', tone: 'warn' as Tone };

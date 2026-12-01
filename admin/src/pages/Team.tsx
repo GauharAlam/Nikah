@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Role, type TeamMember } from '../api';
-import { Badge, Button, ErrorBox, Loading, PageHead, ago, useAction, useLoad } from '../components/ui';
+import { Badge, Button, ErrorBox, Loading, PageHead, ago, useAction, useLoad, SkTable } from '../components/ui';
 import { useStaff } from '../session';
 
 const ROLE_TEXT: Record<Exclude<Role, 'none'>, string> = {
@@ -48,7 +48,7 @@ export function Team() {
         <p className="faint" style={{ margin: 0 }}>{ROLE_TEXT[role]}</p>
       </form>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
-      {!list.data && !list.error && <Loading />}
+      {!list.data && !list.error && <Loading><SkTable cols={4} rows={4} /></Loading>}
       {list.data && (
         <div className="card">
           <div className="table-wrap">

@@ -5,7 +5,7 @@ import { useStats } from '../App';
 import { profileFlags } from '../checks';
 import { ProfileFacts } from '../components/Fields';
 import {
-  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ageFrom, useAction, useAskReason, useLoad,
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ageFrom, useAction, useAskReason, useLoad, Sk, SkSplit,
 } from '../components/ui';
 
 const CHANGE_REASONS = [
@@ -57,7 +57,7 @@ export function ReviewQueue() {
         actions={<Button small busy={queue.loading} onClick={() => void queue.reload()}>Refresh</Button>}
       />
       {queue.error && <ErrorBox error={queue.error} onRetry={() => void queue.reload()} />}
-      {!queue.data && !queue.error && <Loading />}
+      {!queue.data && !queue.error && <Loading><SkSplit /></Loading>}
       {queue.data && items.length === 0 && (
         <div className="card"><Empty title="The queue is empty">New submissions will appear here.</Empty></div>
       )}
@@ -221,6 +221,7 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
               ))}
             </div>
           )}
+          {!preview && busy?.startsWith('doc-') && <Sk h={340} r={10} />}
           {preview && preview.urls.map((u, i) => (
             <iframe key={u} src={u} title={`${DOC_LABEL[preview.type] ?? preview.type}, page ${i + 1}`} />
           ))}

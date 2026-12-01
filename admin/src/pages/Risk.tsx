@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { api, type RiskLevel } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, StageBadge, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, StageBadge, useLoad, SkTable } from '../components/ui';
 
 export function RiskMeter({ score, level, number = true }: { score: number; level: RiskLevel; number?: boolean }) {
   return (
@@ -33,7 +33,7 @@ export function Risk() {
         </p>
       </div>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
-      {!list.data && !list.error && <Loading label="Scoring members…" />}
+      {!list.data && !list.error && <Loading><SkTable cols={4} rows={8} /></Loading>}
       {list.data && (
         <div className="card">
           {rows.length === 0 ? <Empty title="Nobody stands out">No member has reports, flags or a hold.</Empty> : (

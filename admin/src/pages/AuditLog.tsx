@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api, type AuditEntry } from '../api';
-import { Button, Empty, ErrorBox, Loading, PageHead, fmtTime, useAction, useLoad } from '../components/ui';
+import { Button, Empty, ErrorBox, Loading, PageHead, fmtTime, useAction, useLoad, SkTable } from '../components/ui';
 
 export function AuditLog() {
   const [target, setTarget] = useState('');
@@ -35,7 +35,7 @@ export function AuditLog() {
         {applied && <Button variant="ghost" onClick={() => { setTarget(''); setMore([]); setDone(false); setApplied(''); }}>Clear</Button>}
       </form>
       {first.error && <ErrorBox error={first.error} onRetry={() => void first.reload()} />}
-      {!first.data && !first.error && <Loading />}
+      {!first.data && !first.error && <Loading><SkTable cols={5} rows={10} /></Loading>}
       {first.data && (
         <div className="card">
           {entries.length === 0 ? <Empty title="Nothing logged yet" /> : (

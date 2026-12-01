@@ -54,6 +54,8 @@
     --bg: #0b0f22;
     --surface: #131a33;
     --surface-2: #19213f;
+    --sk-base: #1b2344;
+    --sk-shine: #26305a;
     --border: #252e52;
     --border-strong: #343e68;
     --text: #e8eaf4;
@@ -308,7 +310,34 @@ textarea.input { min-height: 90px; resize: vertical; }
 .empty { padding: 40px 20px; text-align: center; color: var(--text-2); }
 .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
 .error { padding: 12px 14px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
-.loading { display: flex; gap: 10px; align-items: center; padding: 24px; color: var(--text-2); }
+/* Shimmer placeholders: the shape of the page while its data loads. */
+.sk {
+  display: block; border-radius: 6px; flex-shrink: 0;
+  background: linear-gradient(90deg, var(--sk-base) 0%, var(--sk-base) 35%, var(--sk-shine) 50%, var(--sk-base) 65%, var(--sk-base) 100%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+:root { --sk-base: #e6e8ef; --sk-shine: #f5f6fa; }
+.placeholder { display: grid; gap: 16px; }
+.sk-row { display: flex; align-items: center; gap: 12px; }
+.sk-stack { display: grid; gap: 8px; }
+.sk-table .sk-tr { display: grid; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--border); align-items: center; }
+.sk-table .sk-tr:last-child { border-bottom: 0; }
+.sk-table .sk-tr.head { background: var(--surface-2); padding-block: 12px; }
+.sk-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.sk-bars .sk { flex: 1; border-radius: 4px 4px 0 0; }
+.gate .sk { --sk-base: rgba(255, 255, 255, 0.08); --sk-shine: rgba(255, 255, 255, 0.16); }
+.gate .sk-gate { width: min(420px, 100%); padding: 32px 28px; display: grid; gap: 14px; justify-items: center; border-radius: var(--radius); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+/* Photos and documents shimmer until they arrive. */
+.photo:has(img), .doc-panel iframe {
+  background: linear-gradient(90deg, var(--sk-base) 0%, var(--sk-base) 35%, var(--sk-shine) 50%, var(--sk-base) 65%, var(--sk-base) 100%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk, .photo:has(img), .doc-panel iframe { animation: none; background: var(--sk-base); }
+}
 .skeleton { background: linear-gradient(90deg, var(--surface-2), var(--border), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 8px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 

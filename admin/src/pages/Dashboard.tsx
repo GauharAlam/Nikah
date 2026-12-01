@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useStats } from '../App';
 import { BarChart } from '../components/BarChart';
 import { Icon } from '../components/icons';
-import { Button, ErrorBox, Loading, PageHead, ago } from '../components/ui';
+import { Button, ErrorBox, PageHead, ago, Sk, SkCharts, SkPage, SkTiles } from '../components/ui';
 import { useStaff } from '../session';
 
 /** One thing that needs a decision, with the way straight to it. */
@@ -43,7 +43,15 @@ export function Dashboard() {
   const first = staff.email?.split('@')[0] ?? '';
 
   if (error && !s) return <ErrorBox error={error} onRetry={() => void reload()} />;
-  if (!s) return <Loading />;
+  if (!s) {
+    return (
+      <SkPage>
+        <div><Sk w={130} h={10} style={{ marginBottom: 10 }} /><SkTiles count={4} icon min={230} /></div>
+        <div><Sk w={100} h={10} style={{ marginBottom: 10 }} /><SkCharts /></div>
+        <div><Sk w={80} h={10} style={{ marginBottom: 10 }} /><SkTiles count={8} /></div>
+      </SkPage>
+    );
+  }
 
   const waiting = s.queue + s.documents + s.reports + s.held;
   const oldest = s.oldestWaitingAt ?? null;

@@ -1,6 +1,6 @@
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
-  type ButtonHTMLAttributes, type ReactNode,
+  type ButtonHTMLAttributes, type CSSProperties, type ReactNode,
 } from 'react';
 import { messageOf } from '../firebase';
 
@@ -36,8 +36,142 @@ export function PageHead({ title, intro, actions }: { title: string; intro?: Rea
   );
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
-  return <div className="loading" role="status"><span className="spin" aria-hidden="true" />{label}</div>;
+// ─── Shimmer placeholders ─────────────────────────────────────────────────────
+// The shape of a page while its data loads, instead of a spinner and text.
+// Screen readers still hear "Loading".
+
+type Len = number | string;
+
+/** One shimmering block. */
+export function Sk({ w = '100%', h = 12, r, style }: { w?: Len; h?: Len; r?: Len; style?: CSSProperties }) {
+  return <span className="sk" style={{ width: w, height: h, borderRadius: r, ...style }} />;
+}
+
+function Placeholder({ children }: { children: ReactNode }) {
+  return (
+    <div className="placeholder" role="status">
+      <span className="sr-only">Loading</span>
+      <div className="placeholder" aria-hidden="true">{children}</div>
+    </div>
+  );
+}
+
+// Widths that vary row to row, so placeholders read like real text.
+const W = ['72%', '48%', '86%', '60%', '38%', '66%', '54%', '80%'];
+
+/** A page title, its intro line and a button. */
+export function SkHead({ button = true }: { button?: boolean }) {
+  return (
+    <div className="page-head">
+      <div className="sk-stack"><Sk w={240} h={30} r={8} /><Sk w={340} h={12} /></div>
+      {button && <Sk w={84} h={32} r={9} />}
+    </div>
+  );
+}
+
+/** A table in a card: a header and [rows] rows of [cols] columns. */
+export function SkTable({ cols = 4, rows = 6 }: { cols?: number; rows?: number }) {
+  const grid = { gridTemplateColumns: `1.6fr repeat(${cols - 1}, 1fr)` };
+  return (
+    <div className="card sk-table">
+      <div className="sk-tr head" style={grid}>{Array.from({ length: cols }, (_, c) => <Sk key={c} w={c === 0 ? 70 : 54} h={9} />)}</div>
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="sk-tr" style={grid}>
+          <div className="sk-stack"><Sk w={W[r % W.length]} h={13} /><Sk w={120} h={9} /></div>
+          {Array.from({ length: cols - 1 }, (_, c) => <Sk key={c} w={W[(r + c + 3) % W.length]} h={11} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Number tiles, as on the dashboard. */
+export function SkTiles({ count = 4, icon = false, min = 190 }: { count?: number; icon?: boolean; min?: number }) {
+  return (
+    <div className="tiles" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` }}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="card card-pad sk-stack">
+          {icon && <Sk w={36} h={36} r={10} />}
+          <Sk w={W[i % W.length]} h={11} />
+          <Sk w={64} h={26} r={7} />
+          <Sk w={W[(i + 4) % W.length]} h={9} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Bar charts in cards. */
+export function SkCharts({ count = 3 }: { count?: number }) {
+  const heights = [35, 60, 45, 80, 30, 55, 70, 40, 90, 50, 65, 38, 75, 58];
+  return (
+    <div className="grid-3">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="card chart-card">
+          <div className="sk-row" style={{ justifyContent: 'space-between' }}><Sk w={90} h={12} /><Sk w={48} h={20} /></div>
+          <div className="sk-bars">{heights.map((_, j) => <Sk key={j} h={`${heights[(j + i * 3) % heights.length]}%`} />)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Cards of text, as on the reports page. */
+export function SkCards({ count = 3, lines = 3 }: { count?: number; lines?: number }) {
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="card card-pad sk-stack" style={{ gap: 10 }}>
+          <div className="sk-row"><Sk w={160} h={15} /><Sk w={70} h={18} r={99} /></div>
+          {Array.from({ length: lines }, (_, l) => <Sk key={l} w={W[(i + l) % W.length]} h={11} />)}
+          <div className="sk-row"><Sk w={84} h={30} r={9} /><Sk w={84} h={30} r={9} /></div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Label and value pairs in a card, as in forms and member files. */
+export function SkPanel({ rows = 5, title = true }: { rows?: number; title?: boolean }) {
+  return (
+    <div className="card card-pad sk-stack" style={{ gap: 14 }}>
+      {title && <Sk w={150} h={20} r={7} />}
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="sk-stack" style={{ gap: 6 }}><Sk w={110} h={9} /><Sk w={W[i % W.length]} h={14} /></div>
+      ))}
+    </div>
+  );
+}
+
+/** A list on the left and the open item on the right, as in the review queue. */
+export function SkSplit() {
+  return (
+    <div className="split">
+      <div className="card" style={{ padding: 8 }}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className="sk-row" style={{ padding: '10px 8px' }}>
+            <Sk w={34} h={34} r="50%" />
+            <div className="sk-stack" style={{ flex: 1, gap: 6 }}><Sk w={W[i % W.length]} h={12} /><Sk w="55%" h={9} /><Sk w={46} h={16} r={99} /></div>
+          </div>
+        ))}
+      </div>
+      <div className="card card-pad sk-stack" style={{ gap: 16 }}>
+        <div className="sk-row" style={{ justifyContent: 'space-between' }}><div className="sk-stack"><Sk w={200} h={22} r={7} /><Sk w={160} h={10} /></div><Sk w={100} h={30} r={9} /></div>
+        <div className="photos">{Array.from({ length: 3 }, (_, i) => <Sk key={i} h="auto" r={10} style={{ aspectRatio: '3 / 4' }} />)}</div>
+        <div className="grid-2">{Array.from({ length: 8 }, (_, i) => <div key={i} className="sk-stack" style={{ gap: 6 }}><Sk w={90} h={9} /><Sk w={W[i % W.length]} h={13} /></div>)}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A whole page with a title, for pages that load before their header. */
+export function SkPage({ children }: { children: ReactNode }) {
+  return <Placeholder><SkHead />{children}</Placeholder>;
+}
+
+/** The body of a page under a header that is already shown. */
+export function Loading({ children }: { children?: ReactNode }) {
+  return <Placeholder>{children ?? <SkTable />}</Placeholder>;
 }
 
 export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => void }) {

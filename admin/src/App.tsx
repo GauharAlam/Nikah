@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { api, type Stats } from './api';
 import { Icon } from './components/icons';
-import { Button, DialogProvider, Loading, ToastProvider, useLoad, type Loaded } from './components/ui';
+import { Button, DialogProvider, ToastProvider, useLoad, type Loaded, Sk } from './components/ui';
 import { configured, projectId, usingEmulators } from './firebase';
 import { AuditLog } from './pages/AuditLog';
 import { Dashboard } from './pages/Dashboard';
@@ -53,7 +53,16 @@ export function App() {
 
 function Gate() {
   const { session } = useSession();
-  if (session.status === 'loading') return <div className="gate"><Loading label="Checking your access…" /></div>;
+  if (session.status === 'loading') {
+    return (
+      <div className="gate">
+        <div className="sk-gate" role="status">
+          <span className="sr-only">Loading</span>
+          <Sk w={72} h={72} r={18} /><Sk w={190} h={28} r={8} /><Sk w={250} h={12} /><Sk w="100%" h={44} r={10} />
+        </div>
+      </div>
+    );
+  }
   if (session.status !== 'ready') return <SignIn />;
   return <Shell />;
 }

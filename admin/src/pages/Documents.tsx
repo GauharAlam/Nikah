@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { api, type DocDecision, type DocumentItem } from '../api';
 import { useStats } from '../App';
 import {
-  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ago, useAction, useAskReason, useLoad,
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ago, useAction, useAskReason, useLoad, SkTable,
 } from '../components/ui';
 
 const REASONS = [
@@ -53,7 +53,7 @@ export function Documents() {
         actions={<Button small busy={list.loading} onClick={() => void list.reload()}>Refresh</Button>}
       />
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
-      {!list.data && !list.error && <Loading />}
+      {!list.data && !list.error && <Loading><SkTable cols={5} rows={6} /></Loading>}
       {list.data && (
         <div className="card">
           {docs.length === 0 ? <Empty title="No documents waiting" /> : (
