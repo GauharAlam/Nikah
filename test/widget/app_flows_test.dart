@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -511,6 +512,44 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.byKey(const Key('verification_back')));
     expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
+
+  testWidgets('back on a tab returns to Today, and Today needs a second back to leave', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    final List<MethodCall> exits = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+      if (call.method == 'SystemNavigator.pop') exits.add(call);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    for (final (String tab, String path) in <(String, String)>[
+      ('tab_proposals', AppRoutes.homeProposals),
+      ('tab_activity', AppRoutes.homeActivities),
+      ('tab_journey', AppRoutes.homeMatches),
+      ('tab_me', AppRoutes.homeProfile),
+    ]) {
+      await tester.tap(find.byKey(Key(tab)));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, path, reason: tab);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.homeDiscovery, reason: 'back from $tab goes to Today');
+      expect(exits, isEmpty);
+    }
+
+    // On Today, the first back only warns; a second one soon after leaves.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Press back again to exit'), findsOneWidget);
+    expect(exits, isEmpty);
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(exits, hasLength(1));
     await drain(tester);
   });
 

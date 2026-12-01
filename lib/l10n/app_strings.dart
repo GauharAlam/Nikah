@@ -586,6 +586,7 @@ class AppStrings {
     'No profiles found': <String>['कोई प्रोफ़ाइल नहीं मिली', 'Koi profile nahi mili'],
     'Nobody is blocked': <String>['कोई ब्लॉक नहीं है', 'Koi block nahi hai'],
     'Not now': <String>['अभी नहीं', 'Abhi nahi'],
+    'Press back again to exit': <String>['बाहर निकलने के लिए फिर से बैक दबाएँ', 'Bahar nikalne ke liye phir se back dabayein'],
     'Nothing is waiting.': <String>['कुछ भी लंबित नहीं है।', 'Kuch bhi pending nahi hai.'],
     'Only mutual interest': <String>['केवल आपसी रुचि', 'Sirf mutual interest'],
     'Only people you match with': <String>['केवल जिनसे आपका मैच हो', 'Sirf jinse aapka match ho'],

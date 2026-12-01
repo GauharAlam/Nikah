@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snacks.dart';
 
 /// The five tabs, on a floating midnight bar:
 /// Today · Proposals · Activity · Journey · Me.
@@ -11,10 +13,38 @@ import '../theme/app_theme.dart';
 /// Proposals carries a badge with the proposals waiting for an answer, and
 /// Activity one with the visitors since the member last looked.
 /// Membership lives inside Me.
-class HomeShell extends StatelessWidget {
+///
+/// Back on another tab returns to Today. Back on Today asks for a second press
+/// before leaving, so the app never closes by accident.
+class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  /// How long a second back press on Today has to close the app.
+  static const Duration exitWindow = Duration(seconds: 2);
+  DateTime? _lastBack;
+
+  StatefulNavigationShell get shell => widget.shell;
+
+  void _onBack() {
+    if (shell.currentIndex != 0) {
+      shell.goBranch(0);
+      return;
+    }
+    final DateTime now = DateTime.now();
+    if (_lastBack != null && now.difference(_lastBack!) < exitWindow) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
+    showAppSnack(context, tr('Press back again to exit'));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,38 +61,46 @@ class HomeShell extends StatelessWidget {
       _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded),
       _Tab('tab_me', tr('Me'), null, null, name: name),
     ];
-    return Scaffold(
-      body: shell,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: 10),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-          child: Container(
-            height: 66,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: AppTheme.night,
-              borderRadius: BorderRadius.circular(33),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: AppTheme.night.withValues(alpha: 0.18),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: <Widget>[
-                for (int i = 0; i < tabs.length; i++)
-                  Expanded(
-                    child: _TabButton(
-                      tab: tabs[i],
-                      active: i == shell.currentIndex,
-                      onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                    ),
+    // Only reached when the open tab is on its first page: screens opened from
+    // a tab are popped by their own navigator first.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) _onBack();
+      },
+      child: Scaffold(
+        body: shell,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 10),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+            child: Container(
+              height: 66,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.night,
+                borderRadius: BorderRadius.circular(33),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: AppTheme.night.withValues(alpha: 0.18),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
                   ),
-              ],
+                ],
+              ),
+              child: Row(
+                children: <Widget>[
+                  for (int i = 0; i < tabs.length; i++)
+                    Expanded(
+                      child: _TabButton(
+                        tab: tabs[i],
+                        active: i == shell.currentIndex,
+                        onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
