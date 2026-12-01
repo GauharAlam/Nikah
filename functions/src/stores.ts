@@ -1,6 +1,5 @@
 import { createPrivateKey, createSign } from 'node:crypto';
 import { defineSecret } from 'firebase-functions/params';
-import { google } from 'googleapis';
 import type { StoreState, VerifiedPurchase } from './rules';
 import { db } from './shared';
 
@@ -51,9 +50,16 @@ async function appleTransaction(transactionId: string, bundleId: string): Promis
   return null;
 }
 
-async function googleSubscription(packageName: string, token: string): Promise<VerifiedPurchase | null> {
+// googleapis is large: loading it with every function added most of the code
+// loading time to every cold start. Only purchase checks need it, so it loads here.
+async function androidPublisher() {
+  const { google } = await import('googleapis');
   const auth = new google.auth.GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] });
-  const api = google.androidpublisher({ version: 'v3', auth });
+  return google.androidpublisher({ version: 'v3', auth });
+}
+
+async function googleSubscription(packageName: string, token: string): Promise<VerifiedPurchase | null> {
+  const api = await androidPublisher();
   const { data } = await api.purchases.subscriptionsv2.get({ packageName, token });
   const line = data.lineItems?.[0];
   if (!line?.productId || !data.latestOrderId) return null;
@@ -71,8 +77,7 @@ async function googleSubscription(packageName: string, token: string): Promise<V
 }
 
 async function googleProduct(packageName: string, productId: string, token: string): Promise<VerifiedPurchase | null> {
-  const auth = new google.auth.GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] });
-  const api = google.androidpublisher({ version: 'v3', auth });
+  const api = await androidPublisher();
   const { data } = await api.purchases.products.get({ packageName, productId, token });
   if (!data.orderId) return null;
   const state: StoreState = data.purchaseState === 0 ? 'active' : data.purchaseState === 2 ? 'pending' : 'refunded';

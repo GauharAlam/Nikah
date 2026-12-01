@@ -629,3 +629,17 @@ test('warning signs hold a profile back; a plain one goes live', () => {
   assert.ok(r.holdReasons({ fullName: 'A', aboutMe: 'I can help you with crypto investment' }).includes('Money, loans or investing in their text'));
   assert.ok(r.holdReasons({ fullName: '  ' }).includes('No name'));
 });
+
+test('every function kept awake exists and refuses a call without sign-in first', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = join(__dirname, '..', '..', 'src');
+  const source = ['discovery', 'profiles', 'review', 'proposals', 'contacts', 'safety', 'account', 'admin', 'messaging', 'meetings', 'purchases', 'family', 'invites']
+    .map((f) => readFileSync(join(dir, `${f}.ts`), 'utf8')).join('\n');
+  for (const name of r.WARM_FUNCTIONS) {
+    const at = source.indexOf(`export const ${name} = onCall(`);
+    assert.ok(at >= 0, `${name} is a callable function`);
+    const firstLine = source.slice(at, at + 200).split('\n')[1] ?? '';
+    assert.match(firstLine, /(uidOf|approvedUid|reviewerUid)\(req\)/, `${name} checks sign-in first`);
+  }
+});

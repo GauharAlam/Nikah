@@ -1042,3 +1042,18 @@ export function holdReasons(draft: Record<string, unknown>): string[] {
   if (!name) reasons.push('No name');
   return reasons;
 }
+
+// ─── Keeping the busy functions awake ──────────────────────────────────────
+// Each function shuts down when idle, and the next call then waits seconds for
+// it to start. These are the ones a member or reviewer waits on, so keepWarm
+// pings them every few minutes. Every one checks sign-in before anything else,
+// so a ping without sign-in is refused at once and reads nothing.
+export const WARM_FUNCTIONS = [
+  // The app
+  'fetchIntroductions', 'getProfiles', 'touchActive', 'registerDevice', 'listVisitors', 'recordVisit',
+  'sendProposal', 'respondProposal', 'hideProfile', 'setBookmark', 'updatePrivacy', 'previewIntroductions',
+  'requestContact',
+  // The admin site
+  'adminSession', 'adminStats', 'listReviewQueue', 'reviewProfile', 'adminSearchMembers', 'adminGetMember',
+  'adminListDocuments', 'getDocumentUrl', 'reviewDocument', 'listReports', 'adminPhotoUrls',
+] as const;
