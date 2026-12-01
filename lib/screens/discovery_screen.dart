@@ -23,6 +23,7 @@ import '../widgets/app_snacks.dart';
 import '../widgets/upsell_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
+import '../widgets/tab_bar_inset.dart';
 
 /// Discovery deck tab of the home shell.
 class DiscoveryScreen extends StatefulWidget {
@@ -213,7 +214,11 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               freeAllowance: store.freeProfileAllowance,
             ),
             Expanded(
-              child: profiles.isEmpty && store.isLoadingIntroductions
+              child: Padding(
+                // The deck stops above the frosted tab bar, so each card's
+                // buttons are never under it.
+                padding: EdgeInsets.only(bottom: tabBarInset(context)),
+                child: profiles.isEmpty && store.isLoadingIntroductions
                   ? const AppSkeleton()
                   : profiles.isEmpty && store.reachedProfileLimit
                   ? _UnlockMoreCard(limit: store.freeProfileAllowance)
@@ -305,6 +310,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         },
                       ),
                     ),
+              ),
             ),
           ],
         ),

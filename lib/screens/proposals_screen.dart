@@ -16,6 +16,7 @@ import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tab_bar_inset.dart';
 
 enum _ProposalTab { received, sent }
 
@@ -47,7 +48,7 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + tabBarInset(context)),
           children: <Widget>[
             Text(tr('Proposals'), style: AppTheme.serif(32, color: AppTheme.night, height: 1.15)),
             const SizedBox(height: 4),

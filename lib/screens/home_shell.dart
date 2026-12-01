@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -69,37 +71,42 @@ class _HomeShellState extends State<HomeShell> {
         if (!didPop) _onBack();
       },
       child: Scaffold(
+        // Pages run behind the frosted bar; tab pages pad their lists with
+        // tabBarInset() so nothing ends up stuck under it.
+        extendBody: true,
+        backgroundColor: AppTheme.paper,
         body: shell,
         bottomNavigationBar: SafeArea(
           top: false,
           minimum: const EdgeInsets.only(bottom: 10),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-            child: Container(
-              height: 66,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.night,
-                borderRadius: BorderRadius.circular(33),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: AppTheme.night.withValues(alpha: 0.18),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(33),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  key: const Key('tab_bar_glass'),
+                  height: 66,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.night.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(33),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
                   ),
-                ],
-              ),
-              child: Row(
-                children: <Widget>[
-                  for (int i = 0; i < tabs.length; i++)
-                    Expanded(
-                      child: _TabButton(
-                        tab: tabs[i],
-                        active: i == shell.currentIndex,
-                        onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                      ),
-                    ),
-                ],
+                  child: Row(
+                    children: <Widget>[
+                      for (int i = 0; i < tabs.length; i++)
+                        Expanded(
+                          child: _TabButton(
+                            tab: tabs[i],
+                            active: i == shell.currentIndex,
+                            onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

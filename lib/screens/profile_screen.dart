@@ -17,6 +17,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
+import '../widgets/tab_bar_inset.dart';
 
 /// Me tab: the member's own card, membership, and everything about their
 /// profile, family, safety and account, in grouped lists.
@@ -35,7 +36,7 @@ class ProfileScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+          padding: EdgeInsets.fromLTRB(20, 6, 20, 28 + tabBarInset(context)),
           children: <Widget>[
             Row(
               children: <Widget>[

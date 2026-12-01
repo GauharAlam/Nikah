@@ -553,6 +553,31 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('the tab bar is frosted glass, and no page ends up stuck under it', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, prefs: activePrefs);
+    final Finder glass = find.byKey(const Key('tab_bar_glass'));
+    expect(find.ancestor(of: glass, matching: find.byType(BackdropFilter)), findsOneWidget);
+    final double barTop = tester.getRect(glass).top;
+    final double screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+
+    // Today: the deck stops above the bar, so the card's buttons stay clear.
+    expect(tester.getRect(find.byKey(const Key('discovery_deck'))).bottom, lessThanOrEqualTo(barTop));
+
+    // List tabs run behind the bar, but their last item can scroll above it.
+    for (final String tab in <String>['tab_proposals', 'tab_journey', 'tab_me']) {
+      await tester.tap(find.byKey(Key(tab)));
+      await tester.pumpAndSettle();
+      final ListView list = tester.widgetList<ListView>(find.byType(ListView)).firstWhere(
+            (ListView l) => l.padding != null && tester.any(find.byWidget(l).hitTestable()),
+          );
+      final double lastItemBottom = screen - list.padding!.resolve(TextDirection.ltr).bottom;
+      expect(lastItemBottom, lessThanOrEqualTo(barTop), reason: tab);
+    }
+    await drain(tester);
+  });
+
   testWidgets('five tabs, and links to the old Premium and Activities pages still land', (
     WidgetTester tester,
   ) async {

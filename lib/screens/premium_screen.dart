@@ -8,6 +8,7 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arch.dart';
+import '../widgets/tab_bar_inset.dart';
 
 /// The membership page.
 class PremiumScreen extends StatelessWidget {
@@ -25,7 +26,7 @@ class PremiumScreen extends StatelessWidget {
       backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Membership'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 28 + tabBarInset(context)),
         children: <Widget>[
           _MembershipHero(premium: premium, until: store.premiumUntil),
           const SizedBox(height: 22),

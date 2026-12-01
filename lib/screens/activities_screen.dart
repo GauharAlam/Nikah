@@ -21,6 +21,7 @@ import '../widgets/app_images.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tab_bar_inset.dart';
 
 enum _ActivityTab { visitors, timeline, notifications }
 
@@ -105,13 +106,13 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                             'here as your search progresses.'),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + tabBarInset(context)),
                         itemCount: log.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, int index) => _TimelineTile(entry: log[index]),
                       ),
                 _ActivityTab.notifications => ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + tabBarInset(context)),
                     itemCount: notifications.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (_, int index) => _AlertTile(item: notifications[index]),
@@ -167,7 +168,7 @@ class _VisitorsViewState extends State<_VisitorsView> {
 
     if (store.isExplorer) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + tabBarInset(context)),
         children: <Widget>[
           CreateProfileBanner(
             title: tr('See who visits your profile'),
@@ -194,7 +195,7 @@ class _VisitorsViewState extends State<_VisitorsView> {
       color: AppTheme.brand,
       onRefresh: store.refreshVisitors,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + tabBarInset(context)),
         children: <Widget>[
           _VisitorSummary(week: page.week, total: page.total, fresh: _newOnOpen),
           const SizedBox(height: 16),

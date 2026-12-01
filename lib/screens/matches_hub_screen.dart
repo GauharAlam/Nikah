@@ -16,6 +16,7 @@ import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tab_bar_inset.dart';
 
 /// Which list the Journey tab is showing.
 enum _MatchMode { chats, contacts }
@@ -101,7 +102,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + tabBarInset(context)),
           children: <Widget>[
             Row(
               children: <Widget>[
