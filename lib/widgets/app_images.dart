@@ -24,7 +24,7 @@ class AppNetworkImage extends StatelessWidget {
 
   /// Placeholder shown when there is no photo, or the photo fails to load.
   Widget _placeholder() => Container(
-        color: AppTheme.emeraldDeep,
+        color: AppTheme.night,
         alignment: Alignment.center,
         child: Icon(errorIcon, color: AppTheme.gold.withValues(alpha: 0.8), size: 30),
       );
@@ -49,7 +49,7 @@ class AppNetworkImage extends StatelessWidget {
       frameBuilder: (_, Widget child, int? frame, bool wasSync) {
         if (wasSync || frame != null) return child;
         return Container(
-          color: AppTheme.emeraldDeep,
+          color: AppTheme.night,
           alignment: Alignment.center,
           child: const Icon(
             Icons.hourglass_empty_rounded,

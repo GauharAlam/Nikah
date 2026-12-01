@@ -100,7 +100,7 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
   Widget build(BuildContext context) {
     final bool codeStep = _verificationId != null;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(),
       body: SafeArea(
         child: ListView(

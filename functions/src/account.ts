@@ -25,6 +25,7 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
   },
   relations: async (uid) => {
     await Promise.all([
+      deleteAll(db.collectionGroup('bookmarks').where('profileId', '==', uid)),
       deleteAll(db.collection('proposals').where('from', '==', uid)),
       deleteAll(db.collection('proposals').where('to', '==', uid)),
       deleteAll(db.collection('contactRequests').where('from', '==', uid)),
@@ -56,6 +57,9 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
       deleteAll(db.collectionGroup('blocks').where('target', '==', uid)),
       deleteAll(db.collectionGroup('hidden').where('target', '==', uid)),
       deleteAll(db.collectionGroup('viewed').where('target', '==', uid)),
+      // Visits this member made to others. Visits to them go with their account.
+      deleteAll(db.collectionGroup('visitors').where('viewer', '==', uid)),
+      deleteAll(db.collectionGroup('potd').where('target', '==', uid)),
       deleteAll(db.collection('inviteCodes').where('uid', '==', uid)),
       db.doc(`inviteClaims/${uid}`).delete(),
     ]);
@@ -109,22 +113,34 @@ export const requestAccountDeletion = onCall(async (req) => {
   if (!R.recentlySignedIn(signedInAt, Date.now())) {
     throw new HttpsError('failed-precondition', 'Please verify it is you, then try again.', { reason: 'requires-recent-login' });
   }
+  return { status: await startDeletion(uid, 'member') };
+});
+
+/**
+ * Starts the full deletion of an account and runs as much as it can now. Used
+ * by the member, and by an admin from the admin website. Returns the status.
+ */
+export async function startDeletion(uid: string, requestedBy: 'member' | 'admin'): Promise<string | undefined> {
   const ref = db.doc(`deletionRequests/${uid}`);
   await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return; // A repeat tap changes nothing.
-    tx.set(ref, { status: 'pending', done: [], createdAt: FieldValue.serverTimestamp() });
+    tx.set(ref, { status: 'pending', done: [], requestedBy, createdAt: FieldValue.serverTimestamp() });
     tx.set(accountRef(uid), { stage: 'deleting' }, { merge: true });
   });
   // Stops activity at once, even if the rest of the job is delayed.
-  await getAuth().setCustomUserClaims(uid, {});
-  await getAuth().revokeRefreshTokens(uid);
+  await getAuth().setCustomUserClaims(uid, {}).catch(ignoreMissingUser);
+  await getAuth().revokeRefreshTokens(uid).catch(ignoreMissingUser);
   try {
     await processDeletion(uid);
   } catch {
     // The hourly job picks this up. The member has already been signed out.
   }
-  return { status: (await ref.get()).data()?.status };
-});
+  return (await ref.get()).data()?.status;
+}
+
+function ignoreMissingUser(e: { code?: string }): void {
+  if (e.code !== 'auth/user-not-found') throw e;
+}
 
 export const retryDeletions = onSchedule('every 1 hours', async () => {
   const stuck = await db.collection('deletionRequests').where('status', '==', 'pending').limit(50).get();
@@ -147,6 +163,9 @@ export const resumeDeletion = onCall(async (req) => {
 export const setAccountPaused = onCall(async (req) => {
   const uid = approvedUid(req);
   const paused = req.data?.paused === true;
+  if ((await accountRef(uid).get()).data()?.suspended === true) {
+    throw new HttpsError('permission-denied', 'This account is suspended.');
+  }
   const batch = db.batch();
   batch.update(db.doc(`profiles/${uid}`), { live: !paused, paused, lastActiveAt: FieldValue.serverTimestamp() });
   batch.set(accountRef(uid), { paused }, { merge: true });
@@ -168,6 +187,7 @@ export const exportMyData = onCall(async (req) => {
   const messages = await Promise.all(matches.docs.map((m) => m.ref.collection('messages')
     .where('sender', '==', uid).orderBy('sentAt', 'desc').limit(1000).get()));
   const { reviewedBy, ...ownAccount } = account.data() ?? {};
+  const bookmarks = await accountRef(uid).collection('bookmarks').limit(200).get();
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
     exportedAt: new Date().toISOString(), account: ownAccount, draft: draft.data() ?? null,
@@ -177,6 +197,7 @@ export const exportMyData = onCall(async (req) => {
     proposals: [...sent.docs, ...received.docs].map((d) => ({
       direction: d.data().from === uid ? 'sent' : 'received', status: d.data().status,
     })),
+    savedProfiles: bookmarks.docs.map((d) => d.id),
     messages: messages.flatMap((q) => q.docs.map((d) => ({ text: d.data().text, sentAt: d.data().sentAt }))),
   });
 });

@@ -38,7 +38,7 @@ erDiagram
 | `config/app` | Limits, eligibility, plans | signed-in | console only | n/a |
 | `drafts/{uid}` | Member's working profile | owner, reviewer | owner | deleted with account |
 | `submissions/{uid}` | Reviewed snapshot with `version` | reviewer through functions | server | deleted with account |
-| `accounts/{uid}` | Stage, quotas, entitlement, verified phone | owner | server | deleted with account |
+| `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below) | owner | server | deleted with account |
 | `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | files deleted on approval plus policy period |
 | `accounts/{uid}/consents/{category}` | Policy version, timestamps, purpose | owner | server | kept per legal policy |
 | `accounts/{uid}/notifications/{id}` | In-app notifications | owner | server, owner marks read | deleted with account |
@@ -46,29 +46,67 @@ erDiagram
 | `accounts/{uid}/blocks/{other}` | Blocks made | server | server | deleted with account, or kept hashed per policy |
 | `accounts/{uid}/hidden/{other}` | "Don't show" | server | server | deleted with account |
 | `accounts/{uid}/viewed/{other}` | Free view record | server | server | deleted with account |
+| `accounts/{uid}/potd/{other}` | Past profiles of the day (`target`, `day`, `at`), so none is picked twice | nobody (server only) | server | deleted with either account |
+| `accounts/{uid}/visitors/{viewer}` | Who opened this member's full profile: `viewer`, `at`, `firstAt`, `count`. Read only through `listVisitors`, which gives free members times and Premium members cards | nobody (server only) | server, through `recordVisit` | deleted with either account; not written while the viewer browses privately |
+| `accounts/{uid}/bookmarks/{other}` | Saved profile, id only, at most 200 | owner | server | deleted with either account, or by a block |
 | `profiles/{uid}` | Published card | owner, served through functions | server | deleted with account |
 | `proposals/{from}_{to}` | Proposal state machine | the two people | server | deleted with account |
-| `contactRequests/{from}_{to}` | Contact request state | the two people | server | deleted with account |
+| `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |
 | `matches/{pair}` | Match with counters | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/messages/{id}` | Messages | the pair while active | sender, server | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/answers/{uid}` | Important Questions | participant after answering | owner | with the match |
+| `matches/{pair}/meetings/{id}` | Proposed and agreed meeting times: `at`, `mode`, `notes`, `proposedBy`, `status`, `replaces` | the pair while active | server | with the match |
 | `family/{member}` | Guardian names | member, guardians | server | deleted with account |
 | `family/{member}/memberships/{uid}` | Permissions and relationship | member, that guardian | server | deleted with account |
 | `family/{member}/invitations/{id}` | Hashed code, phone hash, expiry, status | member | server | expires |
 | `family/{member}/history/{id}` | Append-only permission history | member | server | minimal, per policy |
 | `family/{member}/shortlist/{profile}` | Shared summaries | circle with permission | server | deleted with account |
 | `familyLinks/{uid}/circles/{member}` | Circles a guardian belongs to | that guardian | server | deleted with account |
-| `reports/{reporter}_{target}` | Report | reviewers through functions | server | see `FIREBASE_SECURITY.md` |
-| `auditLogs/{id}` | Privileged action record | console only | server | per policy |
+| `reports/{reporter}_{target}` | Report: `reason`, `details`, `context`, `status`, and `ref`, a random reference. Staff only ever see `{target}.{ref}`, never the document id, because it names the reporter | reviewers through functions | server | see `FIREBASE_SECURITY.md` |
+| `auditLogs/{id}` | Privileged action record: `actor`, `action`, `target`, `detail`, `at`. Read on the admin website by admins | admins through functions | server | per policy |
+| `staff/{uid}` | Admin website team: `email`, `role` (`admin`, `reviewer` or `none`), `owner`, `addedBy`. The role itself lives in the custom claims | admins through functions | server | until removed |
 | `purchases/{sha256}` | One store transaction | owner | server | kept for payment obligations |
 | `creditLedger/{id}` | Credit movements | owner | server | kept for payment obligations |
-| `deletionRequests/{uid}` | Deletion job state, no personal data | owner | server | minimal completion record |
+| `deletionRequests/{uid}` | Deletion job state, no personal data. `requestedBy` is `member` or `admin` | owner | server | minimal completion record |
 | `inviteCodes/{code}`, `inviteClaims/{uid}` | Member invites | server | server | removed with account |
 | `rateLimits/{action}_{uid}` | Short-lived counters | server | server | set a TTL policy on `expiresAt` |
 | `familyInviteIndex/{hash}` | Finds an invitation from its code | server | server | removed when used |
 | `subjectConfirmations/{hash}` | Confirmation by the person a family profile is about | server | server | deleted with account |
 | `familySubjects/{uid}` | Links a subject to the profile they confirmed | server | server | removed on withdrawal |
+
+### Moderation fields on `accounts/{uid}`
+
+| Field | Meaning |
+|---|---|
+| `held` | A reviewer, or three open reports, took the profile out of discovery |
+| `suspended`, `suspendedReason`, `suspendedBy`, `suspendedAt` | An admin stopped the member signing in. Lifting it deletes all four |
+
+`creditLedger` entries from the admin website have the reason `admin_grant`, with `by` and
+`reason`.
+
+### Partner preferences on `profiles/{uid}` and `drafts/{uid}`
+
+`partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`,
+`partnerCasteStrict`. Unset means any. They are copied from the draft at first approval, then
+changed only by `updatePartnerPrefs`, which writes both documents and needs no review. They are
+stripped from every card another member receives.
+
+### Credits and boosts on `accounts/{uid}`
+
+| Field | Meaning |
+|---|---|
+| `creditMonth`, `creditsSpent` | Credits taken from the monthly allowance, in that month. Resets each month |
+| `purchasedCredits` | Bought and earned credits still unspent. Never expire; reduced when spent |
+| `bonusProposalDay`, `bonusProposalsToday` | Extra proposals bought for that day |
+| `bonusPendingLimit`, `bonusPendingUntil` | Extra waiting proposals, until that time |
+| `bonusViewKey`, `bonusProfileViews` | Extra free profile views, in that view window |
+
+A credit is taken from the allowance first, then the wallet. A refund returns it to the bucket
+recorded on the request. Every wallet and boost movement is in `creditLedger`.
+
+`accounts/{uid}/settings/notifications` also holds `lang` (`en`, `hi` or `hinglish`), the
+language pushes are written in.
 
 ## Storage
 
@@ -85,6 +123,7 @@ erDiagram
 | `matches.lastMessage`, `lastMessageAt`, `unread` | messages | `onMessageCreated` trigger |
 | `profiles.verified`, `verifiedDocs` | documents | `reviewDocument` |
 | `profiles.reportCount`, `held` | reports | `reportProfile`, `resolveReport` |
+| `profiles.partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`, `partnerCasteStrict` | draft, at first approval | `updatePartnerPrefs` writes the profile and the draft together. Never in a card |
 | `family/.../shortlist` | profiles, frozen at share time | removed on account deletion |
 
 ## Indexes

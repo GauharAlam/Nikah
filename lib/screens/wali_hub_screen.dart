@@ -40,7 +40,7 @@ class WaliHubScreen extends StatelessWidget {
     final List<ActivityLogEntry> recentLog = store.activityLog.take(6).toList();
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: const Text('Wali & Privacy Hub')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -150,7 +150,7 @@ class _GuardianHeader extends StatelessWidget {
         border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.45)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: AppTheme.emeraldDeep.withValues(alpha: 0.25),
+            color: AppTheme.night.withValues(alpha: 0.25),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -261,7 +261,7 @@ class _QuickAction extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 18, color: AppTheme.green),
+              Icon(icon, size: 18, color: AppTheme.brand),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -382,7 +382,7 @@ class _AuditRow extends StatelessWidget {
               color: AppTheme.slate100,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(_iconFor(entry.kind), size: 18, color: AppTheme.emerald),
+            child: Icon(_iconFor(entry.kind), size: 18, color: AppTheme.midnight),
           ),
           const SizedBox(width: 12),
           Expanded(

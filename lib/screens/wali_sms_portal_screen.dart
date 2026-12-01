@@ -111,7 +111,7 @@ class _WaliSmsPortalScreenState extends State<WaliSmsPortalScreen> {
     final WardProfile ward = store.profile ?? WardProfile.demoWard;
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: const Text('Wali Verification Portal')),
       body: guardian.isVerified
           ? _VerifiedBody(name: guardian.name)
@@ -170,7 +170,7 @@ class _WaliSmsPortalScreenState extends State<WaliSmsPortalScreen> {
                                   FontWeight.w700,
                                   color: _resendSeconds > 0
                                       ? AppTheme.slate400
-                                      : AppTheme.green,
+                                      : AppTheme.brand,
                                 ),
                               ),
                             ],
@@ -184,7 +184,7 @@ class _WaliSmsPortalScreenState extends State<WaliSmsPortalScreen> {
                                 FontWeight.w700,
                                 color: _resendSeconds > 0
                                     ? AppTheme.slate400
-                                    : AppTheme.green,
+                                    : AppTheme.brand,
                               ),
                             ),
                           ),

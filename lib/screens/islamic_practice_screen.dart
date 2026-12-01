@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
@@ -77,18 +78,32 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
     });
   }
 
-  void _submit() {
-    context.read<AppStore>().updateProfile(
-          (WardProfile p) => p.copyWith(
-            prayerFrequency: _prayer,
-            quranComfort: _quran,
-            halalLifestyle: _lifestyle.toList(growable: false),
-            timeline: _timeline,
-            relocation: _relocation,
-          ),
-        );
+  bool _saving = false;
+
+  /// Saves first, so the server reviews what is on screen, then says so only
+  /// once both calls have succeeded.
+  Future<void> _submit() async {
+    if (_saving) return;
+    _saving = true;
+    final AppStore store = context.read<AppStore>();
+    try {
+      await store.saveDraft((store.profile ?? const WardProfile()).copyWith(
+        prayerFrequency: _prayer,
+        quranComfort: _quran,
+        halalLifestyle: _lifestyle.toList(growable: false),
+        timeline: _timeline,
+        relocation: _relocation,
+      ));
+      await store.submitEdits();
+    } on Object catch (e) {
+      _saving = false;
+      if (mounted) {
+        showAppSnack(context, e is BackendException ? e.message : tr('Could not save. Please try again.'));
+      }
+      return;
+    }
+    if (!mounted) return;
     showSuccessSnack(context, tr('Practice profile saved. MashaAllah!'));
-    context.read<AppStore>().submitEdits();
     context.pop();
   }
 
@@ -149,10 +164,10 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
                 selected: selected,
                 onSelected: (bool _) => _toggleLifestyle(option),
                 backgroundColor: AppTheme.slate100,
-                selectedColor: AppTheme.green,
+                selectedColor: AppTheme.brand,
                 checkmarkColor: Colors.white,
                 side: BorderSide(
-                  color: selected ? AppTheme.green : AppTheme.slate200,
+                  color: selected ? AppTheme.brand : AppTheme.slate200,
                 ),
                 labelPadding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -251,7 +266,7 @@ class _PrayerOption extends StatelessWidget {
                 : AppTheme.slate100.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? AppTheme.green : AppTheme.slate200,
+              color: selected ? AppTheme.brand : AppTheme.slate200,
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -261,7 +276,7 @@ class _PrayerOption extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: selected ? AppTheme.green : AppTheme.slate100,
+                  color: selected ? AppTheme.brand : AppTheme.slate100,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -280,7 +295,7 @@ class _PrayerOption extends StatelessWidget {
                       style: AppTheme.ts(
                         13.5,
                         FontWeight.w700,
-                        color: selected ? AppTheme.emeraldDeep : AppTheme.slate900,
+                        color: selected ? AppTheme.night : AppTheme.slate900,
                       ),
                     ),
                     if (detail != null) ...<Widget>[
@@ -302,7 +317,7 @@ class _PrayerOption extends StatelessWidget {
                 const Icon(
                   Icons.check_circle_rounded,
                   size: 20,
-                  color: AppTheme.green,
+                  color: AppTheme.brand,
                 ),
             ],
           ),

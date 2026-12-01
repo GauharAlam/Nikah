@@ -26,6 +26,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'matches/a_b'), { users: ['a', 'b'], status: 'active', readAt: {}, unread: { a: 2, b: 3 } });
     await setDoc(doc(db, 'matches/a_c'), { users: ['a', 'c'], status: 'blocked', readAt: {}, unread: {} });
     await setDoc(doc(db, 'accounts/a/notifications/n1'), { title: 't', read: false });
+    await setDoc(doc(db, 'accounts/a/visitors/b'), { viewer: 'b', count: 1 });
     await setDoc(doc(db, 'reports/r1'), { reporter: 'a' });
   });
 });
@@ -55,6 +56,16 @@ test('a member edits only their own draft', async () => {
 test('accounts are private to their owner', async () => {
   await assertSucceeds(getDoc(doc(member('a'), 'accounts/a')));
   await assertFails(getDoc(doc(member('b'), 'accounts/a')));
+});
+
+test('saved profiles are private, and no client can write them', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'accounts/a/bookmarks/b'), { profileId: 'b' });
+  });
+  await assertSucceeds(getDoc(doc(member('a'), 'accounts/a/bookmarks/b')));
+  await assertFails(getDoc(doc(member('b'), 'accounts/a/bookmarks/b')));
+  await assertFails(setDoc(doc(member('a'), 'accounts/a/bookmarks/c'), { profileId: 'c' }));
+  await assertFails(deleteDoc(doc(member('a'), 'accounts/a/bookmarks/b')));
 });
 
 test('published profiles cannot be read directly', async () => {
@@ -186,6 +197,8 @@ test('purchases and the credit ledger are readable by their owner and written by
 test('notification settings accept known categories, and devices are server-written', async () => {
   await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { messages: false }));
   await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { billing: false }));
+  await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { messages: false, lang: 'hi' }));
+  await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { lang: 'klingon' }));
   await assertFails(setDoc(doc(member('b'), 'accounts/a/settings/notifications'), { messages: false }));
   await assertFails(setDoc(doc(member('a'), 'accounts/a/devices/t'), { token: 't' }));
 });
@@ -258,4 +271,24 @@ test('verification documents cannot be read back by anyone', async () => {
   await assertFails(getBytes(ref(store('a'), 'verification/a/name-proof/1.jpg')));
   await assertFails(getBytes(ref(store('b'), 'verification/a/name-proof/1.jpg')));
   await assertFails(uploadBytes(ref(store('b'), 'verification/a/name-proof/2.jpg'), image, { contentType: 'image/jpeg' }));
+});
+
+test('meeting times are read by the matched pair only, and written by nobody', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'matches/a_b/meetings/m1'), { proposedBy: 'a', status: 'proposed' });
+    await setDoc(doc(c.firestore(), 'matches/a_c/meetings/m2'), { proposedBy: 'a', status: 'proposed' });
+  });
+  await assertSucceeds(getDoc(doc(member('a'), 'matches/a_b/meetings/m1')));
+  await assertSucceeds(getDoc(doc(member('b'), 'matches/a_b/meetings/m1')));
+  await assertFails(getDoc(doc(member('z'), 'matches/a_b/meetings/m1')));
+  await assertFails(getDoc(doc(member('a', false), 'matches/a_b/meetings/m1')));
+  await assertFails(getDoc(doc(member('a'), 'matches/a_c/meetings/m2')));
+  await assertFails(setDoc(doc(member('a'), 'matches/a_b/meetings/m3'), { proposedBy: 'a', status: 'accepted' }));
+  await assertFails(updateDoc(doc(member('b'), 'matches/a_b/meetings/m1'), { status: 'accepted' }));
+});
+
+test('visitors are never read directly, not even by the member visited', async () => {
+  await assertFails(getDoc(doc(member('a'), 'accounts/a/visitors/b')));
+  await assertFails(getDoc(doc(member('b'), 'accounts/a/visitors/b')));
+  await assertFails(setDoc(doc(member('b'), 'accounts/a/visitors/b'), { viewer: 'b' }));
 });

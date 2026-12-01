@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Firebase web config for a real project. Written by `npm run`-less setup, see README.
+.env.local
+.env.*.local
+e2e/shots/

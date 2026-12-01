@@ -1,0 +1,52 @@
+:root {
+  --green: #185a42; --green-soft: #e8f1ec; --ink: #1f2933; --muted: #5b6670;
+  --line: #dfe5e1; --bg: #fbf8f2; --card: #ffffff; --warn-bg: #fff4dc; --warn: #8a5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --green: #7cc6a4; --green-soft: #18302a; --ink: #e8ece9; --muted: #a7b1ab;
+    --line: #2c3a35; --bg: #111715; --card: #18201d; --warn-bg: #3a2f14; --warn: #f1c86b;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+header.site { border-bottom: 1px solid var(--line); background: var(--card); }
+header.site nav {
+  max-width: 760px; margin: 0 auto; padding: 12px 16px;
+  display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+}
+header.site a.brand { font-weight: 800; font-size: 20px; color: var(--green); text-decoration: none; margin-right: auto; }
+header.site a { color: var(--muted); text-decoration: none; font-size: 14px; }
+header.site a:hover { color: var(--green); }
+h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 4px; }
+h2 { font-size: 20px; margin: 32px 0 8px; color: var(--green); }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+p, li { color: var(--ink); }
+.muted { color: var(--muted); font-size: 14px; }
+a { color: var(--green); }
+.draft {
+  background: var(--warn-bg); color: var(--warn); border-radius: 10px;
+  padding: 12px 14px; margin: 12px 0 20px; font-size: 14px; font-weight: 600;
+}
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin: 16px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 700; }
+.table-wrap { overflow-x: auto; }
+label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+input {
+  width: 100%; padding: 12px; font-size: 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+}
+button {
+  margin-top: 14px; padding: 12px 18px; font-size: 15px; font-weight: 700; border: 0;
+  border-radius: 10px; background: var(--green); color: #fff; cursor: pointer;
+}
+button.danger { background: #b42318; }
+button:disabled { opacity: .5; cursor: default; }
+.status { margin-top: 12px; font-weight: 600; }
+footer { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; color: var(--muted); font-size: 13px; }

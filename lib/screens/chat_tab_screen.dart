@@ -3,7 +3,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
@@ -23,11 +22,13 @@ class ChatTabScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.chat, StoreArea.discovery, StoreArea.inbox,
+    });
     final List<String> threadIds = store.chatThreadIds;
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Messages')),
         actions: <Widget>[
@@ -140,7 +141,7 @@ class _ConversationRow extends StatelessWidget {
                         width: 7,
                         height: 7,
                         decoration: const BoxDecoration(
-                          color: AppTheme.green,
+                          color: AppTheme.brand,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -181,7 +182,7 @@ class _ConversationRow extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: AppTheme.emerald,
+                      color: AppTheme.midnight,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(

@@ -12,11 +12,15 @@ import '../features/profiles/profile_controller.dart';
 import '../features/proposals/connections_controller.dart';
 import '../features/session/session_controller.dart';
 import '../features/settings/settings_controller.dart';
+import '../features/visitors/visitors_controller.dart';
+import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
+import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
@@ -36,12 +40,22 @@ class RemoteAppStore extends AppStore {
     circle = FamilyController(_backend, _report, session);
     inbox = NotificationsController(_backend, _report, session);
     settings = SettingsController(prefs);
+    visitorsController = VisitorsController(_backend, _report, session, prefs);
+    discovery.canPreview = () => isExplorer;
     session.onFamilyLink = circle.link;
-    for (final Listenable c in <Listenable>[
-      session, drafts, discovery, chat, connections, circle, inbox, settings,
-    ]) {
-      c.addListener(notifyListeners);
-    }
+    <StoreArea, Listenable>{
+      StoreArea.session: session,
+      StoreArea.profile: drafts,
+      StoreArea.discovery: discovery,
+      StoreArea.chat: chat,
+      StoreArea.connections: connections,
+      StoreArea.family: circle,
+      StoreArea.inbox: inbox,
+      StoreArea.settings: settings,
+      StoreArea.visitors: visitorsController,
+    }.forEach((StoreArea area, Listenable controller) {
+      controller.addListener(() => _areaChanged(area));
+    });
     _authSub = _backend.authChanges.listen(_onAuth, onError: (Object _) {
       session.failStart('We could not check your sign-in. Please try again.');
     });
@@ -58,6 +72,38 @@ class RemoteAppStore extends AppStore {
   late final FamilyController circle;
   late final NotificationsController inbox;
   late final SettingsController settings;
+  late final VisitorsController visitorsController;
+
+  final Map<StoreArea, int> _revisions = <StoreArea, int>{};
+  int _storeWide = 0;
+  bool _relaying = false;
+
+  /// One controller changed: only screens watching its area rebuild.
+  void _areaChanged(StoreArea area) {
+    _revisions[area] = (_revisions[area] ?? 0) + 1;
+    _relaying = true;
+    notifyListeners();
+    _relaying = false;
+  }
+
+  @override
+  int revision(StoreArea area) => (_revisions[area] ?? 0) + _storeWide;
+
+  /// A change made on the store itself, such as the language, reaches everyone.
+  @override
+  void notifyListeners() {
+    if (!_relaying) _storeWide++;
+    super.notifyListeners();
+  }
+
+  /// Pushes follow the app's language, so the server is told when it changes.
+  @override
+  void setLanguage(AppLanguage next) {
+    super.setLanguage(next);
+    if (session.user != null) {
+      _send(() => _backend.setNotificationLanguage(session.uid, next.wire));
+    }
+  }
 
   void _report(Object error) {
     errors.value = error is BackendException
@@ -84,6 +130,7 @@ class RemoteAppStore extends AppStore {
     await connections.stop();
     await circle.stop();
     await inbox.stop();
+    await visitorsController.stop();
   }
 
   Future<void> _onAuth(AuthUser? user) async {
@@ -115,7 +162,11 @@ class RemoteAppStore extends AppStore {
     inbox.start(uid);
     drafts.start(uid);
     _send(() => _backend.registerPushToken(uid));
-    if (user.isApproved) _send(_backend.touchActive);
+    _send(() => _backend.setNotificationLanguage(uid, language.wire));
+    if (user.isApproved) {
+      _send(_backend.touchActive);
+      unawaited(visitorsController.refresh());
+    }
     session.restored();
   }
 
@@ -172,13 +223,13 @@ class RemoteAppStore extends AppStore {
 
   // ─── Limits ───────────────────────────────────────────────────────────────
   @override
-  int get dailyProposalLimit => session.limits.proposalsPerDay;
+  int get dailyProposalLimit => connections.dailyProposalLimit;
   @override
   int get monthlyCredits => session.limits.monthlyContactCredits;
   @override
   int get decisionsPerDay => session.limits.decisionsPerDay;
   @override
-  int get pendingLimit => session.limits.pendingLimit;
+  int get pendingLimit => connections.pendingLimit;
   @override
   bool get requireIdProof => session.limits.requireIdProof;
   @override
@@ -219,7 +270,7 @@ class RemoteAppStore extends AppStore {
   @override
   Future<void> submitProfile() => _backend.submitProfile();
   @override
-  void submitEdits() => drafts.submitEdits();
+  Future<void> submitEdits() => drafts.submitEdits();
   @override
   void updatePrivacy({
     String? photoPrivacy,
@@ -235,6 +286,12 @@ class RemoteAppStore extends AppStore {
         nearbyOptIn: nearbyOptIn,
         allowContactRequests: allowContactRequests,
       );
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) async {
+    await drafts.updatePartnerPrefs(prefs);
+    // The deck was chosen with the old preferences.
+    if (session.isActive) unawaited(discovery.refresh());
+  }
   @override
   bool get isPaused => session.account.paused;
   @override
@@ -294,7 +351,18 @@ class RemoteAppStore extends AppStore {
   @override
   void markIncompatible(String matchId) => discovery.markIncompatible(matchId);
   @override
-  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, int? cursor}) =>
+  List<MatchProfile> get bookmarkedProfiles => discovery.bookmarked;
+  @override
+  bool get isLoadingBookmarks => discovery.isLoadingBookmarks;
+  @override
+  bool isBookmarked(String id) => discovery.isBookmarked(id);
+  @override
+  Future<void> loadBookmarks() => discovery.loadBookmarks();
+  @override
+  Future<void> setBookmark(String id, {required bool saved}) =>
+      discovery.setBookmark(id, saved: saved);
+  @override
+  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor}) =>
       discovery.search(query: query, nearby: nearby, cursor: cursor);
 
   // ─── Proposals and contact ────────────────────────────────────────────────
@@ -317,7 +385,7 @@ class RemoteAppStore extends AppStore {
   @override
   bool declineProposal(String matchId) => connections.decline(matchId);
   @override
-  bool withdrawProposal(String matchId) => connections.withdraw(matchId);
+  Future<bool> withdrawProposal(String matchId) => connections.withdraw(matchId);
   @override
   bool contactRequested(String matchId) => connections.contactRequested(matchId);
   @override
@@ -472,18 +540,52 @@ class RemoteAppStore extends AppStore {
   @override
   void setShowArabic(bool value) => settings.setShowArabic(value);
 
+  // ─── Meetings ─────────────────────────────────────────────────────────────
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String otherId) => session.user == null
+      ? const Stream<List<MeetingSlot>>.empty()
+      : _backend.watchMeetings(session.uid, otherId);
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) =>
+      _backend.proposeMeeting(otherId, at: at, format: format, notes: notes);
+  @override
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) =>
+      _backend.respondMeeting(otherId, meetingId, action, at: at, format: format, notes: notes);
+
   // ─── Purchases ────────────────────────────────────────────────────────────
   @override
   Future<void> validatePurchase({
     required String productId,
     required String platform,
     required String token,
-  }) =>
-      _backend.validatePurchase(productId: productId, platform: platform, token: token);
+  }) async {
+    await _backend.validatePurchase(productId: productId, platform: platform, token: token);
+    // Bought views only show once the deck is asked for again.
+    if (discovery.limitReached) unawaited(discovery.refresh(keepDeck: true));
+  }
+
   @override
   Set<String> get subscriptionProductIds => session.limits.subscriptionIds;
   @override
   Set<String> get creditProductIds => session.limits.creditIds;
+  @override
+  Map<String, String> get boostProductKinds => session.limits.boostKinds;
+  @override
+  int get purchasedCredits => session.account.purchasedCredits < 0 ? 0 : session.account.purchasedCredits;
+  @override
+  bool get pendingLimitReached => connections.pendingLimitReached;
   @override
   List<PurchaseRecord> get purchases => session.purchases;
   @override
@@ -503,5 +605,33 @@ class RemoteAppStore extends AppStore {
     inbox.dispose();
     settings.dispose();
     super.dispose();
+  }
+
+  // ─── Profile visitors ─────────────────────────────────────────────────────
+  @override
+  VisitorsPage get visitors => visitorsController.page;
+  @override
+  bool get visitorsLoading => visitorsController.loading;
+  @override
+  bool get visitorsLoaded => visitorsController.loaded;
+  @override
+  String? get visitorsError => visitorsController.error;
+  @override
+  int get newVisitorCount => visitorsController.fresh;
+  @override
+  Future<void> refreshVisitors() => visitorsController.refresh();
+  @override
+  Future<void> markVisitorsSeen() => visitorsController.markSeen();
+  @override
+  void recordVisit(String profileId) {
+    if (!browsePrivately) visitorsController.recordVisit(profileId);
+  }
+
+  @override
+  bool get browsePrivately => session.account.browsePrivately;
+  @override
+  Future<void> setBrowsePrivately(bool on) async {
+    await _backend.updatePrivacy(browsePrivately: on);
+    await visitorsController.refresh();
   }
 }

@@ -56,7 +56,7 @@ void main() {
 
     final (AppStore store, _) = await pumpApp(tester);
 
-    expect(find.text('Continue with Phone'), findsOneWidget);
+    expect(find.text('Join with phone number'), findsOneWidget);
     await tap(tester, find.byKey(const Key('continue_phone')));
     await tester.enterText(find.byKey(const Key('phone_input')), '9876543210');
     await tester.pump();
@@ -73,15 +73,29 @@ void main() {
     await tap(tester, find.byKey(const Key('auth_submit')));
     expect(store.isSignedIn, isTrue);
 
+    // Quick start: name, email and who they look for, then a look around.
+    expect(find.byKey(const Key('quick_continue')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('quick_name')), 'Sara Khan');
+    await tester.enterText(find.byKey(const Key('quick_email')), 'not-an-email');
+    await tap(tester, find.byKey(const Key('quick_groom')));
+    await tap(tester, find.byKey(const Key('quick_continue')));
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('quick_email')), 'sara@example.com');
+    await tap(tester, find.byKey(const Key('quick_continue')));
+    expect(store.isExplorer, isTrue);
+    expect(store.profile?.email, 'sara@example.com');
+    expect(find.byKey(const Key('explore_progress')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('explore_progress')));
+
     await tap(tester, find.byKey(const Key('start_profile')));
     final Finder next = find.byKey(const Key('onboarding_next'));
 
     // 1 — basic information: empty fields are refused.
     await tap(tester, next);
     expect(find.text('Basic information'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('full_name')), 'Sara Khan');
-    await tap(tester, find.byKey(const Key('pick_gender')));
-    await tap(tester, find.text('Female'));
+    // Name and gender come from quick start.
+    expect(find.text('Sara Khan'), findsOneWidget);
+    expect(find.text('Female'), findsOneWidget);
     await tap(tester, find.byKey(const Key('pick_dob')));
     await tap(tester, find.text('OK'));
     await tap(tester, find.byKey(const Key('pick_marital')));
@@ -136,10 +150,10 @@ void main() {
     await tap(tester, next);
 
     expect(store.isLoggedIn, isTrue);
-    expect(find.text('Your profile is approved!'), findsOneWidget);
+    expect(find.text('Your profile is live!'), findsOneWidget);
     await tap(tester, find.byKey(const Key('start_bismillah')));
     await tap(tester, find.byKey(const Key('how_to_got_it')));
-    expect(find.text('Discover'), findsOneWidget);
+    expect(find.byKey(const Key('tab_today')), findsOneWidget);
     await drain(tester);
   });
 
@@ -151,7 +165,7 @@ void main() {
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
         'bk_profile': WardProfile.encode(
-          const WardProfile(onboardingStep: 4, displayName: 'Sara'),
+          const WardProfile(onboardingStep: 4, displayName: 'Sara', quickStart: true),
         ),
       },
     );
@@ -168,7 +182,7 @@ void main() {
     final (_, GoRouter router) = await pumpApp(tester);
     router.go(AppRoutes.homeDiscovery);
     await tester.pumpAndSettle();
-    expect(find.text('Continue with Phone'), findsOneWidget);
+    expect(find.text('Join with phone number'), findsOneWidget);
     await drain(tester);
   });
 
@@ -214,14 +228,18 @@ void main() {
   ) async {
     final (_, _) = await pumpApp(tester, prefs: activePrefs);
 
-    await tester.tap(find.text('Matches'));
+    await tester.tap(find.byKey(const Key('tab_journey')));
     await tester.pumpAndSettle();
 
-    // Chat Matches deck — zayd is seeded as an approved chat match.
-    expect(find.text('Manage your matches here'), findsOneWidget);
+    // Talking list: zayd is seeded as an approved chat match.
+    expect(find.textContaining('Every match, step by step toward nikah'), findsOneWidget);
     expect(find.byKey(const Key('match_deck_zayd-1')), findsOneWidget);
     expect(find.text('Message'), findsOneWidget);
+    // Unmatch sits in the card's menu, behind a confirmation.
+    await tap(tester, find.byKey(const Key('match_more_zayd-1')));
     expect(find.text('Unmatch'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     // Switch to Shared Contacts — empty for the seeded persona.
     await tap(tester, find.byKey(const Key('matches_mode_contacts')));
@@ -237,7 +255,7 @@ void main() {
   ) async {
     final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
 
-    await tester.tap(find.text('Proposals'));
+    await tester.tap(find.byKey(const Key('tab_proposals')));
     await tester.pumpAndSettle();
 
     // The Received tab used to be permanently empty: the store never
@@ -261,7 +279,7 @@ void main() {
   ) async {
     final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
 
-    await tester.tap(find.text('Proposals'));
+    await tester.tap(find.byKey(const Key('tab_proposals')));
     await tester.pumpAndSettle();
     await tap(tester, find.textContaining('Received (2)'));
 
@@ -286,7 +304,7 @@ void main() {
     await tap(tester, find.byKey(const Key('detail_block_confirm')));
 
     expect(store.isBlocked('imran-3'), isTrue);
-    expect(find.text('Discover'), findsOneWidget);
+    expect(find.byKey(const Key('tab_today')), findsOneWidget);
     await drain(tester);
   });
 
@@ -347,7 +365,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('unlock_more')), findsOneWidget);
     await tap(tester, find.byKey(const Key('see_plans')));
-    expect(find.text('Plans'), findsOneWidget);
+    expect(find.byKey(const Key('paywall_compare')), findsOneWidget);
     await drain(tester);
   });
 
@@ -358,8 +376,8 @@ void main() {
     await pumpApp(tester);
     await tap(tester, find.byKey(const Key('landing_language')));
     await tap(tester, find.text('हिन्दी'));
-    expect(find.text('फ़ोन से जारी रखें'), findsOneWidget);
-    expect(find.text('Continue with Phone'), findsNothing);
+    expect(find.text('फ़ोन नंबर से जुड़ें'), findsOneWidget);
+    expect(find.text('Join with phone number'), findsNothing);
     await drain(tester);
   });
 
@@ -396,7 +414,7 @@ void main() {
       tester,
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
-        'bk_profile': WardProfile.encode(const WardProfile(onboardingStep: 2, height: '5\'4"')),
+        'bk_profile': WardProfile.encode(const WardProfile(onboardingStep: 2, height: '5\'4"', quickStart: true)),
       },
     );
     router.go(AppRoutes.onboarding);
@@ -453,6 +471,93 @@ void main() {
 
     expect(store.unreadNotificationCount, 0);
     expect(find.text('Mark all read'), findsNothing);
+    await drain(tester);
+  });
+
+  testWidgets('a notification opens its page on top, so back returns to the list', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) =
+        await pumpApp(tester, prefs: activePrefs);
+    // Uploading a document adds "Document under review", which links to Verification.
+    (store as DemoAppStore).submitVerificationDoc('name-proof');
+    router.go(AppRoutes.notifications);
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.text('Document under review').first);
+    expect(router.state.uri.path, AppRoutes.verifyProfile);
+    expect(find.byType(BackButton), findsOneWidget, reason: 'there is a page to go back to');
+
+    // Android's back gesture returns to the list instead of closing the app.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.notifications);
+    await drain(tester);
+  });
+
+  testWidgets('Verification opened on its own goes home on back, never out of the app', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    router.go(AppRoutes.verifyProfile);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('verification_back')), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue, reason: 'the app must not close');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+
+    router.go(AppRoutes.verifyProfile);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('verification_back')));
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
+
+  testWidgets('five tabs, and links to the old Premium and Activities pages still land', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_activity', 'tab_journey', 'tab_me']) {
+      expect(find.byKey(Key(tab)), findsOneWidget, reason: tab);
+    }
+
+    // Notifications already sent link to /home/premium.
+    router.go(AppRoutes.homePremium);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.membership);
+    expect(find.byKey(const Key('membership_hero')), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue, reason: 'back returns to Me, not out of the app');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeProfile);
+    expect(find.byKey(const Key('me_membership')), findsOneWidget);
+
+    // Activity is a tab again; the address it briefly had under Journey leads there.
+    router.go(AppRoutes.journeyActivity);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeActivities);
+    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    await drain(tester);
+  });
+
+  testWidgets('a free member sees how many visited and when, but not who', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
+    expect(store.newVisitorCount, greaterThan(0), reason: 'the Activity tab carries a badge');
+    await tester.tap(find.byKey(const Key('tab_activity')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('visitors_summary')), findsOneWidget);
+    expect(find.byKey(const Key('visitor_hidden')), findsWidgets);
+    expect(find.byKey(const Key('visitor_farhan-2')), findsNothing);
+    expect(find.text('Farhan Siddiqui, 30'), findsNothing);
+    expect(find.byKey(const Key('visitors_upgrade')), findsOneWidget);
+    expect(store.newVisitorCount, 0, reason: 'opening the list clears the badge');
+
+    // Browsing privately hides your own visitors too.
+    await store.setBrowsePrivately(true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('visitors_private')), findsOneWidget);
     await drain(tester);
   });
 

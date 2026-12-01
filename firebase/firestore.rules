@@ -10,6 +10,14 @@ service cloud.firestore {
       return !(field in d) || (d[field] is string && d[field].size() <= max);
     }
 
+    // Partner preferences. Null clears one. The server checks them again.
+    function prefAge(d, field) {
+      return !(field in d) || d[field] == null || (d[field] is int && d[field] >= 18 && d[field] <= 70);
+    }
+    function prefList(d, field) {
+      return !(field in d) || d[field] == null || (d[field] is list && d[field].size() <= 10);
+    }
+
     // An allow-list, so a member can never write a field the server reads as
     // state. The full validator runs at submission.
     function validDraft(d) {
@@ -22,13 +30,20 @@ service cloud.firestore {
           'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'practices', 'extraPractices',
           'halalLifestyle', 'preferredLanguage', 'familyType', 'familyBackground', 'familyValues',
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',
-          'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests'
+          'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests',
+          'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict',
+          'email', 'quickStart'
         ])
-        && under(d, 'fullName', 80) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
+        && under(d, 'fullName', 80) && under(d, 'email', 120)
+        && (!('quickStart' in d) || d.quickStart is bool) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
         && under(d, 'familyBackground', 1000) && under(d, 'familyValues', 500)
         && under(d, 'careerDescription', 1000) && under(d, 'familyLocation', 120)
         && (!('photos' in d) || (d.photos is list && d.photos.size() <= 6))
-        && (!('almaMaters' in d) || (d.almaMaters is list && d.almaMaters.size() <= 5));
+        && (!('almaMaters' in d) || (d.almaMaters is list && d.almaMaters.size() <= 5))
+        && under(d, 'partnerCaste', 40)
+        && prefAge(d, 'partnerMinAge') && prefAge(d, 'partnerMaxAge')
+        && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects')
+        && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool);
     }
 
     // Limits and option lists.
@@ -58,11 +73,20 @@ service cloud.firestore {
         allow read: if isUser(uid);
         allow write: if false;
       }
+      match /bookmarks/{id} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
       match /notifications/{id} {
         allow read: if isUser(uid);
         allow update: if isUser(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
         allow create, delete: if false;
+      }
+      // Who visited this member. Served by listVisitors only, which decides
+      // what a free member may learn, so no client reads it directly.
+      match /visitors/{viewer} {
+        allow read, write: if false;
       }
       match /devices/{token} {
         allow read, delete: if isUser(uid);
@@ -71,7 +95,9 @@ service cloud.firestore {
       match /settings/notifications {
         allow read: if isUser(uid);
         allow write: if isUser(uid)
-          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family']);
+          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'visitors', 'suggestions', 'lang'])
+          // The language pushes are written in. Anything else would be sent as English.
+          && (!('lang' in request.resource.data) || request.resource.data.lang in ['en', 'hi', 'hinglish']);
       }
     }
 
@@ -126,6 +152,12 @@ service cloud.firestore {
           && request.resource.data.answers is map
           && request.resource.data.answers.size() <= 40;
         allow delete: if false;
+      }
+
+      // Agreed meeting times. Written only by proposeMeeting and respondMeeting.
+      match /meetings/{id} {
+        allow read: if participant() && open() && isApproved();
+        allow write: if false;
       }
 
       // Closing or blocking a match, or losing approval, ends access to it.

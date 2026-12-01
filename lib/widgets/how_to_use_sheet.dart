@@ -7,7 +7,22 @@ import '../theme/app_theme.dart';
 
 /// Explains the three decisions on a profile, with the member's live limits.
 Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
-  Widget action(IconData icon, Color color, String strong, String rest, String note) {
+  // A sentence with its key words between `**`, so a translation can put the
+  // emphasis wherever its own word order needs it.
+  List<InlineSpan> emphasised(String sentence) {
+    final List<String> parts = sentence.split('**');
+    return <InlineSpan>[
+      for (int i = 0; i < parts.length; i++)
+        TextSpan(
+          text: parts[i],
+          style: i.isOdd
+              ? AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)
+              : AppTheme.ts(14.5, FontWeight.w500, color: AppTheme.slate700),
+        ),
+    ];
+  }
+
+  Widget action(IconData icon, Color color, String sentence, String note) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -24,16 +39,7 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text.rich(TextSpan(children: <InlineSpan>[
-                  TextSpan(
-                    text: strong,
-                    style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900),
-                  ),
-                  TextSpan(
-                    text: rest,
-                    style: AppTheme.ts(14.5, FontWeight.w500, color: AppTheme.slate700),
-                  ),
-                ])),
+                Text.rich(TextSpan(children: emphasised(sentence))),
                 const SizedBox(height: 4),
                 Text(note, style: AppTheme.bodySmall),
               ],
@@ -49,7 +55,7 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Text('$value', style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.green)),
+            Text('$value', style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.brand)),
             const SizedBox(width: 10),
             Flexible(
               child: Text(label, style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate700)),
@@ -82,12 +88,12 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
               style: AppTheme.bodySmall,
             ),
             const SizedBox(height: 16),
-            action(Icons.close_rounded, AppTheme.danger, tr('Hides the profile'),
-                ' for few days.', 'Won\'t send notification.'),
-            action(Icons.favorite_rounded, AppTheme.green, tr('Shares your interest'),
-                ' to start chat.', 'Sends notification.'),
-            action(Icons.call_rounded, AppTheme.goldAccent, tr('Requests contact no.'),
-                ' to connect.', 'Sends notification.'),
+            action(Icons.close_rounded, AppTheme.danger,
+                tr('**Hides the profile** for a few days.'), tr('Does not send a notification.')),
+            action(Icons.favorite_rounded, AppTheme.brand,
+                tr('**Shares your interest** to start a chat.'), tr('Sends a notification.')),
+            action(Icons.call_rounded, AppTheme.goldAccent,
+                tr('**Requests their contact number** to connect.'), tr('Sends a notification.')),
             const SizedBox(height: 6),
             stat(store.decisionsPerDay, tr('Decisions you can take')),
             stat(store.pendingLimit, tr('Profiles in waiting you can have')),

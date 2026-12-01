@@ -1,5 +1,6 @@
-// The Discover deck on the production store: refreshing and paging must never
-// take cards away or leave a member stuck on the last one.
+// The Discover deck on the production store: a vertical, reel-style feed.
+// Refreshing and paging must never take cards away or leave a member stuck on
+// the last one.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,7 +20,7 @@ void main() {
 
   Finder deckCard(String id) => find.byKey(Key('discovery_card_$id'));
 
-  IntroductionPage page(List<String> ids, {int? cursor}) =>
+  IntroductionPage page(List<String> ids, {String? cursor}) =>
       IntroductionPage(ids.map(card).toList(), cursor);
 
   Future<void> open(WidgetTester tester, List<IntroductionPage> pages) async {
@@ -51,8 +52,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Up, to the next profile.
   Future<void> swipe(WidgetTester tester) async {
-    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.drag(find.byType(PageView), const Offset(0, -600));
     await tester.pumpAndSettle();
   }
 
@@ -80,7 +82,7 @@ void main() {
   });
 
   testWidgets('a failed next page offers a retry on the last swipe', (WidgetTester tester) async {
-    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: 2)]);
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: '2')]);
 
     backend.failOn = 'fetchIntroductions';
     await swipe(tester);
@@ -95,15 +97,15 @@ void main() {
   });
 
   testWidgets('a card holds the place of a page still loading', (WidgetTester tester) async {
-    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: 2)]);
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'], cursor: '2')]);
 
     final Completer<void> gate = Completer<void>();
     backend.gate = gate;
-    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.drag(find.byType(PageView), const Offset(0, -600));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.drag(find.byType(PageView), const Offset(0, -600));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('deck_skeleton')), findsOneWidget);
@@ -111,5 +113,43 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('deck_skeleton')), findsNothing);
+  });
+
+  testWidgets('the feed moves up and down, never sideways', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b', 'c'])]);
+    expect(tester.widget<PageView>(find.byType(PageView)).scrollDirection, Axis.vertical);
+    expect(find.byKey(const Key('discovery_swipe_hint')), findsOneWidget);
+
+    await tester.drag(find.byType(PageView), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(deckCard('a'), findsOneWidget, reason: 'a sideways drag does nothing');
+
+    await swipe(tester);
+    expect(deckCard('b'), findsOneWidget);
+    expect(find.byKey(const Key('discovery_swipe_hint')), findsNothing, reason: 'the hint goes after the first move');
+
+    await tester.drag(find.byType(PageView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(deckCard('a'), findsOneWidget, reason: 'down goes back');
+  });
+
+  testWidgets('a single card can still be pulled to refresh', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[page(<String>['a'])]);
+    expect(find.byKey(const Key('discovery_swipe_hint')), findsNothing);
+    backend.pages = <IntroductionPage>[page(<String>['d'])];
+    await pull(tester);
+    expect(deckCard('d'), findsOneWidget);
+  });
+
+  testWidgets('the profile of the day leads the deck with its own tag', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[
+      IntroductionPage(<MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{'id': 'potd', 'name': 'Sara', 'age': 27, 'profileOfDay': true}),
+        card('b'),
+      ], null),
+    ]);
+    expect(deckCard('potd'), findsOneWidget);
+    expect(find.byKey(const Key('profile_of_day_tag')), findsOneWidget);
+    expect(find.text('Profile of the day'), findsOneWidget);
   });
 }

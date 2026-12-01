@@ -11,6 +11,7 @@ import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/match_profile.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/profile_report.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
@@ -143,7 +144,7 @@ class DemoAppStore extends AppStore {
 
   /// Publishes profile edits. Demo builds have no review step.
   @override
-  void submitEdits() {}
+  Future<void> submitEdits() async {}
 
   FamilyState _family = const FamilyState();
   @override
@@ -224,6 +225,24 @@ class DemoAppStore extends AppStore {
     notifyListeners();
   }
 
+  // ─── Saved profiles ───────────────────────────────────────────────────────
+  final List<String> _bookmarks = <String>[];
+
+  @override
+  List<MatchProfile> get bookmarkedProfiles => _bookmarks.map(profileById).toList();
+  @override
+  bool get isLoadingBookmarks => false;
+  @override
+  bool isBookmarked(String id) => _bookmarks.contains(id);
+  @override
+  Future<void> loadBookmarks() async {}
+  @override
+  Future<void> setBookmark(String id, {required bool saved}) async {
+    _bookmarks.remove(id);
+    if (saved) _bookmarks.insert(0, id);
+    notifyListeners();
+  }
+
   // ─── Discovery paging ─────────────────────────────────────────────────────
   @override
   bool get isLoadingIntroductions => false;
@@ -285,6 +304,10 @@ class DemoAppStore extends AppStore {
           allowContactRequests: allowContactRequests,
         ));
   }
+
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) async =>
+      updateProfile((WardProfile p) => p.copyWith(partnerPrefs: prefs));
 
   // ─── Nikah Journey ────────────────────────────────────────────────────────
   @override
@@ -474,7 +497,7 @@ class DemoAppStore extends AppStore {
   }
 
   @override
-  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, int? cursor}) async {
+  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor}) async {
     final String q = query.toLowerCase();
     final List<MatchProfile> hits = discoveredProfiles
         .where((MatchProfile p) => q.isEmpty || '${p.university} ${p.profession} ${p.location}'.toLowerCase().contains(q))
@@ -933,7 +956,7 @@ class DemoAppStore extends AppStore {
   ///
   /// The spent daily slot is not refunded — the proposal was delivered.
   @override
-  bool withdrawProposal(String matchId) {
+  Future<bool> withdrawProposal(String matchId) async {
     final Proposal? updated = _transition(
       matchId,
       ProposalDirection.outgoing,
@@ -1139,6 +1162,37 @@ class DemoAppStore extends AppStore {
     notifyListeners();
   }
 
+  /// The demo has nobody to answer, so a proposed time is agreed at once.
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String otherId) => Stream<List<MeetingSlot>>.value(<MeetingSlot>[
+        for (final MeetingRequest m in _meetings.where((MeetingRequest m) => m.matchId == otherId))
+          MeetingSlot(
+            id: m.id,
+            format: m.format,
+            at: m.scheduledAt,
+            status: MeetingSlotStatus.accepted,
+            proposedByMe: true,
+            notes: m.notes,
+          ),
+      ]);
+
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) async {
+    scheduleMeeting(MeetingRequest(
+      id: _nextId('mtg'),
+      matchId: otherId,
+      format: format,
+      scheduledAt: at,
+      location: '',
+      notes: notes,
+    ));
+  }
+
   // ─── Guardian (Wali) state ────────────────────────────────────────────────
   Guardian _guardian = Guardian.seed;
   @override
@@ -1153,6 +1207,48 @@ class DemoAppStore extends AppStore {
   ];
   @override
   bool privacy(String key) => _privacyKeys.contains(key);
+
+  // ─── Profile visitors (seeded) ────────────────────────────────────────────
+  bool _browsePrivately = false;
+  DateTime _visitorsSeenAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static const List<(String, int)> _demoVisits = <(String, int)>[
+    ('farhan-2', 2), ('salman-5', 20), ('imran-3', 50), ('zayd-1', 200),
+  ];
+
+  @override
+  bool get browsePrivately => _browsePrivately;
+  @override
+  Future<void> setBrowsePrivately(bool on) async {
+    _browsePrivately = on;
+    notifyListeners();
+  }
+
+  @override
+  VisitorsPage get visitors {
+    if (_browsePrivately) return const VisitorsPage(private: true);
+    final DateTime now = DateTime.now();
+    final List<ProfileVisit> visits = <ProfileVisit>[
+      for (final (String id, int hours) in _demoVisits)
+        ProfileVisit(at: now.subtract(Duration(hours: hours)), profile: isPremium ? profileById(id) : null),
+    ];
+    return VisitorsPage(
+      premium: isPremium,
+      week: visits.where((ProfileVisit v) => now.difference(v.at).inDays < 7).length,
+      total: visits.length,
+      fresh: visits.where((ProfileVisit v) => v.at.isAfter(_visitorsSeenAt)).length,
+      visits: visits,
+    );
+  }
+
+  @override
+  bool get visitorsLoaded => true;
+  @override
+  int get newVisitorCount => visitors.fresh;
+  @override
+  Future<void> markVisitorsSeen() async {
+    _visitorsSeenAt = DateTime.now();
+    notifyListeners();
+  }
 
   List<ActivityLogEntry> _logs = <ActivityLogEntry>[];
   @override

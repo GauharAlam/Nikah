@@ -10,6 +10,7 @@ import '../../app_router.dart';
 import '../../data/backend.dart';
 import '../../data/option_lists.dart';
 import '../../l10n/app_strings.dart';
+import '../../models/partner_prefs.dart';
 import '../../models/verification_doc.dart';
 import '../../models/ward_profile.dart';
 import '../../providers/app_store.dart';
@@ -17,6 +18,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_snacks.dart';
 import '../../widgets/onboarding_shell.dart';
+import '../../widgets/partner_prefs_fields.dart';
 import '../../widgets/photo_manager.dart';
 import '../../widgets/picker_sheets.dart';
 
@@ -271,7 +273,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Text(
               text.toUpperCase(),
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.green, letterSpacing: 0.6),
+              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
             ),
           ),
           if (required)
@@ -290,38 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required String hint,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.slate200),
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(icon, size: 20, color: AppTheme.green),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                value.isEmpty ? hint : tr(value),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.ts(
-                  14.5,
-                  FontWeight.w600,
-                  color: value.isEmpty ? AppTheme.slate400 : AppTheme.slate900,
-                ),
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
-          ],
-        ),
-      ),
-    );
+    return PickerField(key: key, icon: icon, value: value, hint: hint, onTap: onTap);
   }
 
   Future<void> _choose(String title, List<String> options, void Function(String) apply) async {
@@ -343,11 +314,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: on ? AppTheme.green : AppTheme.slate200, width: on ? 1.6 : 1),
+              border: Border.all(color: on ? AppTheme.brand : AppTheme.slate200, width: on ? 1.6 : 1),
             ),
             child: Row(
               children: <Widget>[
-                Icon(icon, color: AppTheme.green),
+                Icon(icon, color: AppTheme.brand),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -361,7 +332,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 Icon(
                   on ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                  color: on ? AppTheme.green : AppTheme.slate300,
+                  color: on ? AppTheme.brand : AppTheme.slate300,
                 ),
               ],
             ),
@@ -507,7 +478,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return ListTile(
         key: const Key('phone_verified'),
         contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.verified_rounded, color: AppTheme.green),
+        leading: const Icon(Icons.verified_rounded, color: AppTheme.brand),
         title: Text(phone),
         subtitle: Text(tr('Verified. Never shown without your consent.')),
       );
@@ -618,14 +589,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           onTap: () => _choose('Sect', OptionLists.sects,
               (String v) => _set(_d.copyWith(sect: v))),
         ),
-        _label(tr('Partner caste')),
-        _picker(
-          key: const Key('pick_partner_caste'),
-          icon: Icons.favorite_border_rounded,
-          value: _d.partnerCaste,
-          hint: tr('No preference'),
-          onTap: () => _choose(tr('Partner caste'), OptionLists.castes,
-              (String v) => _set(_d.copyWith(partnerCaste: v))),
+        const SizedBox(height: 18),
+        Text(tr('Who you are looking for'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
+        Text(tr('Optional. You can change this any time in Settings.'), style: AppTheme.bodySmall),
+        PartnerPrefsFields(
+          value: _d.partnerPrefs,
+          onChanged: (PartnerPrefs v) => _set(_d.copyWith(partnerPrefs: v)),
         ),
         const SizedBox(height: 18),
         Text(tr('Your family'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
@@ -811,7 +780,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         avoid(tr('Group photos')),
         const SizedBox(height: 16),
         Text(tr('Who sees your photos'),
-            style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.green)),
+            style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.brand)),
         Text(
           tr('Only reviewed photos are shown. We block screenshots where the phone allows it, but no app can prevent every copy.'),
           style: AppTheme.bodySmall,
@@ -970,7 +939,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       3 => (tr('Education & profession'), null, _educationStep()),
       4 => (tr('Add your photos'), tr('A clear photo helps your profile get noticed.'), _photoStep()),
       5 => (tr('Verification'), null, _verificationStep()),
-      _ => (tr('Review and submit'), 'Our team reviews every profile before it goes live.', _reviewStep()),
+      _ => (tr('Review and submit'), 'Our team checks every profile.', _reviewStep()),
     };
     final bool needsPhotos = _step == 4 && _d.photos.isEmpty;
     return OnboardingShell(

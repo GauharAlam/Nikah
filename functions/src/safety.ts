@@ -1,9 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, audit, blockRef, closeMatch, db, idArg, limits, notify, rateLimit, reviewerUid, stringArg, uidOf,
+  accountRef, approvedUid, audit, blockRef, closeMatch, db, idArg, limits, notify, rateLimit, refundCredit, reviewerUid, stringArg, uidOf,
 } from './shared';
 
 export const updatePrivacy = onCall(async (req) => {
@@ -14,8 +15,33 @@ export const updatePrivacy = onCall(async (req) => {
   if (req.data?.photoPrivacy === 'everyone' || req.data?.photoPrivacy === 'matches') update.photoPrivacy = req.data.photoPrivacy;
   if (typeof req.data?.showCaste === 'boolean') update.showCaste = req.data.showCaste;
   if (typeof req.data?.allowFamilyShare === 'boolean') update.allowFamilyShare = req.data.allowFamilyShare;
-  if (Object.keys(update).length === 0) throw new HttpsError('invalid-argument', 'Nothing to change.');
-  await Promise.all([db.doc(`profiles/${uid}`).update(update), db.doc(`drafts/${uid}`).set(update, { merge: true })]);
+  // Browsing privately belongs to the account: it is never part of the public card.
+  const browse = typeof req.data?.browsePrivately === 'boolean' ? req.data.browsePrivately as boolean : undefined;
+  if (Object.keys(update).length === 0 && browse === undefined) throw new HttpsError('invalid-argument', 'Nothing to change.');
+  await Promise.all([
+    ...(Object.keys(update).length > 0
+      ? [db.doc(`profiles/${uid}`).update(update), db.doc(`drafts/${uid}`).set(update, { merge: true })]
+      : []),
+    ...(browse === undefined ? [] : [accountRef(uid).set({ browsePrivately: browse }, { merge: true })]),
+  ]);
+  return { ok: true };
+});
+
+/**
+ * Who the member is looking for. Private, so it needs no review and takes
+ * effect at once. The whole set is replaced: a field left out means any.
+ */
+export const updatePartnerPrefs = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const { prefs, problems } = R.parsePartnerPrefs(req.data);
+  if (problems.length > 0) throw new HttpsError('invalid-argument', problems[0]);
+  const profile: Record<string, unknown> = {};
+  const draft: Record<string, unknown> = {};
+  for (const key of R.PARTNER_PREF_KEYS) {
+    profile[key] = prefs[key] ?? FieldValue.delete();
+    draft[key] = prefs[key] ?? null;
+  }
+  await Promise.all([db.doc(`profiles/${uid}`).update(profile), db.doc(`drafts/${uid}`).set(draft, { merge: true })]);
   return { ok: true };
 });
 
@@ -39,6 +65,10 @@ export const blockProfile = onCall(async (req) => {
   if (target === uid) throw new HttpsError('invalid-argument', 'You cannot block yourself.');
   await blockRef(uid, target).set({ target, createdAt: FieldValue.serverTimestamp() });
   await closeMatch(uid, target, 'blocked');
+  await Promise.all([
+    accountRef(uid).collection('bookmarks').doc(target).delete(),
+    accountRef(target).collection('bookmarks').doc(uid).delete(),
+  ]);
   // Nothing already in flight may survive the block, in either direction.
   await Promise.all([R.proposalId(uid, target), R.proposalId(target, uid)].map((id) => db.runTransaction(async (tx) => {
     const ref = db.doc(`contactRequests/${id}`);
@@ -46,9 +76,7 @@ export const blockProfile = onCall(async (req) => {
     if (request?.status !== 'pending') return;
     const acc = (await tx.get(accountRef(request.from))).data();
     tx.update(ref, { status: 'closed' });
-    tx.set(accountRef(request.from), {
-      creditsSpent: R.creditsAfterRefund(request.month, acc?.creditsSpent, acc?.creditMonth),
-    }, { merge: true });
+    refundCredit(tx, request.from, acc, request, id);
   })));
   const pending = [R.proposalId(uid, target), R.proposalId(target, uid)];
   await Promise.all(pending.map((id) => db.runTransaction(async (tx) => {
@@ -88,7 +116,10 @@ export const reportProfile = onCall(async (req) => {
   // alone, and a closed report stays closed.
   const created = await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return false;
-    tx.set(ref, { reporter: uid, target, reason, details, context, status: 'open', createdAt: FieldValue.serverTimestamp() });
+    tx.set(ref, {
+      reporter: uid, target, reason, details, context, status: 'open', ref: randomBytes(8).toString('hex'),
+      createdAt: FieldValue.serverTimestamp(),
+    });
     return true;
   });
   if (created) await applyReportCount(target);
@@ -120,6 +151,36 @@ async function setApproved(uid: string, approved: boolean): Promise<void> {
   if (user) await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved });
 }
 
+/**
+ * The id staff see for a report. A report's document id is `reporter_target`,
+ * so it would name the reporter. This is the target plus a random reference
+ * stored on the report, which says nothing about who made it.
+ */
+export async function publicReportId(doc: FirebaseFirestore.QueryDocumentSnapshot | FirebaseFirestore.DocumentSnapshot): Promise<string> {
+  let ref = doc.data()?.ref as string | undefined;
+  if (!ref) {
+    // In a transaction, so two staff opening the list at once agree on one reference.
+    ref = await db.runTransaction(async (tx) => {
+      const existing = (await tx.get(doc.ref)).data()?.ref as string | undefined;
+      if (existing) return existing;
+      const fresh = randomBytes(8).toString('hex');
+      tx.update(doc.ref, { ref: fresh });
+      return fresh;
+    });
+  }
+  return `${doc.data()?.target}.${ref}`;
+}
+
+/** Finds a report by its public id, or by its document id for older callers. */
+async function reportRef(id: unknown): Promise<FirebaseFirestore.DocumentReference> {
+  const raw = stringArg(id, 'id', 200);
+  const m = /^([A-Za-z0-9_-]{1,128})\.([0-9a-f]{16})$/.exec(raw);
+  if (!m) return db.doc(`reports/${idArg(raw, 'id')}`);
+  const hit = await db.collection('reports').where('target', '==', m[1]).where('ref', '==', m[2]).limit(1).get();
+  if (hit.empty) throw new HttpsError('not-found', 'Report not found.');
+  return hit.docs[0].ref;
+}
+
 export const listReports = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const open = await db.collection('reports').where('status', '==', 'open').orderBy('createdAt').limit(50).get();
@@ -127,17 +188,17 @@ export const listReports = onCall(async (req) => {
   const profiles = await Promise.all(visible.map((d) => db.doc(`profiles/${d.data().target}`).get()));
   return {
     // The reporter stays out of this list, so a decision cannot be swayed by who reported.
-    reports: visible.map((d, i) => ({
-      id: d.id, target: d.data().target, name: profiles[i].data()?.name ?? '', reason: d.data().reason,
+    reports: await Promise.all(visible.map(async (d, i) => ({
+      id: await publicReportId(d), target: d.data().target, name: profiles[i].data()?.name ?? '', reason: d.data().reason,
       details: d.data().details ?? '', context: d.data().context ?? 'profile', held: profiles[i].data()?.held === true,
       count: profiles[i].data()?.reportCount ?? 0,
-    })),
+    }))),
   };
 });
 
 export const resolveReport = onCall(async (req) => {
   const reviewer = reviewerUid(req);
-  const ref = db.doc(`reports/${idArg(req.data?.id, 'id')}`);
+  const ref = await reportRef(req.data?.id);
   const status = R.REPORT_DECISIONS[req.data?.decision];
   if (!status) throw new HttpsError('invalid-argument', 'Unknown decision.');
   const note = req.data?.note === undefined ? '' : stringArg(req.data.note, 'note', 300);
@@ -147,7 +208,8 @@ export const resolveReport = onCall(async (req) => {
     if (report.target === reviewer) throw new HttpsError('permission-denied', 'You cannot decide a report about yourself.');
     if (report.status !== 'open') throw new HttpsError('failed-precondition', 'This report was already decided.');
     tx.update(ref, { status, note, resolvedAt: FieldValue.serverTimestamp() });
-    audit(tx, reviewer, `report_${req.data.decision}`, report.target, ref.id);
+    // The document id names the reporter, so the log keeps only the public reference.
+    audit(tx, reviewer, `report_${req.data.decision}`, report.target, report.ref ?? '');
   });
   return { ok: true };
 });
@@ -156,6 +218,10 @@ export const releaseHold = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
   if (uid === reviewer) throw new HttpsError('permission-denied', 'You cannot release your own hold.');
+  // A suspended member stays hidden. Lifting the suspension restores them.
+  if ((await accountRef(uid).get()).data()?.suspended === true) {
+    throw new HttpsError('failed-precondition', 'This member is suspended. An admin must lift the suspension.');
+  }
   const batch = db.batch();
   batch.update(db.doc(`profiles/${uid}`), { live: true, held: FieldValue.delete(), reportCount: 0 });
   batch.set(accountRef(uid), { held: FieldValue.delete() }, { merge: true });

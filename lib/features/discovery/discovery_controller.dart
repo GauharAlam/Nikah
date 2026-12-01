@@ -16,6 +16,13 @@ class DiscoveryController extends FeatureController {
   final SessionController _session;
   final SharedPreferences _prefs;
 
+  /// True for someone signed in who may look around before making a profile.
+  bool Function() canPreview = () => false;
+
+  /// The cards came from the preview: no photos, and acting needs a profile.
+  bool _preview = false;
+  bool get isPreview => _preview;
+
   final Map<String, MatchProfile> _cache = <String, MatchProfile>{};
 
   /// Photo links last an hour, so cards are refreshed before they expire.
@@ -23,9 +30,10 @@ class DiscoveryController extends FeatureController {
   final Map<String, DateTime> _fetchedAt = <String, DateTime>{};
   final Set<String> _fetching = <String>{};
   Set<String> _blocked = <String>{};
+  List<String> _bookmarks = <String>[];
   List<MatchProfile> _introductions = <MatchProfile>[];
   MatchFilters _filters = const MatchFilters();
-  int? _cursor;
+  String? _cursor;
   bool _exhausted = false;
   bool _loading = false;
   String? _error;
@@ -45,7 +53,30 @@ class DiscoveryController extends FeatureController {
 
   String get _filtersKey => 'bk_filters_${_session.uid}';
 
+  /// Saved profiles the server still lets this member see. One that was hidden
+  /// or deleted drops out, because it never reaches the cache.
+  List<MatchProfile> get bookmarked => _bookmarks
+      .where((String id) => !_blocked.contains(id))
+      .map((String id) => _cache[id])
+      .whereType<MatchProfile>()
+      .toList();
+  bool get isLoadingBookmarks => _bookmarks.any(_fetching.contains);
+  bool isBookmarked(String id) => _bookmarks.contains(id);
+
+  /// The server reads at most this many profiles in one call.
+  static const int _pageSize = 30;
+
+  Future<void> loadBookmarks() => ensure(_bookmarks);
+
+  Future<void> setBookmark(String id, {required bool saved}) =>
+      backend.setBookmark(id, saved: saved);
+
   void start() {
+    follow(backend.watchBookmarks(_session.uid), (List<String> ids) {
+      _bookmarks = ids;
+      notifyListeners();
+      unawaited(ensure(ids));
+    });
     final String? raw = _prefs.getString(_filtersKey);
     if (raw == null) return;
     final dynamic decoded = jsonDecode(raw);
@@ -61,14 +92,17 @@ class DiscoveryController extends FeatureController {
     if (missing.isEmpty) return;
     _fetching.addAll(missing);
     try {
-      for (final MatchProfile p in await backend.getProfiles(missing)) {
-        _remember(p);
+      for (int i = 0; i < missing.length; i += _pageSize) {
+        final int end = i + _pageSize < missing.length ? i + _pageSize : missing.length;
+        for (final MatchProfile p in await backend.getProfiles(missing.sublist(i, end))) {
+          _remember(p);
+        }
       }
-      notifyListeners();
     } on Object catch (e) {
       report(e);
     } finally {
       _fetching.removeAll(missing);
+      notifyListeners();
     }
   }
 
@@ -113,8 +147,29 @@ class DiscoveryController extends FeatureController {
 
   Future<void> loadMore() => _load();
 
+  /// One short page, once: the preview has no paging.
+  Future<void> _loadPreview() async {
+    if (_loading || (_preview && _exhausted)) return;
+    _loading = true;
+    _error = null;
+    scheduleMicrotask(notifyListeners);
+    try {
+      _introductions = await backend.previewIntroductions();
+      _preview = true;
+      _exhausted = true;
+      _cursor = null;
+    } on Object catch (e) {
+      _error = e is BackendException ? e.message : 'Could not load introductions.';
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> _load({bool replace = false}) async {
+    if (!_session.hasApprovedClaim && canPreview()) return _loadPreview();
     if (_loading || _exhausted || !_session.hasApprovedClaim) return;
+    _preview = false;
     _loading = true;
     _error = null;
     // A screen starts this from initState, where notifying would throw.
@@ -185,7 +240,7 @@ class DiscoveryController extends FeatureController {
   MatchProfile? cached(String id) => _cache[id];
 
   /// One page of search results. Leaves the deck untouched.
-  Future<IntroductionPage> search({required String query, required bool nearby, int? cursor}) async {
+  Future<IntroductionPage> search({required String query, required bool nearby, String? cursor}) async {
     final IntroductionPage page = await backend.fetchIntroductions(
       _filters.copyWith(query: query),
       cursor,
@@ -201,6 +256,7 @@ class DiscoveryController extends FeatureController {
     _cache.clear();
     _fetchedAt.clear();
     _blocked = <String>{};
+    _bookmarks = <String>[];
     _introductions = <MatchProfile>[];
     _filters = const MatchFilters();
     _cursor = null;

@@ -23,7 +23,7 @@ class StartProfileScreen extends StatelessWidget {
         ),
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 20, color: AppTheme.green),
+            Icon(icon, size: 20, color: AppTheme.brand),
             const SizedBox(width: 12),
             Expanded(
               child: Text(text, style: AppTheme.ts(14.5, FontWeight.w600, color: AppTheme.slate900)),
@@ -46,11 +46,11 @@ class StartProfileScreen extends StatelessWidget {
               Text(
                 AppBrand.name,
                 textAlign: TextAlign.center,
-                style: AppTheme.ts(30, FontWeight.w800, color: AppTheme.green),
+                style: AppTheme.ts(30, FontWeight.w800, color: AppTheme.brand),
               ),
               const SizedBox(height: 8),
               Text(
-                tr('Graduates only  ·  Manually reviewed profiles'),
+                tr('Graduates only  ·  Every profile checked by our team'),
                 textAlign: TextAlign.center,
                 style: AppTheme.bodySmall,
               ),
@@ -67,7 +67,7 @@ class StartProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                tr('Takes a few minutes. Reviewed before you go live.'),
+                tr('Takes a few minutes. Our team checks every profile.'),
                 textAlign: TextAlign.center,
                 style: AppTheme.bodySmall,
               ),

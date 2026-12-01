@@ -33,7 +33,7 @@ class SafetyCenterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Safety Centre'))),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -78,7 +78,7 @@ class SafetyCenterScreen extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Icon(Icons.check_circle_outline_rounded, size: 18, color: AppTheme.green),
+                  const Icon(Icons.check_circle_outline_rounded, size: 18, color: AppTheme.brand),
                   const SizedBox(width: 10),
                   Expanded(child: Text(tr(step), style: AppTheme.bodySmall)),
                 ],

@@ -52,7 +52,7 @@ class PhotoManager extends StatelessWidget {
             child: LinearProgressIndicator(
               key: const Key('photo_progress'),
               value: progress,
-              color: AppTheme.green,
+              color: AppTheme.brand,
             ),
           ),
         if (photos.any(rejected.contains))
@@ -146,7 +146,7 @@ class _PhotoTile extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: AppTheme.green,
+                color: AppTheme.brand,
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(

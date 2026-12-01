@@ -19,7 +19,7 @@ class ReviewStatusScreen extends StatelessWidget {
     final bool changes = store.reviewStage == ReviewStage.changesRequested;
     final bool rejected = changes || store.reviewStage == ReviewStage.rejected;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -33,7 +33,7 @@ class ReviewStatusScreen extends StatelessWidget {
                       ? Icons.edit_note_rounded
                       : Icons.hourglass_top_rounded,
                   size: 64,
-                  color: rejected ? AppTheme.goldDeep : AppTheme.green,
+                  color: rejected ? AppTheme.goldDeep : AppTheme.brand,
                 ),
                 const SizedBox(height: 18),
                 Text(
@@ -77,7 +77,7 @@ class ReviewStatusScreen extends StatelessWidget {
                     style: AppTheme.ts(
                       24,
                       FontWeight.w800,
-                      color: AppTheme.green,
+                      color: AppTheme.brand,
                     ),
                   ),
                 ],

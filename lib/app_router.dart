@@ -10,10 +10,12 @@ import 'screens/account_screens.dart';
 import 'screens/contact_details_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/phone_signin_screen.dart';
+import 'screens/quick_start_screen.dart';
 import 'screens/plans_screen.dart';
 import 'screens/review_queue_screen.dart';
 import 'screens/review_status_screen.dart';
 import 'screens/safety_center_screen.dart';
+import 'screens/saved_profiles_screen.dart';
 import 'screens/start_profile_screen.dart';
 import 'screens/about_screen.dart';
 import 'screens/activities_screen.dart';
@@ -36,6 +38,7 @@ import 'screens/premium_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/proposals_screen.dart';
 import 'screens/schedule_meeting_screen.dart';
+import 'screens/partner_preferences_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/verification_screen.dart';
@@ -43,6 +46,7 @@ import 'screens/wali_hub_screen.dart';
 import 'screens/wali_onboarding_screen.dart';
 import 'screens/wali_sms_portal_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_brand.dart';
 
 /// Central table of routes. Replaces the old boolean-flag router and
 /// restores system back-gesture behaviour on every sub-page.
@@ -51,6 +55,9 @@ class AppRoutes {
   static const String landing = '/landing';
   static const String signIn = '/signin';
   static const String startProfile = '/start';
+
+  /// Name, email and who they look for, before looking around.
+  static const String quickStart = '/quick-start';
   static const String onboarding = '/onboarding';
   static const String reviewStatus = '/review/status';
   static const String approved = '/approved';
@@ -61,6 +68,12 @@ class AppRoutes {
   static const String homePremium = '/home/premium';
   static const String homeChats = '/home/chat';
   static const String homeProfile = '/home/profile';
+
+  /// Premium and credits, inside the Me tab. [homePremium] leads here.
+  static const String membership = '/home/profile/membership';
+
+  /// Former place of the activity timeline; it is the Activity tab now.
+  static const String journeyActivity = '/home/matches/activity';
   static const String filters = '/filters';
   static const String search = '/search';
   static const String notifications = '/notifications';
@@ -76,6 +89,8 @@ class AppRoutes {
   static const String familyView = '/family/view';
   static const String deleteAccount = '/settings/delete';
   static const String blockedMembers = '/settings/blocked';
+  static const String partnerPreferences = '/settings/partner';
+  static const String savedProfiles = '/saved';
   static const String contactDetails = '/profile/contact';
   static const String verifyPhone = '/profile/phone';
   static const String reviewQueue = '/admin/review';
@@ -123,9 +138,7 @@ String? guardRoute(AppStore store, String location) {
         at(AppRoutes.reviewStatus) ||
         at(AppRoutes.approved);
     if (entry) return AppRoutes.homeDiscovery;
-    final bool guardianRoute =
-        location.startsWith('/wali') ||
-        location.startsWith('/schedule');
+    final bool guardianRoute = location.startsWith('/wali');
     if (guardianRoute && !AppConfig.guardianFeatures) {
       return AppRoutes.homeDiscovery;
     }
@@ -154,10 +167,25 @@ String? guardRoute(AppStore store, String location) {
       at(AppRoutes.reviewStatus) || at(AppRoutes.onboarding)
           ? null
           : AppRoutes.reviewStatus,
-    _ => at(AppRoutes.startProfile) || at(AppRoutes.onboarding)
-        ? null
-        : AppRoutes.startProfile,
+    _ => _draftRoute(store, location),
   };
+}
+
+/// No profile yet: quick start first, then they may look around the tabs and
+/// begin the full profile. Anything else waits until they have one.
+String? _draftRoute(AppStore store, String location) {
+  bool at(String path) => location == path;
+  if (!(store.profile?.quickStart ?? false)) {
+    return at(AppRoutes.quickStart) ? null : AppRoutes.quickStart;
+  }
+  final bool allowed = location.startsWith('/home/') ||
+      at(AppRoutes.startProfile) ||
+      at(AppRoutes.onboarding) ||
+      at(AppRoutes.notifications) ||
+      at(AppRoutes.settings) ||
+      at(AppRoutes.about) ||
+      at(AppRoutes.quickStart);
+  return allowed ? null : AppRoutes.homeDiscovery;
 }
 
 /// Builds the application router. [store] drives every redirect.
@@ -171,6 +199,7 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const _SplashScreen()),
       GoRoute(path: AppRoutes.landing, builder: (_, _) => const LandingScreen()),
       GoRoute(path: AppRoutes.signIn, builder: (_, _) => const PhoneSignInScreen()),
+      GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
       GoRoute(
         path: AppRoutes.verifyPhone,
         builder: (_, _) => const PhoneSignInScreen(linking: true),
@@ -217,7 +246,7 @@ GoRouter buildRouter(AppStore store) {
         builder: (_, _) => const ReviewQueueScreen(),
       ),
 
-      // ── Main tabs shell (six tabs) ─────────────────────────────
+      // ── Main tabs shell: Today · Proposals · Activity · Journey · Me ───────
       StatefulShellRoute.indexedStack(
         builder: (_, _, StatefulNavigationShell shell) => HomeShell(shell: shell),
         branches: <StatefulShellBranch>[
@@ -235,30 +264,32 @@ GoRouter buildRouter(AppStore store) {
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
-              path: AppRoutes.homeMatches,
-              builder: (_, _) => const MatchesHubScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: <RouteBase>[
-            GoRoute(
               path: AppRoutes.homeActivities,
               builder: (_, _) => const ActivitiesScreen(),
             ),
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
-              path: AppRoutes.homePremium,
-              builder: (_, _) => const PremiumScreen(),
+              path: AppRoutes.homeMatches,
+              builder: (_, _) => const MatchesHubScreen(),
+              routes: <RouteBase>[
+                GoRoute(path: 'activity', redirect: (_, _) => AppRoutes.homeActivities),
+              ],
             ),
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
               path: AppRoutes.homeProfile,
               builder: (_, _) => const ProfileScreen(),
+              routes: <RouteBase>[
+                GoRoute(path: 'membership', builder: (_, _) => const PremiumScreen()),
+              ],
             ),
           ]),
         ],
       ),
+      // A former tab. Links already sent in notifications still land somewhere.
+      GoRoute(path: AppRoutes.homePremium, redirect: (_, _) => AppRoutes.membership),
 
       // ── Global (sub) pages ────────────────────────────────────────────────
       GoRoute(
@@ -284,6 +315,8 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(path: AppRoutes.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(path: AppRoutes.deleteAccount, builder: (_, _) => const DeleteAccountScreen()),
       GoRoute(path: AppRoutes.blockedMembers, builder: (_, _) => const BlockedMembersScreen()),
+      GoRoute(path: AppRoutes.partnerPreferences, builder: (_, _) => const PartnerPreferencesScreen()),
+      GoRoute(path: AppRoutes.savedProfiles, builder: (_, _) => const SavedProfilesScreen()),
       GoRoute(path: AppRoutes.about, builder: (_, _) => const AboutScreen()),
       GoRoute(
         path: AppRoutes.editProfile,
@@ -340,14 +373,14 @@ class _SplashScreen extends StatelessWidget {
     final AppStore store = context.watch<AppStore>();
     final String? error = store.startupError;
     return Scaffold(
-      backgroundColor: AppTheme.emeraldDeep,
+      backgroundColor: AppTheme.night,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.mosque, size: 48, color: AppTheme.gold),
+              const NikahLogo(size: 110),
               const SizedBox(height: 14),
               Text(AppBrand.name, style: AppTheme.ts(24, FontWeight.w800, color: Colors.white)),
               const SizedBox(height: 26),

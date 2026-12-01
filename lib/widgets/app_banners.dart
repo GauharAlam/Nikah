@@ -183,7 +183,7 @@ Color notificationColor(NotificationType type) => switch (type) {
   NotificationType.match => AppTheme.infoBg,
   NotificationType.intro => AppTheme.successBg,
   NotificationType.wali => AppTheme.gold,
-  NotificationType.chat => AppTheme.emerald,
+  NotificationType.chat => AppTheme.midnight,
   NotificationType.milestone => AppTheme.warningBg,
   NotificationType.system => AppTheme.slate100,
 };

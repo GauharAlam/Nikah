@@ -5,9 +5,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
@@ -144,17 +146,37 @@ class VerificationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Opened with nothing underneath, for example from a link, back goes home
+    // instead of closing the app.
+    final bool canPop = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) _goHome(context);
+      },
+      child: _page(context, canPop),
+    );
+  }
+
+  void _goHome(BuildContext context) {
+    GoRouter.maybeOf(context)?.go(AppRoutes.homeDiscovery);
+  }
+
+  Widget _page(BuildContext context, bool canPop) {
     final AppStore store = context.watch<AppStore>();
     final List<VerificationDoc> docs = store.verificationDocs;
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
-        title: Text(
-          tr('Verification'),
-          style: AppTheme.ts(17, FontWeight.w800, color: AppTheme.slate900),
-        ),
+        leading: canPop
+            ? null
+            : BackButton(
+                key: const Key('verification_back'),
+                onPressed: () => _goHome(context),
+              ),
+        title: Text(tr('Verification')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 26),
@@ -166,7 +188,7 @@ class VerificationScreen extends StatelessWidget {
               style: AppTheme.ts(
                 10,
                 FontWeight.w800,
-                color: AppTheme.green,
+                color: AppTheme.brand,
               ).copyWith(letterSpacing: 1.4),
             ),
           ),
@@ -338,10 +360,10 @@ class _BenefitRow extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: AppTheme.mint.withValues(alpha: 0.3),
+              color: AppTheme.moonlight.withValues(alpha: 0.3),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 18, color: AppTheme.green),
+            child: Icon(icon, size: 18, color: AppTheme.brand),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -396,13 +418,13 @@ class _DocCard extends StatelessWidget {
         : (pending ? AppTheme.warning : AppTheme.slate500);
     final Color iconField = approved
         ? AppTheme.successBg
-        : AppTheme.mint.withValues(alpha: 0.3);
+        : AppTheme.moonlight.withValues(alpha: 0.3);
 
     return AppCard(
       key: Key('verification_doc_${doc.id}'),
       backgroundColor: approved ? AppTheme.successBg : null,
       borderColor: approved
-          ? AppTheme.sage.withValues(alpha: 0.5)
+          ? AppTheme.mist.withValues(alpha: 0.5)
           : AppTheme.slate200.withValues(alpha: 0.8),
       padding: const EdgeInsets.all(13),
       child: InkWell(
@@ -419,7 +441,7 @@ class _DocCard extends StatelessWidget {
               child: Icon(
                 _iconFor(doc.id),
                 size: 21,
-                color: approved ? AppTheme.success : AppTheme.green,
+                color: approved ? AppTheme.success : AppTheme.brand,
               ),
             ),
             const SizedBox(width: 12),
@@ -485,13 +507,13 @@ class _DocCard extends StatelessWidget {
                       child: Text(
                         pending ? tr('View') : 'Upload',
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.ts(12, FontWeight.w800, color: AppTheme.green),
+                        style: AppTheme.ts(12, FontWeight.w800, color: AppTheme.brand),
                       ),
                     ),
                     const Icon(
                       Icons.chevron_right_rounded,
                       size: 17,
-                      color: AppTheme.green,
+                      color: AppTheme.brand,
                     ),
                   ],
                 ),
@@ -521,10 +543,10 @@ class _KnowRow extends StatelessWidget {
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: AppTheme.mint.withValues(alpha: 0.28),
+              color: AppTheme.moonlight.withValues(alpha: 0.28),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 15, color: AppTheme.green),
+            child: Icon(icon, size: 15, color: AppTheme.brand),
           ),
           const SizedBox(width: 10),
           Expanded(

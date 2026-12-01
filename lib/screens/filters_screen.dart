@@ -9,11 +9,13 @@ import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
+import '../models/partner_prefs.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/app_switch.dart';
+import '../widgets/partner_prefs_fields.dart';
 
 /// Profile Settings screen backing the discovery deck.
 class FiltersScreen extends StatefulWidget {
@@ -106,14 +108,14 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   style: AppTheme.ts(
                     14.5,
                     FontWeight.w600,
-                    color: option == current ? AppTheme.green : AppTheme.slate700,
+                    color: option == current ? AppTheme.brand : AppTheme.slate700,
                   ),
                 ),
                 trailing: option == current
                     ? const Icon(
                         Icons.check_circle_rounded,
                         size: 20,
-                        color: AppTheme.green,
+                        color: AppTheme.brand,
                       )
                     : null,
                 onTap: () => Navigator.of(sheetContext).pop(option),
@@ -135,7 +137,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(
@@ -149,14 +151,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
           },
           icon: const Icon(Icons.close_rounded),
         ),
-        title: Text(
-          tr('Profile Settings'),
-          style: AppTheme.ts(16.5, FontWeight.w800, color: AppTheme.slate900),
-        ),
+        title: Text(tr('Filters')),
         actions: <Widget>[
           IconButton(
             key: const Key('open_search'),
-            tooltip: tr('Search Rishtey'),
+            tooltip: tr('Search'),
             icon: const Icon(Icons.search_rounded),
             onPressed: () => context.push(AppRoutes.search),
           ),
@@ -174,6 +173,23 @@ class _FiltersScreenState extends State<FiltersScreen> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: <Widget>[
+          // ── Partner preferences: always applied, and both ways ─────────
+          Material(
+            color: Colors.white,
+            child: ListTile(
+              key: const Key('filters_partner_prefs'),
+              leading: const Icon(Icons.favorite_border_rounded, color: AppTheme.brand),
+              title: Text(tr('Partner preferences'),
+                  style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+              subtitle: Text(
+                partnerPrefsSummary(context.watch<AppStore>().profile?.partnerPrefs ?? const PartnerPrefs()),
+                style: AppTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+              onTap: () => context.push(AppRoutes.partnerPreferences),
+            ),
+          ),
+          const SizedBox(height: 10),
           // ── Age ─────────────────────────────────────────────────────────
           Container(
             color: Colors.white,
@@ -189,7 +205,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      trArgs('{min}-{max} years', <String, Object>{'min': _draft.minAge, 'max': _draft.maxAge}),
+                      _draft.ageNarrowed
+                          ? trArgs('{min}-{max} years', <String, Object>{'min': _draft.minAge, 'max': _draft.maxAge})
+                          : tr('Any age'),
                       style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500),
                     ),
                   ],
@@ -197,10 +215,10 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 SliderTheme(
                   data: SliderThemeData(
                     trackHeight: 3,
-                    activeTrackColor: AppTheme.green,
+                    activeTrackColor: AppTheme.brand,
                     inactiveTrackColor: AppTheme.slate200,
                     thumbColor: Colors.white,
-                    overlayColor: AppTheme.green.withValues(alpha: 0.12),
+                    overlayColor: AppTheme.brand.withValues(alpha: 0.12),
                     rangeThumbShape: const RoundRangeSliderThumbShape(
                       enabledThumbRadius: 11,
                       elevation: 3,
@@ -213,9 +231,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       _draft.minAge.toDouble(),
                       _draft.maxAge.toDouble(),
                     ),
-                    min: 18,
-                    max: 60,
-                    divisions: 42,
+                    min: MatchFilters.ageFloor.toDouble(),
+                    max: MatchFilters.ageCeiling.toDouble(),
+                    divisions: MatchFilters.ageCeiling - MatchFilters.ageFloor,
                     labels: RangeLabels(
                       '${_draft.minAge}',
                       '${_draft.maxAge}',
@@ -339,14 +357,14 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
           // ── Contact sharing ─────────────────────────────────────────────
           Container(
-            color: AppTheme.mint.withValues(alpha: 0.22),
+            color: AppTheme.moonlight.withValues(alpha: 0.22),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(
               children: <Widget>[
                 const Icon(
                   Icons.phone_in_talk_outlined,
                   size: 17,
-                  color: AppTheme.emeraldDeep,
+                  color: AppTheme.night,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -355,7 +373,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     style: AppTheme.ts(
                       15,
                       FontWeight.w800,
-                      color: AppTheme.emeraldDeep,
+                      color: AppTheme.night,
                     ),
                   ),
                 ),
@@ -372,13 +390,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     children: <Widget>[
                       Text(
                         tr('Edit'),
-                        style: AppTheme.ts(12.5, FontWeight.w800, color: AppTheme.green),
+                        style: AppTheme.ts(12.5, FontWeight.w800, color: AppTheme.brand),
                       ),
                       const SizedBox(width: 3),
                       const Icon(
                         Icons.edit_outlined,
                         size: 14,
-                        color: AppTheme.green,
+                        color: AppTheme.brand,
                       ),
                     ],
                   ),
@@ -465,7 +483,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: AppTheme.canvas,
+          color: AppTheme.paper,
           border: Border(
             top: BorderSide(color: AppTheme.slate200.withValues(alpha: 0.8)),
           ),
@@ -565,7 +583,7 @@ class _PreferenceRow extends StatelessWidget {
                     style: AppTheme.ts(
                       12.5,
                       FontWeight.w600,
-                      color: isSet ? AppTheme.green : AppTheme.slate500,
+                      color: isSet ? AppTheme.brand : AppTheme.slate500,
                     ),
                   ),
                 ],

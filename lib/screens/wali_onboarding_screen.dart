@@ -167,9 +167,9 @@ class _WaliOnboardingStepScreenState extends State<WaliOnboardingStepScreen> {
     final List<Widget> sections = _buildSections();
     if (widget.isStandalone) {
       return Scaffold(
-        backgroundColor: AppTheme.canvas,
+        backgroundColor: AppTheme.paper,
         appBar: AppBar(
-          backgroundColor: AppTheme.canvas,
+          backgroundColor: AppTheme.paper,
           leading: IconButton(
             tooltip: 'Back',
             icon: const Icon(Icons.arrow_back_rounded),
@@ -227,7 +227,7 @@ class _WaliOnboardingStepScreenState extends State<WaliOnboardingStepScreen> {
             icon: const Icon(
               Icons.help_outline,
               size: 17,
-              color: AppTheme.green,
+              color: AppTheme.brand,
             ),
             label: const Text('What is a Wali?'),
           ),
@@ -383,7 +383,7 @@ class _RelationRow extends StatelessWidget {
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
                   size: 20,
-                  color: selected ? AppTheme.green : AppTheme.slate400,
+                  color: selected ? AppTheme.brand : AppTheme.slate400,
                 ),
               ),
               const SizedBox(width: 12),
@@ -396,7 +396,7 @@ class _RelationRow extends StatelessWidget {
                       style: AppTheme.ts(
                         13.5,
                         FontWeight.w700,
-                        color: selected ? AppTheme.emeraldDeep : AppTheme.slate900,
+                        color: selected ? AppTheme.night : AppTheme.slate900,
                       ),
                     ),
                     const SizedBox(height: 2),

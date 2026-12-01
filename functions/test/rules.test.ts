@@ -109,11 +109,53 @@ test('private photos reach only a match, and hidden caste reaches nobody', () =>
   assert.deepEqual(r.redactCard({ photos: ['a'], photoPrivacy: 'everyone' }, false).photos, ['a']);
 });
 
-test('a credit returns only in the month it was spent, and never below zero', () => {
-  assert.equal(r.creditsAfterRefund('2026-11', 3, '2026-11'), 2);
-  assert.equal(r.creditsAfterRefund('2026-10', 3, '2026-11'), 3);
-  assert.equal(r.creditsAfterRefund('2026-11', 0, '2026-11'), 0);
-  assert.equal(r.creditsAfterRefund(undefined, 2, '2026-11'), 2);
+test('the monthly allowance renews, and bought credits are counted once', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 30 };
+  assert.equal(r.availableContactCredits({}, lim, '2026-11'), 30);
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 30, purchasedCredits: 5 }, lim, '2026-11'), 5);
+  // A new month restores the allowance only. The wallet is whatever was left.
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 30, purchasedCredits: 0 }, lim, '2026-12'), 30);
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 40, purchasedCredits: -5 }, lim, '2026-11'), 0);
+});
+
+test('a credit is taken from the allowance first, then the wallet', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 2 };
+  assert.deepEqual(r.spendContactCredit({ purchasedCredits: 5 }, lim, '2026-11'),
+    { source: 'monthly', update: { creditMonth: '2026-11', creditsSpent: 1 } });
+  assert.deepEqual(r.spendContactCredit({ creditMonth: '2026-10', creditsSpent: 2 }, lim, '2026-11'),
+    { source: 'monthly', update: { creditMonth: '2026-11', creditsSpent: 1 } });
+  assert.deepEqual(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 2, purchasedCredits: 5 }, lim, '2026-11'),
+    { source: 'purchased', update: { purchasedCredits: 4 } });
+  assert.equal(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 2 }, lim, '2026-11'), null);
+  assert.equal(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 2, purchasedCredits: -1 }, lim, '2026-11'), null);
+});
+
+test('buying five credits gives five, not five every month', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 1 };
+  let account: r.CreditAccount = { purchasedCredits: 5 };
+  const spendAll = (month: string) => {
+    let n = 0;
+    for (let s = r.spendContactCredit(account, lim, month); s; s = r.spendContactCredit(account, lim, month)) {
+      account = { ...account, ...s.update };
+      n++;
+    }
+    return n;
+  };
+  assert.equal(spendAll('2026-11'), 6);
+  assert.equal(spendAll('2026-12'), 1);
+});
+
+test('a refund goes back to the bucket the credit came from', () => {
+  const used = { creditMonth: '2026-11', creditsSpent: 3, purchasedCredits: 1 };
+  assert.deepEqual(r.refundContactCredit(used, '2026-11', 'monthly'), { creditsSpent: 2 });
+  assert.deepEqual(r.refundContactCredit(used, '2026-11', 'purchased'), { purchasedCredits: 2 });
+  // A wallet credit comes back in any month; a lapsed monthly one does not.
+  assert.deepEqual(r.refundContactCredit(used, '2026-10', 'purchased'), { purchasedCredits: 2 });
+  assert.equal(r.refundContactCredit(used, '2026-10', 'monthly'), null);
+  assert.deepEqual(r.refundContactCredit({ creditMonth: '2026-11', creditsSpent: 0 }, '2026-11', 'monthly'), { creditsSpent: 0 });
+  // Requests made before sources were recorded were always monthly.
+  assert.deepEqual(r.refundContactCredit(used, '2026-11', undefined), { creditsSpent: 2 });
+  assert.equal(r.refundContactCredit(used, undefined, undefined), null);
 });
 
 test('holds need enough different reporters', () => {
@@ -257,4 +299,333 @@ test('push preferences never silence account notices', () => {
   assert.ok(!r.wantsPush({ messages: false }, 'message'));
   assert.ok(r.wantsPush({ messages: false }, 'proposal'));
   assert.ok(r.wantsPush({ messages: false, proposals: false }, 'review'));
+});
+
+test('a boost raises its own limit, for its own period only', () => {
+  const lim = r.DEFAULT_LIMITS;
+  const now = new Date('2026-11-12T10:00:00Z');
+  const products = r.DEFAULT_PRODUCTS;
+
+  const daily = r.grantBoost({}, products.nikah_daily_intro_boost, lim, now)!;
+  assert.deepEqual(daily, { bonusProposalDay: '2026-11-12', bonusProposalsToday: 5 });
+  assert.equal(r.proposalAllowance(lim, daily, '2026-11-12'), 10);
+  assert.equal(r.proposalAllowance(lim, daily, '2026-11-13'), 5, 'gone the next day');
+  assert.equal(r.grantBoost(daily, products.nikah_daily_intro_boost, lim, now)!.bonusProposalsToday, 10, 'a second one adds');
+  assert.equal(r.grantBoost(daily, products.nikah_daily_intro_boost, lim, new Date('2026-11-13T01:00:00Z'))!.bonusProposalsToday, 5);
+
+  const pending = r.grantBoost({}, products.nikah_pending_limit_boost, lim, now)!;
+  assert.equal(r.pendingAllowance(lim, pending, now.getTime()), 25);
+  assert.equal(r.pendingAllowance(lim, pending, now.getTime() + 29 * 86400000), 25);
+  assert.equal(r.pendingAllowance(lim, pending, now.getTime() + 31 * 86400000), 15, 'gone after 30 days');
+
+  const views = r.grantBoost({}, products.nikah_unlock_profile, lim, now)!;
+  assert.deepEqual(views, { bonusViewKey: 'total', bonusProfileViews: 5 });
+  assert.equal(r.profileViewAllowance(lim, views, 'total'), 20);
+  const monthly = { ...lim, freeProfileWindow: 'month' as const };
+  const bought = r.grantBoost({}, products.nikah_unlock_profile, monthly, now)!;
+  assert.equal(r.profileViewAllowance(monthly, bought, '2026-11'), 20);
+  assert.equal(r.profileViewAllowance(monthly, bought, '2026-12'), 15, 'a monthly window starts again');
+
+  assert.equal(r.grantBoost({}, products.nikah_monthly, lim, now), null);
+  assert.equal(r.grantBoost({}, products.nikah_credits_small, lim, now), null);
+});
+
+test('a refunded boost is taken back while it is still running, and never below zero', () => {
+  const lim = r.DEFAULT_LIMITS;
+  const now = new Date('2026-11-12T10:00:00Z');
+  const p = r.DEFAULT_PRODUCTS;
+  assert.deepEqual(r.revokeBoost({ bonusProposalDay: '2026-11-12', bonusProposalsToday: 10 }, p.nikah_daily_intro_boost, lim, now),
+    { bonusProposalsToday: 5 });
+  assert.equal(r.revokeBoost({ bonusProposalDay: '2026-11-11', bonusProposalsToday: 5 }, p.nikah_daily_intro_boost, lim, now), null);
+  assert.deepEqual(r.revokeBoost({ bonusPendingLimit: 4, bonusPendingUntil: now.getTime() + 1000 }, p.nikah_pending_limit_boost, lim, now),
+    { bonusPendingLimit: 0 });
+  assert.equal(r.revokeBoost({ bonusPendingLimit: 10, bonusPendingUntil: now.getTime() - 1 }, p.nikah_pending_limit_boost, lim, now), null);
+  assert.deepEqual(r.revokeBoost({ bonusViewKey: 'total', bonusProfileViews: 5 }, p.nikah_unlock_profile, lim, now),
+    { bonusProfileViews: 0 });
+});
+
+test('a push is written in the member\'s language, and falls back to English', () => {
+  assert.equal(r.localizePush('New proposal', 'hi'), 'नया प्रस्ताव');
+  assert.equal(r.localizePush('New proposal', 'hinglish'), 'Naya proposal');
+  assert.equal(r.localizePush('New proposal', 'en'), 'New proposal');
+  assert.equal(r.localizePush('New proposal', undefined), 'New proposal');
+  assert.equal(r.localizePush('New proposal', 'fr'), 'New proposal');
+  // A reviewer's own words are never in the table, so they pass through.
+  assert.equal(r.localizePush('Please replace the second photo.', 'hi'), 'Please replace the second photo.');
+});
+
+test('every notification the server sends has a translation', () => {
+  const fs = require('node:fs') as typeof import('node:fs');
+  const path = require('node:path') as typeof import('node:path');
+  const dir = path.join(__dirname, '..', '..', 'src');
+  const titles = new Set<string>();
+  for (const file of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    // notify(writer, uid, 'type', <title>, ...), where the title is one string or a `? :` of two.
+    const call = /notify\(\s*\w+,\s*[^,]+,\s*'\w+',\s*((?:[^,'?]+\?\s*)?'[^']*'(?:\s*:\s*'[^']*')?)/g;
+    for (const found of text.matchAll(call)) {
+      for (const piece of found[1].matchAll(/'([^']+)'/g)) titles.add(piece[1]);
+    }
+  }
+  assert.ok(titles.size >= 15, `found ${titles.size} titles`);
+  for (const title of titles) assert.ok(r.PUSH_TEXT[title], `no translation for "${title}"`);
+  for (const text of ['New message', 'You have a new message.', 'Open the app to see more.']) assert.ok(r.PUSH_TEXT[text], text);
+});
+
+test('a meeting slot must be a real, near, future time', () => {
+  const now = Date.UTC(2026, 10, 12);
+  const ok = { at: now + 86400000, mode: 'video', notes: 'After Asr' };
+  assert.equal(r.meetingProblem(ok, now), null);
+  assert.equal(r.meetingProblem({ ...ok, notes: undefined }, now), null);
+  assert.ok(r.meetingProblem({ ...ok, at: now - 1 }, now));
+  assert.ok(r.meetingProblem({ ...ok, at: now + 91 * 86400000 }, now));
+  assert.ok(r.meetingProblem({ ...ok, at: 'tomorrow' }, now));
+  assert.ok(r.meetingProblem({ ...ok, mode: 'hologram' }, now));
+  assert.ok(r.meetingProblem({ ...ok, notes: 'x'.repeat(301) }, now));
+});
+
+test('only the person asked answers a meeting; the proposer may withdraw it', () => {
+  const open = { proposedBy: 'a', status: 'proposed' as const };
+  assert.equal(r.meetingTransition(open, 'b', 'accept'), 'accepted');
+  assert.equal(r.meetingTransition(open, 'b', 'decline'), 'declined');
+  assert.equal(r.meetingTransition(open, 'b', 'reschedule'), 'rescheduled');
+  assert.equal(r.meetingTransition(open, 'b', 'cancel'), null);
+  assert.equal(r.meetingTransition(open, 'a', 'accept'), null, 'nobody accepts their own proposal');
+  assert.equal(r.meetingTransition(open, 'a', 'reschedule'), null);
+  assert.equal(r.meetingTransition(open, 'a', 'cancel'), 'cancelled');
+  const agreed = { proposedBy: 'a', status: 'accepted' as const };
+  assert.equal(r.meetingTransition(agreed, 'a', 'cancel'), 'cancelled');
+  assert.equal(r.meetingTransition(agreed, 'b', 'cancel'), 'cancelled');
+  assert.equal(r.meetingTransition(agreed, 'b', 'decline'), null);
+  for (const status of ['declined', 'cancelled', 'rescheduled'] as const) {
+    assert.equal(r.meetingTransition({ proposedBy: 'a', status }, 'b', 'accept'), null, status);
+  }
+});
+
+test('a new project starts with the code\'s own limits and every product', () => {
+  const config = r.initialAppConfig('com.gauharalam.nikah');
+  assert.deepEqual(config.limits, r.DEFAULT_LIMITS);
+  assert.deepEqual(Object.keys(config.products).sort(), [
+    'nikah_credit_single', 'nikah_credits_small', 'nikah_daily_intro_boost', 'nikah_monthly',
+    'nikah_pending_limit_boost', 'nikah_quarterly', 'nikah_unlock_profile', 'nikah_weekly',
+  ]);
+  assert.equal(config.policyVersion, r.POLICY_VERSION);
+  // No price is ever stored: the store sets it.
+  assert.ok(!JSON.stringify(config).match(/price|inr|₹/i));
+  config.limits.proposalsPerDay = 99;
+  assert.equal(r.DEFAULT_LIMITS.proposalsPerDay, 5, 'the defaults are copied, not shared');
+  assert.throws(() => r.initialAppConfig('Nikah App'));
+});
+
+test('partner preferences keep valid values and name the bad ones', () => {
+  const ok = r.parsePartnerPrefs({
+    partnerMinAge: 24, partnerMaxAge: 30, partnerMaritalStatuses: ['Never married', 'Never married', 'No preference'],
+    partnerSects: [], partnerCaste: ' Syed ', partnerCasteStrict: true, fullName: 'ignored',
+  });
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.prefs, {
+    partnerMinAge: 24, partnerMaxAge: 30, partnerMaritalStatuses: ['Never married'], partnerCaste: 'Syed', partnerCasteStrict: true,
+  });
+  assert.deepEqual(r.parsePartnerPrefs(undefined), { prefs: {}, problems: [] });
+  assert.deepEqual(r.parsePartnerPrefs({ partnerMinAge: null, partnerCasteStrict: false }).prefs, {});
+
+  const bad = r.parsePartnerPrefs({ partnerMinAge: 17, partnerMaxAge: 25.5, partnerSects: 'Sunni', partnerCasteStrict: 'yes' });
+  assert.equal(bad.problems.length, 4);
+  assert.deepEqual(bad.prefs, {});
+  const flipped = r.parsePartnerPrefs({ partnerMinAge: 35, partnerMaxAge: 25 });
+  assert.equal(flipped.problems.length, 1);
+  assert.deepEqual(flipped.prefs, {});
+  assert.equal(r.parsePartnerPrefs({ partnerSects: new Array(11).fill('Sunni') }).problems.length, 1);
+});
+
+test('a preference excludes people outside it, and unset means any', () => {
+  const them: r.Seen = { age: 29, maritalStatus: 'Divorced', sect: 'Sunni', caste: 'Ansari' };
+  assert.equal(r.fitsPrefs({}, them), true);
+  assert.equal(r.fitsPrefs({ partnerMinAge: 25, partnerMaxAge: 29 }, them), true);
+  assert.equal(r.fitsPrefs({ partnerMinAge: 30 }, them), false);
+  assert.equal(r.fitsPrefs({ partnerMaxAge: 28 }, them), false);
+  assert.equal(r.fitsPrefs({ partnerMaritalStatuses: ['Never married'] }, them), false);
+  assert.equal(r.fitsPrefs({ partnerMaritalStatuses: ['Never married', 'Divorced'] }, them), true);
+  assert.equal(r.fitsPrefs({ partnerSects: ['Shia'] }, them), false);
+  assert.equal(r.fitsPrefs({ partnerSects: ['Sunni'] }, { ...them, sect: '' }), false);
+});
+
+test('caste is a soft preference unless the member makes it strict', () => {
+  const them: r.Seen = { age: 29, caste: 'Ansari' };
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Syed' }, them), true);
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Syed', partnerCasteStrict: true }, them), false);
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Ansari', partnerCasteStrict: true }, them), true);
+  // "Beyond Caste" and "No preference" are not a caste to insist on.
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Beyond Caste', partnerCasteStrict: true }, them), true);
+  assert.equal(r.fitsPrefs({ partnerCaste: 'No preference', partnerCasteStrict: true }, them), true);
+  // A hidden caste never passes a strict preference, so it cannot be inferred.
+  const hidden = r.seenCaste({ caste: 'Syed', showCaste: false });
+  assert.equal(hidden, '');
+  assert.equal(r.fitsPrefs({ partnerCaste: 'Syed', partnerCasteStrict: true }, { age: 29, caste: hidden }), false);
+});
+
+test('matching is two-way', () => {
+  const man = { prefs: { partnerMaxAge: 30 }, seen: { age: 45, maritalStatus: 'Divorced' } };
+  const woman = { prefs: { partnerMaxAge: 35 }, seen: { age: 28, maritalStatus: 'Never married' } };
+  // He wants her, but she asked for someone no older than 35.
+  assert.equal(r.fitsPrefs(man.prefs, woman.seen), true);
+  assert.equal(r.mutuallyCompatible(man, woman), false);
+  assert.equal(r.mutuallyCompatible(woman, man), false);
+  assert.equal(r.mutuallyCompatible({ ...man, seen: { ...man.seen, age: 33 } }, woman), true);
+});
+
+test('rank favours better matches, then new and recently active profiles', () => {
+  const day = 86400000;
+  const t = now.getTime();
+  assert.equal(r.rankScore(70, t - 30 * day, t - 30 * day, t), 70);
+  assert.equal(r.rankScore(70, t - day, t - day, t), 82);
+  assert.equal(r.rankScore(70, t - 30 * day, t - 10 * day, t), 73);
+  assert.ok(r.rankScore(90, t - 90 * day, undefined, t) > r.rankScore(75, t - day, t - day, t));
+});
+
+test('the deck cursor round-trips, and old numeric cursors still work', () => {
+  const t = now.getTime();
+  assert.deepEqual(r.parseCursor(undefined, t), { at: t, skip: 0 });
+  assert.deepEqual(r.parseCursor(r.formatCursor({ at: 1700000000000, skip: 10 }), t), { at: 1700000000000, skip: 10 });
+  assert.deepEqual(r.parseCursor(1700000000000, t), { at: 1700000000000, skip: 0 });
+  for (const bad of ['', 'abc', '1.2.3', '-1.0', '1.99999', 1.5, -4, {}]) assert.equal(r.parseCursor(bad, t), null, String(bad));
+});
+
+test('staff roles change only their own claims', () => {
+  assert.deepEqual(r.claimsForRole({ approved: true }, 'admin'), { approved: true, admin: true, reviewer: true });
+  assert.deepEqual(r.claimsForRole({ approved: true, admin: true, reviewer: true }, 'reviewer'), { approved: true, reviewer: true });
+  assert.deepEqual(r.claimsForRole({ approved: true, admin: true, reviewer: true }, 'none'), { approved: true });
+  assert.equal(r.roleOf({ admin: true, reviewer: true }), 'admin');
+  assert.equal(r.roleOf({ reviewer: true }), 'reviewer');
+  assert.equal(r.roleOf(undefined), 'none');
+});
+
+test('only a verified owner email becomes an admin', () => {
+  const owners = r.parseAdminEmails(' Owner@Example.com, , not-an-email ,two@example.org');
+  assert.deepEqual(owners, ['owner@example.com', 'two@example.org']);
+  assert.equal(r.isOwner('OWNER@example.com', true, owners), true);
+  assert.equal(r.isOwner('owner@example.com', false, owners), false, 'an unverified address proves nothing');
+  assert.equal(r.isOwner('other@example.com', true, owners), false);
+  assert.deepEqual(r.parseAdminEmails(undefined), []);
+});
+
+test('limit changes are checked one by one', () => {
+  assert.deepEqual(r.parseLimitChanges({ proposalsPerDay: 7, graduatesOnly: false, freeProfileWindow: 'month' }),
+    { changes: { proposalsPerDay: 7, graduatesOnly: false, freeProfileWindow: 'month' }, problems: [] });
+  const bad = r.parseLimitChanges({ proposalsPerDay: 0, minAge: 17, graduatesOnly: 'no', freeProfileWindow: 'week', unknown: 1 });
+  assert.deepEqual(bad.changes, {});
+  assert.equal(bad.problems.length, 5);
+  // Every limit has a rule, so the settings page can show them all.
+  assert.deepEqual(Object.keys(r.LIMIT_RULES).sort(), Object.keys(r.DEFAULT_LIMITS).sort());
+  assert.deepEqual(r.parseLimitChanges(r.DEFAULT_LIMITS).problems, [], 'the defaults are within range');
+});
+
+test('the risk score explains itself and never exceeds 100', () => {
+  const quiet: r.RiskSignals = {
+    openReports: 0, upheldReports: 0, systemFlags: 0, blockedBy: 0, rejectedDocuments: 0,
+    accountAgeDays: 1, held: false, messagesToday: 0, proposalsToday: 0,
+  };
+  assert.deepEqual(r.riskScore(quiet, r.DEFAULT_LIMITS), { score: 0, level: 'low', reasons: [] }, 'a new account alone is not suspicious');
+  const one = r.riskScore({ ...quiet, accountAgeDays: 30, openReports: 1 }, r.DEFAULT_LIMITS);
+  assert.equal(one.level, 'low');
+  assert.deepEqual(one.reasons, ['1 open report']);
+  const bad = r.riskScore({ ...quiet, openReports: 3, upheldReports: 2, systemFlags: 1, blockedBy: 9, held: true }, r.DEFAULT_LIMITS);
+  assert.equal(bad.score, 100);
+  assert.equal(bad.level, 'high');
+  assert.ok(bad.reasons.includes('Account is less than 3 days old'));
+  assert.equal(r.riskScore({ ...quiet, accountAgeDays: 30, openReports: 3 }, r.DEFAULT_LIMITS).level, 'medium');
+});
+
+test('a member search says what kind of value it was given', () => {
+  assert.deepEqual(r.classifyMemberQuery(' Sara@Example.com '), { kind: 'email', value: 'sara@example.com' });
+  assert.deepEqual(r.classifyMemberQuery('98765 43210'), { kind: 'phone', value: '+919876543210' });
+  assert.deepEqual(r.classifyMemberQuery('+44 7700 900123'), { kind: 'phone', value: '+447700900123' });
+  assert.deepEqual(r.classifyMemberQuery('PKw5bYU2obRJ4MPG2HRcFHcAeBk1'), { kind: 'uid', value: 'PKw5bYU2obRJ4MPG2HRcFHcAeBk1' });
+  assert.deepEqual(r.classifyMemberQuery('sara'), { kind: 'name', value: 'sara' });
+  assert.equal(r.classifyMemberQuery('a'), null);
+  assert.equal(r.classifyMemberQuery(42), null);
+});
+
+test('a visit counts once in six hours, and notifies at most every twelve', () => {
+  const h = 3600000;
+  assert.equal(r.shouldCountVisit(undefined, 0), true);
+  assert.equal(r.shouldCountVisit(0, 5 * h), false);
+  assert.equal(r.shouldCountVisit(0, 6 * h), true);
+  assert.equal(r.shouldNoticeVisit(undefined, 0), true);
+  assert.equal(r.shouldNoticeVisit(0, 11 * h), false);
+  assert.equal(r.shouldNoticeVisit(0, 12 * h), true);
+  assert.equal(r.NOTIFICATION_CATEGORIES.visit, 'visitors', 'members can turn visit pushes off');
+  assert.ok(r.PUSH_TEXT['Someone visited your profile'], 'the push is translated');
+});
+
+test('visitor counts: this week, in all, and new since last look', () => {
+  const day = 86400000;
+  const now = 30 * day;
+  const s = r.visitorSummary([{ at: now - day }, { at: now - 3 * day }, { at: now - 10 * day }], now - 2 * day, now);
+  assert.deepEqual(s, { week: 2, total: 3, fresh: 1 });
+});
+
+test('profile of the day: the best unseen fit, never a weak one, never twice', () => {
+  const c = [{ id: 'a', score: 70, rank: 76 }, { id: 'b', score: 80, rank: 80 }, { id: 'c', score: 55, rank: 90 }];
+  assert.equal(r.pickProfileOfDay(c, new Set()), 'b');
+  assert.equal(r.pickProfileOfDay(c, new Set(['b'])), 'a', 'a profile is never picked twice');
+  assert.equal(r.pickProfileOfDay(c, new Set(['a', 'b'])), null, 'a weak fit is not sent just to send something');
+  assert.equal(r.pickProfileOfDay([{ id: 'y', score: 70, rank: 70 }, { id: 'x', score: 70, rank: 70 }], new Set()), 'x', 'reruns pick the same');
+});
+
+test('suggestions go only to members active in the last 30 days', () => {
+  const day = 86400000;
+  assert.equal(r.recentlyActive(undefined, 100 * day), false);
+  assert.equal(r.recentlyActive(70 * day, 100 * day), true);
+  assert.equal(r.recentlyActive(69 * day, 100 * day), false);
+});
+
+test('a proposal reminder comes once, in the last two days', () => {
+  const day = 86400000;
+  assert.equal(r.dueForProposalReminder(10 * day, 9 * day, false), true);
+  assert.equal(r.dueForProposalReminder(10 * day, 9 * day, true), false, 'only once');
+  assert.equal(r.dueForProposalReminder(10 * day, 7 * day, false), false, 'not yet');
+  assert.equal(r.dueForProposalReminder(10 * day, 11 * day, false), false, 'already closed');
+});
+
+test('the finish-your-profile nudge falls on one daily run only', () => {
+  const day = 86400000;
+  const now = 100 * day;
+  assert.equal(r.inNudgeWindow(now - 2.5 * day, now), true);
+  assert.equal(r.inNudgeWindow(now - 1.5 * day, now), false);
+  assert.equal(r.inNudgeWindow(now - 3.5 * day, now), false);
+  assert.equal(r.weekKey(new Date(Date.UTC(2026, 10, 15))), r.weekKey(new Date(Date.UTC(2026, 10, 21))), 'Sunday to Saturday is one week');
+  assert.notEqual(r.weekKey(new Date(Date.UTC(2026, 10, 21))), r.weekKey(new Date(Date.UTC(2026, 10, 22))));
+  for (const t of ['Your profile of the day is ready', 'New members match your preferences', 'A proposal is waiting for your answer', 'Finish your profile']) {
+    assert.ok(r.PUSH_TEXT[t], t);
+  }
+  assert.equal(r.NOTIFICATION_CATEGORIES.suggestion, 'suggestions', 'suggestions can be turned off');
+});
+
+test('dashboard trends count by day in India, oldest first', () => {
+  const day = 86400000;
+  const now = Date.UTC(2026, 10, 17, 12); // 17:30 in India
+  const counts = r.dailyCounts([now, now - day, now - day, now - 20 * day, Date.UTC(2026, 10, 16, 19)], now, 3);
+  // 19:00 UTC on the 16th is 00:30 on the 17th in India.
+  assert.deepEqual(counts, [0, 2, 2]);
+});
+
+test('live at once by default, and review first can be switched on', () => {
+  assert.equal(r.DEFAULT_LIMITS.reviewBeforeLive, false);
+  assert.deepEqual(r.parseLimitChanges({ reviewBeforeLive: true }).changes, { reviewBeforeLive: true });
+  assert.ok(r.parseLimitChanges({ reviewBeforeLive: 'yes' }).problems.length > 0);
+  assert.equal(r.lookingFor('male'), 'female');
+  assert.equal(r.lookingFor('female'), 'male');
+  assert.equal(r.lookingFor(undefined), null);
+  assert.ok(r.PUSH_TEXT['Your profile is live']);
+});
+
+test('warning signs hold a profile back; a plain one goes live', () => {
+  assert.deepEqual(r.holdReasons({ fullName: 'Aisha Khan', aboutMe: 'I teach physics at a school in Aligarh.' }), []);
+  assert.deepEqual(r.holdReasons({ fullName: 'Aisha', aboutMe: 'Born in 1998, graduated in 2020.' }), [], 'years are not phone numbers');
+  assert.ok(r.holdReasons({ fullName: 'A', aboutMe: 'Call +91 98765-43210' }).includes('A phone number in their text'));
+  assert.ok(r.holdReasons({ fullName: 'A', familyBackground: 'Find us on insta @aisha_k' }).includes('Links, emails or social handles in their text'));
+  assert.ok(r.holdReasons({ fullName: 'A', company: 'see www.example.com' }).includes('Links, emails or social handles in their text'));
+  assert.ok(r.holdReasons({ fullName: 'A', aboutMe: 'I can help you with crypto investment' }).includes('Money, loans or investing in their text'));
+  assert.ok(r.holdReasons({ fullName: '  ' }).includes('No name'));
 });

@@ -1,5 +1,5 @@
 // Match detail — profile sheet: photo carousel with quote
-// overlay, "TAKE THE NEXT STEP" stacked context actions, then the biodata.
+// overlay, "Your next step" actions, then the biodata.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,6 +19,8 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/arch.dart';
+import '../widgets/upsell_sheet.dart';
 import '../widgets/report_sheet.dart';
 
 /// Local shorthand for theme text styles inside this screen.
@@ -38,13 +40,17 @@ class MatchDetailScreen extends StatefulWidget {
 class _MatchDetailScreenState extends State<MatchDetailScreen> {
   final PageController _photoController = PageController();
   int _photoIndex = 0;
-  bool _saved = false;
+  bool _savingBookmark = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(context.read<AppStore>().loadFullProfile(widget.matchId));
+      if (!mounted) return;
+      final AppStore store = context.read<AppStore>();
+      unawaited(store.loadFullProfile(widget.matchId));
+      // Opening a full profile is a visit, unless the member browses privately.
+      store.recordVisit(widget.matchId);
     });
   }
 
@@ -62,6 +68,27 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     );
   }
 
+  /// The icon follows the server, so a refused save never looks saved.
+  Future<void> _toggleBookmark(MatchProfile match) async {
+    final AppStore store = context.read<AppStore>();
+    final bool saved = !store.isBookmarked(match.id);
+    setState(() => _savingBookmark = true);
+    try {
+      await store.setBookmark(match.id, saved: saved);
+      if (mounted) {
+        showAppSnack(
+          context,
+          saved ? 'Saved.' : 'Removed from saved profiles.',
+          icon: saved ? Icons.bookmark_added_rounded : Icons.bookmark_remove_rounded,
+        );
+      }
+    } on BackendException catch (e) {
+      if (mounted) showAppSnack(context, e.message);
+    } finally {
+      if (mounted) setState(() => _savingBookmark = false);
+    }
+  }
+
   void _sendProposal(MatchProfile match) {
     final bool ok = context.read<AppStore>().sendProposal(match.id);
     if (ok) {
@@ -70,14 +97,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         AppConfig.guardianFeatures ? 'Proposal sent to ${match.waliName}' : 'Your proposal has been sent.',
       );
     } else {
-      showAppSnack(
+      unawaited(showUpsellSheet(
         context,
-        trArgs(
-          'Daily limit reached — {limit} proposals per day. Come back tomorrow.',
-          <String, Object>{'limit': context.read<AppStore>().dailyProposalLimit},
-        ),
-        icon: Icons.hourglass_top_rounded,
-      );
+        context.read<AppStore>().pendingLimitReached
+            ? UpsellReason.pendingLimit
+            : UpsellReason.dailyProposals,
+      ));
     }
   }
 
@@ -180,11 +205,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         tr('Contact request sent · 1 gold credit used'),
       );
     } else {
-      showAppSnack(
-        context,
-        'No gold credits left — top up from the Premium tab.',
-        icon: Icons.diamond_outlined,
-      );
+      unawaited(showUpsellSheet(context, UpsellReason.contactCredits));
     }
   }
 
@@ -213,7 +234,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final bool incoming = store.incomingProposal(match.id)?.isPending ?? false;
 
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(
@@ -228,10 +249,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           },
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: Text(
-          tr('Profile details'),
-          style: _t(16.5, FontWeight.w800, AppTheme.slate900),
-        ),
+        title: Text(tr('Profile')),
         actions: <Widget>[
           IconButton(
             tooltip: tr('Share profile'),
@@ -263,16 +281,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Center(
-                  child: Text(
-                    tr('TAKE THE NEXT STEP'),
-                    style: _t(
-                      10.5,
-                      FontWeight.w800,
-                      AppTheme.slate500,
-                    ).copyWith(letterSpacing: 1.4),
-                  ),
-                ),
+                Text(tr('Your next step'), style: AppTheme.serif(21, color: AppTheme.night)),
                 const SizedBox(height: 12),
                 ..._buildSteps(
                   match,
@@ -312,7 +321,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ('Location', match.location),
                   (tr('Profession'), match.employer),
                   ('Sect', match.sect),
-                  ('Caste', match.caste),
+                  ('Caste', tr(match.caste)),
                   (tr('Children'), match.children),
                 ].where(((String, String) c) => c.$2.isNotEmpty).toList()),
                 const SizedBox(height: 22),
@@ -372,8 +381,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final List<String> photos = match.photos.isEmpty ? <String>[match.imageUrl] : match.photos;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+      child: ArchFrame(
+        bottomRadius: 24,
+        borderColor: AppTheme.goldAccent,
         child: AspectRatio(
           aspectRatio: 0.84,
           child: Stack(
@@ -392,31 +402,17 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ),
                 ),
               ),
-              const Positioned(top: 12, left: 12, child: _MiniCrest()),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF101613).withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${_photoIndex + 1}/${photos.length}',
-                    style: _t(10.5, FontWeight.w800, Colors.white),
-                  ),
-                ),
-              ),
               Positioned(
                 bottom: 12,
                 right: 12,
-                child: Container(
+                child: Semantics(
+                  key: const Key('photo_position'),
+                  label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
+                  child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF101613).withValues(alpha: 0.45),
+                    color: AppTheme.night.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Row(
@@ -429,6 +425,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                     ],
                   ),
                 ),
+                ),
               ),
             ],
           ),
@@ -438,6 +435,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   Widget _buildHeader(MatchProfile match) {
+    final bool saved = context.watch<AppStore>().isBookmarked(match.id);
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 2, 18, 0),
       child: Column(
@@ -446,15 +444,18 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  '${match.name}, ${match.age} Yrs',
-                  style: _t(23, FontWeight.w800, AppTheme.slate900),
+                child: Text.rich(
+                  TextSpan(children: <InlineSpan>[
+                    TextSpan(text: match.name),
+                    TextSpan(text: '  ${match.age}', style: AppTheme.serif(26, color: AppTheme.rose)),
+                  ]),
+                  style: AppTheme.serif(28, color: AppTheme.night, height: 1.1),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (AppConfig.guardianFeatures) const SizedBox(width: 10),
-              if (AppConfig.guardianFeatures) Material(
+              const SizedBox(width: 10),
+              Material(
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
@@ -463,26 +464,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 child: InkWell(
                   key: const Key('detail_save'),
                   customBorder: const CircleBorder(),
-                  onTap: () {
-                    setState(() => _saved = !_saved);
-                    showAppSnack(
-                      context,
-                      _saved
-                          ? 'Saved to your shortlist.'
-                          : 'Removed from your shortlist.',
-                      icon: _saved
-                          ? Icons.bookmark_added_rounded
-                          : Icons.bookmark_remove_rounded,
-                    );
-                  },
+                  onTap: _savingBookmark ? null : () => _toggleBookmark(match),
                   child: Padding(
                     padding: const EdgeInsets.all(9),
                     child: Icon(
-                      _saved
+                      saved
                           ? Icons.bookmark_rounded
                           : Icons.bookmark_border_rounded,
                       size: 19,
-                      color: _saved ? AppTheme.green : AppTheme.slate600,
+                      color: saved ? AppTheme.brand : AppTheme.slate600,
+                      semanticLabel: tr(saved ? 'Remove from saved' : 'Save profile'),
                     ),
                   ),
                 ),
@@ -550,7 +541,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         _StepButton(
           key: const Key('detail_accept'),
           title: tr('Accept Request'),
-          subtitle: tr('They sent you an interest'),
+          subtitle: tr('They sent you a proposal'),
           icon: Icons.check_rounded,
           onTap: () {
             if (store.acceptProposal(match.id)) {
@@ -608,16 +599,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           ghost: true,
           onTap: () => context.push(AppRoutes.journey(match.id)),
         ),
-        if (AppConfig.guardianFeatures) ...<Widget>[
-          const SizedBox(height: 10),
-          PositiveOutlinedButton(
-            key: const Key('detail_schedule'),
-            label: 'Schedule a Family Call',
-            icon: Icons.video_camera_front_outlined,
-            gold: true,
-            onPressed: () => context.push(AppRoutes.schedule(match.id)),
-          ),
-        ],
+        const SizedBox(height: 10),
+        PositiveOutlinedButton(
+          key: const Key('detail_schedule'),
+          label: tr('Plan a family meeting'),
+          icon: Icons.video_camera_front_outlined,
+          gold: true,
+          onPressed: () => context.push(AppRoutes.schedule(match.id)),
+        ),
       ];
     }
     if (requested) {
@@ -670,7 +659,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         const SizedBox(height: 10),
         PositiveOutlinedButton(
           key: const Key('detail_request_contact'),
-          label: tr('Request Contact · 1 credit'),
+          label: tr('Ask for their number · 1 credit'),
           icon: Icons.phone_in_talk_outlined,
           gold: true,
           onPressed: () => _requestContact(match),
@@ -695,7 +684,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         const SizedBox(height: 10),
         PositiveOutlinedButton(
           key: const Key('detail_request_contact'),
-          label: tr('Request Contact · 1 credit'),
+          label: tr('Ask for their number · 1 credit'),
           icon: Icons.phone_in_talk_outlined,
           gold: true,
           onPressed: () => _requestContact(match),
@@ -713,7 +702,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       const SizedBox(height: 10),
       PositiveOutlinedButton(
         key: const Key('detail_request_contact'),
-        label: tr('Request Contact · 1 credit'),
+        label: tr('Ask for their number · 1 credit'),
         icon: Icons.phone_in_talk_outlined,
         gold: true,
         onPressed: () => _requestContact(match),
@@ -822,11 +811,11 @@ class _PhotoSlide extends StatelessWidget {
                       ? const <double>[0, 0.45, 0.72]
                       : const <double>[0, 0.22, 0.4],
                   colors: <Color>[
-                    AppTheme.emeraldDeep
+                    AppTheme.night
                         .withValues(alpha: showQuote ? 0.9 : 0.45),
-                    AppTheme.emeraldDeep
+                    AppTheme.night
                         .withValues(alpha: showQuote ? 0.4 : 0.18),
-                    AppTheme.emeraldDeep.withValues(alpha: 0),
+                    AppTheme.night.withValues(alpha: 0),
                   ],
                 ),
               ),
@@ -843,7 +832,7 @@ class _PhotoSlide extends StatelessWidget {
                   const Icon(
                     Icons.format_quote_rounded,
                     size: 28,
-                    color: AppTheme.mint,
+                    color: AppTheme.moonlight,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -887,7 +876,7 @@ class _StorySegment extends StatelessWidget {
     return Container(
       height: 3,
       decoration: BoxDecoration(
-        color: active ? AppTheme.mint : Colors.white.withValues(alpha: 0.35),
+        color: active ? AppTheme.moonlight : Colors.white.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(3),
       ),
     );
@@ -907,7 +896,7 @@ class _CarouselDot extends StatelessWidget {
       height: active ? 6 : 5,
       decoration: BoxDecoration(
         color: active
-            ? AppTheme.mint
+            ? AppTheme.moonlight
             : Colors.white.withValues(alpha: 0.45),
         shape: BoxShape.circle,
       ),
@@ -915,37 +904,7 @@ class _CarouselDot extends StatelessWidget {
   }
 }
 
-/// Small crest circle pinned to the photo top-left.
-class _MiniCrest extends StatelessWidget {
-  const _MiniCrest();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        border: Border.all(color: AppTheme.goldAccent, width: 1.6),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppTheme.slate900.withValues(alpha: 0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: const Icon(
-        Icons.mosque_rounded,
-        size: 18,
-        color: AppTheme.green,
-      ),
-    );
-  }
-}
-
-/// Full-width stacked step button of the "TAKE THE NEXT STEP" section.
+/// Full-width stacked step button of the "Your next step" section.
 class _StepButton extends StatelessWidget {
   const _StepButton({
     super.key,
@@ -970,16 +929,16 @@ class _StepButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color background = ghost
         ? Colors.white
-        : (muted ? AppTheme.successBg : AppTheme.green);
+        : (muted ? AppTheme.successBg : AppTheme.brand);
     final Color foreground = ghost
         ? AppTheme.slate900
         : (muted ? AppTheme.success : Colors.white);
     final Color subColor = foreground.withValues(alpha: 0.78);
     final Color iconBackground = ghost
-        ? AppTheme.mint.withValues(alpha: 0.35)
+        ? AppTheme.moonlight.withValues(alpha: 0.35)
         : (muted ? Colors.white : Colors.white.withValues(alpha: 0.16));
     final Color iconColor = ghost
-        ? AppTheme.emerald
+        ? AppTheme.midnight
         : (muted ? AppTheme.success : Colors.white);
 
     return Material(
@@ -1240,13 +1199,13 @@ class _PracticeCard extends StatelessWidget {
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color: AppTheme.mint.withValues(alpha: 0.3),
+                      color: AppTheme.moonlight.withValues(alpha: 0.3),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.check_circle_outline_rounded,
                       size: 13,
-                      color: AppTheme.emerald,
+                      color: AppTheme.midnight,
                     ),
                   ),
                   const SizedBox(width: 10),

@@ -3,34 +3,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:nikah_app/app_router.dart';
 import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
+import 'package:nikah_app/models/meeting.dart';
+import 'package:nikah_app/models/partner_prefs.dart';
+import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
+import 'package:nikah_app/services/purchase_service.dart';
 import 'package:nikah_app/screens/account_screens.dart';
+import 'package:nikah_app/screens/activities_screen.dart';
+import 'package:nikah_app/screens/settings_screen.dart';
 import 'package:nikah_app/screens/chat_screen.dart';
+import 'package:nikah_app/screens/discovery_screen.dart';
+import 'package:nikah_app/screens/edit_profile_screen.dart';
 import 'package:nikah_app/screens/family_circle_screen.dart';
 import 'package:nikah_app/screens/landing_front_screen.dart';
 import 'package:nikah_app/screens/match_detail_screen.dart';
+import 'package:nikah_app/screens/partner_preferences_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
+import 'package:nikah_app/screens/plans_screen.dart';
+import 'package:nikah_app/screens/premium_screen.dart';
+import 'package:nikah_app/screens/proposals_screen.dart';
 import 'package:nikah_app/screens/review_status_screen.dart';
+import 'package:nikah_app/screens/saved_profiles_screen.dart';
+import 'package:nikah_app/screens/schedule_meeting_screen.dart';
 import 'package:nikah_app/screens/search_screen.dart';
 import 'package:nikah_app/screens/verification_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:nikah_app/widgets/app_buttons.dart';
+
 import '../helpers/fake_backend.dart';
+import '../helpers/test_app.dart' show useFakeImageTransport;
 
 void main() {
   late FakeBackend backend;
   late RemoteAppStore store;
 
-  Future<void> signIn(WidgetTester tester, {AccountState? account, bool approved = true}) async {
+  Future<void> signIn(
+    WidgetTester tester, {
+    AccountState? account,
+    bool approved = true,
+    Map<String, dynamic>? draft,
+  }) async {
     await tester.runAsync(() async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      backend = FakeBackend();
+      backend = FakeBackend()..draft = draft;
       store = RemoteAppStore(await SharedPreferences.getInstance(), backend);
       backend.auth.add(AuthUser(uid: 'me', isApproved: approved, phone: '+911'));
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -69,6 +92,491 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('partner preferences', () {
+    testWidgets('shows what was saved, and saves a change at once', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{'partnerMinAge': 25, 'partnerMaxAge': 32, 'partnerCaste': 'Syed'});
+      await showRouted(tester, const PartnerPreferencesScreen());
+
+      expect(find.text('25-32 years'), findsOneWidget);
+      expect(find.text('Syed'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_prefs_save')), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<PrimaryButton>(find.byKey(const Key('partner_prefs_save'))).onPressed, isNull,
+          reason: 'nothing to save yet');
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_sect_Sunni')), -200,
+          scrollable: find.byType(Scrollable).first);
+
+      await tester.tap(find.byKey(const Key('partner_sect_Sunni')));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_caste_strict')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('partner_caste_strict')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+
+      expect(backend.partnerPrefs, const PartnerPrefs(
+        minAge: 25, maxAge: 32, sects: <String>['Sunni'], caste: 'Syed', casteStrict: true,
+      ));
+      expect(find.textContaining('Preferences saved'), findsOneWidget);
+    });
+
+    testWidgets('a refused save says why and keeps the screen open', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const PartnerPreferencesScreen());
+      await tester.tap(find.byKey(const Key('partner_marital_Divorced')));
+      await tester.pump();
+      backend.failOn = 'partnerPrefs';
+      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('refused'), findsOneWidget);
+      expect(find.byType(PartnerPreferencesScreen), findsOneWidget);
+      expect(store.profile!.partnerPrefs.isEmpty, isTrue);
+    });
+  });
+
+  group('editing an approved profile', () {
+    useFakeImageTransport();
+
+    const Map<String, dynamic> approvedDraft = <String, dynamic>{
+      'fullName': 'Ayesha Khan',
+      'gender': 'female',
+      'maritalStatus': 'Never married',
+      'marriageReadiness': 'Ready within 6 months',
+      'homeCity': 'Lucknow',
+      'homeState': 'Uttar Pradesh',
+      'homeCountry': 'India',
+      'height': "5' 4\"",
+      'almaMaters': <String>['Aligarh Muslim University'],
+      'qualification': 'B.Tech / BE',
+      'profession': 'Software Engineer / Developer',
+      'photos': <String>['photos/me/1.jpg', 'photos/me/2.jpg'],
+      'stepVersion': 2,
+    };
+
+    testWidgets('shows what onboarding stored, in the same structured fields', (WidgetTester tester) async {
+      await signIn(tester, draft: approvedDraft);
+      await show(tester, const EditProfileScreen());
+
+      expect(find.byKey(const Key('photo_tile_0')), findsOneWidget);
+      expect(find.byKey(const Key('photo_tile_1')), findsOneWidget);
+      expect(find.text('Lucknow, Uttar Pradesh, India'), findsOneWidget);
+      expect(find.text('United Kingdom'), findsNothing);
+
+      // The list builds lazily, so the later sections are scrolled to.
+      for (final String value in <String>[
+        'Aligarh Muslim University', 'B.Tech / BE', 'Software Engineer / Developer',
+      ]) {
+        await tester.scrollUntilVisible(find.text(value), 300, scrollable: find.byType(Scrollable).first);
+        expect(find.text(value), findsOneWidget);
+      }
+    });
+
+    testWidgets('saves the draft, then sends it for review', (WidgetTester tester) async {
+      await signIn(tester, draft: approvedDraft);
+      await showRouted(tester, const EditProfileScreen());
+
+      await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+
+      // The draft must reach the server before it is sent for review.
+      expect(backend.calls, containsAllInOrder(<String>['saveDraft', 'submitEdits']));
+      expect(backend.savedDraft!['fullName'], 'Ayesha K');
+      expect(backend.savedDraft!['homeCountry'], 'India');
+      expect(backend.savedDraft!['qualification'], 'B.Tech / BE');
+      expect(backend.savedDraft!['almaMaters'], <String>['Aligarh Muslim University']);
+      expect(backend.savedDraft!['photos'], <String>['photos/me/1.jpg', 'photos/me/2.jpg']);
+      expect(find.textContaining('Sent for review'), findsOneWidget);
+    });
+
+    testWidgets('a refused edit says why and claims nothing', (WidgetTester tester) async {
+      await signIn(tester, draft: approvedDraft);
+      await showRouted(tester, const EditProfileScreen());
+
+      await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
+      await tester.pump();
+      backend.failOn = 'submitEdits';
+      await tester.tap(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('refused'), findsOneWidget);
+      expect(find.textContaining('Sent for review'), findsNothing);
+      expect(find.byType(EditProfileScreen), findsOneWidget);
+    });
+
+    testWidgets('the last photo cannot be removed', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{
+        ...approvedDraft,
+        'photos': <String>['photos/me/1.jpg'],
+      });
+      await show(tester, const EditProfileScreen());
+
+      await tester.tap(find.byTooltip('Remove photo'));
+      await tester.pumpAndSettle();
+
+      expect(backend.calls, isNot(contains('deletePhoto')));
+      expect(find.byKey(const Key('photo_tile_0')), findsOneWidget);
+    });
+  });
+
+  group('plans, boosts and limits', () {
+    ProductDetails product(String id) => ProductDetails(
+          id: id, title: 'Title $id', description: 'Store text', price: '₹${id.length}', rawPrice: 1, currencyCode: 'INR',
+        );
+
+    testWidgets('extras say what they give, at the store price', (WidgetTester tester) async {
+      await signIn(tester);
+      final List<String> bought = <String>[];
+      await show(tester, Scaffold(
+        body: SingleChildScrollView(
+          child: PlanCatalogue(
+            products: <ProductDetails>[
+              product('nikah_unlock_profile'), product('nikah_monthly'),
+              product('nikah_credits_small'), product('nikah_daily_intro_boost'),
+            ],
+            onBuy: (ProductDetails p) => bought.add(p.id),
+          ),
+        ),
+      ));
+
+      // Memberships belong to the plan cards, never this list.
+      expect(find.byKey(const Key('plan_nikah_monthly')), findsNothing);
+      for (final String id in <String>['nikah_unlock_profile', 'nikah_credits_small', 'nikah_daily_intro_boost']) {
+        expect(find.byKey(Key('plan_$id')), findsOneWidget, reason: id);
+      }
+      expect(find.text('More proposals for today only.'), findsOneWidget);
+      expect(find.text('Opens more profiles to view.'), findsOneWidget);
+      await tester.tap(find.text('₹${'nikah_daily_intro_boost'.length}'));
+      expect(bought, <String>['nikah_daily_intro_boost']);
+    });
+
+    ProductDetails priced(String id, double price) => ProductDetails(
+          id: id, title: id, description: '', price: '₹${price.toStringAsFixed(0)}', rawPrice: price,
+          currencyCode: 'INR', currencySymbol: '₹',
+        );
+
+    testWidgets('the paywall compares real limits, and buys the chosen plan', (WidgetTester tester) async {
+      await signIn(tester);
+      final _FakePurchases purchases = _FakePurchases(store, <ProductDetails>[
+        priced('nikah_quarterly', 2700), priced('nikah_weekly', 300), priced('nikah_monthly', 1000),
+        priced('nikah_credits_small', 199),
+      ]);
+      await show(tester, PlansScreen(purchases: purchases));
+
+      // The comparison uses this app's limits, not anyone else's.
+      final Finder compare = find.byKey(const Key('paywall_compare'));
+      expect(find.descendant(of: compare, matching: find.text('Proposals a day')), findsOneWidget);
+      expect(find.descendant(of: compare, matching: find.text('${store.dailyProposalLimit}')), findsOneWidget);
+      expect(find.descendant(of: compare, matching: find.text('Profiles you can open')), findsOneWidget);
+      expect(find.descendant(of: compare, matching: find.text('${store.freeProfileAllowance}')), findsWidgets);
+
+      // Shortest first, monthly chosen, and the saving is worked out from store prices.
+      final double weekly = tester.getTopLeft(find.byKey(const Key('plan_nikah_weekly'))).dy;
+      final double monthly = tester.getTopLeft(find.byKey(const Key('plan_nikah_monthly'))).dy;
+      final double quarterly = tester.getTopLeft(find.byKey(const Key('plan_nikah_quarterly'))).dy;
+      expect(weekly < monthly && monthly < quarterly, isTrue);
+      expect(find.text('Get Premium · ₹1000/month'), findsOneWidget);
+      expect(find.text('BEST VALUE'), findsOneWidget);
+      expect(find.text('SAVE 23%'), findsOneWidget);
+      expect(find.text('₹900/month'), findsOneWidget);
+      expect(find.text('Renews automatically at ₹1000/month until you cancel in Google Play.'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('plan_nikah_weekly')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan_nikah_weekly')));
+      await tester.pump();
+      expect(find.text('Get Premium · ₹300/week'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('paywall_buy')));
+      await tester.pump();
+      expect(purchases.bought, <String>['nikah_weekly']);
+      expect(find.text('Confirming your payment…'), findsOneWidget);
+
+      // Cancelling in Google Play gives the button back.
+      purchases.cancel!();
+      await tester.pump();
+      expect(find.text('Get Premium · ₹300/week'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('paywall_restore')));
+      expect(purchases.restored, isTrue);
+    });
+
+    testWidgets('a Premium member is sent to Google Play to change plans, not charged twice', (WidgetTester tester) async {
+      await signIn(tester, account: AccountState(
+        stage: ReviewStage.approved, premiumUntil: DateTime.now().add(const Duration(days: 20)), plan: 'nikah_monthly',
+      ));
+      await show(tester, PlansScreen(purchases: _FakePurchases(store, <ProductDetails>[priced('nikah_monthly', 1000)])));
+      expect(find.byKey(const Key('paywall_active')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_manage')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_buy')), findsNothing);
+    });
+
+    testWidgets('with nothing from the store, the paywall says so instead of a dead button', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, PlansScreen(purchases: _FakePurchases(store, const <ProductDetails>[])));
+      expect(find.byKey(const Key('paywall_compare')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_unavailable')), findsOneWidget);
+      expect(find.byKey(const Key('paywall_buy')), findsNothing);
+    });
+
+    testWidgets('membership says what Premium opens and leads to the plans', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const PremiumScreen());
+      expect(find.byKey(const Key('membership_hero')), findsOneWidget);
+      expect(find.text('You are on the free plan'), findsOneWidget);
+      expect(find.byKey(const Key('membership_plans')), findsOneWidget);
+      expect(find.byKey(const Key('membership_credits')), findsOneWidget);
+    });
+
+    testWidgets('the entitlement card shows boosted limits', (WidgetTester tester) async {
+      await signIn(tester, account: const AccountState(
+        stage: ReviewStage.approved, proposalsSentToday: 5, bonusProposalsToday: 5,
+        bonusPendingLimit: 10, monthlyCreditsUsed: 30, purchasedCredits: 3,
+      ));
+      await show(tester, const Scaffold(body: EntitlementCard()));
+      expect(find.text('5 / 10'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Free plan'), findsOneWidget);
+    });
+
+    testWidgets('running out of contact credits offers options, and sends nothing', (WidgetTester tester) async {
+      await signIn(tester, account: const AccountState(stage: ReviewStage.approved, monthlyCreditsUsed: 30));
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      await tester.ensureVisible(find.byKey(const Key('detail_request_contact')));
+      await tester.tap(find.byKey(const Key('detail_request_contact')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('upsell_contactCredits')), findsOneWidget);
+      expect(backend.calls.where((String c) => c.startsWith('requestContact')), isEmpty);
+    });
+
+    testWidgets('a used-up daily limit offers options; a bought boost lifts it', (WidgetTester tester) async {
+      await signIn(tester, account: const AccountState(stage: ReviewStage.approved, proposalsSentToday: 5));
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      await tester.ensureVisible(find.byKey(const Key('detail_intro')));
+      await tester.tap(find.byKey(const Key('detail_intro')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('upsell_dailyProposals')), findsOneWidget);
+      expect(store.proposalsLeft, 0);
+
+      await tester.runAsync(() async {
+        backend.account.add(const AccountState(
+          stage: ReviewStage.approved, proposalsSentToday: 5, bonusProposalsToday: 5,
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      expect(store.proposalsLeft, 5);
+      expect(store.dailyProposalLimit, 10);
+    });
+  });
+
+  group('a screen rebuilds only for the areas it shows', () {
+    testWidgets('chat activity leaves an inbox-only widget alone', (WidgetTester tester) async {
+      await signIn(tester);
+      int inboxBuilds = 0;
+      int chatBuilds = 0;
+      await show(tester, Column(children: <Widget>[
+        Builder(builder: (BuildContext context) {
+          context.watchStore(const <StoreArea>{StoreArea.inbox});
+          inboxBuilds++;
+          return const SizedBox();
+        }),
+        Builder(builder: (BuildContext context) {
+          context.watchStore(const <StoreArea>{StoreArea.chat});
+          chatBuilds++;
+          return const SizedBox();
+        }),
+      ]));
+      final int inboxBefore = inboxBuilds;
+      final int chatBefore = chatBuilds;
+
+      await tester.runAsync(() async {
+        backend.matches.add(const <MatchThread>[MatchThread(pairId: 'me_p', otherId: 'p', isOpen: true, unread: 1)]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump();
+      expect(chatBuilds, greaterThan(chatBefore));
+      expect(inboxBuilds, inboxBefore, reason: 'a chat update must not rebuild the notifications view');
+
+      // A store-wide change, such as the language, still reaches everyone.
+      final int chatMid = chatBuilds;
+      store.settingsChanged();
+      await tester.pump();
+      expect(inboxBuilds, greaterThan(inboxBefore));
+      expect(chatBuilds, greaterThan(chatMid));
+    });
+  });
+
+  group('family meetings', () {
+    Future<void> slots(WidgetTester tester, List<MeetingSlot> list) async {
+      await tester.runAsync(() async {
+        backend.meetingStream.add(list);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    MeetingSlot slot(String id, {required bool mine, MeetingSlotStatus status = MeetingSlotStatus.proposed}) =>
+        MeetingSlot(
+          id: id, format: MeetingFormat.video, at: DateTime.now().add(const Duration(days: 2)),
+          status: status, proposedByMe: mine,
+        );
+
+    testWidgets('the person asked can accept; the answer goes to the server', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      await slots(tester, <MeetingSlot>[slot('m1', mine: false)]);
+      expect(find.textContaining('Waiting for your answer'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('meeting_accept')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('respondMeeting:p:m1:accept'));
+      expect(find.text('Meeting agreed.'), findsOneWidget);
+    });
+
+    testWidgets('a proposer cannot accept their own time, only withdraw it', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      await slots(tester, <MeetingSlot>[slot('m1', mine: true)]);
+      expect(find.byKey(const Key('meeting_accept')), findsNothing);
+      expect(find.text('Withdraw'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('meeting_cancel')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('respondMeeting:p:m1:cancel'));
+    });
+
+    testWidgets('a refusal from the server is shown, and nothing is claimed', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      await slots(tester, <MeetingSlot>[slot('m1', mine: false)]);
+      backend.failOn = 'respondMeeting';
+      await tester.tap(find.byKey(const Key('meeting_accept')));
+      await tester.pumpAndSettle();
+      expect(find.text('refused'), findsOneWidget);
+      expect(find.text('Meeting agreed.'), findsNothing);
+    });
+
+    testWidgets('past and closed times are not listed, and no guardian is promised', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      await slots(tester, <MeetingSlot>[
+        slot('gone', mine: false, status: MeetingSlotStatus.declined),
+        slot('old', mine: true, status: MeetingSlotStatus.rescheduled),
+      ]);
+      expect(find.byKey(const Key('meeting_gone')), findsNothing);
+      expect(find.byKey(const Key('meeting_old')), findsNothing);
+      expect(find.textContaining('Wali'), findsNothing);
+      // Nothing can be sent until a date and time are chosen.
+      final Finder send = find.byKey(const ValueKey<String>('submit_meeting'));
+      await tester.scrollUntilVisible(send, 300, scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<PrimaryButton>(send).onPressed, isNull);
+    });
+  });
+
+  group('saved profiles', () {
+    Future<void> saved(WidgetTester tester, List<String> ids) => tester.runAsync(() async {
+          backend.bookmarks.add(ids);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+
+    testWidgets('the bookmark follows the server, not the tap', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      await tester.tap(find.byKey(const Key('detail_save')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('bookmark:p:true'));
+      expect(store.isBookmarked('p'), isFalse);
+
+      await saved(tester, <String>['p']);
+      await tester.pump();
+      expect(store.isBookmarked('p'), isTrue);
+    });
+
+    testWidgets('a refused save says why', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      backend.failOn = 'bookmark';
+      await tester.tap(find.byKey(const Key('detail_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('refused'), findsOneWidget);
+      expect(find.text('Saved.'), findsNothing);
+    });
+
+    testWidgets('the list shows only profiles the server returns', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const SavedProfilesScreen());
+      expect(find.text('Nothing saved yet'), findsOneWidget);
+
+      backend.hiddenProfiles.add('gone');
+      await saved(tester, <String>['a', 'gone']);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('saved_a')), findsOneWidget);
+      expect(find.byKey(const Key('saved_gone')), findsNothing);
+    });
+
+    testWidgets('more than a server page of saved profiles still loads', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const SavedProfilesScreen());
+      await saved(tester, <String>[for (int i = 0; i < 45; i++) 'p$i']);
+      await tester.pumpAndSettle();
+      expect(backend.calls.where((String c) => c == 'getProfiles').length, 2);
+      expect(store.bookmarkedProfiles, hasLength(45));
+    });
+  });
+
+  group('withdrawing a proposal', () {
+    Proposal sent(ProposalStatus status) => Proposal(
+          id: 'p1',
+          profileId: 'p',
+          direction: ProposalDirection.outgoing,
+          status: status,
+          createdAt: DateTime(2026),
+        );
+
+    Future<void> open(WidgetTester tester, ProposalStatus status) async {
+      await signIn(tester);
+      await tester.runAsync(() async {
+        backend.proposals.add(<Proposal>[sent(status)]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await show(tester, const Scaffold(body: ProposalsScreen()));
+    }
+
+    testWidgets('it reaches the server only after confirming', (WidgetTester tester) async {
+      await open(tester, ProposalStatus.pending);
+      await tester.tap(find.byKey(const Key('withdraw_proposal_p')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, isNot(contains('withdraw:p')));
+
+      await tester.tap(find.byKey(const Key('confirm_withdraw')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('withdraw:p'));
+      expect(find.text('Proposal withdrawn.'), findsOneWidget);
+    });
+
+    testWidgets('a refusal is not shown as done', (WidgetTester tester) async {
+      await open(tester, ProposalStatus.pending);
+      backend.failOn = 'withdraw';
+      await tester.tap(find.byKey(const Key('withdraw_proposal_p')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_withdraw')));
+      await tester.pumpAndSettle();
+      expect(find.text('Proposal withdrawn.'), findsNothing);
+      expect(find.text('Could not withdraw. Please try again.'), findsOneWidget);
+    });
+
+    testWidgets('an answered proposal cannot be withdrawn', (WidgetTester tester) async {
+      await open(tester, ProposalStatus.accepted);
+      expect(find.byKey(const Key('withdraw_proposal_p')), findsNothing);
+    });
+  });
+
   testWidgets('a profile shows every photo the member added, each once', (WidgetTester tester) async {
     await signIn(tester);
     backend.fullProfiles['p'] = MatchProfile.fromCard(<String, dynamic>{
@@ -80,10 +588,120 @@ void main() {
     await tester.runAsync(() => store.loadFullProfile('p'));
     await show(tester, const MatchDetailScreen(matchId: 'p'));
 
-    expect(find.text('1/3'), findsOneWidget);
+    String position() => tester.widget<Semantics>(find.byKey(const Key('photo_position'))).properties.label!;
+    expect(position(), 'Photo 1 of 3');
     await tester.drag(find.byKey(const Key('photo_p')), const Offset(-400, 0));
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
+    expect(position(), 'Photo 2 of 3');
+  });
+
+  group('looking around before a profile', () {
+    Future<void> explorer(WidgetTester tester) async {
+      await signIn(
+        tester,
+        approved: false,
+        account: const AccountState(stage: ReviewStage.draft),
+        draft: <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'},
+      );
+      backend.preview = <MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{'id': 'sara', 'name': 'Sara', 'age': 27, 'photosHidden': true, 'preview': true}),
+        MatchProfile.fromCard(<String, dynamic>{'id': 'hiba', 'name': 'Hiba', 'age': 26, 'photosHidden': true, 'preview': true}),
+      ];
+    }
+
+    testWidgets('Today shows a few profiles with photos locked, and asks for a profile to act', (WidgetTester tester) async {
+      await explorer(tester);
+      expect(store.isExplorer, isTrue);
+      await showRouted(tester, const DiscoveryScreen());
+      expect(backend.calls, contains('previewIntroductions'));
+      expect(backend.calls.where((String c) => c.startsWith('fetchIntroductions')), isEmpty, reason: 'member-only list is never asked for');
+      expect(find.byKey(const Key('discovery_card_sara')), findsOneWidget);
+      expect(find.text('Make your profile to see photos'), findsOneWidget);
+      expect(find.byKey(const Key('explore_progress')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('discovery_intro_sara')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('create_profile_gate')), findsOneWidget);
+      expect(store.pendingIntent?.profileId, 'sara', reason: 'what they wanted is remembered');
+      expect(backend.calls.where((String c) => c.startsWith('sendProposal')), isEmpty);
+      await tester.tap(find.byKey(const Key('gate_later')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('discovery_open_filters')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('create_profile_gate')), findsOneWidget);
+    });
+
+    testWidgets('member tabs offer to make a profile', (WidgetTester tester) async {
+      await explorer(tester);
+      await showRouted(tester, const ProposalsScreen());
+      expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
+    });
+
+    testWidgets('once live, the proposal they tried to send is offered', (WidgetTester tester) async {
+      await signIn(tester);
+      await store.rememberIntent(const PendingIntent('p', 'Sara'));
+      await showRouted(tester, const DiscoveryScreen());
+      expect(find.byKey(const Key('remembered_proposal')), findsOneWidget);
+      expect(find.text('You wanted to send Sara a proposal. Send it now?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('remembered_send')));
+      await tester.pumpAndSettle();
+      expect(store.pendingIntent, isNull, reason: 'offered once');
+    });
+  });
+
+  group('profile visitors', () {
+    testWidgets('opening a full profile records a visit', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(backend.calls, contains('visit:p'));
+    });
+
+    testWidgets('browsing privately records no visit, and the switch reaches the server', (WidgetTester tester) async {
+      await signIn(tester, account: const AccountState(stage: ReviewStage.approved, browsePrivately: true));
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(backend.calls.where((String c) => c.startsWith('visit:')), isEmpty);
+
+      await showRouted(tester, const SettingsScreen());
+      await tester.scrollUntilVisible(find.byKey(const Key('browse_privately')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.byKey(const Key('browse_privately')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(const Key('browse_privately')), matching: find.byType(Switch)));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('browsePrivately:false'));
+    });
+
+    testWidgets('a Premium member sees who visited', (WidgetTester tester) async {
+      await signIn(tester);
+      backend.visitors = VisitorsPage(
+        premium: true, week: 1, total: 1, fresh: 1,
+        visits: <ProfileVisit>[
+          ProfileVisit(
+            at: DateTime.now().subtract(const Duration(hours: 3)),
+            count: 2,
+            profile: MatchProfile.fromCard(<String, dynamic>{'id': 'v1', 'name': 'Yusuf', 'age': 29}),
+          ),
+        ],
+      );
+      await showRouted(tester, const ActivitiesScreen());
+      expect(find.byKey(const Key('visitor_v1')), findsOneWidget);
+      expect(find.text('Yusuf, 29'), findsOneWidget);
+      expect(find.text('Visited 2 times · last 3h ago'), findsOneWidget);
+      expect(find.byKey(const Key('visitors_upgrade')), findsNothing);
+    });
+
+    testWidgets('a free member gets times only, and an offer to see who', (WidgetTester tester) async {
+      await signIn(tester);
+      backend.visitors = VisitorsPage(
+        week: 2, total: 5,
+        visits: <ProfileVisit>[ProfileVisit(at: DateTime.now().subtract(const Duration(days: 1)))],
+      );
+      await showRouted(tester, const ActivitiesScreen());
+      expect(find.byKey(const Key('visitor_hidden')), findsOneWidget);
+      expect(find.text('Someone visited 1d ago'), findsOneWidget);
+      expect(find.byKey(const Key('visitors_upgrade')), findsOneWidget);
+    });
   });
 
   group('landing and sign-in', () {
@@ -91,6 +709,13 @@ void main() {
       await signIn(tester);
       await show(tester, const LandingScreen());
       expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    });
+
+    testWidgets('landing offers an account and a way back in', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const LandingScreen());
+      expect(find.text('Join with phone number'), findsOneWidget);
+      expect(find.byKey(const Key('landing_sign_in')), findsOneWidget);
     });
 
     testWidgets('a code is sent only for a valid number, and a wrong code shows why', (WidgetTester tester) async {
@@ -280,4 +905,34 @@ void main() {
     expect(backend.calls, contains('unblock:b'));
     expect(find.text('Nobody is blocked'), findsOneWidget);
   });
+}
+
+/// The store, without Google Play: fixed products, and a record of what was asked.
+class _FakePurchases extends PurchaseService {
+  _FakePurchases(super.store, this.products);
+
+  final List<ProductDetails> products;
+  final List<String> bought = <String>[];
+  bool restored = false;
+  void Function()? cancel;
+
+  @override
+  Future<List<ProductDetails>> loadProducts() async => products;
+
+  @override
+  void listen({
+    required void Function(String) onError,
+    required void Function() onDone,
+    void Function()? onPending,
+    void Function()? onCancel,
+  }) => cancel = onCancel;
+
+  @override
+  Future<void> buy(ProductDetails product) async => bought.add(product.id);
+
+  @override
+  Future<void> restore() async => restored = true;
+
+  @override
+  void dispose() {}
 }

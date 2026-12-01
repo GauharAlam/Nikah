@@ -2,7 +2,7 @@
 // that path only exists when FUNCTIONS_EMULATOR is set.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { admin, code, user } from './helpers';
+import { admin, code, profile, user } from './helpers';
 
 let db: FirebaseFirestore.Firestore;
 const day = 86400000;
@@ -128,4 +128,125 @@ test('notification preferences stop the push, not the record', async () => {
   await other('registerDevice', { token: 'device-1', platform: 'android' });
   assert.equal((await db.doc('accounts/nt1/devices/device-1').get()).exists, false, 'a device belongs to one account');
   assert.ok((await db.doc('accounts/nt2/devices/device-1').get()).exists);
+});
+
+/** Two approved members who may contact each other. [from] has used this month's allowance. */
+async function contactPair(from: string, to: string, account: object = {}) {
+  const month = new Date().toISOString().slice(0, 7);
+  await db.doc(`profiles/${from}`).set(profile(from, 'male'));
+  await db.doc(`profiles/${to}`).set(profile(to, 'female'));
+  await db.doc(`accounts/${from}`).set({ stage: 'approved', phone: '+911', creditMonth: month, creditsSpent: 30, ...account });
+  await db.doc(`accounts/${to}`).set({ stage: 'approved', phone: '+912' });
+  return [await user(from, { approved: true }), await user(to, { approved: true })];
+}
+const account = async (uid: string) => (await db.doc(`accounts/${uid}`).get()).data() ?? {};
+
+test('a bought credit is used up when spent, and the request records where it came from', async () => {
+  const [a] = await contactPair('pc1', 'pc2');
+  assert.equal(await code(a('requestContact', { to: 'pc2' })), 'functions/resource-exhausted', 'the allowance is gone');
+  await store('tcredit1', { productId: 'nikah_credit_single' });
+  await buy(a, 'tcredit1', 'nikah_credit_single');
+  await a('requestContact', { to: 'pc2' });
+  assert.equal((await account('pc1')).purchasedCredits, 0);
+  assert.equal((await account('pc1')).creditsSpent, 30, 'the monthly counter is untouched');
+  assert.equal((await db.doc('contactRequests/pc1_pc2').get()).data()?.creditSource, 'purchased');
+  const ledger = await db.collection('creditLedger').where('uid', '==', 'pc1').get();
+  assert.deepEqual(ledger.docs.map((d) => d.data().delta).sort(), [-1, 1]);
+});
+
+test('a spent wallet does not refill when the month changes', async () => {
+  // Last month: allowance and wallet both used.
+  const [a] = await contactPair('pc3', 'pc4', { creditMonth: '2020-01', creditsSpent: 30, purchasedCredits: 0 });
+  await a('requestContact', { to: 'pc4' });
+  const acc = await account('pc3');
+  assert.equal(acc.creditsSpent, 1, 'the new month starts a fresh allowance');
+  assert.equal(acc.purchasedCredits, 0);
+  assert.equal((await db.doc('contactRequests/pc3_pc4').get()).data()?.creditSource, 'monthly');
+});
+
+test('a declined request returns a bought credit to the wallet', async () => {
+  const [a, b] = await contactPair('pc5', 'pc6', { purchasedCredits: 2 });
+  await a('requestContact', { to: 'pc6' });
+  assert.equal((await account('pc5')).purchasedCredits, 1);
+  await b('respondContact', { from: 'pc5', accept: false });
+  const acc = await account('pc5');
+  assert.equal(acc.purchasedCredits, 2);
+  assert.equal(acc.creditsSpent, 30, 'the refund did not land in the monthly bucket');
+});
+
+test('an accepted request keeps the credit', async () => {
+  const [a, b] = await contactPair('pc7', 'pc8', { purchasedCredits: 2 });
+  await a('requestContact', { to: 'pc8' });
+  await b('respondContact', { from: 'pc7', accept: true });
+  assert.equal((await account('pc7')).purchasedCredits, 1);
+});
+
+test('a block returns a bought credit to the wallet', async () => {
+  const [a, b] = await contactPair('pc9', 'pc10', { purchasedCredits: 1 });
+  await a('requestContact', { to: 'pc10' });
+  await b('blockProfile', { target: 'pc9' });
+  assert.equal((await account('pc9')).purchasedCredits, 1);
+});
+
+test('a proposal boost lifts today\'s limit by what was bought, once', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  await db.doc('profiles/pb1').set(profile('pb1', 'male'));
+  for (const id of ['pb2', 'pb3']) await db.doc(`profiles/${id}`).set(profile(id, 'female'));
+  await db.doc('accounts/pb1').set({ stage: 'approved', proposalDay: today, proposalCount: 5 });
+  const u = await user('pb1', { approved: true });
+  assert.equal(await code(u('sendProposal', { to: 'pb2' })), 'functions/resource-exhausted');
+
+  await store('tboost1', { productId: 'nikah_daily_intro_boost' });
+  await buy(u, 'tboost1', 'nikah_daily_intro_boost');
+  await buy(u, 'tboost1', 'nikah_daily_intro_boost');
+  assert.equal((await account('pb1')).bonusProposalsToday, 5);
+  assert.equal(await code(u('sendProposal', { to: 'pb2' })), 'ok');
+
+  // Nine of the ten are now used, so one more goes through and the next does not.
+  await db.doc('accounts/pb1').set({ proposalCount: 9 }, { merge: true });
+  assert.equal(await code(u('sendProposal', { to: 'pb3' })), 'ok');
+  await db.doc('profiles/pb4').set(profile('pb4', 'female'));
+  assert.equal(await code(u('sendProposal', { to: 'pb4' })), 'functions/resource-exhausted');
+  const ledger = await db.collection('creditLedger').where('uid', '==', 'pb1').get();
+  assert.deepEqual(ledger.docs.map((d) => [d.data().kind, d.data().delta]), [['daily_proposal_boost', 5]]);
+});
+
+test('a waiting-limit boost and a profile-view boost reach the account, and a refund takes them back', async () => {
+  const u = await user('pb5', { approved: true });
+  await store('tboost2', { productId: 'nikah_pending_limit_boost' });
+  await store('tboost3', { productId: 'nikah_unlock_profile' });
+  await buy(u, 'tboost2', 'nikah_pending_limit_boost');
+  await buy(u, 'tboost3', 'nikah_unlock_profile');
+  let acc = await account('pb5');
+  assert.equal(acc.bonusPendingLimit, 10);
+  assert.ok(acc.bonusPendingUntil > Date.now() + 29 * day && acc.bonusPendingUntil < Date.now() + 31 * day);
+  assert.equal(acc.bonusProfileViews, 5);
+  assert.equal(acc.purchasedCredits, undefined, 'a boost is not a contact credit');
+
+  await store('tboost3', { productId: 'nikah_unlock_profile', state: 'refunded' });
+  const rev = await user('prev2', { reviewer: true });
+  await rev('refreshPurchase', { token: 'tboost3', platform: 'android', productId: 'nikah_unlock_profile' });
+  await rev('refreshPurchase', { token: 'tboost3', platform: 'android', productId: 'nikah_unlock_profile' });
+  acc = await account('pb5');
+  assert.equal(acc.bonusProfileViews, 0);
+  assert.equal(acc.bonusPendingLimit, 10, 'the other boost is untouched');
+});
+
+test('bought profile views are served by discovery', async () => {
+  for (let i = 0; i < 4; i++) await db.doc(`profiles/pv_f${i}`).set(profile(`pv_f${i}`, 'female', { marker: 'pv' }));
+  await db.doc('profiles/pv_m').set(profile('pv_m', 'male'));
+  await db.doc('accounts/pv_m').set({ stage: 'approved', viewKey: 'total', viewCount: 15 });
+  const u = await user('pv_m', { approved: true });
+  const before = await u('fetchIntroductions', {});
+  assert.equal(before.limitReached, true);
+  assert.equal(before.profiles.length, 0);
+
+  await db.doc('config/app').set({ products: { tiny_views: { kind: 'profile_views_boost', amount: 2 } } });
+  await store('tboost4', { productId: 'tiny_views' });
+  await buy(u, 'tboost4', 'tiny_views');
+  await db.doc('config/app').delete();
+  const after = await u('fetchIntroductions', {});
+  assert.equal(after.freeLimit, 17);
+  assert.equal(after.profiles.length, 2, 'exactly the views that were bought');
+  assert.equal(after.limitReached, true);
 });

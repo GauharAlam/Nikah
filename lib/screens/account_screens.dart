@@ -57,7 +57,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Delete Account'))),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -145,7 +145,7 @@ class _BlockedMembersScreenState extends State<BlockedMembersScreen> {
   Widget build(BuildContext context) {
     final List<BlockedMember>? blocks = _blocks;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Blocked members'))),
       body: _error != null
           ? ErrorState(message: _error!, onRetry: _load)

@@ -2,14 +2,14 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, audit, db, notify, reviewerUid, stringArg, uidOf } from './shared';
-import { verifyWithStore } from './stores';
+import { accountRef, audit, db, ledger, limits, notify, reviewerUid, stringArg, uidOf } from './shared';
+import { appleSecrets, verifyWithStore } from './stores';
 
 // The app ships on Android only for now, so Apple billing stays off and deploying
-// needs no Apple secrets. To turn it on, set APPLE_BILLING to true and restore
-// `const STORE_SECRETS = [appleKeyId, appleIssuerId, applePrivateKey];`.
+// needs no Apple secrets, nor Secret Manager. To turn it on, set the three
+// secrets with `firebase functions:secrets:set`, then set APPLE_BILLING to true.
 const APPLE_BILLING = false;
-const STORE_SECRETS: never[] = [];
+const STORE_SECRETS = APPLE_BILLING ? Object.values(appleSecrets()) : [];
 
 async function storeConfig(): Promise<{ products: Record<string, R.Product>; packageName: string }> {
   const config = (await db.doc('config/app').get()).data();
@@ -24,23 +24,29 @@ const purchaseRef = (platform: string, id: string) => db.doc(`purchases/${R.hash
 /** Grants a purchase once. A renewal is a new transaction with a new date. */
 async function grant(uid: string, platform: string, token: string, product: R.Product, verified: R.VerifiedPurchase): Promise<void> {
   const ref = purchaseRef(platform, verified.transactionId);
+  const lim = await limits();
   await db.runTransaction(async (tx) => {
-    const seen = (await tx.get(ref)).data();
+    const [seenSnap, accSnap] = await Promise.all([tx.get(ref), tx.get(accountRef(uid))]);
+    const seen = seenSnap.data();
     if (seen && seen.uid !== uid) throw new HttpsError('permission-denied', 'This purchase belongs to another account.');
     if (seen) return;
     tx.set(ref, {
       uid, platform, productId: verified.productId, kind: product.kind, tokenHash: R.hashOf(token),
       state: 'active', expiresAt: verified.expiresAt ?? null, createdAt: FieldValue.serverTimestamp(),
     });
+    const detail = { purchase: ref.id, kind: product.kind };
     if (product.kind === 'subscription') {
       tx.set(accountRef(uid), {
         premiumUntil: Timestamp.fromMillis(verified.expiresAt ?? 0), plan: verified.productId,
       }, { merge: true });
-    } else {
-      tx.set(db.collection('creditLedger').doc(), {
-        uid, delta: product.credits, reason: 'purchase', purchase: ref.id, createdAt: FieldValue.serverTimestamp(),
-      });
+    } else if (product.kind === 'credits') {
+      ledger(tx, uid, product.credits ?? 0, 'purchase', detail);
       tx.set(accountRef(uid), { purchasedCredits: FieldValue.increment(product.credits ?? 0) }, { merge: true });
+    } else {
+      const boost = R.grantBoost(accSnap.data() ?? {}, product, lim, new Date());
+      if (!boost) throw new HttpsError('failed-precondition', 'This product cannot be granted.');
+      ledger(tx, uid, product.amount ?? 0, 'purchase', detail);
+      tx.set(accountRef(uid), boost, { merge: true });
     }
     notify(tx, uid, 'subscription', 'Purchase confirmed', 'Thank you. Your purchase is active.', '/home/premium');
   });
@@ -49,18 +55,25 @@ async function grant(uid: string, platform: string, token: string, product: R.Pr
 /** Takes back exactly what one purchase granted. Safe to run twice. */
 async function revoke(platform: string, verified: R.VerifiedPurchase): Promise<void> {
   const ref = purchaseRef(platform, verified.transactionId);
+  const [{ products }, lim] = await Promise.all([storeConfig(), limits()]);
   await db.runTransaction(async (tx) => {
     const p = (await tx.get(ref)).data();
     if (!p || p.state === 'refunded') return;
+    const product: R.Product = products[p.productId] ?? { kind: p.kind };
+    const acc = (await tx.get(accountRef(p.uid))).data() ?? {};
     tx.update(ref, { state: 'refunded', refundedAt: FieldValue.serverTimestamp() });
+    const detail = { purchase: ref.id, kind: p.kind };
     if (p.kind === 'subscription') {
       tx.set(accountRef(p.uid), { premiumUntil: Timestamp.now() }, { merge: true });
-    } else {
-      const { credits = 0 } = (await storeConfig()).products[p.productId] ?? {};
-      tx.set(db.collection('creditLedger').doc(), {
-        uid: p.uid, delta: -credits, reason: 'refund', purchase: ref.id, createdAt: FieldValue.serverTimestamp(),
-      });
+    } else if (p.kind === 'credits') {
+      const credits = product.credits ?? 0;
+      ledger(tx, p.uid, -credits, 'refund', detail);
       tx.set(accountRef(p.uid), { purchasedCredits: FieldValue.increment(-credits) }, { merge: true });
+    } else {
+      // The ledger records the refund even when the boost has already lapsed.
+      ledger(tx, p.uid, -(product.amount ?? 0), 'refund', detail);
+      const boost = R.revokeBoost(acc, product, lim, new Date());
+      if (boost) tx.set(accountRef(p.uid), boost, { merge: true });
     }
     notify(tx, p.uid, 'subscription', 'Purchase refunded', 'A purchase was refunded by the store.', '/home/premium');
   });

@@ -12,7 +12,9 @@ import 'package:intl/intl.dart';
 import '../models/chat_message.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
+import '../models/meeting.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 import 'backend.dart';
@@ -228,8 +230,12 @@ class FirebaseBackend implements Backend {
           editsPending: d['editsPending'] as bool? ?? false,
           proposalsSentToday: d['proposalDay'] == day ? (d['proposalCount'] as int? ?? 0) : 0,
           decisionsToday: d['decisionDay'] == day ? (d['decisionCount'] as int? ?? 0) : 0,
-          contactCreditsLeft: (d['purchasedCredits'] as int? ?? 0) -
-              (d['creditMonth'] == month ? (d['creditsSpent'] as int? ?? 0) : 0),
+          monthlyCreditsUsed: d['creditMonth'] == month ? (d['creditsSpent'] as int? ?? 0) : 0,
+          purchasedCredits: d['purchasedCredits'] as int? ?? 0,
+          bonusProposalsToday: d['bonusProposalDay'] == day ? (d['bonusProposalsToday'] as int? ?? 0) : 0,
+          bonusPendingLimit: (d['bonusPendingUntil'] as num? ?? 0) > now.millisecondsSinceEpoch
+              ? (d['bonusPendingLimit'] as int? ?? 0)
+              : 0,
           premiumUntil: (d['premiumUntil'] as Timestamp?)?.toDate(),
           plan: d['plan'] as String? ?? '',
           familyOf: d['familyOf'] as String?,
@@ -237,6 +243,7 @@ class FirebaseBackend implements Backend {
           subjectCode: d['subjectCode'] as String? ?? '',
           subjectConfirmed: d['subjectConfirmed'] as bool? ?? false,
           paused: d['paused'] as bool? ?? false,
+          browsePrivately: d['browsePrivately'] as bool? ?? false,
         );
       });
 
@@ -254,8 +261,18 @@ class FirebaseBackend implements Backend {
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
           subscriptionIds: _productIds(s.data()?['products'], 'subscription') ?? const AppLimits().subscriptionIds,
           creditIds: _productIds(s.data()?['products'], 'credits') ?? const AppLimits().creditIds,
+          boostKinds: _boostKinds(s.data()?['products']) ?? const AppLimits().boostKinds,
         );
       });
+
+  static Map<String, String>? _boostKinds(Object? products) {
+    if (products is! Map) return null;
+    return <String, String>{
+      for (final MapEntry<dynamic, dynamic> e in products.entries)
+        if (((e.value as Map?)?['kind'] as String? ?? '').endsWith('_boost'))
+          e.key as String: (e.value as Map)['kind'] as String,
+    };
+  }
 
   static Set<String>? _productIds(Object? products, String kind) {
     if (products is! Map) return null;
@@ -311,12 +328,17 @@ class FirebaseBackend implements Backend {
   // ─── Discovery ─────────────────────────────────────────────────────────────
 
   @override
-  Future<IntroductionPage> fetchIntroductions(MatchFilters f, int? cursor, {bool nearby = false}) async {
+  Future<List<MatchProfile>> previewIntroductions() async =>
+      _cards((await _call('previewIntroductions'))['profiles']);
+
+  @override
+  Future<IntroductionPage> fetchIntroductions(MatchFilters f, String? cursor, {bool nearby = false}) async {
     final Map<String, dynamic> res = await _call('fetchIntroductions', <String, dynamic>{
       if (nearby) 'mode': 'nearby',
       'filters': <String, dynamic>{
-        'minAge': f.minAge,
-        'maxAge': f.maxAge,
+        // The slider's full range means any age.
+        if (f.minAge > MatchFilters.ageFloor) 'minAge': f.minAge,
+        if (f.maxAge < MatchFilters.ageCeiling) 'maxAge': f.maxAge,
         'maritalStatus': f.marriageStatus,
         'caste': f.caste,
         'almaMater': f.almaMater,
@@ -331,7 +353,7 @@ class FirebaseBackend implements Backend {
     });
     return IntroductionPage(
       _cards(res['profiles']),
-      (res['cursor'] as num?)?.toInt(),
+      res['cursor']?.toString(),
       freeLeft: (res['freeLeft'] as num?)?.toInt(),
       freeLimit: (res['freeLimit'] as num?)?.toInt() ?? 15,
       limitReached: res['limitReached'] as bool? ?? false,
@@ -356,6 +378,18 @@ class FirebaseBackend implements Backend {
   @override
   Future<void> hideProfile(String target) =>
       _call('hideProfile', <String, dynamic>{'target': target});
+
+  @override
+  Stream<List<String>> watchBookmarks(String uid) => _db
+      .collection('accounts/$uid/bookmarks')
+      .orderBy('createdAt', descending: true)
+      .limit(200)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => q.docs.map((s) => s.id).toList());
+
+  @override
+  Future<void> setBookmark(String target, {required bool saved}) =>
+      _call('setBookmark', <String, dynamic>{'target': target, 'saved': saved});
 
   // ─── Proposals and contact ─────────────────────────────────────────────────
 
@@ -566,14 +600,46 @@ class FirebaseBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? browsePrivately,
   }) =>
       _call('updatePrivacy', <String, dynamic>{
         'allowContactRequests': ?allowContactRequests,
+        'browsePrivately': ?browsePrivately,
         'photoPrivacy': ?photoPrivacy,
         'showCaste': ?showCaste,
         'allowFamilyShare': ?allowFamilyShare,
         'nearbyOptIn': ?nearbyOptIn,
       });
+
+  @override
+  Future<void> recordVisit(String target) => _call('recordVisit', <String, dynamic>{'target': target});
+
+  @override
+  Future<VisitorsPage> listVisitors({required DateTime since}) => _guard(() async {
+        final Map<String, dynamic> r =
+            await _call('listVisitors', <String, dynamic>{'since': since.millisecondsSinceEpoch});
+        return VisitorsPage(
+          private: r['private'] == true,
+          premium: r['premium'] == true,
+          week: (r['week'] as num?)?.toInt() ?? 0,
+          total: (r['total'] as num?)?.toInt() ?? 0,
+          fresh: (r['fresh'] as num?)?.toInt() ?? 0,
+          visits: <ProfileVisit>[
+            for (final dynamic v in r['visits'] as List? ?? r['visitors'] as List? ?? const <dynamic>[])
+              ProfileVisit(
+                at: DateTime.fromMillisecondsSinceEpoch(((v as Map)['at'] as num).toInt()),
+                count: (v['count'] as num?)?.toInt() ?? 1,
+                profile: v['profile'] == null ? null : _cards(<dynamic>[v['profile']]).firstOrNull,
+              ),
+          ],
+        );
+      });
+
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) => _call(
+        'updatePartnerPrefs',
+        <String, dynamic>{...prefs.toWire()}..removeWhere((String _, dynamic v) => v == null),
+      );
 
   @override
   Future<void> touchActive() => _call('touchActive');
@@ -831,7 +897,7 @@ class FirebaseBackend implements Backend {
             return NotificationItem(
               id: s.id,
               type: switch (d['type']) {
-                'match' => NotificationType.match,
+                'match' || 'suggestion' || 'visit' => NotificationType.match,
                 'proposal' || 'contact' => NotificationType.intro,
                 'message' => NotificationType.chat,
                 _ => NotificationType.system,
@@ -870,14 +936,76 @@ class FirebaseBackend implements Backend {
   Stream<Map<String, bool>> watchNotificationPrefs(String uid) => _db
       .doc('accounts/$uid/settings/notifications')
       .snapshots()
-      .map((DocumentSnapshot<Map<String, dynamic>> s) =>
-          (s.data() ?? const <String, dynamic>{}).cast<String, bool>());
+      // The document also holds the push language, which is not a switch.
+      .map((DocumentSnapshot<Map<String, dynamic>> s) => <String, bool>{
+            for (final MapEntry<String, dynamic> e in (s.data() ?? const <String, dynamic>{}).entries)
+              if (e.value is bool) e.key: e.value as bool,
+          });
 
   @override
   Future<void> setNotificationPref(String uid, String category, bool on) => _guard(() async {
         await _db
             .doc('accounts/$uid/settings/notifications')
             .set(<String, dynamic>{category: on}, SetOptions(merge: true));
+      });
+
+  @override
+  Future<void> setNotificationLanguage(String uid, String lang) => _guard(() async {
+        await _db
+            .doc('accounts/$uid/settings/notifications')
+            .set(<String, dynamic>{'lang': lang}, SetOptions(merge: true));
+      });
+
+  // ─── Meetings ──────────────────────────────────────────────────────────────
+
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String uid, String otherId) => _db
+      .collection('matches/${(<String>[uid, otherId]..sort()).join('_')}/meetings')
+      .orderBy('at')
+      .limit(50)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => q.docs.map((s) {
+            final Map<String, dynamic> d = s.data();
+            return MeetingSlot(
+              id: s.id,
+              format: MeetingSlot.formatFromWire(d['mode']),
+              at: (d['at'] as Timestamp?)?.toDate() ?? DateTime.fromMillisecondsSinceEpoch(0),
+              status: MeetingSlotStatus.values.asNameMap()[d['status']] ?? MeetingSlotStatus.cancelled,
+              proposedByMe: d['proposedBy'] == uid,
+              notes: d['notes'] as String? ?? '',
+            );
+          }).toList());
+
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) =>
+      _call('proposeMeeting', <String, dynamic>{
+        'other': otherId,
+        'at': at.millisecondsSinceEpoch,
+        'mode': MeetingSlot.wireFormat[format],
+        'notes': notes,
+      });
+
+  @override
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) =>
+      _call('respondMeeting', <String, dynamic>{
+        'other': otherId,
+        'meetingId': meetingId,
+        'action': action,
+        if (at != null) 'at': at.millisecondsSinceEpoch,
+        if (format != null) 'mode': MeetingSlot.wireFormat[format],
+        if (at != null) 'notes': notes,
       });
 
   // ─── Verification ──────────────────────────────────────────────────────────

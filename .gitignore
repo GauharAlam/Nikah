@@ -59,3 +59,14 @@ key.properties
 *.jks
 *.keystore
 *.p8
+
+# Firebase config for the real project. Not secret, but kept out of the repo.
+android/app/google-services.json
+
+# Owner emails for the admin website (ADMIN_EMAILS). Personal, so kept out of the repo.
+functions/.env.nikah-prod
+functions/.env.*.local
+# The emulator test owner. A made-up address, needed by the test suite.
+!functions/.env.demo-nikah
+# Firebase CLI deploy cache.
+.firebase/

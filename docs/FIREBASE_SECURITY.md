@@ -8,8 +8,8 @@ Rules are the security boundary; route guards exist only for navigation.
 | Class | Examples | Who can reach it | How |
 |---|---|---|---|
 | Public profile | First name, age, education, city, profession, verified flag | Approved members allowed by `canViewProfile` | `fetchIntroductions`, `getProfiles` |
-| Matched-user | Full name, employer, family details | Active matches | `redactCard` |
-| Private personal | Draft, date of birth, verified phone, settings | Owner | Rules |
+| Matched-user | Full name, employer, family details, meeting times | Active matches | `redactCard`, rules on `meetings` |
+| Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner, and staff through the admin website | Rules. Preferences are used by `fetchIntroductions` and never sent in a card |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files | Reviewers only | Five-minute signed URLs, each one logged |
 | Administrative | Audit log, reports, review notes | Console or reviewer callables | No client rule |
@@ -33,9 +33,21 @@ Creator role, or signed URLs fail. This path cannot run on the emulator.
 
 ## Roles
 
-`reviewer` and `approved` are custom claims set only by trusted code. Reviewer access comes from
-`functions/scripts/grant-reviewer.ts`, run from a trusted machine. Nothing in the client can set
-a claim. Reviewers cannot act on their own profile or documents.
+`approved`, `reviewer` and `admin` are custom claims set only by trusted code. Nothing in a client
+can set a claim.
+
+| Role | Granted by | Can |
+|---|---|---|
+| Reviewer | An admin on the admin website's Team page, or `functions/scripts/grant-reviewer.ts` | Review profiles and documents, decide reports, hold and release, search members, see the risk list |
+| Admin | An owner on first sign-in (`ADMIN_EMAILS`, verified email only), or another admin | All of the above, plus suspend, delete, grant credits or premium, team roles, limits, payments, the audit log |
+
+Nobody can act on their own account. Staff cannot be suspended or deleted until their role is
+removed, and an owner cannot be demoted from the website. Removing a role revokes the person's
+sessions at once. Every staff action writes to `auditLogs`.
+
+**Reporters stay anonymous.** A report's document id is `{reporter}_{target}`, so it never leaves
+the server. Staff see `{target}.{ref}`, where `ref` is random, in lists, member files and the
+audit log. No staff tool can read private messages.
 
 ## Test matrix
 
@@ -48,10 +60,12 @@ a claim. Reviewers cannot act on their own profile or documents.
 | Invited guardian | `family`, `rules`: only granted permissions |
 | Revoked guardian | `family`, `rules`: loses access on the next request |
 | Unrelated user | `rules`: accounts, drafts, matches, shares and photos closed |
-| Reviewer | `review`: decides, but never on themselves |
-| Unauthorised admin impersonation | `flow`: a member cannot approve anything |
+| Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
+| Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
+| Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS` |
+| Unauthorised admin impersonation | `flow`: a member cannot approve anything. `admin`: a member cannot call any staff function |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
-| Matched and non-matched user | `rules`, `connections`: messages and full details |
+| Matched and non-matched user | `rules`, `connections`, `meetings`: messages, meeting times and full details |
 
 ## Retention
 
@@ -64,7 +78,7 @@ These are engineering defaults, and need legal review (blocker X-4).
 | Proposals, contact requests, shares | Deleted |
 | Conversations | Deleted for both sides. Neither person can open a conversation after a match ends |
 | Family circle, memberships, history, invitations, shared summaries | Deleted |
-| Blocks and hidden records pointing at the member | Deleted |
+| Blocks, hidden records and saved profiles pointing at the member | Deleted |
 | Reports made by the member | Reporter removed; report stays for safety review |
 | Reports about the member | Kept for safety review |
 | Purchases and credit ledger | Kept for payment law, with the uid replaced by a hash |
@@ -76,4 +90,6 @@ These are engineering defaults, and need legal review (blocker X-4).
 `requestAccountDeletion` needs a sign-in within ten minutes. It records the request, removes
 claims and revokes refresh tokens at once, then runs named steps, recording each. Every step is
 safe to repeat. A failure is resumed by the hourly `retryDeletions`, or by a reviewer through
-`resumeDeletion`, starting from the first unfinished step.
+`resumeDeletion`, starting from the first unfinished step. An admin can start the same job from
+the admin website (`adminDeleteMember`, which asks for the account id to be typed); the audit log
+then keeps only a hash of the id.

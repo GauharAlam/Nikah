@@ -25,6 +25,8 @@ export interface Limits {
   minAge: number;
   firstMarriageOnly: boolean;
   suspiciousMessagesPerDay: number;
+  /** On: nobody is visible until a reviewer approves. Off: live at once, reviewed after. */
+  reviewBeforeLive: boolean;
 }
 
 // 5 (0/5 PROPOSALS SENT), 10 decisions and 15 waiting are observed in the
@@ -50,6 +52,7 @@ export const DEFAULT_LIMITS: Limits = {
   minAge: 18,
   firstMarriageOnly: false,
   suspiciousMessagesPerDay: 300,
+  reviewBeforeLive: false,
 };
 
 /** Version of the terms and privacy policy a member accepts. Overridden by config/app. */
@@ -69,14 +72,23 @@ export interface VerifiedPurchase {
   transactionId: string; productId: string; state: StoreState; expiresAt?: number;
 }
 
-export interface Product { kind: 'subscription' | 'credits'; credits?: number }
+export type ProductKind =
+  'subscription' | 'credits' | 'daily_proposal_boost' | 'pending_limit_boost' | 'profile_views_boost';
+
+/** `credits` for a credit pack; `amount`, and `days` where it expires, for a boost. */
+export interface Product { kind: ProductKind; credits?: number; amount?: number; days?: number }
 
 // Placeholders until the store listings exist. config/app `products` overrides them.
+// Prices are set in the store, never here.
 export const DEFAULT_PRODUCTS: Record<string, Product> = {
   nikah_monthly: { kind: 'subscription' },
   nikah_weekly: { kind: 'subscription' },
+  nikah_quarterly: { kind: 'subscription' },
   nikah_credit_single: { kind: 'credits', credits: 1 },
   nikah_credits_small: { kind: 'credits', credits: 5 },
+  nikah_daily_intro_boost: { kind: 'daily_proposal_boost', amount: 5 },
+  nikah_pending_limit_boost: { kind: 'pending_limit_boost', amount: 10, days: 30 },
+  nikah_unlock_profile: { kind: 'profile_views_boost', amount: 5 },
 };
 
 /** Why a store record grants nothing, or null when it is good. */
@@ -90,13 +102,73 @@ export function purchaseProblem(productId: string, v: VerifiedPurchase | null, n
 
 export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
-  contact: 'contacts', family: 'family', subscription: 'account',
+  contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
+  suggestion: 'suggestions', nudge: 'account',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
 export function wantsPush(prefs: Record<string, unknown> | undefined, type: string): boolean {
   const category = NOTIFICATION_CATEGORIES[type];
   return category === 'account' || prefs?.[category] !== false;
+}
+
+export type PushLanguage = 'en' | 'hi' | 'hinglish';
+export const PUSH_LANGUAGES: PushLanguage[] = ['en', 'hi', 'hinglish'];
+
+// Every title and body a push can carry, as [Hindi, Hinglish]. The English text
+// is the key, and the same text is the key in the app's own table, so a
+// notification reads the same on the lock screen and inside the app.
+export const PUSH_TEXT: Record<string, [string, string]> = {
+  "Contact request": ["संपर्क अनुरोध", "Contact request"],
+  "Contact shared": ["संपर्क साझा हुआ", "Contact share hua"],
+  "You earned contact credits": ["आपको संपर्क क्रेडिट मिले", "Aapko contact credits mile"],
+  "Family update": ["परिवार की जानकारी", "Family update"],
+  "New proposal": ["नया प्रस्ताव", "Naya proposal"],
+  "Your profile of the day is ready": ["आज की प्रोफ़ाइल तैयार है", "Aaj ki profile taiyaar hai"],
+  "Open Nikah to see who we picked for you.": ["देखें हमने आपके लिए किसे चुना।", "Dekhein humne aapke liye kise chuna."],
+  "New members match your preferences": ["नए सदस्य आपकी पसंद से मिलते हैं", "Naye members aapki pasand se milte hain"],
+  "See who joined this week.": ["देखें इस हफ़्ते कौन जुड़ा।", "Dekhein is hafte kaun juda."],
+  "A proposal is waiting for your answer": ["एक प्रस्ताव आपके जवाब का इंतज़ार कर रहा है", "Ek proposal aapke jawab ka intezaar kar raha hai"],
+  "It closes in 2 days unless you answer.": ["जवाब न देने पर यह 2 दिन में बंद हो जाएगा।", "Jawab na dene par yeh 2 din mein band ho jayega."],
+  "Finish your profile": ["अपनी प्रोफ़ाइल पूरी करें", "Apni profile poori karein"],
+  "Add your photos and ID, then send it for review.": ["अपनी फ़ोटो और ID जोड़ें, फिर जाँच के लिए भेजें।", "Apni photos aur ID jodein, phir review ke liye bhejein."],
+  "Your profile is live": ["आपकी प्रोफ़ाइल लाइव है", "Aapki profile live hai"],
+  "Members can now see you. Our team will also check it soon.": ["अब सदस्य आपको देख सकते हैं। हमारी टीम जल्द इसे जाँचेगी भी।", "Ab members aapko dekh sakte hain. Hamari team jald ise check bhi karegi."],
+  "Your profile was checked": ["आपकी प्रोफ़ाइल जाँच ली गई", "Aapki profile check ho gayi"],
+  "Our team checked your profile. Thank you.": ["हमारी टीम ने आपकी प्रोफ़ाइल जाँच ली। शुक्रिया।", "Hamari team ne aapki profile check kar li. Shukriya."],
+  "New profile to check": ["जाँचने के लिए नई प्रोफ़ाइल", "Check karne ke liye nayi profile"],
+  "A new member is live. Check them on the admin site.": ["एक नया सदस्य लाइव है। एडमिन साइट पर जाँचें।", "Ek naya member live hai. Admin site par check karein."],
+  "Profile held for your check": ["आपकी जाँच के लिए रोकी गई प्रोफ़ाइल", "Aapke check ke liye roki gayi profile"],
+  "A new profile has warning signs. It stays hidden until you check it.": ["एक नई प्रोफ़ाइल में चेतावनी के संकेत हैं। जाँच तक यह छिपी रहेगी।", "Ek nayi profile mein warning signs hain. Check tak yeh chhupi rahegi."],
+  "Someone visited your profile": ["किसी ने आपकी प्रोफ़ाइल देखी", "Kisi ne aapki profile dekhi"],
+  "See who in Activity.": ["एक्टिविटी में देखें कौन।", "Activity mein dekhein kaun."],
+  "Proposal update": ["प्रस्ताव की जानकारी", "Proposal update"],
+  "Your profile needs attention": ["आपकी प्रोफ़ाइल पर ध्यान दें", "Aapki profile par dhyan dein"],
+  "Purchase confirmed": ["ख़रीद की पुष्टि हुई", "Purchase confirm hua"],
+  "A gift from the team": ["टीम की ओर से एक तोहफ़ा", "Team ki taraf se ek tohfa"],
+  "Purchase refunded": ["ख़रीद की धनवापसी हुई", "Purchase refund hua"],
+  "Document approved": ["दस्तावेज़ स्वीकृत", "Document approved"],
+  "Document needs attention": ["दस्तावेज़ पर ध्यान दें", "Document par dhyan dein"],
+  "Your profile was taken down": ["आपकी प्रोफ़ाइल हटा दी गई", "Aapki profile hata di gayi"],
+  "Your changes were not published": ["आपके बदलाव प्रकाशित नहीं हुए", "Aapke changes publish nahi hue"],
+  "Your changes are live": ["आपके बदलाव लाइव हैं", "Aapke changes live hain"],
+  "Your profile is approved": ["आपकी प्रोफ़ाइल स्वीकृत हुई", "Aapki profile approve hui"],
+  "Your profile needs changes": ["आपकी प्रोफ़ाइल में बदलाव चाहिए", "Aapki profile mein changes chahiye"],
+  "Your profile is being reviewed": ["आपकी प्रोफ़ाइल की जाँच हो रही है", "Aapki profile ka review ho raha hai"],
+  "Your profile is live again": ["आपकी प्रोफ़ाइल फिर से लाइव है", "Aapki profile phir se live hai"],
+  "New match": ["नया मैच", "Naya match"],
+  "New message": ["नया संदेश", "Naya message"],
+  "Meeting proposed": ["मुलाक़ात का प्रस्ताव", "Meeting ka proposal"],
+  "Meeting update": ["मुलाक़ात की जानकारी", "Meeting update"],
+  "Open the app to see more.": ["और जानने के लिए ऐप खोलें।", "Aur jaanne ke liye app kholein."],
+  "You have a new message.": ["आपके लिए एक नया संदेश है।", "Aapke liye ek naya message hai."],
+};
+
+/** [text] in the member's language. Unknown text and unknown languages stay in English. */
+export function localizePush(text: string, lang: unknown): string {
+  const row = PUSH_TEXT[text];
+  if (!row) return text;
+  return lang === 'hi' ? row[0] : lang === 'hinglish' ? row[1] : text;
 }
 
 /** A profile can be sent for review from these stages. */
@@ -223,6 +295,150 @@ export function matchScore(me: ScoreInput, them: ScoreInput): number {
   return Math.min(score, 98);
 }
 
+/** The value every picker uses for "any". */
+export const ANY = 'No preference';
+
+/**
+ * Who a member is looking for. Private: it is stored on their own profile and
+ * never leaves the server in anyone else's card. An unset field means any.
+ */
+export interface PartnerPrefs {
+  partnerMinAge?: number; partnerMaxAge?: number;
+  partnerMaritalStatuses?: string[]; partnerSects?: string[];
+  partnerCaste?: string; partnerCasteStrict?: boolean;
+}
+
+export const PARTNER_PREF_KEYS: (keyof PartnerPrefs)[] = [
+  'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCaste', 'partnerCasteStrict',
+];
+export const PREF_AGE_MIN = 18;
+export const PREF_AGE_MAX = 70;
+const PREF_LIST_MAX = 10;
+const PREF_TEXT_MAX = 40;
+
+/** Values a partner caste can hold that mean "no caste preference". */
+const NO_CASTE_PREFERENCE = new Set(['', ANY, 'Beyond Caste', 'Prefer not to say']);
+
+/** The caste a member asked for, or undefined when they have no preference. */
+export function wantedCaste(p: PartnerPrefs): string | undefined {
+  const c = (p.partnerCaste ?? '').trim();
+  return NO_CASTE_PREFERENCE.has(c) ? undefined : c;
+}
+
+/**
+ * The valid preferences in [raw], and what was wrong with the rest. Stored
+ * profiles are read through this too, so a bad value can never break matching.
+ */
+export function parsePartnerPrefs(raw: unknown): { prefs: PartnerPrefs; problems: string[] } {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const prefs: PartnerPrefs = {};
+  const problems: string[] = [];
+  const age = (key: 'partnerMinAge' | 'partnerMaxAge') => {
+    const v = d[key];
+    if (v === undefined || v === null) return;
+    if (typeof v === 'number' && Number.isInteger(v) && v >= PREF_AGE_MIN && v <= PREF_AGE_MAX) prefs[key] = v;
+    else problems.push(`${key} must be a whole number from ${PREF_AGE_MIN} to ${PREF_AGE_MAX}`);
+  };
+  age('partnerMinAge');
+  age('partnerMaxAge');
+  if (prefs.partnerMinAge !== undefined && prefs.partnerMaxAge !== undefined && prefs.partnerMinAge > prefs.partnerMaxAge) {
+    problems.push('The youngest age must not be above the oldest');
+    delete prefs.partnerMinAge;
+    delete prefs.partnerMaxAge;
+  }
+  const list = (key: 'partnerMaritalStatuses' | 'partnerSects') => {
+    const v = d[key];
+    if (v === undefined || v === null) return;
+    const ok = Array.isArray(v) && v.length <= PREF_LIST_MAX &&
+      v.every((x) => typeof x === 'string' && x.trim() !== '' && x.length <= PREF_TEXT_MAX);
+    if (!ok) {
+      problems.push(`${key} must be up to ${PREF_LIST_MAX} short values`);
+      return;
+    }
+    const values = [...new Set((v as string[]).map((x) => x.trim()))].filter((x) => x !== ANY);
+    if (values.length > 0) prefs[key] = values;
+  };
+  list('partnerMaritalStatuses');
+  list('partnerSects');
+  const caste = d.partnerCaste;
+  if (caste !== undefined && caste !== null) {
+    if (typeof caste === 'string' && caste.length <= PREF_TEXT_MAX) {
+      if (caste.trim() !== '') prefs.partnerCaste = caste.trim();
+    } else {
+      problems.push(`partnerCaste must be up to ${PREF_TEXT_MAX} characters`);
+    }
+  }
+  const strict = d.partnerCasteStrict;
+  if (strict !== undefined && strict !== null) {
+    if (typeof strict === 'boolean') {
+      if (strict) prefs.partnerCasteStrict = true;
+    } else {
+      problems.push('partnerCasteStrict must be true or false');
+    }
+  }
+  return { prefs, problems };
+}
+
+/** What one member can see of another for matching. Caste is blank when hidden. */
+export interface Seen { age: number; maritalStatus?: string; sect?: string; caste?: string }
+
+export const seenCaste = (d: { caste?: unknown; showCaste?: unknown }): string =>
+  d.showCaste === false || typeof d.caste !== 'string' ? '' : d.caste;
+
+/**
+ * Whether [them] is someone a member with [prefs] asked to see. A preference
+ * on sect or marital status excludes anyone who has not given one. A strict
+ * caste also excludes anyone who keeps their caste hidden, so a hidden caste
+ * can never be worked out from who appears.
+ */
+export function fitsPrefs(prefs: PartnerPrefs, them: Seen): boolean {
+  if (prefs.partnerMinAge !== undefined && them.age < prefs.partnerMinAge) return false;
+  if (prefs.partnerMaxAge !== undefined && them.age > prefs.partnerMaxAge) return false;
+  if (prefs.partnerMaritalStatuses?.length && !prefs.partnerMaritalStatuses.includes(them.maritalStatus ?? '')) return false;
+  if (prefs.partnerSects?.length && !prefs.partnerSects.includes(them.sect ?? '')) return false;
+  const caste = wantedCaste(prefs);
+  if (prefs.partnerCasteStrict === true && caste !== undefined && them.caste !== caste) return false;
+  return true;
+}
+
+/** Both people fit what the other is looking for. */
+export function mutuallyCompatible(a: { prefs: PartnerPrefs; seen: Seen }, b: { prefs: PartnerPrefs; seen: Seen }): boolean {
+  return fitsPrefs(a.prefs, b.seen) && fitsPrefs(b.prefs, a.seen);
+}
+
+/**
+ * Deck order: how much two people have in common first, then a little for a
+ * profile that is new or was active lately, so new members are still seen.
+ */
+export function rankScore(match: number, approvedAt: number | undefined, lastActiveAt: number | undefined, now: number): number {
+  const day = 86400000;
+  let rank = match;
+  if (approvedAt !== undefined && now - approvedAt < 7 * day) rank += 6;
+  if (lastActiveAt !== undefined) {
+    if (now - lastActiveAt < 3 * day) rank += 6;
+    else if (now - lastActiveAt < 14 * day) rank += 3;
+  }
+  return rank;
+}
+
+/**
+ * Where the next page starts: below the approval time [at], after [skip]
+ * ranked profiles of that window. Opaque to the app.
+ */
+export interface DeckCursor { at: number; skip: number }
+
+/** Null for a value that is not a cursor. A missing cursor starts at [now]. */
+export function parseCursor(raw: unknown, now: number): DeckCursor | null {
+  if (raw === undefined || raw === null) return { at: now, skip: 0 };
+  // Apps built before ranking send the approval time alone.
+  if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? { at: raw, skip: 0 } : null;
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{1,15})\.(\d{1,4})$/.exec(raw);
+  return m ? { at: Number(m[1]), skip: Number(m[2]) } : null;
+}
+
+export const formatCursor = (c: DeckCursor): string => `${c.at}.${c.skip}`;
+
 export const pairId = (a: string, b: string): string => [a, b].sort().join('_');
 export const proposalId = (from: string, to: string): string => `${from}_${to}`;
 
@@ -302,12 +518,80 @@ export function draftProblems(d: Draft, limits: Limits, now: Date): string[] {
   return out;
 }
 
+/** The boost fields of `accounts/{uid}`. Each bonus belongs to one period and lapses with it. */
+export interface BoostAccount {
+  bonusProposalDay?: string; bonusProposalsToday?: number;
+  bonusPendingLimit?: number; bonusPendingUntil?: number;
+  bonusViewKey?: string; bonusProfileViews?: number;
+}
+
+const activePending = (a: BoostAccount, nowMillis: number): number =>
+  (a.bonusPendingUntil ?? 0) > nowMillis ? Math.max(0, a.bonusPendingLimit ?? 0) : 0;
+
+/** Proposals a free member may send on [day]: the limit plus a boost bought that day. */
+export function proposalAllowance(limits: Limits, a: BoostAccount, day: string): number {
+  return limits.proposalsPerDay + countFor(a.bonusProposalDay, a.bonusProposalsToday, day);
+}
+
+/** Unanswered proposals a free member may have waiting. */
+export function pendingAllowance(limits: Limits, a: BoostAccount, nowMillis: number): number {
+  return limits.pendingLimit + activePending(a, nowMillis);
+}
+
+/** Free profile views in the window [viewKey]: the limit plus views bought in that window. */
+export function profileViewAllowance(limits: Limits, a: BoostAccount, viewKey: string): number {
+  return limits.freeProfileLimit + countFor(a.bonusViewKey, a.bonusProfileViews, viewKey);
+}
+
+/**
+ * The account fields a bought boost writes, or null for a product that is not
+ * a boost. A second boost in the same period adds to the first.
+ */
+export function grantBoost(a: BoostAccount, product: Product, limits: Limits, now: Date): BoostAccount | null {
+  const amount = Math.max(0, product.amount ?? 0);
+  if (product.kind === 'daily_proposal_boost') {
+    const day = dayKey(now);
+    return { bonusProposalDay: day, bonusProposalsToday: countFor(a.bonusProposalDay, a.bonusProposalsToday, day) + amount };
+  }
+  if (product.kind === 'pending_limit_boost') {
+    const until = now.getTime() + Math.max(1, product.days ?? 30) * 86400000;
+    return {
+      bonusPendingLimit: activePending(a, now.getTime()) + amount,
+      bonusPendingUntil: Math.max(until, a.bonusPendingUntil ?? 0),
+    };
+  }
+  if (product.kind === 'profile_views_boost') {
+    const key = windowKey(limits.freeProfileWindow, now);
+    return { bonusViewKey: key, bonusProfileViews: countFor(a.bonusViewKey, a.bonusProfileViews, key) + amount };
+  }
+  return null;
+}
+
+/**
+ * The fields a store refund writes to take a boost back. A boost whose period
+ * has passed has nothing left to take, so that returns null.
+ */
+export function revokeBoost(a: BoostAccount, product: Product, limits: Limits, now: Date): BoostAccount | null {
+  const amount = Math.max(0, product.amount ?? 0);
+  const less = (v: number) => Math.max(0, v - amount);
+  if (product.kind === 'daily_proposal_boost') {
+    return a.bonusProposalDay === dayKey(now) ? { bonusProposalsToday: less(a.bonusProposalsToday ?? 0) } : null;
+  }
+  if (product.kind === 'pending_limit_boost') {
+    return (a.bonusPendingUntil ?? 0) > now.getTime() ? { bonusPendingLimit: less(a.bonusPendingLimit ?? 0) } : null;
+  }
+  if (product.kind === 'profile_views_boost') {
+    return a.bonusViewKey === windowKey(limits.freeProfileWindow, now)
+      ? { bonusProfileViews: less(a.bonusProfileViews ?? 0) } : null;
+  }
+  return null;
+}
+
 export interface Filters {
   minAge?: number; maxAge?: number; maritalStatus?: string; caste?: string; almaMater?: string;
   education?: string; profession?: string; location?: string; sect?: string;
   country?: string; query?: string;
 }
-export const ANY = 'No preference';
 export const PREMIUM_FILTERS: (keyof Filters)[] = ['education', 'profession', 'location', 'country'];
 
 /** Premium-gated filters are dropped server-side for free members. */
@@ -404,11 +688,52 @@ export function redactCard<T extends {
   };
 }
 
-/** Credits come back only in the month they were spent. */
-export function creditsAfterRefund(storedMonth: string | undefined, spent: number | undefined, spentMonth: string | undefined): number {
-  const current = spent ?? 0;
-  if (storedMonth === undefined || storedMonth !== spentMonth) return current;
-  return Math.max(0, current - 1);
+export type CreditSource = 'monthly' | 'purchased';
+
+/** The credit fields of `accounts/{uid}`. */
+export interface CreditAccount { creditMonth?: string; creditsSpent?: number; purchasedCredits?: number }
+
+const monthlyUsed = (a: CreditAccount, month: string): number => countFor(a.creditMonth, a.creditsSpent, month);
+const wallet = (a: CreditAccount): number => Math.max(0, a.purchasedCredits ?? 0);
+
+/**
+ * Contact credits a member can spend now. The monthly allowance renews each
+ * month and never carries over; bought and earned credits are a wallet that is
+ * used up and never expires. The client shows the same sum.
+ */
+export function availableContactCredits(a: CreditAccount, limits: Limits, month: string): number {
+  return Math.max(0, limits.monthlyContactCredits - monthlyUsed(a, month)) + wallet(a);
+}
+
+/**
+ * Takes one credit, from the monthly allowance first and then the wallet.
+ * Returns the bucket it came from and the account fields to write, or null
+ * when nothing is left.
+ */
+export function spendContactCredit(
+  a: CreditAccount, limits: Limits, month: string,
+): { source: CreditSource; update: CreditAccount } | null {
+  const used = monthlyUsed(a, month);
+  if (used < limits.monthlyContactCredits) {
+    return { source: 'monthly', update: { creditMonth: month, creditsSpent: used + 1 } };
+  }
+  if (wallet(a) > 0) return { source: 'purchased', update: { purchasedCredits: wallet(a) - 1 } };
+  return null;
+}
+
+/**
+ * Returns a credit to the bucket it came from, as account fields to write, or
+ * null when there is nothing to return. A wallet credit always comes back. A
+ * monthly credit comes back only while its month's counter is still running,
+ * because that allowance has otherwise lapsed. Requests from before sources
+ * were recorded count as monthly.
+ */
+export function refundContactCredit(
+  a: CreditAccount, requestMonth: string | undefined, source: CreditSource | undefined,
+): CreditAccount | null {
+  if (source === 'purchased') return { purchasedCredits: (a.purchasedCredits ?? 0) + 1 };
+  if (requestMonth === undefined || a.creditMonth !== requestMonth) return null;
+  return { creditsSpent: Math.max(0, (a.creditsSpent ?? 0) - 1) };
 }
 
 export function shouldHold(distinctReporters: number, limits: Limits): boolean {
@@ -417,3 +742,303 @@ export function shouldHold(distinctReporters: number, limits: Limits): boolean {
 
 export const JOURNEY_STEPS = ['talking', 'questions', 'families', 'istikhara', 'decision'] as const;
 export const isJourneyStep = (v: unknown): boolean => JOURNEY_STEPS.includes(v as (typeof JOURNEY_STEPS)[number]);
+
+export const MEETING_MODES = ['video', 'audio', 'in_person'] as const;
+export type MeetingMode = (typeof MEETING_MODES)[number];
+export type MeetingStatus = 'proposed' | 'accepted' | 'declined' | 'cancelled' | 'rescheduled';
+export type MeetingAction = 'accept' | 'decline' | 'cancel' | 'reschedule';
+export const MEETING_NOTES_MAX = 300;
+export const MEETING_MAX_DAYS_AHEAD = 90;
+/** Open proposals one match may hold, so a slot list cannot be used to pester. */
+export const MEETING_OPEN_LIMIT = 3;
+
+/** Why a proposed slot is refused, or null when it is fine. */
+export function meetingProblem(m: { at: unknown; mode: unknown; notes: unknown }, nowMillis: number): string | null {
+  if (!MEETING_MODES.includes(m.mode as MeetingMode)) return 'Choose how you would like to meet.';
+  if (typeof m.at !== 'number' || !Number.isFinite(m.at)) return 'Choose a date and time.';
+  if (m.at <= nowMillis) return 'Choose a time in the future.';
+  if (m.at > nowMillis + MEETING_MAX_DAYS_AHEAD * 86400000) return 'Choose a time within the next three months.';
+  if (m.notes !== undefined && (typeof m.notes !== 'string' || m.notes.length > MEETING_NOTES_MAX)) {
+    return 'Notes are too long.';
+  }
+  return null;
+}
+
+/**
+ * The status [action] leads to, or null when [actor] may not take it. Only the
+ * person asked may answer or suggest another time. The proposer may withdraw
+ * an open proposal, and either side may cancel a meeting already agreed.
+ */
+export function meetingTransition(
+  meeting: { proposedBy: string; status: MeetingStatus }, actor: string, action: MeetingAction,
+): MeetingStatus | null {
+  const mine = meeting.proposedBy === actor;
+  if (meeting.status === 'proposed') {
+    if (action === 'cancel') return mine ? 'cancelled' : null;
+    if (mine) return null;
+    return action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'rescheduled';
+  }
+  if (meeting.status === 'accepted' && action === 'cancel') return 'cancelled';
+  return null;
+}
+
+/**
+ * The `config/app` document a new project starts with. It is built from the
+ * defaults above, so the deployed values and the code can never disagree.
+ */
+export function initialAppConfig(appId: string): {
+  appId: string; policyVersion: string; limits: Limits; products: Record<string, Product>;
+} {
+  if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(appId)) throw new Error(`"${appId}" is not an Android application id.`);
+  return { appId, policyVersion: POLICY_VERSION, limits: { ...DEFAULT_LIMITS }, products: { ...DEFAULT_PRODUCTS } };
+}
+
+// ─── Admin website ───────────────────────────────────────────────────────────
+
+/** Staff roles. An admin can also review. */
+export type StaffRole = 'admin' | 'reviewer' | 'none';
+export const STAFF_ROLES: StaffRole[] = ['admin', 'reviewer', 'none'];
+
+/** The claims a role carries. Every other claim, such as `approved`, is kept. */
+export function claimsForRole(existing: Record<string, unknown> | undefined, role: StaffRole): Record<string, unknown> {
+  const { admin, reviewer, ...rest } = existing ?? {};
+  if (role === 'admin') return { ...rest, admin: true, reviewer: true };
+  if (role === 'reviewer') return { ...rest, reviewer: true };
+  return rest;
+}
+
+export function roleOf(claims: Record<string, unknown> | undefined): StaffRole {
+  if (claims?.admin === true) return 'admin';
+  if (claims?.reviewer === true) return 'reviewer';
+  return 'none';
+}
+
+/**
+ * The owners named at deploy time in `ADMIN_EMAILS`, comma separated. They
+ * become admins when they first sign in to the admin website, so no service
+ * account key is ever needed to start.
+ */
+export function parseAdminEmails(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+}
+
+/** Only a verified address counts, so nobody can claim an owner's email. */
+export function isOwner(email: unknown, verified: unknown, owners: string[]): boolean {
+  return typeof email === 'string' && verified === true && owners.includes(email.toLowerCase());
+}
+
+/** What an admin may change in config/app limits, and the sane range of each. */
+export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: number } | { kind: 'bool' } | { kind: 'enum'; values: string[] }> = {
+  proposalsPerDay: { kind: 'int', min: 1, max: 100 },
+  decisionsPerDay: { kind: 'int', min: 1, max: 500 },
+  pendingLimit: { kind: 'int', min: 1, max: 200 },
+  monthlyContactCredits: { kind: 'int', min: 0, max: 500 },
+  hideDays: { kind: 'int', min: 1, max: 365 },
+  proposalExpiryDays: { kind: 'int', min: 1, max: 365 },
+  minPhotos: { kind: 'int', min: 0, max: 6 },
+  requireIdProof: { kind: 'bool' },
+  graduatesOnly: { kind: 'bool' },
+  staleDays: { kind: 'int', min: 7, max: 3650 },
+  reportHoldThreshold: { kind: 'int', min: 1, max: 50 },
+  contactExpiryDays: { kind: 'int', min: 1, max: 365 },
+  freeProfileLimit: { kind: 'int', min: 0, max: 1000 },
+  freeProfileWindow: { kind: 'enum', values: ['day', 'month', 'total'] },
+  inviteRewardCredits: { kind: 'int', min: 0, max: 50 },
+  inviteRewardCap: { kind: 'int', min: 0, max: 1000 },
+  minAge: { kind: 'int', min: 18, max: 40 },
+  firstMarriageOnly: { kind: 'bool' },
+  suspiciousMessagesPerDay: { kind: 'int', min: 10, max: 10000 },
+  reviewBeforeLive: { kind: 'bool' },
+};
+
+/** The valid limit changes in [raw], and a message for each bad one. Unknown keys are refused. */
+export function parseLimitChanges(raw: unknown): { changes: Partial<Limits>; problems: string[] } {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const changes: Record<string, unknown> = {};
+  const problems: string[] = [];
+  for (const [key, value] of Object.entries(d)) {
+    const rule = LIMIT_RULES[key as keyof Limits];
+    if (!rule) {
+      problems.push(`${key} is not a setting`);
+    } else if (rule.kind === 'int') {
+      if (typeof value === 'number' && Number.isInteger(value) && value >= rule.min && value <= rule.max) changes[key] = value;
+      else problems.push(`${key} must be a whole number from ${rule.min} to ${rule.max}`);
+    } else if (rule.kind === 'bool') {
+      if (typeof value === 'boolean') changes[key] = value;
+      else problems.push(`${key} must be on or off`);
+    } else if (typeof value === 'string' && rule.values.includes(value)) {
+      changes[key] = value;
+    } else {
+      problems.push(`${key} must be one of ${rule.values.join(', ')}`);
+    }
+  }
+  return { changes: changes as Partial<Limits>, problems };
+}
+
+/** What the fraud view knows about one member. */
+export interface RiskSignals {
+  openReports: number; upheldReports: number; systemFlags: number; blockedBy: number;
+  rejectedDocuments: number; accountAgeDays: number | null; held: boolean;
+  messagesToday: number; proposalsToday: number;
+}
+
+export type RiskLevel = 'high' | 'medium' | 'low';
+
+/**
+ * A score from 0 to 100 with the reasons behind it. It points a reviewer at a
+ * member to look at. It is never a decision, and nothing happens because of it.
+ */
+export function riskScore(s: RiskSignals, limits: Limits): { score: number; level: RiskLevel; reasons: string[] } {
+  let score = 0;
+  const reasons: string[] = [];
+  const add = (points: number, reason: string) => {
+    score += points;
+    reasons.push(reason);
+  };
+  if (s.upheldReports > 0) add(Math.min(40, 25 * s.upheldReports), `${s.upheldReports} upheld report${s.upheldReports > 1 ? 's' : ''}`);
+  if (s.openReports > 0) add(Math.min(30, 12 * s.openReports), `${s.openReports} open report${s.openReports > 1 ? 's' : ''}`);
+  if (s.systemFlags > 0) add(15, 'Unusual message volume flagged');
+  if (s.blockedBy >= 3) add(Math.min(20, 4 * s.blockedBy), `Blocked by ${s.blockedBy} members`);
+  if (s.rejectedDocuments > 0) add(10, `${s.rejectedDocuments} document${s.rejectedDocuments > 1 ? 's' : ''} rejected`);
+  if (s.held) add(10, 'Profile on hold');
+  if (s.messagesToday > limits.suspiciousMessagesPerDay / 2) add(10, `${s.messagesToday} messages today`);
+  if (s.proposalsToday >= limits.proposalsPerDay) add(5, 'Used every proposal today');
+  if (s.accountAgeDays !== null && s.accountAgeDays < 3 && score > 0) add(10, 'Account is less than 3 days old');
+  score = Math.min(100, score);
+  return { score, level: score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low', reasons };
+}
+
+/** Accepts an email, a phone number, an account id or a name, and says which. */
+export type MemberQuery =
+  | { kind: 'email'; value: string } | { kind: 'phone'; value: string }
+  | { kind: 'uid'; value: string } | { kind: 'name'; value: string };
+
+export function classifyMemberQuery(raw: unknown): MemberQuery | null {
+  if (typeof raw !== 'string') return null;
+  const q = raw.trim();
+  if (q.length < 2 || q.length > 128) return null;
+  if (q.includes('@')) return { kind: 'email', value: q.toLowerCase() };
+  const digits = q.replace(/[\s()-]/g, '');
+  if (/^\+\d{8,15}$/.test(digits)) return { kind: 'phone', value: digits };
+  // A ten-digit number is taken as Indian, the first market.
+  if (/^\d{10}$/.test(digits)) return { kind: 'phone', value: `+91${digits}` };
+  if (/^[A-Za-z0-9]{20,40}$/.test(q) && /\d/.test(q)) return { kind: 'uid', value: q };
+  return { kind: 'name', value: q };
+}
+
+// ─── Profile visitors ───────────────────────────────────────────────────────
+
+/** A visit again within this time is the same visit, so refreshing counts once. */
+export const VISIT_GAP_MS = 6 * 60 * 60 * 1000;
+/** At most one "someone visited" notification in this time. */
+export const VISIT_NOTICE_GAP_MS = 12 * 60 * 60 * 1000;
+/** How many visitors the list returns. */
+export const VISITOR_PAGE = 50;
+
+/** Whether a visit at [now] counts, given when this visitor last counted. */
+export function shouldCountVisit(lastAt: number | undefined, now: number): boolean {
+  return lastAt === undefined || now - lastAt >= VISIT_GAP_MS;
+}
+
+/** Whether to tell the member about a visit, given when they were last told. */
+export function shouldNoticeVisit(lastNoticeAt: number | undefined, now: number): boolean {
+  return lastNoticeAt === undefined || now - lastNoticeAt >= VISIT_NOTICE_GAP_MS;
+}
+
+/** Visitors in the last week, in all, and since the member last looked. */
+export function visitorSummary(visits: { at: number }[], since: number, now: number): { week: number; total: number; fresh: number } {
+  const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+  return {
+    week: visits.filter((v) => v.at >= weekAgo).length,
+    total: visits.length,
+    fresh: visits.filter((v) => v.at > since).length,
+  };
+}
+
+// ─── Scheduled suggestions ─────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Only members active this recently get suggestions, so nobody is chased. */
+export const SUGGEST_ACTIVE_DAYS = 30;
+/** A profile of the day must fit at least this well, or none is sent. */
+export const PROFILE_OF_DAY_MIN_SCORE = 60;
+
+export function recentlyActive(lastActiveAt: number | undefined, now: number): boolean {
+  return lastActiveAt !== undefined && now - lastActiveAt <= SUGGEST_ACTIVE_DAYS * DAY_MS;
+}
+
+/**
+ * The best candidate not picked before, when one fits well enough. Ties go to
+ * the higher rank, then the id, so a rerun picks the same profile.
+ */
+export function pickProfileOfDay(
+  candidates: { id: string; score: number; rank: number }[], picked: Set<string>, minScore = PROFILE_OF_DAY_MIN_SCORE,
+): string | null {
+  const ok = candidates.filter((c) => !picked.has(c.id) && c.score >= minScore);
+  ok.sort((a, b) => b.rank - a.rank || (a.id < b.id ? -1 : 1));
+  return ok[0]?.id ?? null;
+}
+
+/** A pending proposal gets one reminder when it closes within two days. */
+export function dueForProposalReminder(expiresAt: number, now: number, reminded: boolean): boolean {
+  return !reminded && expiresAt > now && expiresAt - now <= 2 * DAY_MS;
+}
+
+/** Sign-ups from two to three days ago: a daily run nudges each member once. */
+export function inNudgeWindow(createdAt: number, now: number): boolean {
+  return createdAt <= now - 2 * DAY_MS && createdAt > now - 3 * DAY_MS;
+}
+
+/** The week of [now], for sending one digest a week. */
+export function weekKey(now: Date): string {
+  return dayKey(new Date(now.getTime() - now.getUTCDay() * DAY_MS));
+}
+
+// ─── Admin dashboard ───────────────────────────────────────────────────────
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** How many of [times] fall on each of the last [days] days in India, oldest first. */
+export function dailyCounts(times: number[], now: number, days = 14): number[] {
+  const day = 24 * 60 * 60 * 1000;
+  const today = Math.floor((now + IST_OFFSET_MS) / day);
+  const out = new Array<number>(days).fill(0);
+  for (const t of times) {
+    const i = days - 1 - (today - Math.floor((t + IST_OFFSET_MS) / day));
+    if (i >= 0 && i < days) out[i]++;
+  }
+  return out;
+}
+
+// ─── Explore before a profile ──────────────────────────────────────────────
+
+/** Profiles someone who has not made a profile may scroll, photos hidden. */
+export const PREVIEW_LIMIT = 15;
+
+/** The gender a member is looking for, from their own. */
+export function lookingFor(gender: unknown): 'male' | 'female' | null {
+  return gender === 'male' ? 'female' : gender === 'female' ? 'male' : null;
+}
+
+// ─── Holding risky profiles back ───────────────────────────────────────────
+// The same signals the admin site shows reviewers (admin/src/checks.ts). A
+// profile with any of them waits for a person instead of going live at once.
+
+const HOLD_PHONE = /(\+?\d[\d\s-]{8,}\d)/;
+const HOLD_CONTACT = /(https?:\/\/|www\.|\b[a-z0-9.-]+\.(com|in|net|org|me|io)\b|@[a-z0-9_.]{3,}|\b(insta(gram)?|telegram|whats\s?app|wa\.me|t\.me|snap(chat)?|facebook|fb\.com)\b)/i;
+const HOLD_MONEY = /\b(invest(ment|ing)?|crypto|bitcoin|btc|usdt|forex|trading|loan|profit|returns?|gift\s?card|western\s?union|paytm|upi|bank\s?transfer|send\s?money)\b/i;
+
+/** Why [draft] should wait for a reviewer before anyone sees it. Empty when it may go live. */
+export function holdReasons(draft: Record<string, unknown>): string[] {
+  const text = ['aboutMe', 'careerDescription', 'familyBackground', 'familyValues', 'company', 'familyLocation']
+    .map((k) => (typeof draft[k] === 'string' ? (draft[k] as string) : ''))
+    .join('\n');
+  const name = typeof draft.fullName === 'string' ? draft.fullName.trim() : '';
+  const reasons: string[] = [];
+  if (HOLD_PHONE.test(text)) reasons.push('A phone number in their text');
+  if (HOLD_CONTACT.test(text)) reasons.push('Links, emails or social handles in their text');
+  if (HOLD_MONEY.test(text)) reasons.push('Money, loans or investing in their text');
+  if (!name) reasons.push('No name');
+  return reasons;
+}

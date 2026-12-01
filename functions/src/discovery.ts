@@ -1,33 +1,12 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, readUrl } from './shared';
+import { seenOf, toPublicCard, withPhotos } from './cards';
+import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify, rateLimit, uidOf } from './shared';
 
-/** Short-lived links for the photos this viewer may see. [primaryOnly] keeps lists cheap. */
-async function withPhotos<T extends { photos?: string[] }>(card: T, primaryOnly: boolean): Promise<T> {
-  const paths = card.photos ?? [];
-  const urls = await Promise.all((primaryOnly ? paths.slice(0, 1) : paths).map((p) => readUrl(p, R.PHOTO_URL_MINUTES).catch(() => '')));
-  return { ...card, photos: urls.filter(Boolean) };
-}
-
-function toPublicCard(
-  id: string, d: Record<string, any>, now: Date, viewerMatched: boolean, viewer?: Record<string, any>,
-) {
-  const { dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, partnerCaste, nearbyOptIn, paused, ...rest } = d;
-  const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
-  const age = R.ageOn(dateOfBirth, now);
-  const score = viewer ? R.matchScore(
-    { ...viewer, age: viewer.dateOfBirth ? R.ageOn(viewer.dateOfBirth, now) : undefined },
-    { age, location: d.location, country: d.country, sect: d.sect, marriageReadiness: d.marriageReadiness,
-      maritalStatus: d.maritalStatus, caste: d.showCaste === false ? undefined : d.caste },
-  ) : undefined;
-  return {
-    ...R.redactCard({ ...rest, photos: d.photoPaths ?? [] }, viewerMatched), id, age, matchPercent: score,
-    activeDaysAgo: active === undefined ? null : Math.floor((now.getTime() - active) / 86400000),
-    isNew: (approvedAt as Timestamp | undefined)?.toMillis() !== undefined &&
-      now.getTime() - (approvedAt as Timestamp).toMillis() < 7 * 86400000,
-  };
-}
+/** Profiles read per window, and windows read per call when one has nobody to show. */
+const WINDOW = 60;
+const WINDOWS_PER_CALL = 3;
 
 export const fetchIntroductions = onCall(async (req) => {
   const uid = approvedUid(req);
@@ -57,45 +36,77 @@ export const fetchIntroductions = onCall(async (req) => {
     accountRef(uid).get(),
   ]);
   const viewed = new Set(viewedSnap.docs.map((d) => d.id));
+  // The free limit plus any views bought in this window.
+  let viewLimit = R.profileViewAllowance(lim, accSnap.data() ?? {}, viewKey);
   let remaining = premium ? Number.POSITIVE_INFINITY : R.viewsLeft(
-    lim.freeProfileLimit, R.countFor(accSnap.data()?.viewKey, accSnap.data()?.viewCount, viewKey),
+    viewLimit, R.countFor(accSnap.data()?.viewKey, accSnap.data()?.viewCount, viewKey),
   );
   const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
   const proposed = new Set([...sent.docs.map((d) => d.data().to), ...received.docs.map((d) => d.data().from)]);
   const matched = new Set(matches.docs.flatMap((d) => d.data().users as string[]));
   const hiddenUntil = new Map(hidden.docs.map((d) => [d.id, (d.data().until as Timestamp).toMillis()]));
 
-  // Scans a bounded window, so one member can never page the whole collection.
-  let query = db.collection('profiles')
-    .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
-    .where('live', '==', true).orderBy('approvedAt', 'desc').limit(60);
-  const cursor = req.data?.cursor;
-  if (typeof cursor === 'number') query = query.startAfter(Timestamp.fromMillis(cursor));
+  const cursor = R.parseCursor(req.data?.cursor, now.getTime());
+  if (cursor === null) throw new HttpsError('invalid-argument', 'Cursor is invalid.');
+  const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };
 
+  // Reads one bounded window at a time, newest approval first, so one member
+  // can never page the whole collection. Within a window the best matches come
+  // first, and the cursor remembers how many of them were already served.
   const out: { id: string; photos?: string[] }[] = [];
   const fresh: string[] = [];
-  let last: number | null = null;
-  const scanned = await query.get();
-  for (const doc of scanned.docs) {
-    last = (doc.data().approvedAt as Timestamp).toMillis();
-    if (doc.id === uid) continue;
-    const visible = R.visibleInDiscovery({
-      blocked: blocked.has(doc.id), hasProposal: proposed.has(doc.id), matched: matched.has(doc.id),
-      hiddenUntil: hiddenUntil.get(doc.id),
-      lastActiveAt: (doc.data().lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: lim.staleDays,
-    }, now.getTime());
-    if (!visible) continue;
-    if (nearby && (doc.data().nearbyOptIn !== true || R.cityOf(doc.data().location) !== myCity)) continue;
-    const card = toPublicCard(doc.id, doc.data(), now, false, me);
-    if (!R.matchesFilters(card as unknown as R.Card, filters)) continue;
-    // A profile counts once. Ones already seen stay free to see again.
-    if (!premium && !viewed.has(doc.id)) {
-      if (remaining <= 0) continue;
-      remaining--;
-      fresh.push(doc.id);
+  let at = cursor.at;
+  let skip = cursor.skip;
+  let next: R.DeckCursor | null = null;
+  for (let w = 0; w < WINDOWS_PER_CALL && out.length === 0; w++) {
+    const scanned = await db.collection('profiles')
+      .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
+      .where('live', '==', true).orderBy('approvedAt', 'desc')
+      .startAfter(Timestamp.fromMillis(at)).limit(WINDOW).get();
+    const ranked: { rank: number; approvedAt: number; card: { id: string; photos?: string[] } }[] = [];
+    for (const doc of scanned.docs) {
+      const d = doc.data();
+      if (doc.id === uid) continue;
+      const visible = R.visibleInDiscovery({
+        blocked: blocked.has(doc.id), hasProposal: proposed.has(doc.id), matched: matched.has(doc.id),
+        hiddenUntil: hiddenUntil.get(doc.id),
+        lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: lim.staleDays,
+      }, now.getTime());
+      if (!visible) continue;
+      if (nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== myCity)) continue;
+      if (!R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) })) continue;
+      const card = toPublicCard(doc.id, d, now, false, me);
+      if (!R.matchesFilters(card as unknown as R.Card, filters)) continue;
+      const approvedAt = (d.approvedAt as Timestamp).toMillis();
+      ranked.push({
+        rank: R.rankScore(card.matchPercent ?? 0, approvedAt, (d.lastActiveAt as Timestamp | undefined)?.toMillis(), now.getTime()),
+        approvedAt, card: card as { id: string; photos?: string[] },
+      });
     }
-    out.push(card as { id: string; photos?: string[] });
-    if (out.length === pageSize) break;
+    // A fixed order, so the same window always pages the same way.
+    ranked.sort((a, b) => b.rank - a.rank || b.approvedAt - a.approvedAt || (a.card.id < b.card.id ? -1 : 1));
+    let used = skip;
+    while (used < ranked.length && out.length < pageSize) {
+      const { card } = ranked[used++];
+      // A profile counts once. Ones already seen stay free to see again.
+      if (!premium && !viewed.has(card.id)) {
+        if (remaining <= 0) continue;
+        remaining--;
+        fresh.push(card.id);
+      }
+      out.push(card);
+    }
+    if (used < ranked.length) {
+      next = { at, skip: used };
+      break;
+    }
+    if (scanned.size < WINDOW) {
+      next = null;
+      break;
+    }
+    at = (scanned.docs[scanned.size - 1].data().approvedAt as Timestamp).toMillis();
+    skip = 0;
+    next = { at, skip: 0 };
   }
 
   // Re-checked in a transaction, so parallel calls cannot pass the limit.
@@ -105,20 +116,59 @@ export const fetchIntroductions = onCall(async (req) => {
     left = await db.runTransaction(async (tx) => {
       const acc = (await tx.get(accountRef(uid))).data() ?? {};
       const used = R.countFor(acc.viewKey, acc.viewCount, viewKey);
-      const allowed = fresh.slice(0, R.viewsLeft(lim.freeProfileLimit, used));
+      viewLimit = R.profileViewAllowance(lim, acc, viewKey);
+      const allowed = fresh.slice(0, R.viewsLeft(viewLimit, used));
       granted = new Set(allowed);
       if (allowed.length > 0) {
         tx.set(accountRef(uid), { viewKey, viewCount: used + allowed.length }, { merge: true });
         allowed.forEach((id) => tx.set(accountRef(uid).collection('viewed').doc(id), { target: id, at: Timestamp.now() }));
       }
-      return R.viewsLeft(lim.freeProfileLimit, used + allowed.length);
+      return R.viewsLeft(viewLimit, used + allowed.length);
     });
+  }
+  // The profile of the day leads the first page for a day, while it can still be seen.
+  const potd = accSnap.data()?.profileOfDay as { id: string; at: Timestamp } | undefined;
+  if (!req.data?.cursor && !nearby && potd && now.getTime() - potd.at.toMillis() < 86400000
+    && !blocked.has(potd.id) && !proposed.has(potd.id) && !matched.has(potd.id)) {
+    const p = (await db.doc(`profiles/${potd.id}`).get()).data();
+    if (p && p.live === true && R.gendersCompatible(me.gender, p.gender)) {
+      const at = out.findIndex((c) => c.id === potd.id);
+      if (at >= 0) out.splice(at, 1);
+      out.unshift({ ...toPublicCard(potd.id, p, now, false, me), profileOfDay: true } as { id: string; photos?: string[] });
+      viewed.add(potd.id);
+    }
   }
   return {
     profiles: await Promise.all(out.filter((p) => viewed.has(p.id) || premium || granted.has(p.id)).map((p) => withPhotos(p, true))),
-    cursor: left === 0 ? null : scanned.size === 60 || out.length === pageSize ? last : null,
-    freeLeft: left, freeLimit: lim.freeProfileLimit, limitReached: left === 0,
+    cursor: left === 0 || next === null ? null : R.formatCursor(next),
+    freeLeft: left, freeLimit: viewLimit, limitReached: left === 0,
   };
+});
+
+const MAX_BOOKMARKS = 200;
+
+/** Private to the member. Saved cards are still read through getProfiles, so this reveals nothing. */
+export const setBookmark = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const target = idArg(req.data?.target, 'target');
+  const ref = accountRef(uid).collection('bookmarks').doc(target);
+  if (req.data?.saved !== true) {
+    await ref.delete();
+    return { saved: false };
+  }
+  const [snap, me, blocked, existing, count] = await Promise.all([
+    db.doc(`profiles/${target}`).get(), db.doc(`profiles/${uid}`).get(), blockedEitherWay(uid, target),
+    ref.get(), accountRef(uid).collection('bookmarks').count().get(),
+  ]);
+  const d = snap.data();
+  if (target === uid || !d || d.live !== true || blocked || !R.gendersCompatible(me.data()?.gender, d.gender)) {
+    throw new HttpsError('not-found', 'This profile is unavailable.');
+  }
+  if (!existing.exists && count.data().count >= MAX_BOOKMARKS) {
+    throw new HttpsError('resource-exhausted', 'Your saved list is full. Remove a profile first.');
+  }
+  await ref.set({ profileId: target, createdAt: FieldValue.serverTimestamp() });
+  return { saved: true };
 });
 
 export const getProfiles = onCall(async (req) => {
@@ -171,4 +221,100 @@ export const hideProfile = onCall(async (req) => {
     });
   });
   return { ok: true };
+});
+
+// ─── Profile visitors ───────────────────────────────────────────────────────
+// A visit is opening someone's full profile. It is kept under the visited
+// member's account, which no client can read: only listVisitors serves it, and
+// only a Premium member gets to see who.
+
+/** Records that the caller opened [target]'s full profile. Never fails the caller. */
+export const recordVisit = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const target = idArg(req.data?.target, 'target');
+  if (target === uid) return { recorded: false };
+  const [acc, me, snap, blocked] = await Promise.all([
+    accountRef(uid).get(), db.doc(`profiles/${uid}`).get(), db.doc(`profiles/${target}`).get(), blockedEitherWay(uid, target),
+  ]);
+  // A member browsing privately leaves no trace.
+  if (acc.data()?.browsePrivately === true) return { recorded: false };
+  const d = snap.data();
+  if (!d || d.live !== true || blocked || !R.gendersCompatible(me.data()?.gender, d.gender)) return { recorded: false };
+  const ref = accountRef(target).collection('visitors').doc(uid);
+  const recorded = await db.runTransaction(async (tx) => {
+    const [visit, theirs] = await Promise.all([tx.get(ref), tx.get(accountRef(target))]);
+    const now = Date.now();
+    if (!R.shouldCountVisit((visit.data()?.at as Timestamp | undefined)?.toMillis(), now)) return false;
+    tx.set(ref, {
+      viewer: uid, at: Timestamp.fromMillis(now), count: FieldValue.increment(1),
+      firstAt: visit.data()?.firstAt ?? Timestamp.fromMillis(now),
+    }, { merge: true });
+    if (R.shouldNoticeVisit((theirs.data()?.visitNoticeAt as Timestamp | undefined)?.toMillis(), now)) {
+      tx.set(accountRef(target), { visitNoticeAt: Timestamp.fromMillis(now) }, { merge: true });
+      notify(tx, target, 'visit', 'Someone visited your profile', 'See who in Activity.', '/home/activities');
+    }
+    return true;
+  });
+  return { recorded };
+});
+
+/**
+ * Who opened the caller's profile, newest first. Everyone gets the counts; a
+ * Premium member also gets each visitor's card. A member browsing privately
+ * sees nothing, as nobody sees their visits either.
+ */
+export const listVisitors = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const since = typeof req.data?.since === 'number' ? req.data.since : 0;
+  const acc = (await accountRef(uid).get()).data() ?? {};
+  if (acc.browsePrivately === true) return { private: true, premium: false, week: 0, total: 0, fresh: 0, visitors: [] };
+  const [premium, me, snap] = await Promise.all([
+    isPremium(uid), db.doc(`profiles/${uid}`).get(),
+    accountRef(uid).collection('visitors').orderBy('at', 'desc').limit(200).get(),
+  ]);
+  const now = new Date();
+  // Visitors who left, paused, or are blocked either way are not shown.
+  const rows = (await Promise.all(snap.docs.map(async (v) => {
+    const [p, blocked] = await Promise.all([db.doc(`profiles/${v.id}`).get(), blockedEitherWay(uid, v.id)]);
+    const d = p.data();
+    if (!d || d.live !== true || blocked) return null;
+    return { id: v.id, d, at: (v.data().at as Timestamp).toMillis(), count: (v.data().count as number | undefined) ?? 1 };
+  }))).filter((r): r is NonNullable<typeof r> => r !== null);
+  const summary = R.visitorSummary(rows, since, now.getTime());
+  const page = rows.slice(0, R.VISITOR_PAGE);
+  const visitors = premium
+    ? await Promise.all(page.map(async (r) => ({
+      at: r.at, count: r.count, profile: await withPhotos(toPublicCard(r.id, r.d, now, false, me.data()), true),
+    })))
+    // Free members learn when, never who.
+    : page.map((r) => ({ at: r.at, count: r.count }));
+  return { private: false, premium, ...summary, visitors };
+});
+
+// ─── Explore before a profile ──────────────────────────────────────────────
+
+/**
+ * A look at Nikah for someone signed in who has not made a profile yet: a few
+ * profiles of the side they are looking for, with no photos, and nothing
+ * recorded as a view or a visit. Sending, saving and photos need a profile.
+ */
+export const previewIntroductions = onCall(async (req) => {
+  const uid = uidOf(req);
+  await rateLimit(uid, 'preview', 30, 3600000);
+  const [draft, blocksOut, blocksIn] = await Promise.all([
+    db.doc(`drafts/${uid}`).get(),
+    accountRef(uid).collection('blocks').get(),
+    db.collectionGroup('blocks').where('target', '==', uid).get(),
+  ]);
+  const seeking = R.lookingFor(draft.data()?.gender);
+  if (!seeking) throw new HttpsError('failed-precondition', 'Tell us who you are looking for first.');
+  const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
+  const now = new Date();
+  const snap = await db.collection('profiles').where('gender', '==', seeking).where('live', '==', true)
+    .orderBy('approvedAt', 'desc').limit(R.PREVIEW_LIMIT + blocked.size + 1).get();
+  const profiles = snap.docs
+    .filter((d) => d.id !== uid && !blocked.has(d.id))
+    .slice(0, R.PREVIEW_LIMIT)
+    .map((d) => ({ ...toPublicCard(d.id, d.data(), now, false), photos: [], photosHidden: true, preview: true }));
+  return { profiles };
 });

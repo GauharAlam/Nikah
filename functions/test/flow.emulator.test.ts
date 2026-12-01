@@ -164,6 +164,7 @@ test('three different reporters hold a profile; one reporter repeating does not'
 });
 
 test('submission needs an ID document', async () => {
+  await db.doc('config/app').set({ limits: { reviewBeforeLive: true } });
   const u = await user('sub', {}, '+919876500002');
   await db.doc('drafts/sub').set(validDraft());
   assert.equal(await code(u('submitProfile')), 'functions/failed-precondition');

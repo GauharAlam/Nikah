@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nikah_app/data/backend.dart';
+import 'package:nikah_app/l10n/app_strings.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
+import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/providers/app_store.dart';
@@ -108,7 +110,7 @@ void main() {
   test('discovery pages through the server without repeating anyone', () async {
     await signIn();
     backend.pages = <IntroductionPage>[
-      IntroductionPage(<MatchProfile>[card('a'), card('b')], 100),
+      IntroductionPage(<MatchProfile>[card('a'), card('b')], '100.0'),
       IntroductionPage(<MatchProfile>[card('b'), card('c')], null),
     ];
     await store.refreshIntroductions();
@@ -116,7 +118,7 @@ void main() {
 
     await store.loadMoreIntroductions();
     expect(store.discoveredProfiles.map((MatchProfile p) => p.id), <String>['a', 'b', 'c']);
-    expect(backend.calls, contains('fetchIntroductions:100'));
+    expect(backend.calls, contains('fetchIntroductions:100.0'));
 
     final int calls = backend.calls.length;
     await store.loadMoreIntroductions();
@@ -135,7 +137,7 @@ void main() {
   test('Incompatible spends a server decision and drops the card', () async {
     await signIn();
     backend.pages = <IntroductionPage>[
-      IntroductionPage(<MatchProfile>[card('a'), card('b'), card('c'), card('d')], 1),
+      IntroductionPage(<MatchProfile>[card('a'), card('b'), card('c'), card('d')], '1.0'),
     ];
     await store.refreshIntroductions();
     store.markIncompatible('a');
@@ -171,11 +173,29 @@ void main() {
     expect(store.pendingLimit, 30);
   });
 
-  test('credits are the monthly allowance plus the server balance', () async {
+  test('credits are what is left of the allowance, plus the unspent wallet', () async {
     await signIn();
-    backend.account.add(const AccountState(stage: ReviewStage.approved, contactCreditsLeft: -4));
+    backend.account.add(const AccountState(stage: ReviewStage.approved, monthlyCreditsUsed: 4));
     await settle();
     expect(store.contactCredits, 26);
+
+    backend.account.add(const AccountState(
+      stage: ReviewStage.approved, monthlyCreditsUsed: 30, purchasedCredits: 5,
+    ));
+    await settle();
+    expect(store.contactCredits, 5);
+
+    // An overspent allowance or a refunded wallet never eats into the other.
+    backend.account.add(const AccountState(
+      stage: ReviewStage.approved, monthlyCreditsUsed: 34, purchasedCredits: 2,
+    ));
+    await settle();
+    expect(store.contactCredits, 2);
+    backend.account.add(const AccountState(
+      stage: ReviewStage.approved, monthlyCreditsUsed: 10, purchasedCredits: -5,
+    ));
+    await settle();
+    expect(store.contactCredits, 20);
   });
 
   test('an unanswered proposal cannot be accepted, an incoming one can', () async {
@@ -291,6 +311,32 @@ void main() {
     expect(store.profile!.photoPrivacy, 'matches');
   });
 
+  test('partner preferences go live at once, and a refusal puts the old ones back', () async {
+    await signIn();
+    backend.account.add(const AccountState(stage: ReviewStage.approved));
+    await settle();
+    const PartnerPrefs prefs = PartnerPrefs(minAge: 25, maxAge: 32, sects: <String>['Sunni']);
+    await store.updatePartnerPrefs(prefs);
+    expect(backend.partnerPrefs, prefs);
+    expect(store.profile!.partnerPrefs, prefs);
+    expect(backend.savedDraft!['partnerMinAge'], 25);
+    await settle();
+    expect(backend.calls, contains('fetchIntroductions:null'), reason: 'the deck is chosen again');
+
+    backend.failOn = 'partnerPrefs';
+    await expectLater(store.updatePartnerPrefs(const PartnerPrefs()), throwsA(isA<BackendException>()));
+    expect(store.profile!.partnerPrefs, prefs);
+  });
+
+  test('before approval, partner preferences travel with the draft only', () async {
+    await signIn(approved: false);
+    await store.updatePartnerPrefs(const PartnerPrefs(caste: 'Syed', casteStrict: true));
+    await settle();
+    expect(backend.calls, isNot(contains('partnerPrefs')));
+    expect(backend.savedDraft!['partnerCaste'], 'Syed');
+    expect(backend.savedDraft!['partnerCasteStrict'], isTrue);
+  });
+
   test('journey steps and answers go to the server', () async {
     await signIn();
     backend.matches.add(const <MatchThread>[
@@ -348,11 +394,24 @@ void main() {
     expect(backend.calls, contains('opinion:member1:c:good'));
   });
 
+  test('the server is told the language pushes should use', () async {
+    addTearDown(() => AppStrings.current = AppLanguage.english);
+    await signIn();
+    await settle();
+    expect(backend.calls, contains('pushLanguage:en'));
+    store.setLanguage(AppLanguage.hindi);
+    await settle();
+    expect(backend.calls, contains('pushLanguage:hi'));
+    store.setLanguage(AppLanguage.hinglish);
+    await settle();
+    expect(backend.calls.last, 'pushLanguage:hinglish');
+  });
+
   test('edits and family sharing go to the server', () async {
     await signIn();
     backend.account.add(const AccountState(stage: ReviewStage.approved));
     await settle();
-    store.submitEdits();
+    await store.submitEdits();
     await store.shareWithFamily('a');
     await settle();
     expect(backend.calls, containsAll(<String>['submitEdits', 'shareFamily:a']));

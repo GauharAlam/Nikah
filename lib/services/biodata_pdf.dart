@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -32,25 +32,48 @@ class BiodataPdf {
     return all.where(((String, String) r) => r.$2.isNotEmpty).toList();
   }
 
-  /// The built-in PDF font covers Latin text only.
+  /// The bundled font covers Latin text, with accents, and common punctuation.
+  /// It has no Devanagari or Arabic letters, and the PDF library cannot join
+  /// those scripts correctly even with a font that has them, so such text is
+  /// left out rather than printed as boxes.
   static String _printable(String text) =>
-      text.replaceAll(RegExp(r'[^\x20-\x7E -ÿ]'), '');
+      text.replaceAll(RegExp(r'[^\x20-\x7E -ſ‐-‧₹]'), '').trim();
+
+  /// A label or option in the app's language, where the font can print it.
+  /// Hinglish prints as it is. Hindi falls back to English.
+  static String localized(String english) {
+    final String translated = tr(english);
+    return _printable(translated) == translated ? translated : english;
+  }
+
+  static Future<pw.ThemeData?> _theme() async {
+    try {
+      return pw.ThemeData.withFont(
+        base: pw.Font.ttf(await rootBundle.load('assets/fonts/PlusJakartaSans-Regular.ttf')),
+        bold: pw.Font.ttf(await rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')),
+      );
+    } on Object {
+      // Without the bundle the built-in font still prints plain Latin text.
+      return null;
+    }
+  }
 
   static Future<Uint8List> build(
     WardProfile p, {
     required String appName,
     required String link,
     bool includePhone = false,
-  }) {
-    const PdfColor green = PdfColor.fromInt(0xFF185A42);
-    final pw.Document doc = pw.Document(title: tr('Biodata'));
+  }) async {
+    const PdfColor brand = PdfColor.fromInt(0xFF1C2554);
+    final pw.Document doc = pw.Document(title: localized('Biodata'), theme: await _theme());
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
       build: (_) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: <pw.Widget>[
-          pw.Text('Biodata', style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: green)),
+          pw.Text(localized('Biodata'),
+              style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: brand)),
           pw.SizedBox(height: 18),
           for (final (String label, String value) in rows(p, includePhone: includePhone))
             pw.Padding(
@@ -58,20 +81,27 @@ class BiodataPdf {
               child: pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: <pw.Widget>[
-                  pw.SizedBox(width: 130, child: pw.Text(label, style: const pw.TextStyle(color: PdfColors.grey700))),
-                  pw.Expanded(child: pw.Text(_printable(value))),
+                  pw.SizedBox(
+                    width: 130,
+                    child: pw.Text(localized(label), style: const pw.TextStyle(color: PdfColors.grey700)),
+                  ),
+                  // A picked option has a translation; a typed value is printed as typed.
+                  pw.Expanded(child: pw.Text(_printable(localized(value)))),
                 ],
               ),
             ),
-          if (p.aboutMe.trim().isNotEmpty) ...<pw.Widget>[
+          if (_printable(p.aboutMe).isNotEmpty) ...<pw.Widget>[
             pw.SizedBox(height: 12),
-            pw.Text('About', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: green)),
+            pw.Text(localized('About'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: brand)),
             pw.SizedBox(height: 5),
             pw.Text(_printable(p.aboutMe)),
           ],
           pw.Spacer(),
           pw.Divider(color: PdfColors.grey400),
-          pw.Text('Made with $appName  |  $link', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+          pw.Text(
+            '${_printable(trArgs('Made with {app}', <String, Object>{'app': appName}))}  |  $link',
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+          ),
         ],
       ),
     ));

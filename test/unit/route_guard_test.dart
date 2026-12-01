@@ -46,11 +46,26 @@ void main() {
     expect(guardRoute(store, AppRoutes.signIn), isNull);
   });
 
-  test('draft members cannot reach the app', () async {
+  test('a new member gives the quick-start details first', () async {
     await member(ReviewStage.draft);
-    expect(guardRoute(store, AppRoutes.homeDiscovery), AppRoutes.startProfile);
-    expect(guardRoute(store, AppRoutes.chat('a')), AppRoutes.startProfile);
+    expect(guardRoute(store, AppRoutes.homeDiscovery), AppRoutes.quickStart);
+    expect(guardRoute(store, AppRoutes.chat('a')), AppRoutes.quickStart);
+    expect(guardRoute(store, AppRoutes.quickStart), isNull);
+    expect(guardRoute(store, AppRoutes.verifyPhone), isNull, reason: 'Google sign-ins verify a number there');
+  });
+
+  test('after quick start they look around, and member-only pages stay closed', () async {
+    backend.draft = <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'};
+    await member(ReviewStage.draft);
+    expect(store.isExplorer, isTrue);
+    for (final String tab in <String>[AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeActivities, AppRoutes.homeMatches, AppRoutes.homeProfile]) {
+      expect(guardRoute(store, tab), isNull, reason: tab);
+    }
     expect(guardRoute(store, AppRoutes.onboarding), isNull);
+    expect(guardRoute(store, AppRoutes.startProfile), isNull);
+    for (final String closed in <String>[AppRoutes.chat('a'), AppRoutes.matchDetail('a'), AppRoutes.filters, AppRoutes.search, AppRoutes.plans, AppRoutes.savedProfiles]) {
+      expect(guardRoute(store, closed), AppRoutes.homeDiscovery, reason: closed);
+    }
   });
 
   test('submitted members wait, rejected members can edit', () async {

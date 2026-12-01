@@ -11,15 +11,18 @@ import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
+import '../models/partner_prefs.dart';
 import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../services/app_lock.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
+import '../widgets/app_brand.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/app_switch.dart';
+import '../widgets/partner_prefs_fields.dart';
 import '../widgets/picker_sheets.dart';
 
 /// Settings & privacy hub: notifications, modesty toggles, guardian
@@ -47,11 +50,21 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Settings & Privacy'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
         children: <Widget>[
+          const SectionLabel('Matching'),
+          const SizedBox(height: 10),
+          SettingsTile(
+            key: const Key('settings_partner_prefs'),
+            icon: Icons.favorite_border_rounded,
+            title: tr('Partner preferences'),
+            subtitle: partnerPrefsSummary(store.profile?.partnerPrefs ?? const PartnerPrefs()),
+            onTap: () => context.push(AppRoutes.partnerPreferences),
+          ),
+          const SizedBox(height: 22),
           const SectionLabel('Notifications'),
           const SizedBox(height: 10),
           AppCard(
@@ -145,6 +158,15 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: tr('A summary with no photo or number'),
                   value: store.profile?.allowFamilyShare ?? true,
                   onChanged: (bool v) => store.updatePrivacy(allowFamilyShare: v),
+                ),
+                const Divider(height: 20),
+                SwitchTile(
+                  key: const Key('browse_privately'),
+                  icon: Icons.visibility_off_outlined,
+                  title: tr('Browse privately'),
+                  subtitle: tr('Your visits are not shown to others, and you will not see your visitors'),
+                  value: store.browsePrivately,
+                  onChanged: (bool v) => unawaited(store.setBrowsePrivately(v)),
                 ),
                 if (AppConfig.isDemo) const Divider(height: 20),
                 if (AppConfig.isDemo) SwitchTile(
@@ -240,16 +262,7 @@ class SettingsScreen extends StatelessWidget {
           Center(
             child: Column(
               children: <Widget>[
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppTheme.emeraldDeep,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.mosque,
-                      size: 20, color: AppTheme.gold),
-                ),
+                const NikahLogoMark(size: 40),
                 const SizedBox(height: 8),
                 Text(
                   'Nikah · v1.0.0+1',

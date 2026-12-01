@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/backend.dart';
@@ -11,6 +13,7 @@ import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
@@ -18,6 +21,27 @@ import '../models/ward_profile.dart';
 
 export '../features/session/session_controller.dart' show AuthStage;
 export 'remote_app_store.dart';
+
+/// The parts of the store that change independently. A screen names the ones
+/// it shows, so a change elsewhere does not rebuild it.
+enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors }
+
+extension StoreWatch on BuildContext {
+  /// The store, rebuilding this widget only when one of [areas] changes.
+  ///
+  /// An incoming chat message changes [StoreArea.chat] alone, so a screen that
+  /// does not list it stays as it is.
+  AppStore watchStore(Set<StoreArea> areas) {
+    select<AppStore, int>((AppStore s) {
+      int sum = 0;
+      for (final StoreArea a in areas) {
+        sum += s.revision(a);
+      }
+      return sum;
+    });
+    return Provider.of<AppStore>(this, listen: false);
+  }
+}
 
 /// What screens see. [RemoteAppStore] is the production implementation and
 /// delegates to feature controllers. `DemoAppStore` is a debug-only simulation.
@@ -31,6 +55,18 @@ abstract class AppStore extends ChangeNotifier {
   }
 
   final SharedPreferences prefs;
+
+  int _revision = 0;
+
+  /// A number that changes whenever [area] does. The demo store has one state
+  /// for everything, so there every area changes together.
+  int revision(StoreArea area) => _revision;
+
+  @override
+  void notifyListeners() {
+    _revision++;
+    super.notifyListeners();
+  }
 
   /// Failures to show the member. Screens never need to catch these.
   final ValueNotifier<String?> errors = ValueNotifier<String?>(null);
@@ -100,7 +136,8 @@ abstract class AppStore extends ChangeNotifier {
   Future<String> photoSource(String stored);
   Future<void> removePhoto(String stored);
   Future<void> submitProfile();
-  void submitEdits();
+  /// Sends the saved draft for review. Completes when the server has it.
+  Future<void> submitEdits();
   void updatePrivacy({
     String? photoPrivacy,
     bool? showCaste,
@@ -108,6 +145,8 @@ abstract class AppStore extends ChangeNotifier {
     bool? nearbyOptIn,
     bool? allowContactRequests,
   });
+  /// Who the member is looking for. Completes when the server has it.
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   bool get isPaused => false;
   Future<void> setPaused(bool paused) async {}
   Future<List<BlockedMember>> blockedMembers() async => const <BlockedMember>[];
@@ -140,9 +179,14 @@ abstract class AppStore extends ChangeNotifier {
   Future<void> loadMoreIntroductions();
   void markProfileViewed(String id);
   void markIncompatible(String matchId);
+  List<MatchProfile> get bookmarkedProfiles;
+  bool get isLoadingBookmarks;
+  bool isBookmarked(String id);
+  Future<void> loadBookmarks();
+  Future<void> setBookmark(String id, {required bool saved});
 
-  /// One page of Search Rishtey results.
-  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, int? cursor});
+  /// One page of search results.
+  Future<IntroductionPage> searchProfiles({required String query, required bool nearby, String? cursor});
 
   // ─── Proposals and contact ────────────────────────────────────────────────
   Proposal? incomingProposal(String matchId);
@@ -154,7 +198,7 @@ abstract class AppStore extends ChangeNotifier {
   bool sendProposal(String matchId);
   bool acceptProposal(String matchId);
   bool declineProposal(String matchId);
-  bool withdrawProposal(String matchId);
+  Future<bool> withdrawProposal(String matchId);
   bool contactRequested(String matchId);
   bool isContactShared(String matchId);
   bool requestContact(String matchId);
@@ -244,6 +288,15 @@ abstract class AppStore extends ChangeNotifier {
   });
   Set<String> get subscriptionProductIds => const AppLimits().subscriptionIds;
   Set<String> get creditProductIds => const AppLimits().creditIds;
+
+  /// One-off boosts by product id, with the kind of limit each one raises.
+  Map<String, String> get boostProductKinds => const AppLimits().boostKinds;
+
+  /// Bought and earned contact credits still unspent, within [contactCredits].
+  int get purchasedCredits => 0;
+
+  /// A free member has as many unanswered proposals as they may have.
+  bool get pendingLimitReached => false;
   List<PurchaseRecord> get purchases => const <PurchaseRecord>[];
 
   /// Whether a member wants push for a category. Everything starts on.
@@ -260,10 +313,72 @@ abstract class AppStore extends ChangeNotifier {
   void verifyGuardianSms() {}
   bool privacy(String key) => false;
   void togglePrivacy(String key, bool value) {}
+
+  // ─── Looking around before a profile ──────────────────────────────────────
+  /// Signed in, with name, email and who they look for given, but no profile
+  /// yet: they may look around, and any real action asks them to make one.
+  bool get isExplorer =>
+      isSignedIn && !isLoggedIn && reviewStage == ReviewStage.draft && (profile?.quickStart ?? false);
+
+  static const String _intentKey = 'pending_intent';
+
+  /// What the member tried to do before they had a profile, offered again once they do.
+  PendingIntent? get pendingIntent {
+    final String? raw = prefs.getString(_intentKey);
+    if (raw == null) return null;
+    try {
+      final Map<String, dynamic> j = jsonDecode(raw) as Map<String, dynamic>;
+      return PendingIntent(j['profileId'] as String, j['name'] as String? ?? '');
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> rememberIntent(PendingIntent intent) =>
+      prefs.setString(_intentKey, jsonEncode(<String, String>{'profileId': intent.profileId, 'name': intent.name}));
+
+  Future<void> clearIntent() => prefs.remove(_intentKey);
+
+  // ─── Profile visitors ─────────────────────────────────────────────────────
+  /// Who visited the member's profile, as the server allows them to see it.
+  VisitorsPage get visitors => const VisitorsPage();
+  bool get visitorsLoading => false;
+  bool get visitorsLoaded => false;
+  String? get visitorsError => null;
+
+  /// Visits since the member last opened Activity, for the tab badge.
+  int get newVisitorCount => 0;
+  Future<void> refreshVisitors() async {}
+  Future<void> markVisitorsSeen() async {}
+
+  /// Opening a full profile counts as a visit, unless the member browses privately.
+  void recordVisit(String profileId) {}
+
+  /// The member's visits are not recorded, and they do not see their visitors.
+  bool get browsePrivately => false;
+  Future<void> setBrowsePrivately(bool on) async {}
   List<ActivityLogEntry> get activityLog => const <ActivityLogEntry>[];
   List<MeetingRequest> get meetings => const <MeetingRequest>[];
   MeetingRequest? get nextMeeting => null;
   void scheduleMeeting(MeetingRequest request) {}
+
+  /// Meeting times with a matched member. The server decides who may answer.
+  Stream<List<MeetingSlot>> watchMeetings(String otherId) =>
+      const Stream<List<MeetingSlot>>.empty();
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) async {}
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) async {}
   bool get pushEnabled => true;
   void setPushEnabled(bool value) {}
   bool get emailDigest => false;
@@ -299,4 +414,11 @@ abstract class AppStore extends ChangeNotifier {
     ];
     return '${days[dt.weekday - 1]}, ${months[dt.month - 1]} ${dt.day}, ${dt.year}';
   }
+}
+
+/// A proposal someone wanted to send before they had a profile.
+class PendingIntent {
+  const PendingIntent(this.profileId, this.name);
+  final String profileId;
+  final String name;
 }

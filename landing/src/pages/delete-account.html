@@ -1,0 +1,151 @@
+<!-- page: delete-account | title: Delete your account · Nikah | description: How to delete your Nikah account and its data, in the app, on this page, or by email, and what is deleted and kept. -->
+<section class="page-hero page-hero-legal" aria-labelledby="page-title">
+  <p class="overline">Your account</p>
+  <h1 id="page-title">Delete your account</h1>
+  <p class="lead">You can delete your account and its data in the app or on this page. Deletion is permanent and cannot be undone.</p>
+</section>
+<article class="legal" aria-labelledby="page-title">
+  <h2>In the app</h2>
+  <ol>
+    <li>Open Nikah and go to <b>Profile → Settings</b>.</li>
+    <li>Tap <b>Delete account</b>.</li>
+    <li>Confirm. If you signed in more than ten minutes ago, we first ask you to prove it is you again.</li>
+  </ol>
+
+  <h2>On this page</h2>
+  <div class="delete-box">
+    <p>Sign in the same way you sign in to the app. We check it is you, then delete the account.</p>
+    <noscript><p><b>This needs JavaScript.</b> Use the app, or write to us below.</p></noscript>
+    <div id="choose" class="delete-choose">
+      <form id="phone-form" class="delete-form">
+        <label for="phone">Phone number, with country code</label>
+        <div class="delete-row">
+          <input id="phone" class="field-input" type="tel" autocomplete="tel" placeholder="+91 98765 43210" required>
+          <button id="send" class="btn btn-brand btn-sm" type="submit">Send code</button>
+        </div>
+      </form>
+      <p class="delete-or"><span>or</span></p>
+      <button id="google" class="btn btn-outline btn-sm" type="button">Sign in with Google</button>
+    </div>
+    <form id="code-form" class="delete-form" hidden>
+      <label for="code">The 6-digit code we sent</label>
+      <div class="delete-row">
+        <input id="code" class="field-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        <button id="confirm" class="btn btn-brand btn-sm" type="submit">Confirm it is me</button>
+      </div>
+    </form>
+    <div id="delete-step" hidden>
+      <p class="delete-warning"><b>This permanently deletes your profile, photos, documents, conversations and matches.</b> Other members will no longer see you.</p>
+      <p class="delete-who" id="who"></p>
+      <div class="delete-row">
+        <button id="delete" class="btn btn-danger btn-sm" type="button">Delete my account</button>
+        <button id="cancel" class="btn btn-outline btn-sm" type="button">Cancel</button>
+      </div>
+    </div>
+    <p id="status" class="delete-status" role="status" aria-live="polite"></p>
+  </div>
+
+  <h2>By email</h2>
+  <p>If you can no longer use your phone number or Google account, write to <a href="mailto:gauhar54995@gmail.com?subject=Delete%20my%20account">gauhar54995@gmail.com</a> from the address you want us to reply to, with your name and how you signed in. We will check that the account is yours before deleting it.</p>
+
+  <h2>What is deleted, and what is kept</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Deleted</th><th>Kept</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-label="Deleted">Your profile, photos, ID and other documents, partner preferences, proposals, matches, conversations, shared phone numbers, family circle, saved profiles and notifications.</td>
+          <td data-label="Kept">Reports made about you, for safety review. Reports you made, without your name. Purchase records, as payment law requires, with your account id replaced by a code that cannot be traced back. A record that the deletion happened.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="faint">You are signed out at once. Most data is gone within minutes; if a step fails, it is retried every hour until it completes. See the <a href="/privacy">Privacy Policy</a> for details.</p>
+</article>
+
+<!-- Firebase Hosting serves these paths with this project's own settings. -->
+<script src="/__/firebase/10.14.1/firebase-app-compat.js"></script>
+<script src="/__/firebase/10.14.1/firebase-auth-compat.js"></script>
+<script src="/__/firebase/10.14.1/firebase-functions-compat.js"></script>
+<script src="/__/firebase/init.js"></script>
+<script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var say = function (text) { $('status').textContent = text; };
+    if (typeof firebase === 'undefined' || !firebase.apps.length) {
+      $('choose').hidden = true;
+      say('Deleting from this page is not available right now. Use the app, or write to us below.');
+      return;
+    }
+    var auth = firebase.auth();
+    auth.useDeviceLanguage();
+    var verifier = new firebase.auth.RecaptchaVerifier('send', { size: 'invisible' });
+    var confirmation = null;
+    var busy = function (id, on) { $(id).disabled = on; };
+    var problem = function (e) {
+      var code = (e && e.code) || '';
+      if (code.indexOf('invalid-phone-number') >= 0) return 'Check the number, including the country code.';
+      if (code.indexOf('invalid-verification-code') >= 0) return 'That code is not right. Check it and try again.';
+      if (code.indexOf('too-many-requests') >= 0) return 'Too many attempts. Please try again later.';
+      if (code.indexOf('popup-closed') >= 0 || code.indexOf('cancelled-popup') >= 0) return '';
+      if (code.indexOf('unauthorized-domain') >= 0) return 'Signing in here is not switched on yet. Use the app, or write to us below.';
+      return 'Something went wrong. Please try again, or use the app.';
+    };
+    var ready = function (user) {
+      $('choose').hidden = true;
+      $('code-form').hidden = true;
+      $('delete-step').hidden = false;
+      $('who').textContent = 'Signed in as ' + (user.phoneNumber || user.email || 'your account') + '.';
+      say('');
+    };
+
+    $('phone-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var phone = $('phone').value.replace(/[\s-]/g, '');
+      busy('send', true);
+      say('Sending the code…');
+      auth.signInWithPhoneNumber(phone, verifier).then(function (result) {
+        confirmation = result;
+        $('choose').hidden = true;
+        $('code-form').hidden = false;
+        say('Code sent. It can take a minute to arrive.');
+      }).catch(function (e) { busy('send', false); say(problem(e)); });
+    });
+
+    $('code-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      busy('confirm', true);
+      confirmation.confirm($('code').value.trim()).then(function (result) { ready(result.user); })
+        .catch(function (e) { busy('confirm', false); say(problem(e)); });
+    });
+
+    $('google').addEventListener('click', function () {
+      busy('google', true);
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      auth.signInWithPopup(provider).then(function (result) { ready(result.user); })
+        .catch(function (e) { busy('google', false); say(problem(e)); });
+    });
+
+    $('cancel').addEventListener('click', function () {
+      auth.signOut().then(function () { location.reload(); });
+    });
+
+    $('delete').addEventListener('click', function () {
+      busy('delete', true);
+      busy('cancel', true);
+      say('Deleting your account…');
+      // The server checks that this sign-in is less than ten minutes old.
+      var request = firebase.app().functions('asia-south1').httpsCallable('requestAccountDeletion');
+      request().then(function () {
+        $('delete-step').hidden = true;
+        say('Your account is being deleted. You have been signed out everywhere.');
+        return auth.signOut();
+      }).catch(function () {
+        busy('delete', false);
+        busy('cancel', false);
+        say('We could not delete the account. Please try again, or write to us below.');
+      });
+    });
+  })();
+</script>

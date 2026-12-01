@@ -12,7 +12,9 @@ A Firebase build without its config files opens a "missing configuration" screen
 
 ## 1. Firebase project
 
-Use a new project for this app. Do not share one with another product.
+Use a new project for this app. Do not share one with another product. Production is
+`nikah-prod`, set as the default in `.firebaserc`, which also maps the two hosting sites: `public`
+to `nikah-prod` and `admin` to `nikah-prod-admin`.
 
 1. Create the project in the Firebase console, on the Blaze plan (Cloud Functions need it).
 2. Turn on **Authentication**: Phone and Google.

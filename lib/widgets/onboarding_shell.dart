@@ -36,7 +36,7 @@ class OnboardingShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final int percent = (step * 100 / totalSteps).round();
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
         automaticallyImplyLeading: false,
@@ -56,12 +56,12 @@ class OnboardingShell extends StatelessWidget {
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppTheme.mint.withValues(alpha: 0.25),
+              color: AppTheme.moonlight.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               trArgs('{step} of {total}', <String, Object>{'step': step, 'total': totalSteps}),
-              style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.green),
+              style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.brand),
             ),
           ),
         ],
@@ -81,7 +81,7 @@ class OnboardingShell extends StatelessWidget {
                             height: 5,
                             margin: EdgeInsets.only(right: i == totalSteps ? 0 : 5),
                             decoration: BoxDecoration(
-                              color: i <= step ? AppTheme.green : AppTheme.slate200,
+                              color: i <= step ? AppTheme.brand : AppTheme.slate200,
                               borderRadius: BorderRadius.circular(3),
                             ),
                           ),
@@ -94,11 +94,11 @@ class OnboardingShell extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         '$percent% ${tr('Complete')}',
-                        style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.green),
+                        style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.brand),
                       ),
                       Text(
                         tr(_cheers[step - 1]),
-                        style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.green),
+                        style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.brand),
                       ),
                     ],
                   ),
@@ -151,7 +151,7 @@ class ProfileSectionShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: ListView(

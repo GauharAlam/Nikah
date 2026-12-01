@@ -1,248 +1,82 @@
-// Premium tab — white plan card with the AVAILABLE credits
-// panel, WHAT'S INCLUDED checklist and WHY UPGRADE section.
+// Membership, inside the Me tab: what Premium opens, the member's contact
+// credits, and today's limits. Buying happens on the plans screen.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_banners.dart';
-import '../widgets/app_buttons.dart';
-import '../widgets/app_card.dart';
+import '../widgets/arch.dart';
 
-/// Premium tab of the home shell.
+/// The membership page.
 class PremiumScreen extends StatelessWidget {
   const PremiumScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
-    final int credits = store.contactCredits;
-    final int total = store.monthlyCredits;
+    final AppStore store = context.watchStore(const <StoreArea>{
+      StoreArea.session, StoreArea.connections, StoreArea.discovery,
+    });
+    final bool premium = store.isPremium;
+    final int? views = store.freeProfilesLeft;
 
     return Scaffold(
-      backgroundColor: AppTheme.ivoryWarm,
-      appBar: AppBar(
-        backgroundColor: AppTheme.ivoryWarm,
-        automaticallyImplyLeading: false,
-        actions: <Widget>[
-          NotificationBell(
-            unread: store.unreadNotificationCount,
-            onTap: () => context.push(AppRoutes.notifications),
-          ),
-          IconButton(
-            key: const Key('premium_settings'),
-            tooltip: tr('Settings'),
-            onPressed: () => context.push(AppRoutes.settings),
-            icon: const Icon(Icons.settings_outlined, size: 21),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
+      backgroundColor: AppTheme.paper,
+      appBar: AppBar(title: Text(tr('Membership'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
         children: <Widget>[
-          Text(
-            tr('Premium'),
-            style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.slate900),
+          _MembershipHero(premium: premium, until: store.premiumUntil),
+          const SizedBox(height: 22),
+          Text(tr('Contact credits'), style: AppTheme.serif(21, color: AppTheme.night)),
+          const SizedBox(height: 8),
+          _CreditsCard(
+            credits: store.contactCredits,
+            bought: store.purchasedCredits,
+            monthly: store.monthlyCredits,
           ),
-          const SizedBox(height: 3),
-          Text(
-            tr('Manage subscription & credits usage'),
-            style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500),
-          ),
-          const SizedBox(height: 14),
-
-          // ── Plan card: current plan · contact requests · what's included ─
-          AppCard(
-            padding: const EdgeInsets.all(16),
+          const SizedBox(height: 22),
+          Text(tr('Today'), style: AppTheme.serif(21, color: AppTheme.night)),
+          const SizedBox(height: 8),
+          Container(
+            key: const Key('membership_limits'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.slate200),
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Text(
-                      tr('CURRENT PLAN'),
-                      style: AppTheme.ts(
-                        9.5,
-                        FontWeight.w800,
-                        color: AppTheme.slate500,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ],
+                _LimitRow(
+                  icon: Icons.favorite_border_rounded,
+                  label: tr('Proposals left today'),
+                  value: premium ? tr('Unlimited') : '${store.proposalsLeft} / ${store.dailyProposalLimit}',
                 ),
-                const SizedBox(height: 9),
-                Text(
-                  store.isPremium ? 'Nikah Premium' : tr('Free plan'),
-                  style:
-                      AppTheme.ts(21, FontWeight.w800, color: AppTheme.slate900),
+                const Divider(height: 1),
+                _LimitRow(
+                  icon: Icons.hourglass_empty_rounded,
+                  label: tr('Proposals that can wait'),
+                  value: premium ? tr('Unlimited') : '${store.pendingLimit}',
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  store.isPremium
-                      ? 'Renews on ${DateFormat.yMMMd().format(store.premiumUntil!)}'
-                      : tr('No subscription active'),
-                  style:
-                      AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                ),
-                const SizedBox(height: 16),
-                Divider(
-                  height: 1,
-                  color: AppTheme.slate200.withValues(alpha: 0.8),
-                ),
-                const SizedBox(height: 14),
-
-                // Contact requests + AVAILABLE side panel.
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            tr('Contact Requests'),
-                            style: AppTheme.ts(
-                              15,
-                              FontWeight.w800,
-                              color: AppTheme.slate900,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            tr('Will be used to send contact requests.'),
-                            style: AppTheme.ts(
-                              11.5,
-                              FontWeight.w500,
-                              color: AppTheme.slate500,
-                              height: 1.45,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          InkWell(
-                            onTap: () => context.push(AppRoutes.plans),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                const Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 14,
-                                  color: AppTheme.green,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  tr('Purchase history'),
-                                  style: AppTheme.ts(
-                                    12,
-                                    FontWeight.w700,
-                                    color: AppTheme.green,
-                                  ).copyWith(
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: AppTheme.green,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    _AvailablePanel(
-                      credits: credits,
-                      total: total,
-                      onBuyMore: () => context.push(AppRoutes.plans),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Divider(
-                  height: 1,
-                  color: AppTheme.slate200.withValues(alpha: 0.8),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  tr('WHAT\'S INCLUDED'),
-                  style: AppTheme.ts(
-                    9.5,
-                    FontWeight.w800,
-                    color: AppTheme.slate500,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const _CheckRow('Limited profile proposals.'),
-                const _CheckRow('Restricted Contact Requests.'),
-                if (!store.isPremium)
-                  _CheckRow(trArgs('{count} free profiles to view', <String, Object>{'count': store.freeProfileAllowance})),
-                const SizedBox(height: 14),
-
-                // Daily quota info tiles.
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _QuotaTile(
-                        icon: Icons.favorite_rounded,
-                        label: tr('Daily Proposals'),
-                        value: store.isPremium
-                            ? 'Unlimited'
-                            : trArgs('{count} per day', <String, Object>{'count': store.dailyProposalLimit}),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _QuotaTile(
-                        icon: Icons.phone_in_talk_outlined,
-                        label: tr('Contact Credits'),
-                        value: '$total / month',
-                      ),
-                    ),
-                  ],
+                const Divider(height: 1),
+                _LimitRow(
+                  icon: Icons.person_search_outlined,
+                  label: tr('Free profiles left'),
+                  value: premium || views == null ? tr('Unlimited') : '$views / ${store.freeProfileAllowance}',
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 22),
-
-          // ── Why upgrade ─────────────────────────────────────────────────
+          const SizedBox(height: 14),
           Center(
-            child: Text(
-              tr('WHY UPGRADE'),
-              style: AppTheme.ts(
-                10.5,
-                FontWeight.w800,
-                color: AppTheme.green,
-              ).copyWith(letterSpacing: 1.4),
+            child: TextButton.icon(
+              key: const Key('membership_history'),
+              onPressed: () => context.push(AppRoutes.plans),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: Text(tr('Purchase history')),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr('See more. Decide sooner.'),
-            textAlign: TextAlign.center,
-            style: AppTheme.ts(21, FontWeight.w800, color: AppTheme.slate900),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr('Upgrade to see every profile and send as many proposals as you '
-            'need each day.'),
-            textAlign: TextAlign.center,
-            style: AppTheme.ts(
-              12.5,
-              FontWeight.w500,
-              color: AppTheme.slate500,
-              height: 1.55,
-            ),
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            label: tr('Compare Plans'),
-            icon: Icons.workspace_premium_outlined,
-            onPressed: () => context.push(AppRoutes.plans),
           ),
         ],
       ),
@@ -250,115 +84,168 @@ class PremiumScreen extends StatelessWidget {
   }
 }
 
-/// Mint side panel with the AVAILABLE credits meter and Buy more button.
-class _AvailablePanel extends StatelessWidget {
-  const _AvailablePanel({
-    required this.credits,
-    required this.total,
-    required this.onBuyMore,
-  });
+/// Midnight panel with a gold arch: what Premium opens, or until when it runs.
+class _MembershipHero extends StatelessWidget {
+  const _MembershipHero({required this.premium, required this.until});
 
-  final int credits;
-  final int total;
-  final VoidCallback onBuyMore;
+  final bool premium;
+  final DateTime? until;
 
   @override
   Widget build(BuildContext context) {
+    final List<(IconData, String, String)> perks = <(IconData, String, String)>[
+      (Icons.person_search_outlined, tr('Every profile'), tr('Open every profile that fits you, not just the free ones.')),
+      (Icons.favorite_border_rounded, tr('Unlimited proposals'), tr('No daily limit, and no cap on proposals waiting.')),
+      (Icons.tune_rounded, tr('Premium filters'), tr('Search by education, work, city and country.')),
+      (Icons.visibility_outlined, tr('See who visited you'), tr('The name and profile of everyone who opened yours.')),
+    ];
     return Container(
-      width: 138,
-      padding: const EdgeInsets.all(12),
+      key: const Key('membership_hero'),
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
       decoration: BoxDecoration(
-        color: AppTheme.successBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.sage.withValues(alpha: 0.5)),
+        gradient: AppTheme.brandWash,
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            tr('AVAILABLE'),
-            style: AppTheme.ts(
-              8.5,
-              FontWeight.w800,
-              color: AppTheme.success,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$credits',
-            style: AppTheme.ts(30, FontWeight.w800, color: AppTheme.green),
-          ),
-          Text(
-            trArgs('remaining out of {total}', <String, Object>{'total': total}),
-            style: AppTheme.ts(
-              10,
-              FontWeight.w600,
-              color: AppTheme.slate500,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Material(
-            color: AppTheme.green,
-            borderRadius: BorderRadius.circular(11),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(11),
-              onTap: onBuyMore,
-              child: SizedBox(
-                width: double.infinity,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child:                   Text(
-                    tr('Buy more'),
-                    textAlign: TextAlign.center,
-                    style: AppTheme.ts(
-                      11.5,
-                      FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
+          Row(
+            children: <Widget>[
+              ArchFrame(
+                point: 0.3,
+                borderColor: AppTheme.goldAccent,
+                child: Container(
+                  width: 48,
+                  height: 60,
+                  color: AppTheme.midnight,
+                  alignment: const Alignment(0, 0.4),
+                  child: const Icon(Icons.workspace_premium_rounded, color: AppTheme.goldAccent, size: 24),
                 ),
               ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(tr('Nikah Premium'), style: AppTheme.serif(26, color: Colors.white)),
+                    const SizedBox(height: 2),
+                    Text(
+                      premium && until != null
+                          ? trArgs('Active until {date}', <String, Object>{'date': AppStore.fmtDate(until!)})
+                          : tr('You are on the free plan'),
+                      style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.moonlight),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const StarRule(width: 140),
+          const SizedBox(height: 12),
+          for (final (IconData icon, String title, String detail) in perks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(premium ? Icons.check_circle_rounded : icon, size: 20, color: AppTheme.goldAccent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(title, style: AppTheme.ts(14, FontWeight.w700, color: Colors.white)),
+                        const SizedBox(height: 1),
+                        Text(detail, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.moonlight, height: 1.4)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('membership_plans'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.goldAccent,
+                foregroundColor: AppTheme.night,
+                minimumSize: const Size(0, 50),
+                shape: const StadiumBorder(),
+                textStyle: AppTheme.ts(15, FontWeight.w800),
+              ),
+              onPressed: () => context.push(AppRoutes.plans),
+              child: Text(premium ? tr('See your plan') : tr('See plans')),
             ),
           ),
+          if (!premium) ...<Widget>[
+            const SizedBox(height: 10),
+            Center(
+              child: Text(
+                tr('Paid securely through Google Play. Cancel any time.'),
+                style: AppTheme.ts(11.5, FontWeight.w500, color: AppTheme.moonlight.withValues(alpha: 0.8)),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Green check row of the WHAT'S INCLUDED list.
-class _CheckRow extends StatelessWidget {
-  const _CheckRow(this.text);
+/// The credits left, where they came from, and how they work.
+class _CreditsCard extends StatelessWidget {
+  const _CreditsCard({required this.credits, required this.bought, required this.monthly});
 
-  final String text;
+  final int credits;
+  final int bought;
+  final int monthly;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+    return Container(
+      key: const Key('membership_credits'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.slate200),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 20,
-            height: 20,
-            decoration: const BoxDecoration(
-              color: AppTheme.successBg,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.check_rounded,
-              size: 13,
-              color: AppTheme.success,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Text('$credits', style: AppTheme.serif(44, color: AppTheme.night, height: 1)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Text(
+                    bought > 0
+                        ? trArgs('{monthly} from this month, {bought} bought',
+                            <String, Object>{'monthly': credits - bought, 'bought': bought})
+                        : trArgs('left of {total} this month', <String, Object>{'total': monthly}),
+                    style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              tr(text),
-              style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate700),
-            ),
+          const SizedBox(height: 10),
+          Text(
+            tr('One credit asks someone for their number. It comes back if they decline or do not answer. Bought credits never expire.'),
+            style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('membership_buy_credits'),
+            onPressed: () => context.push(AppRoutes.plans),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(tr('Buy more')),
           ),
         ],
       ),
@@ -366,13 +253,8 @@ class _CheckRow extends StatelessWidget {
   }
 }
 
-/// Grey tile with the daily quota of proposals / contact credits.
-class _QuotaTile extends StatelessWidget {
-  const _QuotaTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+class _LimitRow extends StatelessWidget {
+  const _LimitRow({required this.icon, required this.label, required this.value});
 
   final IconData icon;
   final String label;
@@ -380,40 +262,14 @@ class _QuotaTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.slate100,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(icon, size: 13, color: AppTheme.slate600),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  tr(label),
-                  style: AppTheme.ts(
-                    10.5,
-                    FontWeight.w600,
-                    color: AppTheme.slate500,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr(value),
-            style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.slate900),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          Icon(icon, size: 18, color: AppTheme.slate500),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label, style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate700))),
+          Text(value, style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.night)),
         ],
       ),
     );

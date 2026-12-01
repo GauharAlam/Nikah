@@ -40,15 +40,28 @@ class ConnectionsController extends FeatureController {
 
   // ─── Quotas ──────────────────────────────────────────────────────────────
 
+  /// Limits as the server applies them: the configured limit plus any boost
+  /// that is still running. See `proposalAllowance` in `functions/src/rules.ts`.
+  int get dailyProposalLimit =>
+      _session.limits.proposalsPerDay + _session.account.bonusProposalsToday;
+  int get pendingLimit => _session.limits.pendingLimit + _session.account.bonusPendingLimit;
+
   int get proposalsLeft {
     if (_session.isPremium) return 1 << 30;
-    final int left = _session.limits.proposalsPerDay - _session.account.proposalsSentToday;
+    final int left = dailyProposalLimit - _session.account.proposalsSentToday;
     return left < 0 ? 0 : left;
   }
 
+  bool get pendingLimitReached =>
+      !_session.isPremium &&
+      _proposals.where((Proposal p) => p.isOutgoing && p.isPending).length >= pendingLimit;
+
+  /// The same sum as `availableContactCredits` in `functions/src/rules.ts`:
+  /// what is left of this month's allowance, plus the unspent wallet.
   int get contactCredits {
-    final int left = _session.limits.monthlyContactCredits + _session.account.contactCreditsLeft;
-    return left < 0 ? 0 : left;
+    final int monthly = _session.limits.monthlyContactCredits - _session.account.monthlyCreditsUsed;
+    final int wallet = _session.account.purchasedCredits;
+    return (monthly < 0 ? 0 : monthly) + (wallet < 0 ? 0 : wallet);
   }
 
   /// Removes the card while the server decides, and restores it on refusal,
@@ -97,7 +110,7 @@ class ConnectionsController extends FeatureController {
 
   bool sendProposal(String id) {
     if (hasProposed(id)) return true;
-    if (proposalsLeft == 0) return false;
+    if (proposalsLeft == 0 || pendingLimitReached) return false;
     unawaited(_withCard(id, () => backend.sendProposal(id)));
     return true;
   }
@@ -114,9 +127,10 @@ class ConnectionsController extends FeatureController {
     return true;
   }
 
-  bool withdraw(String id) {
+  /// Waits for the server, so a refusal is never shown as done.
+  Future<bool> withdraw(String id) async {
     if (!(outgoing(id)?.isPending ?? false)) return false;
-    send(() => backend.withdrawProposal(id));
+    await backend.withdrawProposal(id);
     return true;
   }
 

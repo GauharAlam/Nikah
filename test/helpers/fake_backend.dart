@@ -4,7 +4,9 @@ import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/filters.dart';
 import 'package:nikah_app/models/match_profile.dart';
+import 'package:nikah_app/models/meeting.dart';
 import 'package:nikah_app/models/notification_item.dart';
+import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 
@@ -21,6 +23,7 @@ class FakeBackend implements Backend {
   final StreamController<AccountState> account = StreamController<AccountState>.broadcast();
   final StreamController<AppLimits> limits = StreamController<AppLimits>.broadcast();
   final StreamController<List<Proposal>> proposals = StreamController<List<Proposal>>.broadcast();
+  final StreamController<List<String>> bookmarks = StreamController<List<String>>.broadcast();
   final StreamController<List<MatchThread>> matches = StreamController<List<MatchThread>>.broadcast();
   final StreamController<List<ChatMessage>> messages = StreamController<List<ChatMessage>>.broadcast();
   final StreamController<Map<String, String>> shares = StreamController<Map<String, String>>.broadcast();
@@ -32,6 +35,9 @@ class FakeBackend implements Backend {
   Map<String, dynamic>? draft;
   Map<String, dynamic>? savedDraft;
   List<IntroductionPage> pages = <IntroductionPage>[];
+
+  /// Profiles the server refuses to return.
+  final Set<String> hiddenProfiles = <String>{};
 
   /// Full profiles, in place of the one-photo card.
   Map<String, MatchProfile> fullProfiles = <String, MatchProfile>{};
@@ -105,8 +111,15 @@ class FakeBackend implements Backend {
   @override
   Future<void> deletePhoto(String storagePath) => _record('deletePhoto');
 
+  List<MatchProfile> preview = <MatchProfile>[];
   @override
-  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, int? cursor, {bool nearby = false}) async {
+  Future<List<MatchProfile>> previewIntroductions() async {
+    await _record('previewIntroductions');
+    return preview;
+  }
+
+  @override
+  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false}) async {
     lastQuery = filters.query;
     lastNearby = nearby;
     await _record('fetchIntroductions:$cursor');
@@ -119,11 +132,18 @@ class FakeBackend implements Backend {
   @override
   Future<List<MatchProfile>> getProfiles(List<String> ids) async {
     await _record('getProfiles');
-    return ids.map((String id) => fullProfiles[id] ?? card(id)).toList();
+    return ids
+        .where((String id) => !hiddenProfiles.contains(id))
+        .map((String id) => fullProfiles[id] ?? card(id))
+        .toList();
   }
 
   @override
   Future<void> hideProfile(String target) => _record('hide:$target');
+  @override
+  Stream<List<String>> watchBookmarks(String uid) => bookmarks.stream;
+  @override
+  Future<void> setBookmark(String target, {required bool saved}) => _record('bookmark:$target:$saved');
   @override
   Stream<List<Proposal>> watchProposals(String uid) => proposals.stream;
   @override
@@ -177,8 +197,25 @@ class FakeBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? browsePrivately,
   }) =>
-      _record('privacy:$photoPrivacy');
+      _record(browsePrivately == null ? 'privacy:$photoPrivacy' : 'browsePrivately:$browsePrivately');
+  VisitorsPage visitors = const VisitorsPage();
+  DateTime? visitorsSince;
+  @override
+  Future<void> recordVisit(String target) => _record('visit:$target');
+  @override
+  Future<VisitorsPage> listVisitors({required DateTime since}) async {
+    await _record('listVisitors');
+    visitorsSince = since;
+    return visitors;
+  }
+  PartnerPrefs? partnerPrefs;
+  @override
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) {
+    partnerPrefs = prefs;
+    return _record('partnerPrefs');
+  }
   @override
   Future<void> touchActive() => _record('touchActive');
   final StreamController<FamilyState> familyStream = StreamController<FamilyState>.broadcast();
@@ -279,6 +316,29 @@ class FakeBackend implements Backend {
   Stream<Map<String, bool>> watchNotificationPrefs(String uid) => notificationPrefs.stream;
   @override
   Future<void> setNotificationPref(String uid, String category, bool on) => _record('pref:$category:$on');
+  final StreamController<List<MeetingSlot>> meetingStream = StreamController<List<MeetingSlot>>.broadcast();
+  @override
+  Stream<List<MeetingSlot>> watchMeetings(String uid, String otherId) => meetingStream.stream;
+  @override
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  }) =>
+      _record('proposeMeeting:$otherId:${format.name}:$notes');
+  @override
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  }) =>
+      _record('respondMeeting:$otherId:$meetingId:$action${at == null ? '' : ':${format?.name}'}');
+  @override
+  Future<void> setNotificationLanguage(String uid, String lang) => _record('pushLanguage:$lang');
   @override
   Future<List<Map<String, dynamic>>> listReviewQueue() async => queue;
   List<Map<String, dynamic>> queue = <Map<String, dynamic>>[];

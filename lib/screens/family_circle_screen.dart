@@ -120,7 +120,7 @@ class FamilyCircleScreen extends StatelessWidget {
     final List<FamilyInvitation> pending =
         admin.invitations.where((FamilyInvitation i) => i.isPending).toList();
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Family Circle'))),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -201,7 +201,7 @@ class FamilyCircleScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
                           '${family.guardians[o.key] ?? tr('Family')}: ${tr(familyOpinionLabels[o.value] ?? '')}',
-                          style: AppTheme.ts(12.5, FontWeight.w700, color: AppTheme.green),
+                          style: AppTheme.ts(12.5, FontWeight.w700, color: AppTheme.brand),
                         ),
                       ),
                   ],
@@ -535,7 +535,7 @@ class _FamilyViewScreenState extends State<FamilyViewScreen> {
     final FamilyState? family = store.guardianView;
     _loadOverview(store);
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Family Circle'))),
       body: ListView(
         padding: const EdgeInsets.all(18),

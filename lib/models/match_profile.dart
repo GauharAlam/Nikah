@@ -34,6 +34,9 @@ class MatchProfile {
   final int matchPercent;
   final bool isSelfManaged;
   final bool isNew;
+
+  /// Today's suggestion, picked by the server. It leads the Today deck.
+  final bool isProfileOfDay;
   final String marriageReadiness;
   final int replyRate;
   final String degreeLevel;
@@ -83,6 +86,7 @@ class MatchProfile {
     this.matchPercent = 80,
     this.isSelfManaged = true,
     this.isNew = false,
+    this.isProfileOfDay = false,
     this.marriageReadiness = 'Ready within 1 year',
     this.replyRate = 95,
     this.degreeLevel = '',
@@ -156,6 +160,7 @@ class MatchProfile {
       matchPercent: (c['matchPercent'] as num?)?.toInt() ?? 0,
       isSelfManaged: c['selfManaged'] as bool? ?? true,
       isNew: c['isNew'] as bool? ?? false,
+      isProfileOfDay: c['profileOfDay'] as bool? ?? false,
       marriageReadiness: c['marriageReadiness'] as String? ?? '',
       replyRate: 0,
     );

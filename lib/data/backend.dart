@@ -1,7 +1,9 @@
 import '../models/chat_message.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
+import '../models/meeting.dart';
 import '../models/notification_item.dart';
+import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
 
@@ -47,7 +49,10 @@ class AccountState {
     this.editsPending = false,
     this.proposalsSentToday = 0,
     this.decisionsToday = 0,
-    this.contactCreditsLeft = 0,
+    this.monthlyCreditsUsed = 0,
+    this.purchasedCredits = 0,
+    this.bonusProposalsToday = 0,
+    this.bonusPendingLimit = 0,
     this.premiumUntil,
     this.plan = '',
     this.familyOf,
@@ -55,6 +60,7 @@ class AccountState {
     this.subjectCode = '',
     this.subjectConfirmed = false,
     this.paused = false,
+    this.browsePrivately = false,
   });
 
   final ReviewStage stage;
@@ -68,9 +74,16 @@ class AccountState {
   final int proposalsSentToday;
   final int decisionsToday;
 
-  /// Purchased credits minus credits spent this month. The monthly allowance
+  /// Contact credits taken from this month's allowance. The allowance itself
   /// comes from [AppLimits].
-  final int contactCreditsLeft;
+  final int monthlyCreditsUsed;
+
+  /// Bought and earned credits still unspent. They never expire.
+  final int purchasedCredits;
+
+  /// Extra proposals bought for today, and extra waiting slots still running.
+  final int bonusProposalsToday;
+  final int bonusPendingLimit;
   final DateTime? premiumUntil;
   final String plan;
 
@@ -85,6 +98,9 @@ class AccountState {
   final bool subjectConfirmed;
   final bool paused;
 
+  /// The member's own visits are not recorded, and they do not see their visitors.
+  final bool browsePrivately;
+
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
 }
@@ -98,8 +114,13 @@ class AppLimits {
     this.monthlyContactCredits = 30,
     this.requireIdProof = true,
     this.graduatesOnly = true,
-    this.subscriptionIds = const <String>{'nikah_monthly', 'nikah_weekly'},
+    this.subscriptionIds = const <String>{'nikah_weekly', 'nikah_monthly', 'nikah_quarterly'},
     this.creditIds = const <String>{'nikah_credit_single', 'nikah_credits_small'},
+    this.boostKinds = const <String, String>{
+      'nikah_daily_intro_boost': 'daily_proposal_boost',
+      'nikah_pending_limit_boost': 'pending_limit_boost',
+      'nikah_unlock_profile': 'profile_views_boost',
+    },
   });
 
   final int proposalsPerDay;
@@ -112,6 +133,9 @@ class AppLimits {
   /// Store product ids. Prices always come from the store.
   final Set<String> subscriptionIds;
   final Set<String> creditIds;
+
+  /// One-off boosts, by product id, with the kind of limit each one raises.
+  final Map<String, String> boostKinds;
 }
 
 /// One purchase, as the server recorded it.
@@ -135,7 +159,40 @@ const Map<String, String> notificationCategories = <String, String>{
   'messages': 'Messages',
   'contacts': 'Contact requests',
   'family': 'Family circle',
+  'visitors': 'Profile visitors',
+  'suggestions': 'Profile of the day and weekly picks',
 };
+
+/// One visit to the member's profile. [profile] is set for Premium members only:
+/// a free member learns when, never who.
+class ProfileVisit {
+  const ProfileVisit({required this.at, this.count = 1, this.profile});
+  final DateTime at;
+  final int count;
+  final MatchProfile? profile;
+}
+
+/// Who visited the member's profile, as the server allows them to see it.
+class VisitorsPage {
+  const VisitorsPage({
+    this.private = false,
+    this.premium = false,
+    this.week = 0,
+    this.total = 0,
+    this.fresh = 0,
+    this.visits = const <ProfileVisit>[],
+  });
+
+  /// The member browses privately, so visitors are hidden from them too.
+  final bool private;
+  final bool premium;
+
+  /// Visitors in the last seven days, in all, and since the member last looked.
+  final int week;
+  final int total;
+  final int fresh;
+  final List<ProfileVisit> visits;
+}
 
 class IntroductionPage {
   const IntroductionPage(
@@ -153,7 +210,7 @@ class IntroductionPage {
   final bool limitReached;
 
   /// Null when there is nothing further to load.
-  final int? cursor;
+  final String? cursor;
 }
 
 /// One open or closed match, seen from this member's side.
@@ -399,9 +456,16 @@ abstract class Backend {
   Future<void> deletePhoto(String storagePath);
 
   // Discovery
-  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, int? cursor, {bool nearby = false});
+  /// [cursor] is opaque: pass back what the previous page returned.
+  Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false});
+  /// A look around before a profile exists: a few profiles, never any photos.
+  Future<List<MatchProfile>> previewIntroductions();
   Future<List<MatchProfile>> getProfiles(List<String> ids);
   Future<void> hideProfile(String target);
+
+  /// Ids this member saved, newest first.
+  Stream<List<String>> watchBookmarks(String uid);
+  Future<void> setBookmark(String target, {required bool saved});
 
   // Proposals and contact
   Stream<List<Proposal>> watchProposals(String uid);
@@ -433,7 +497,14 @@ abstract class Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? browsePrivately,
   });
+  /// Records that the member opened [target]'s full profile.
+  Future<void> recordVisit(String target);
+  /// Who visited the member's profile. [since] decides which visits are new.
+  Future<VisitorsPage> listVisitors({required DateTime since});
+  /// Replaces the member's partner preferences. Takes effect at once, with no review.
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   Future<void> touchActive();
   Future<void> setPaused(bool paused);
   Future<List<BlockedMember>> listBlocks();
@@ -477,6 +548,30 @@ abstract class Backend {
   Future<void> registerPushToken(String uid);
   Stream<Map<String, bool>> watchNotificationPrefs(String uid);
   Future<void> setNotificationPref(String uid, String category, bool on);
+
+  // ─── Meetings ─────────────────────────────────────────────────────────────
+  /// Meeting times with [otherId], soonest first.
+  Stream<List<MeetingSlot>> watchMeetings(String uid, String otherId);
+  Future<void> proposeMeeting(
+    String otherId, {
+    required DateTime at,
+    required MeetingFormat format,
+    String notes = '',
+  });
+
+  /// [action] is `accept`, `decline`, `cancel` or `reschedule`. A reschedule
+  /// carries the new time.
+  Future<void> respondMeeting(
+    String otherId,
+    String meetingId,
+    String action, {
+    DateTime? at,
+    MeetingFormat? format,
+    String notes = '',
+  });
+
+  /// The language the server writes this member's pushes in: `en`, `hi` or `hinglish`.
+  Future<void> setNotificationLanguage(String uid, String lang);
 
   // Verification
   Stream<List<VerificationDoc>> watchDocuments(String uid);

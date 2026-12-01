@@ -1,7 +1,8 @@
 # Deployment
 
-None of this has been run: there is no Firebase project or store account yet. Follow it in order.
-First-time Firebase setup is in `SETUP.md`.
+The production project `nikah-prod` exists and the backend is deployed to it (2026-11-14). The
+Play Store steps have not been done. First-time Firebase setup is in `SETUP.md`. What already ran
+is marked **Done** below, so a second environment can follow the same order.
 
 ## Environments
 
@@ -17,11 +18,14 @@ Use one Firebase project per environment, and never share data between them.
 
 | Item | Status | Owner |
 |---|---|---|
-| Firebase project on Blaze, config files added | Not done | You |
+| Firebase project `nikah-prod` on Blaze, Android app registered, `google-services.json` added (git ignores it) | Done | You |
+| Debug SHA-1 and SHA-256 added. The release key's fingerprints still need adding | Partly done | You |
+| Phone and Google sign-in on, SMS limited to India, Firestore and Storage in `asia-south1` | Done | You |
 | Final name and id. The app is `Nikah`, id `com.gauharalam.nikah`, which cannot change after first publish | Please confirm | You |
 | Terms, privacy policy, retention periods reviewed by a lawyer | Not done | You |
-| Real launcher icon and landing artwork | Not done | You |
-| Reviewers named, and a real support address | Not done | You |
+| Launcher icon and logo | Done: two interlaced arches, drawn by `tool/brand/render_brand.py`. Landing artwork is still yours | You |
+| Owner of the admin website (`ADMIN_EMAILS`) | Done: set in `functions/.env.nikah-prod` | You |
+| Reviewers named, and a real support address | Not done. Reviewers are added on the admin website's Team page | You |
 | Real institution list and quota decisions | Not done | You |
 
 ## Backend
@@ -31,13 +35,24 @@ npm install -g firebase-tools
 firebase login
 firebase use <project-id>
 (cd functions && npm ci)
-firebase deploy --only firestore,storage,functions
+firebase deploy --only firestore,storage,functions,hosting
 ```
+
+What happened on the first deploy, so the next one goes faster:
+
+- Deploying functions turns on Cloud Functions, Cloud Build, Artifact Registry and Eventarc. The
+  three event-triggered functions (`onMessageCreated`, `onNotificationCreated`,
+  `onPlayNotification`) failed the first time with an Eventarc permission error, which is normal
+  on a new project. Deploying just those three again a few minutes later worked.
+- The public website (`hosting:public`) was not deployed on purpose: its policies still carry
+  draft notices and `support@example.com`.
 
 Then, in the Google Cloud console:
 
 1. Give the Functions service account **Service Account Token Creator**. Without it, signed photo
-   and document links fail.
+   and document links fail. **Done** on `nikah-prod`: the account is
+   `<project number>-compute@developer.gserviceaccount.com`. On a new project it may not appear in
+   the IAM list until it has a role, so use **Grant access** and type it in.
 2. Give it Play Developer API access, for purchase checks.
 3. Turn on a **TTL policy** for `rateLimits` on the field `expiresAt`.
 4. Create the Pub/Sub topic `play-notifications`, and select it in Play Console under Real-time
@@ -47,33 +62,115 @@ Check that every query works on the real project. Emulators do not enforce compo
 
 ## Configuration
 
-Create `config/app` in Firestore. Anything left out uses the default in `functions/src/rules.ts`.
+`config/app` holds limits and store products. Write the first version with the script, which takes
+both from `functions/src/rules.ts`, so the deployed values match the code:
 
-```json
-{
-  "appId": "com.gauharalam.nikah",
-  "policyVersion": "2026-11-01",
-  "limits": {
-    "proposalsPerDay": 5, "decisionsPerDay": 10, "pendingLimit": 15, "monthlyContactCredits": 30,
-    "hideDays": 7, "proposalExpiryDays": 30, "minPhotos": 1, "requireIdProof": true,
-    "graduatesOnly": true, "firstMarriageOnly": false, "minAge": 18, "staleDays": 45,
-    "reportHoldThreshold": 3, "contactExpiryDays": 14, "freeProfileLimit": 15,
-    "freeProfileWindow": "total", "inviteRewardCredits": 2, "inviteRewardCap": 10,
-    "suspiciousMessagesPerDay": 300
-  },
-  "products": {
-    "nikah_monthly": { "kind": "subscription" },
-    "nikah_weekly": { "kind": "subscription" },
-    "nikah_credit_single": { "kind": "credits", "credits": 1 },
-    "nikah_credits_small": { "kind": "credits", "credits": 5 }
-  }
-}
+```sh
+cd functions
+npx ts-node scripts/init-config.ts nikah-prod --dry-run   # print what would be written
+GOOGLE_APPLICATION_CREDENTIALS=/secure/path/key.json npx ts-node scripts/init-config.ts nikah-prod
 ```
 
-5, 10 and 15 were seen in the reference app. Every other value is a placeholder for you to decide.
-Prices live in the stores, never here.
+An existing document is left alone unless `--force` is passed. Change values in the console later;
+anything left out falls back to the default in `rules.ts`.
 
-## Reviewers
+| Product id | Kind | Grants |
+|---|---|---|
+| `nikah_weekly`, `nikah_monthly`, `nikah_quarterly` | Subscription | Premium until the store's expiry date |
+| `nikah_credit_single`, `nikah_credits_small` | Consumable | 1 or 5 contact credits that never expire |
+| `nikah_daily_intro_boost` | Consumable | 5 more proposals, for the day bought |
+| `nikah_pending_limit_boost` | Consumable | 10 more waiting proposals, for 30 days |
+| `nikah_unlock_profile` | Consumable | 5 more free profile views, in the current view window |
+
+Create each in Play Console with the same id. Prices live only in the store. 5, 10 and 15 were seen
+in the reference app; every other value is a placeholder for you to decide.
+
+### Taking payments
+
+Payment is Google Play Billing only: Play's policy requires it for subscriptions and in-app extras
+in an app installed from Play. The app shows Play's own prices and Play's payment sheet (UPI,
+cards and so on); the server (`validatePurchase`) checks every purchase with Google before anything
+is granted, and refunds arrive through `onPlayNotification`.
+
+The paywall (`lib/screens/plans_screen.dart`) reads everything from Play: one card per subscription
+period, sorted shortest first. A Play **offer**, such as a lower first month, shows as the price with
+the regular price struck through, and "then ₹X". "Save N%" compares regular prices per month, so an
+offer never inflates it. A Premium member gets "Change or cancel in Google Play" instead of a buy
+button, so no one pays for two subscriptions at once.
+
+Purchases only work in a build **installed from Google Play** (any test track). A sideloaded APK
+shows "Plans are not available". To switch payments on:
+
+1. Upload a signed release (AAB) to the **Internal testing** track in Play Console, and add your
+   Google account as a tester and as a **licence tester** (Setup → License testing), so test
+   purchases are free.
+2. Set up a payments profile (Play Console → Settings → Payments profile) to receive money.
+3. Create each subscription under **Monetize → Subscriptions** with the ids above: one base plan
+   each, auto-renewing, billing period P1W, P1M and P3M. Set prices in INR. Add an introductory
+   offer on a base plan if you want one; the paywall picks it up.
+4. Create the one-off extras under **Monetize → In-app products** with the ids above.
+5. Let the server ask Google about purchases. Enable the **Google Play Android Developer API** in
+   Google Cloud for `nikah-prod`. Then, in Play Console → Users and permissions, invite the account
+   the functions run as, `725810090240-compute@developer.gserviceaccount.com`, with **View
+   financial data** and **Manage orders and subscriptions**. Without it every purchase fails
+   verification.
+6. Real-time notifications: create the Pub/Sub topic `play-notifications`, give
+   `google-play-developer-notifications@system.gserviceaccount.com` the Publisher role on it, and
+   enter the topic in Play Console → Monetize → Monetization setup.
+7. **`config/app` already exists in production**, so add the new plan by hand in the Firestore
+   console: `products.nikah_quarterly = { kind: "subscription" }`. The app only offers plans listed
+   there.
+8. Deploy functions (`npx firebase deploy --only functions`) so the server knows `nikah_quarterly`.
+
+## Websites
+
+Three Firebase Hosting sites, mapped in `.firebaserc`:
+
+| Target | Site | Folder | State |
+|---|---|---|---|
+| `landing` | https://nikah-landing.web.app | `landing/` (built into `landing/dist`) | Live since 2026-11-15. Marketing pages, plus the **privacy policy, terms and account deletion page**, published as marked drafts |
+| `admin` | https://nikah-prod-admin.web.app | `admin/` (built into `admin/dist`) | Live since 2026-11-15. Staff only |
+| `public` | https://nikah-prod.web.app | `public/` | Not deployed. Its legal pages are superseded by `landing/` |
+
+Deploy one at a time, only when you mean to: `npx firebase deploy --only hosting:landing`.
+
+**Legal pages now live on the landing site.** Use these addresses for Google Play (privacy policy and
+account deletion) and in release builds:
+
+| Setting | Value |
+|---|---|
+| Privacy policy | https://nikah-landing.web.app/privacy |
+| Terms | https://nikah-landing.web.app/terms |
+| Account deletion | https://nikah-landing.web.app/delete-account |
+
+Before the Play Store listing: a lawyer reviews `landing/src/pages/privacy.html` and `terms.html`,
+every "To be confirmed" item is filled, and the draft notices are removed. For the deletion page to
+sign people in, add `nikah-landing.web.app` under Firebase Authentication → Settings → Authorized
+domains.
+
+The steps below were written for `public/` and still apply if it is ever deployed:
+
+1. Have a lawyer review `privacy.html` and `terms.html`, fill every `[bracketed]` item, and remove
+   the `draft-notice` paragraph from each.
+2. Replace `support@example.com` everywhere with the real address.
+3. Put the Play app signing SHA-256 (Play Console → Setup → App signing) in
+   `public/.well-known/assetlinks.json`.
+4. In Firebase Authentication, add the hosting domain to the authorised domains, so the deletion
+   page can send an SMS code. If App Check is enforced, register the website too.
+5. `firebase deploy --only hosting`.
+
+`tool/build_release.sh` refuses to build while any of the public files still has a draft notice
+or a placeholder.
+
+App Links also need an intent filter for the final domain in `AndroidManifest.xml`, with
+`android:autoVerify="true"`. It is not added yet, because the domain is not known.
+
+## Admin website
+
+The staff website is in `admin/`. Setup, roles and deployment are in `admin/README.md`. Owners are
+set with `ADMIN_EMAILS` in `functions/.env.nikah-prod`, so no service account key is needed.
+
+## Reviewers (without the admin website)
 
 ```sh
 cd functions && GOOGLE_APPLICATION_CREDENTIALS=/secure/path/key.json npx ts-node scripts/grant-reviewer.ts <uid>
@@ -86,6 +183,31 @@ Keep that key outside the repo. The reviewer signs out and back in. Follow
 
 Register both apps, then deploy with `ENFORCE_APP_CHECK=true` once real builds are sending tokens.
 Turning it on sooner blocks every client.
+
+## Test builds for invited testers
+
+Until the Play Store listing exists, share builds through **Firebase App Distribution**:
+
+```sh
+flutter build apk --release --dart-define=BACKEND=firebase
+npx firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+  --app <Android app id from google-services.json> --testers "a@gmail.com,b@gmail.com"
+```
+
+Pass the real links, or the app shows `example.com` placeholders. **The first tester build
+(1.0.0 (1)) was built without them**, so its privacy, terms and support links point to example.com:
+
+```sh
+flutter build apk --release --dart-define=BACKEND=firebase \
+  --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
+  --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
+  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com \
+  --dart-define=APP_LINK=https://nikah-landing.web.app
+```
+
+Testers get an email invite and install through App Tester. A build signed with the debug key works
+for sign-in only on machines whose SHA fingerprints are in Firebase. Play Billing never works in a
+build installed this way, so purchases cannot be tested here.
 
 ## Android release
 
@@ -135,9 +257,10 @@ Declare these in Play Data safety, and have them checked against the final priva
 | Messages | Conversations | Yes | With the match only |
 | Purchase history | Entitlement | Yes | Never |
 | Device token | Notifications | Yes | Never |
+| Crash logs and diagnostics (Crashlytics) | App stability | No | Never |
 
-Data is encrypted in transit. The app offers in-app account deletion, and a public deletion web
-page is also required by Google Play.
+Data is encrypted in transit. Members can delete their account in the app, or at
+https://nikah-landing.web.app/delete-account, which Google Play requires.
 
 ## Permissions
 
@@ -158,7 +281,54 @@ page is also required by Google Play.
 - [ ] A full deletion on staging, checked by hand
 - [ ] Performance on a mid-range Android phone
 
+## Backups
+
+Firestore makes a backup of the whole database every day, kept for 7 days (set up 29 Nov 2026).
+Check it with:
+
+```sh
+functions/node_modules/.bin/firebase firestore:backups:schedules:list --project nikah-prod
+functions/node_modules/.bin/firebase firestore:backups:list --project nikah-prod
+```
+
+To restore, create a new database from a backup (it never overwrites the live one), check it,
+then point the app at it or copy the needed documents back:
+
+```sh
+functions/node_modules/.bin/firebase firestore:databases:restore \
+  --backup projects/nikah-prod/locations/asia-south1/backups/<id> --database restored --project nikah-prod
+```
+
+Storage (photos and documents) is not part of these backups.
+
+The app signing key is `~/.android/debug.keystore`. A copy and its fingerprints are in
+`~/Documents/Nikah-signing-key-backup`; keep another copy off this computer. Without that key,
+installed copies cannot be updated.
+
+## Crash reports
+
+Release builds send crashes to Firebase Crashlytics (Console → Crashlytics). Debug and test builds
+send nothing.
+
 ## Rollback
 
 Firestore and Storage rules: redeploy the previous commit. Functions: redeploy the previous
 commit. The app: halt the staged rollout. Keep schema changes additive, so old apps keep working.
+
+## Sharing the app before Google Play
+
+Testers install from Firebase App Distribution. Anyone who signs up through the public invite link
+(created in the Console under App Distribution → Testers & Groups → Invite links) joins the
+**Early users** group (`early-users`), so send every new build to that group:
+
+```sh
+flutter build apk --release --dart-define=BACKEND=firebase \
+  --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
+  --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
+  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com --dart-define=APP_LINK=https://nikah-landing.web.app
+functions/node_modules/.bin/firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+  --app 1:725810090240:android:5ecf3ce9997f6729d923e5 --groups early-users --release-notes "..." --project nikah-prod
+```
+
+Raise the build number in `pubspec.yaml` first, so phones install it as an update. The app is still
+signed with the debug key; create a release key before publishing on Google Play.

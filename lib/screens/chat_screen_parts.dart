@@ -149,7 +149,7 @@ class _IcebreakerChip extends StatelessWidget {
         ),
         child: Text(
           phrase,
-          style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.green),
+          style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.brand),
         ),
       ),
     );
@@ -224,7 +224,7 @@ class _ChatInputBar extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: canSend ? AppTheme.emerald : AppTheme.slate300,
+                color: canSend ? AppTheme.midnight : AppTheme.slate300,
               ),
               child: Icon(
                 Icons.send_rounded,
@@ -270,7 +270,7 @@ class _MessageBubble extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
         decoration: const BoxDecoration(
-          color: AppTheme.emerald,
+          color: AppTheme.midnight,
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(16),
             topRight: Radius.circular(16),

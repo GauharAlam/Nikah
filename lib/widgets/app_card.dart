@@ -135,22 +135,31 @@ class InfoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppTheme.slate100.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.slate200.withValues(alpha: 0.5)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.slate200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
             label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTheme.ts(9.5, FontWeight.w700,
                 color: AppTheme.slate500, letterSpacing: 1.1),
           ),
-          const SizedBox(height: 5),
-          Text(value, style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.slate900)),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.slate900),
+          ),
         ],
       ),
     );
@@ -176,7 +185,7 @@ class TagChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tint = color ?? (selected ? AppTheme.emerald : AppTheme.slate100);
+    final Color tint = color ?? (selected ? AppTheme.midnight : AppTheme.slate100);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -185,14 +194,14 @@ class TagChip extends StatelessWidget {
           color: tint,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppTheme.emerald : AppTheme.slate200,
+            color: selected ? AppTheme.midnight : AppTheme.slate200,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (icon != null) ...<Widget>[
-              Icon(icon, size: 13, color: selected ? Colors.white : AppTheme.green),
+              Icon(icon, size: 13, color: selected ? Colors.white : AppTheme.brand),
               const SizedBox(width: 5),
             ],
             Text(

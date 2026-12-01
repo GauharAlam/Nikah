@@ -14,7 +14,7 @@ import '../widgets/app_images.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
 
-/// Search Rishtey: free-text search on top of the saved filters, with a
+/// Search: free-text search on top of the saved filters, with a
 /// Suggestions and Nearby switch. Every result comes from the server.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -31,7 +31,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loading = true;
   String? _error;
   List<MatchProfile> _results = <MatchProfile>[];
-  int? _cursor;
+  String? _cursor;
   bool _limitReached = false;
 
   @override
@@ -155,7 +155,7 @@ class _SearchScreenState extends State<SearchScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             trailing: p.isVerified
-                ? const Icon(Icons.verified_rounded, color: AppTheme.green, size: 18)
+                ? const Icon(Icons.verified_rounded, color: AppTheme.brand, size: 18)
                 : null,
             onTap: () => context.push(AppRoutes.matchDetail(p.id)),
           );
@@ -167,9 +167,9 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(
-        title: Text(tr('Search Rishtey')),
+        title: Text(tr('Search')),
         actions: <Widget>[
           IconButton(
             tooltip: tr('Filters'),
@@ -221,7 +221,7 @@ class _SearchScreenState extends State<SearchScreen> {
           if (_loading && _results.isNotEmpty)
             const Padding(
               padding: EdgeInsets.all(8),
-              child: LinearProgressIndicator(color: AppTheme.green),
+              child: LinearProgressIndicator(color: AppTheme.brand),
             ),
         ],
       ),

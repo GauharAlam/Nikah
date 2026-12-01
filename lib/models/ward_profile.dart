@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'partner_prefs.dart';
 import 'wali.dart';
 
 enum AccountFor { myself, daughterSister, sonBrother }
@@ -92,7 +93,7 @@ class WardProfile {
   final String workCity;
   final bool workSameAsHome;
   final String caste;
-  final String partnerCaste;
+  final PartnerPrefs partnerPrefs;
   final String height;
   final List<String> almaMaters;
   final String qualification;
@@ -108,6 +109,9 @@ class WardProfile {
   final bool intentConfirmed;
   final bool dataConsent;
   final bool candidateConsent;
+
+  /// Name, email and who they are looking for are given, so they may look around.
+  final bool quickStart;
   final String inviteCode;
   final bool nearbyOptIn;
   final bool allowContactRequests;
@@ -153,7 +157,7 @@ class WardProfile {
     this.workCity = '',
     this.workSameAsHome = true,
     this.caste = '',
-    this.partnerCaste = '',
+    this.partnerPrefs = const PartnerPrefs(),
     this.height = '',
     this.almaMaters = const <String>[],
     this.qualification = '',
@@ -169,6 +173,7 @@ class WardProfile {
     this.intentConfirmed = false,
     this.dataConsent = false,
     this.candidateConsent = false,
+    this.quickStart = false,
     this.inviteCode = '',
     this.nearbyOptIn = false,
     this.allowContactRequests = true,
@@ -215,7 +220,7 @@ class WardProfile {
     String? workCity,
     bool? workSameAsHome,
     String? caste,
-    String? partnerCaste,
+    PartnerPrefs? partnerPrefs,
     String? height,
     List<String>? almaMaters,
     String? qualification,
@@ -231,6 +236,7 @@ class WardProfile {
     bool? intentConfirmed,
     bool? dataConsent,
     bool? candidateConsent,
+    bool? quickStart,
     String? inviteCode,
     bool? nearbyOptIn,
     bool? allowContactRequests,
@@ -276,7 +282,7 @@ class WardProfile {
       workCity: workCity ?? this.workCity,
       workSameAsHome: workSameAsHome ?? this.workSameAsHome,
       caste: caste ?? this.caste,
-      partnerCaste: partnerCaste ?? this.partnerCaste,
+      partnerPrefs: partnerPrefs ?? this.partnerPrefs,
       height: height ?? this.height,
       almaMaters: almaMaters ?? this.almaMaters,
       qualification: qualification ?? this.qualification,
@@ -292,6 +298,7 @@ class WardProfile {
       intentConfirmed: intentConfirmed ?? this.intentConfirmed,
       dataConsent: dataConsent ?? this.dataConsent,
       candidateConsent: candidateConsent ?? this.candidateConsent,
+      quickStart: quickStart ?? this.quickStart,
       inviteCode: inviteCode ?? this.inviteCode,
       nearbyOptIn: nearbyOptIn ?? this.nearbyOptIn,
       allowContactRequests: allowContactRequests ?? this.allowContactRequests,
@@ -308,6 +315,9 @@ class WardProfile {
       careerDescription: careerDescription ?? this.careerDescription,
     );
   }
+
+  /// The caste asked for in a partner, or empty.
+  String get partnerCaste => partnerPrefs.caste;
 
   int? get age {
     final dob = dateOfBirth;
@@ -351,7 +361,7 @@ class WardProfile {
     'workCity': workCity,
     'workSameAsHome': workSameAsHome,
     'caste': caste,
-    'partnerCaste': partnerCaste,
+    'partnerPrefs': partnerPrefs.toWire(),
     'height': height,
     'almaMaters': almaMaters,
     'qualification': qualification,
@@ -367,6 +377,7 @@ class WardProfile {
     'intentConfirmed': intentConfirmed,
     'dataConsent': dataConsent,
     'candidateConsent': candidateConsent,
+    'quickStart': quickStart,
     'inviteCode': inviteCode,
     'preferredLanguage': preferredLanguage,
     'familyType': familyType,
@@ -421,7 +432,9 @@ class WardProfile {
     workCity: json['workCity'] as String? ?? '',
     workSameAsHome: json['workSameAsHome'] as bool? ?? true,
     caste: json['caste'] as String? ?? '',
-    partnerCaste: json['partnerCaste'] as String? ?? '',
+    partnerPrefs: json['partnerPrefs'] is Map
+        ? PartnerPrefs.fromWire((json['partnerPrefs'] as Map).cast<String, dynamic>())
+        : PartnerPrefs(caste: json['partnerCaste'] as String? ?? ''),
     height: json['height'] as String? ?? '',
     almaMaters: (json['almaMaters'] as List?)?.cast<String>() ?? const <String>[],
     qualification: json['qualification'] as String? ?? '',
@@ -437,6 +450,7 @@ class WardProfile {
     intentConfirmed: json['intentConfirmed'] as bool? ?? false,
     dataConsent: json['dataConsent'] as bool? ?? false,
     candidateConsent: json['candidateConsent'] as bool? ?? false,
+    quickStart: json['quickStart'] as bool? ?? false,
     inviteCode: json['inviteCode'] as String? ?? '',
     preferredLanguage: json['preferredLanguage'] as String? ?? '',
     familyType: json['familyType'] as String? ?? '',
@@ -472,7 +486,7 @@ class WardProfile {
         'workSameAsHome': workSameAsHome,
         'dateOfBirth': dateOfBirth?.millisecondsSinceEpoch,
         'caste': caste,
-        'partnerCaste': partnerCaste,
+        ...partnerPrefs.toWire(),
         'height': height,
         'phoneCode': phoneCode,
         'phoneNumber': phone,
@@ -496,6 +510,8 @@ class WardProfile {
         'intentConfirmed': intentConfirmed,
         'dataConsent': dataConsent,
         'candidateConsent': candidateConsent,
+        'quickStart': quickStart,
+        if (email.isNotEmpty) 'email': email,
         'inviteCode': inviteCode,
         'preferredLanguage': preferredLanguage,
         'familyType': familyType,
@@ -543,7 +559,7 @@ class WardProfile {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(d['dateOfBirth'] as int),
         caste: d['caste'] as String? ?? '',
-        partnerCaste: d['partnerCaste'] as String? ?? '',
+        partnerPrefs: PartnerPrefs.fromWire(d),
         height: d['height'] as String? ?? '',
         phoneCode: d['phoneCode'] as String? ?? '+91',
         phone: d['phoneNumber'] as String? ?? '',
@@ -563,6 +579,8 @@ class WardProfile {
         intentConfirmed: d['intentConfirmed'] as bool? ?? false,
         dataConsent: d['dataConsent'] as bool? ?? false,
         candidateConsent: d['candidateConsent'] as bool? ?? false,
+        quickStart: d['quickStart'] as bool? ?? false,
+        email: d['email'] as String? ?? '',
         inviteCode: d['inviteCode'] as String? ?? '',
         nearbyOptIn: d['nearbyOptIn'] as bool? ?? false,
         allowContactRequests: d['allowContactRequests'] as bool? ?? true,

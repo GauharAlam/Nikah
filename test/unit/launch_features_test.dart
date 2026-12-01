@@ -56,6 +56,30 @@ void main() {
       );
       expect(ascii.decode(bytes.sublist(0, 4)), '%PDF');
     });
+
+    test('is set in the bundled font, so accented names print', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final List<int> bytes = await BiodataPdf.build(
+        member.copyWith(displayName: 'Zoë Çelik'),
+        appName: 'App',
+        link: 'https://example.com',
+      );
+      expect(latin1.decode(bytes), contains('PlusJakartaSans'));
+    });
+
+    test('labels and picked options follow the language the font can print', () {
+      for (final (String label, _) in BiodataPdf.rows(member.copyWith(children: 'No children'), includePhone: true)) {
+        expect(AppStrings.table.containsKey(label), isTrue, reason: label);
+      }
+      AppStrings.current = AppLanguage.hinglish;
+      expect(BiodataPdf.localized('Name'), 'Naam');
+      expect(BiodataPdf.localized('No children'), 'Koi bachcha nahi');
+      // Devanagari cannot be printed, so Hindi keeps the English label.
+      AppStrings.current = AppLanguage.hindi;
+      expect(BiodataPdf.localized('Name'), 'Name');
+      // A typed value has no translation and is left as typed.
+      expect(BiodataPdf.localized('Aligarh Muslim University'), 'Aligarh Muslim University');
+    });
   });
 
   group('profile strength', () {

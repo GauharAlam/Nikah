@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import 'providers/demo_app_store.dart';
 import 'services/app_lock.dart';
 import 'services/privacy_shield.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_intro.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +29,10 @@ void main() async {
     yield LicenseEntryWithLineBreaks(
       <String>['Plus Jakarta Sans'],
       await rootBundle.loadString('assets/fonts/OFL.txt'),
+    );
+    yield LicenseEntryWithLineBreaks(
+      <String>['DM Serif Display'],
+      await rootBundle.loadString('assets/fonts/OFL-DMSerifDisplay.txt'),
     );
   });
   SystemChrome.setSystemUIOverlayStyle(
@@ -53,6 +59,7 @@ void main() async {
       runApp(const _SetupRequiredApp());
       return;
     }
+    _reportCrashes();
     // A failure here must not stop the app. The server decides whether to require it.
     unawaited(FirebaseAppCheck.instance.activate().catchError((Object _) {}));
     store = RemoteAppStore(prefs, FirebaseBackend());
@@ -68,6 +75,19 @@ void main() async {
       child: NikahApp(router: router),
     ),
   );
+}
+
+/// Sends crashes and uncaught errors to Firebase Crashlytics, from release
+/// builds only. Reports carry the device and app version, never profile data.
+void _reportCrashes() {
+  final FirebaseCrashlytics crashlytics = FirebaseCrashlytics.instance;
+  unawaited(crashlytics.setCrashlyticsCollectionEnabled(kReleaseMode).catchError((Object _) {}));
+  if (!kReleaseMode) return;
+  FlutterError.onError = crashlytics.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    unawaited(crashlytics.recordError(error, stack, fatal: true));
+    return true;
+  };
 }
 
 /// The local emulators accept any values for an isolated `demo-` project. The
@@ -93,9 +113,12 @@ Future<void> _routePushTaps(GoRouter router) async {
 }
 
 class NikahApp extends StatefulWidget {
-  const NikahApp({super.key, required this.router});
+  const NikahApp({super.key, required this.router, this.intro = true});
 
   final GoRouter router;
+
+  /// Plays the welcome animation when the app starts. Tests turn it off.
+  final bool intro;
 
   @override
   State<NikahApp> createState() => _NikahAppState();
@@ -105,6 +128,7 @@ class _NikahAppState extends State<NikahApp> {
   final GlobalKey<ScaffoldMessengerState> _messenger =
       GlobalKey<ScaffoldMessengerState>();
   late final AppStore _store = context.read<AppStore>();
+  late bool _intro = widget.intro;
 
   @override
   void initState() {
@@ -142,9 +166,17 @@ class _NikahAppState extends State<NikahApp> {
             child: child ?? const SizedBox.shrink(),
           ),
         );
+        // Always a Stack, so removing the intro keeps the app underneath as it is.
+        final Widget app = Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            page,
+            if (_intro) Positioned.fill(child: AppIntro(onDone: () => setState(() => _intro = false))),
+          ],
+        );
         return AppConfig.isDemo
-            ? Banner(message: 'DEMO', location: BannerLocation.topEnd, child: page)
-            : page;
+            ? Banner(message: 'DEMO', location: BannerLocation.topEnd, child: app)
+            : app;
       },
     );
   }

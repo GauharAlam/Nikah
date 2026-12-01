@@ -2,8 +2,40 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Rounded-square forest-green app mark with the white mosque glyph —
-/// the logo lockup.
+/// The Nikah mark, in gold, for dark surfaces: two interlaced arches with a
+/// door between them. Drawn by `tool/brand/render_brand.py`.
+class NikahLogo extends StatelessWidget {
+  const NikahLogo({super.key, this.size = 96});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        'assets/brand/nikah-logo.png',
+        width: size,
+        height: size,
+        semanticLabel: 'Nikah logo',
+      );
+}
+
+/// The mark cropped tight, for small sizes. Gold on dark, or midnight on light.
+class NikahWordmark extends StatelessWidget {
+  const NikahWordmark({super.key, this.size = 24, this.dark = false});
+
+  final double size;
+  /// Midnight, for light surfaces. Gold otherwise.
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        'assets/brand/nikah-word-${dark ? 'midnight' : 'gold'}.png',
+        width: size,
+        height: size,
+        excludeFromSemantics: true,
+      );
+}
+
+/// Rounded-square midnight app mark with the gold mark.
 class NikahLogoMark extends StatelessWidget {
   const NikahLogoMark({super.key, this.size = 34});
 
@@ -25,11 +57,8 @@ class NikahLogoMark extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        Icons.mosque_rounded,
-        size: size * 0.56,
-        color: Colors.white,
-      ),
+      alignment: Alignment.center,
+      child: NikahWordmark(size: size * 0.8),
     );
   }
 }

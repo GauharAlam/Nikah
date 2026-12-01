@@ -5,9 +5,12 @@ Each phase records what actually ran. Older stage-by-stage notes are in
 
 ## Where the project stands
 
-Every phase is complete. **The app is not ready for real members yet**, because nothing has run on
-a real Firebase project, a physical phone or real Play billing. The first release is Android
-only. See Definition of Done at the end of this file.
+Every phase is complete, and the backend is live on the real project `nikah-prod` (since
+2026-11-14). A test build runs on a real phone through Firebase App Distribution, and the admin
+website is live at `nikah-prod-admin.web.app` (since 2026-11-15). **The app is still for invited
+testers only:** there is no Play Store release, Play billing has never been called, and the
+policies have not had their legal review. The first release is Android only. See Definition of
+Done at the end of this file.
 
 ## Status
 
@@ -23,6 +26,7 @@ only. See Definition of Done at the end of this file.
 | 7 Notifications and premium | Done |
 | 8 Quality assurance | Done |
 | 9 Release preparation | Done, up to what needs accounts |
+| 10 Matching, first real deployment, admin website | Done (2026-11-13 to 15) |
 
 ## Phase 0 — Baseline
 
@@ -562,6 +566,206 @@ screens. Picker options such as "Open to discuss" are stored values and stay in 
 
 Functions were not changed, so their tests were not run again.
 
+### Withdraw, landing actions and saved profiles
+
+- A pending sent proposal now has a Withdraw button. The server supported this, but no screen
+  offered it. `withdraw` used to report success without waiting, so it now waits for the server.
+- The landing page offers Create Account and Sign in. Both use the same verified phone flow,
+  because a phone number either finds the account or starts one.
+- Saved profiles are real: `setBookmark`, an owner-only `accounts/{uid}/bookmarks` list and a Saved
+  profiles screen from the Profile tab. The list holds ids only, and cards still load through
+  `getProfiles`, so saving exposes nothing new. A profile the server will not return drops out.
+- A block clears saved profiles both ways. Deleting an account clears them from other members'
+  lists too, and the data export includes them.
+
+**Existing issue fixed:** `ensure` could ask for more than the 30 profiles `getProfiles` accepts.
+
+**Commands and results**
+
+| Check | Result |
+|---|---|
+| `flutter analyze` | 0 issues |
+| `flutter test` | 250 passed |
+| `npm run test:unit` | 33 passed |
+| `npm run test:emulator` | 118 passed |
+
+Device tests were not run again for this work. Saved profiles have not run on a device.
+
+**Needed at first deployment:** the new rules and the `bookmarks` index, using the usual deploy.
+
+### Seven-task round: editing, credits, boosts, rebuilds, language, meetings, website
+
+1. **Profile editing** uses the onboarding fields, pickers and photo manager. It used to write
+   free text to `education`, which the server never reads, and replaced an Indian member's country
+   with the United Kingdom on every save. Saving now waits for `saveDraft` and then `submitEdits`,
+   which returns a `Future`. The practice screen had the same ordering fault.
+2. **Contact credits.** Bought credits were never used up: only the monthly counter moved, so a
+   member who bought 5 got 5 more every month. `purchasedCredits` is now a wallet that is reduced
+   when spent. The allowance is used first. Each request records where its credit came from, and a
+   decline, expiry or block returns it there. The app shows the same sum as the server.
+3. **Boosts.** Three consumables raise the daily proposal limit, the waiting limit and the free
+   profile views, each for its own period. Store refunds take back what is still running. The plans
+   screen groups memberships and boosts and shows current entitlements. Hitting a limit opens a
+   sheet that explains it, in place of a snackbar.
+4. **Rebuilds.** `context.watchStore({areas})` rebuilds a screen only when a controller it shows
+   changes. The eight busy screens use it, so a chat message no longer rebuilds discovery or the
+   profile. Controllers are not yet provided directly, so ARC-03 is still open.
+5. **Language.** Picker options, the How to Use sheet and server pushes now follow Hindi and
+   Hinglish. The app tells the server its language through `settings/notifications.lang`.
+   The biodata PDF uses the bundled font and prints Hinglish labels. Devanagari cannot be printed
+   (see the gaps below), so a Hindi biodata uses English labels.
+6. **Meetings.** `proposeMeeting` and `respondMeeting` store times in `matches/{pair}/meetings`.
+   Only the person asked may accept, decline or suggest another time; the proposer may withdraw; a
+   match holds at most three open proposals. The screen is now in production builds, with copy
+   that promises no guardian supervision and no hosted call, because neither exists. Guardians
+   cannot propose or answer: no family permission for it exists yet.
+7. **Website.** `public/` holds the home page, draft privacy policy and terms, the deletion page
+   (which signs in by SMS and calls `requestAccountDeletion`) and an App Links template.
+   `scripts/init-config.ts` writes the first `config/app`. The release script refuses to build
+   while any public page holds a draft notice or a placeholder.
+
+**Commands and results**
+
+| Check | Result |
+|---|---|
+| `flutter analyze` | 0 issues |
+| `flutter test` | 272 passed |
+| `npm run test:unit` | 43 passed |
+| `npm run test:emulator` | 131 passed |
+
+Not run: device tests, a release build, the hosting emulator, and the deletion page in a browser.
+The init script was run only with `--dry-run`.
+
+**Needed at first deployment:** the new rules (meetings, push language), hosting, and the four
+new Play products.
+
+## Phase 10 — Matching, first real deployment, admin website
+
+Run from 2026-11-13 to 2026-11-15, in four commits.
+
+### Partner preferences and ranking (`9002ed9`)
+
+**Implemented**
+
+- Members say who they are looking for: an age range, the marital statuses and sects they would
+  accept, and a partner caste. Caste is soft by default, which only raises the match score, with
+  an "Only show this caste" switch that makes it strict. Asked in onboarding, changed later from
+  Settings or the Filters screen.
+- Preferences are private and take effect at once, with no review (`updatePartnerPrefs`). They
+  are copied from the draft at first approval and stripped from every card.
+- Matching is two-way: two people only see each other if each fits the other's preferences
+  (`mutuallyCompatible`). A strict caste also excludes hidden castes, so a hidden caste cannot be
+  inferred.
+- Introductions are ranked by match score, plus a little for new and recently active profiles
+  (`rankScore`). Before this, the order was newest approval only and the match % was a badge.
+- The paging cursor is now `<window start>.<served>`, so search pages through every ranked
+  result once. A window with nobody to show moves on, up to three per call. Old numeric cursors
+  still work.
+- The Filters age slider runs 18 to 70 and starts at "Any age", in place of a fixed 21 to 40.
+
+**Results:** `flutter test` 282 passed, `npm run test:unit` 49, `npm run test:emulator` 135.
+
+### Reel-style Discover (`ca757c4`)
+
+The deck pages vertically like a reel: swipe up for the next profile, down to go back, pull down on
+the first card to refresh, even with a single card. A light haptic tick per card, and a swipe-up
+hint on the first card until the member moves. The bottom link said "Explore next profile" but
+opened the full profile; it now says "View full profile". **Result:** `flutter test` 284 passed.
+
+### First real deployment (2026-11-14)
+
+| Step | Result |
+|---|---|
+| Project `nikah-prod` on Blaze, Android app, `google-services.json`, debug SHA-1 and SHA-256 | Done by the owner |
+| Phone and Google sign-in, SMS limited to India, Firestore and Storage in `asia-south1` | Done by the owner |
+| Firestore rules, indexes, Storage rules | Deployed |
+| Cloud Functions | 57 deployed. The first try failed (see below); three event functions needed a second try for Eventarc permissions |
+| Service Account Token Creator on the compute service account | Granted |
+| A function called from outside without signing in | Refused with "Please sign in.", as it should be |
+| Release APK against `nikah-prod` | Built (70.8 MB, debug-signed) and shared as release 1.0.0 (1) through App Distribution |
+| On a real phone | The app installed and two Google accounts signed in to `nikah-prod` |
+| Public website | Not deployed on purpose: its policies are still drafts |
+
+**Bug found by deploying (`468a180`):** `stores.ts` declared the three Apple billing secrets when it
+loaded, so every deploy looked them up in Secret Manager and stopped, though Apple billing is off.
+They are now declared only when it is turned on.
+
+### Admin website (`5439502`, live 2026-11-15)
+
+**Implemented**
+
+- `admin/`: a React, TypeScript and Vite site, hosted as `nikah-prod-admin`. Pages: Dashboard,
+  Profile reviews, Documents, Reports, Fraud and risk, Members and member files, and for admins
+  Payments, Team, Settings and Audit log. Light and dark, and usable at phone width.
+- `functions/src/admin.ts`: 17 callables. Each checks the role and writes to `auditLogs`. Owners in
+  `ADMIN_EMAILS` become admins on first sign-in, so no service account key is needed.
+- Reviews show automatic warnings for phone numbers, links, social handles and money talk in a
+  profile's text, odd names, ages, missing photos and a missing ID (`admin/src/checks.ts`).
+- Member deletion is shared between the member and an admin through `startDeletion`.
+
+**Bugs found while building it, all fixed with tests**
+
+1. **Reporter ids reached reviewers.** A report's document id is `{reporter}_{target}`, and
+   `listReports` sent it to reviewers. `resolveReport` also wrote it to the audit log. With member
+   search, a reviewer could have looked the reporter up, which `SAFETY_ESCALATION.md` forbids.
+   Staff now see `{target}.{ref}`, with `ref` random. Older ids still resolve, so the app's review
+   screen needed no update.
+2. **The random reference raced.** Two staff opening the reports list at once each made a
+   different reference for the same report, and deciding it then failed. It is now created once,
+   in a transaction, and new reports get it when they are made. Found by the browser test.
+3. **Suspended members could come back.** Releasing a hold, or the member un-pausing, set the
+   profile live again. Both are now refused while suspended.
+4. **Local testing could reach the real project.** Once `admin/.env.local` held the `nikah-prod`
+   settings, emulator mode used that project id too. Emulator mode now always uses `demo-nikah`.
+   Found while moving the browser test into `admin/e2e/`.
+
+**Results**
+
+| Check | Result |
+|---|---|
+| `npm run test:unit` (functions) | 54 passed |
+| `npm run test:emulator` | 151 passed, 17 of them new for the admin tools and privacy fixes |
+| `npm test` (admin) | 6 passed |
+| `npm run typecheck`, `npm run build` (admin) | Clean. The emulator-only test sign-in is absent from the production build |
+| `npm audit` (admin) | 0 vulnerabilities |
+| `admin/e2e` in headless Chrome against seeded emulators | 31 checks passed, with no console errors |
+| Live site | Served with `noindex`, `X-Frame-Options: DENY` and a content security policy. Admin functions refuse callers who are not signed in |
+
+**Deployed:** 17 new functions (74 in all), two new indexes and a field override, and the website.
+
+**Not yet run:** an owner's first real sign-in to the admin website, which needs
+`nikah-prod-admin.web.app` in Firebase's authorized domains.
+
+### Marketing site (`1f46128`, `35818e5`, `8193ee9` and the legal pages, live 2026-11-15)
+
+**Implemented**
+
+- `landing/`: nine pages in plain HTML, CSS and a little JavaScript, using the app's own colour
+  tokens and font. Home, Inside the app, How it works, Family, Safety, FAQ, and the legal pages:
+  Privacy Policy, Terms and Delete your account. A dependency-free build (`build.mjs`) wraps every
+  page in one shared header, download section and footer.
+- The home hero has a 3D phone that "opens" like the app, tilts with the pointer, and holds a working
+  demo of Discover (swipe or tap through example profiles). Inside the app has a scroll story with
+  the phone pinned. Reduced motion turns every animation off.
+- Copy follows the truthful-copy rules: no member counts, testimonials, ratings or faces, and nothing
+  that suggests the app is on Google Play. Early access is by email, not an APK link.
+- The legal pages are the `public/` drafts, corrected for partner preferences, the staff website,
+  the Mumbai region and the real contact address, published with a draft notice and every gap
+  marked "To be confirmed". The deletion page signs in by SMS or Google and calls
+  `requestAccountDeletion`.
+
+**Bugs found while building it, all fixed:** the 3D phone's thickness layers swallowed clicks on its
+buttons; the static story card was hidden by the reel styles; a tilted strip caused sideways
+scrolling; stickers covered the headline; inner pages had a large empty band under each title and
+repeated text; the deletion page showed its code box before a code was sent, because a display rule
+beat `hidden`; legal tables overflowed phone screens.
+
+**Results:** `node landing/check.cjs https://nikah-landing.web.app` passes all 18 checks (9 pages at
+desktop and phone size) on the live site, including the demo, the scroll story and the phone menu.
+
+**Not yet run:** signing in on the live deletion page, which needs `nikah-landing.web.app` in
+Firebase's authorized domains.
+
 ## Definition of Done
 
 Status is what was run. Emulator means local Firebase emulators, on an Android virtual device
@@ -569,8 +773,8 @@ where the client is involved.
 
 | Requirement | Status |
 |---|---|
-| A real account can be created | Logic verified on emulator. Real SMS not run |
-| Real Firebase Authentication | Not run on a real project |
+| A real account can be created | Google accounts created on `nikah-prod` from a real phone. Real SMS not yet tried |
+| Real Firebase Authentication | Google sign-in seen working on a phone against `nikah-prod` |
 | Full onboarding works, and data persists | Verified on emulator |
 | Photos and documents upload securely | Verified on emulator, rules and byte checks included |
 | Approval is server-controlled | Verified on emulator |
@@ -587,7 +791,9 @@ where the client is involved.
 | Deletion complete and retryable | Verified on emulator |
 | Rules pass security tests | Yes |
 | Flutter tests pass; functions compile and pass | Yes |
-| Android build | Yes, unsigned for stores |
+| Android build | Release APK against `nikah-prod`, debug-signed, shared through App Distribution. Not yet signed for the Play Store |
+| Backend on the real project | Deployed to `nikah-prod`: rules, indexes, 74 functions |
+| Admin website | Live. Tested in a browser against emulators; first real sign-in not yet run |
 | iOS build | Out of scope for now: Android only |
 | No fake backend in production | Yes, proved from the built APK |
 | Documentation reflects the implementation | Yes |
@@ -596,7 +802,12 @@ where the client is involved.
 
 | Id | Item |
 |---|---|
-| X-1 | Firebase project and config files |
+| X-1 | Done 2026-11-14: `nikah-prod`. Still to add: the release key's SHA fingerprints |
+| X-7 | Add `nikah-prod-admin.web.app` to Firebase authorized domains, then sign in to the admin website as the owner and add reviewers |
+| X-8 | Try the full journey on real phones: SMS sign-in, onboarding, approval from the admin website, proposal, match, chat and push |
+| X-9 | Add `nikah-landing.web.app` to Firebase authorized domains, so the live deletion page can sign people in |
+| X-10 | Fill the legal gaps (operator's legal name and address, grievance officer, retention periods, liability and governing law), have a lawyer review the policies, and remove the draft notices |
+| X-11 | Build the next tester APK with the real `PRIVACY_URL`, `TERMS_URL`, `SUPPORT_EMAIL` and `APP_LINK` (see `DEPLOYMENT.md`); the first build links to example.com |
 | X-3 | Google Play account and products |
 | X-4 | Legal review: terms, privacy, retention, safety procedure |
 | X-5 | Confirm the name and app id before first publish |
@@ -604,9 +815,24 @@ where the client is involved.
 
 ## Known engineering gaps
 
-- ARC-03 is partial: controllers exist, but most screens still read them through `AppStore`.
+- ARC-03 is partial: busy screens now rebuild only for the areas they show, but controllers are
+  still reached through `AppStore`.
 - Hindi and Hinglish were written by Claude and need review by a native speaker, above all the
   consent, deletion, payment and safety text.
-- Still in English in Hindi mode: push notifications from the server, picker options, and the
-  How to Use sheet, whose sentences are split across styled pieces.
+- Still in English in Hindi mode: free text a reviewer types, and the biodata PDF in Hindi, because
+  the `pdf` package cannot shape Devanagari. A Hindi biodata needs a rendered image or a different
+  PDF library.
+- Guardians cannot take part in meeting planning. That needs a new family permission.
 - No performance measurement on a mid-range device.
+- Ranking works within each window of 60 profiles, not across the whole collection. That is enough
+  for a few thousand members; beyond that, precompute a ranked list per member or use a search
+  index.
+- Admin member search matches names from the start, case sensitive after the first letter.
+- A suspended member's open session can last up to an hour, until its token expires.
+- The risk score is a simple, explainable heuristic. It points at members; it does not judge.
+- The admin website relies on Google sign-in alone. Turn on 2-step verification for every staff
+  Google account.
+- The admin browser test needs emulators and a dev server started by hand; it is not in CI.
+- The privacy policy and terms exist twice: `public/` (not deployed) and `landing/` (live). Edit
+  `landing/`, and retire `public/` or keep the two in step.
+- Nothing deploys automatically. CI/CD is planned but not set up.

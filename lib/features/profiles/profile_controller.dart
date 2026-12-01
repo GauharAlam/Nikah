@@ -1,5 +1,6 @@
 import '../../data/backend.dart';
 import '../../data/option_lists.dart';
+import '../../models/partner_prefs.dart';
 import '../../models/verification_doc.dart';
 import '../../models/ward_profile.dart';
 import '../core/feature_controller.dart';
@@ -80,8 +81,9 @@ class ProfileController extends FeatureController {
         p.copyWith(photos: p.photos.where((String x) => x != stored).toList()));
   }
 
-  void submitEdits() {
-    if (_session.isActive) send(backend.submitEdits);
+  /// Failures reach the caller, so a screen never claims edits were sent.
+  Future<void> submitEdits() async {
+    if (_session.isActive) await backend.submitEdits();
   }
 
   void updatePrivacy({
@@ -106,6 +108,21 @@ class ProfileController extends FeatureController {
             nearbyOptIn: nearbyOptIn,
             allowContactRequests: allowContactRequests,
           ));
+    }
+  }
+
+  /// Preferences are private, so a live member's take effect at once, with no
+  /// review. Before approval they travel with the draft. A refused save puts
+  /// the old preferences back and reaches the caller.
+  Future<void> updatePartnerPrefs(PartnerPrefs prefs) async {
+    final PartnerPrefs before = (_profile ?? const WardProfile()).partnerPrefs;
+    updateProfile((WardProfile p) => p.copyWith(partnerPrefs: prefs));
+    if (!_session.isActive) return;
+    try {
+      await backend.updatePartnerPrefs(prefs);
+    } on Object {
+      updateProfile((WardProfile p) => p.copyWith(partnerPrefs: before));
+      rethrow;
     }
   }
 

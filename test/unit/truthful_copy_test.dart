@@ -39,6 +39,19 @@ void main() {
     });
   }
 
+  test('the app carries its own logo, not the Flutter default', () {
+    for (final String name in <String>['nikah-logo', 'nikah-word-gold', 'nikah-word-midnight']) {
+      expect(File('assets/brand/$name.png').existsSync(), isTrue, reason: name);
+    }
+    const String res = 'android/app/src/main/res';
+    final String icon = File('$res/mipmap-anydpi-v26/ic_launcher.xml').readAsStringSync();
+    expect(icon, contains('ic_launcher_foreground'));
+    for (final String d in <String>['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+      expect(File('$res/mipmap-$d/ic_launcher_foreground.png').existsSync(), isTrue, reason: d);
+    }
+    expect(File('$res/drawable/launch_background.xml').readAsStringSync(), contains('launch_logo'));
+  });
+
   test('fonts are bundled, not fetched while a member waits', () {
     expect(File('pubspec.yaml').readAsStringSync().contains('google_fonts'), isFalse);
     for (final File f in sources) {
@@ -47,6 +60,8 @@ void main() {
     for (final String w in <String>['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
       expect(File('assets/fonts/PlusJakartaSans-$w.ttf').existsSync(), isTrue);
     }
+    expect(File('assets/fonts/DMSerifDisplay-Regular.ttf').existsSync(), isTrue);
+    expect(File('assets/fonts/OFL-DMSerifDisplay.txt').existsSync(), isTrue, reason: 'the licence ships with the font');
     expect(File('assets/fonts/OFL.txt').existsSync(), isTrue);
   });
 }

@@ -22,18 +22,21 @@ export const sendProposal = onCall(async (req) => {
 
     const ref = db.doc(`proposals/${R.proposalId(uid, to)}`);
     const reverseRef = db.doc(`proposals/${R.proposalId(to, uid)}`);
-    const [mine, reverse, acc, pendingSnap] = await Promise.all([
-      tx.get(ref), tx.get(reverseRef), tx.get(accountRef(uid)),
-      tx.get(db.collection('proposals').where('from', '==', uid).where('status', '==', 'pending').limit(lim.pendingLimit + 1)),
-    ]);
+    const [mine, reverse, acc] = await Promise.all([tx.get(ref), tx.get(reverseRef), tx.get(accountRef(uid))]);
     const status = mine.data()?.status;
     // Idempotent retry; a declined proposal stays declined.
     if (status === 'pending' || status === 'accepted' || status === 'declined') return { status };
 
+    // Bought boosts raise today's limit and the waiting limit.
     const account = acc.data() ?? {};
+    const daily = R.proposalAllowance(lim, account, key);
+    const waiting = R.pendingAllowance(lim, account, Date.now());
+    const pendingSnap = await tx.get(
+      db.collection('proposals').where('from', '==', uid).where('status', '==', 'pending').limit(waiting + 1),
+    );
     const used = R.countFor(account.proposalDay, account.proposalCount, key);
-    if (!premium && used >= lim.proposalsPerDay) throw new HttpsError('resource-exhausted', 'Daily proposal limit reached.');
-    if (!premium && pendingSnap.size >= lim.pendingLimit) throw new HttpsError('resource-exhausted', 'Too many profiles waiting.');
+    if (!premium && used >= daily) throw new HttpsError('resource-exhausted', 'Daily proposal limit reached.');
+    if (!premium && pendingSnap.size >= waiting) throw new HttpsError('resource-exhausted', 'Too many profiles waiting.');
 
     tx.set(accountRef(uid), { proposalDay: key, proposalCount: used + 1 }, { merge: true });
     const now = FieldValue.serverTimestamp();

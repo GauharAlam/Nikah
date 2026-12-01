@@ -5,6 +5,7 @@ import '../config/app_config.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
+import '../widgets/app_brand.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 
@@ -24,7 +25,7 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('About & Help'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
@@ -129,7 +130,8 @@ class _BrandHero extends StatelessWidget {
               border: Border.all(
                   color: AppTheme.gold.withValues(alpha: 0.6), width: 1.5),
             ),
-            child: const Icon(Icons.mosque, color: AppTheme.gold, size: 28),
+            alignment: Alignment.center,
+            child: const NikahWordmark(size: 46),
           ),
           const SizedBox(height: 12),
           Text(
@@ -186,7 +188,7 @@ class _FaqTile extends StatelessWidget {
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          iconColor: AppTheme.green,
+          iconColor: AppTheme.brand,
           collapsedIconColor: AppTheme.slate400,
           title: Text(
             tr(question),

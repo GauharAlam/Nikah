@@ -291,7 +291,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppTheme.green, width: 1.6),
+                borderSide: const BorderSide(color: AppTheme.brand, width: 1.6),
               ),
             ),
             onChanged: (String v) {
@@ -366,7 +366,7 @@ class AppSegmentedToggle<T> extends StatelessWidget {
                       Icon(
                         option.icon,
                         size: 17,
-                        color: active ? AppTheme.green : AppTheme.slate500,
+                        color: active ? AppTheme.brand : AppTheme.slate500,
                       ),
                       const SizedBox(width: 7),
                       Flexible(

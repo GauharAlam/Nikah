@@ -97,12 +97,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         done ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-        color: done ? AppTheme.green : AppTheme.slate300,
+        color: done ? AppTheme.brand : AppTheme.slate300,
       ),
       title: Text(tr(step.title)),
       subtitle: Text(tr(step.detail)),
       trailing: theirs != null && step.index <= theirs.index
-          ? const Icon(Icons.people_alt_outlined, size: 18, color: AppTheme.green)
+          ? const Icon(Icons.people_alt_outlined, size: 18, color: AppTheme.brand)
           : null,
       onTap: () => store.setJourneyStep(widget.matchId, step),
     );
@@ -114,7 +114,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
     final MatchProfile match = store.profileById(widget.matchId);
     final Map<String, String>? theirs = _theirs;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(trArgs('Journey with {name}', <String, Object>{'name': match.firstName}))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -144,7 +144,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                       padding: const EdgeInsets.only(top: 10, bottom: 6),
                       child: Text(
                         tr(q.topic).toUpperCase(),
-                        style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.green),
+                        style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand),
                       ),
                     ),
                   Text(tr(q.text), style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.slate900)),

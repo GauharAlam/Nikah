@@ -49,7 +49,7 @@ class _InviteScreenState extends State<InviteScreen> {
   Widget build(BuildContext context) {
     final InviteInfo? info = _info;
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Invite and earn'))),
       body: Padding(
         padding: const EdgeInsets.all(22),
@@ -69,7 +69,7 @@ class _InviteScreenState extends State<InviteScreen> {
                         info.code,
                         key: const Key('invite_code'),
                         textAlign: TextAlign.center,
-                        style: AppTheme.ts(34, FontWeight.w800, color: AppTheme.green, letterSpacing: 4),
+                        style: AppTheme.ts(34, FontWeight.w800, color: AppTheme.brand, letterSpacing: 4),
                       ),
                       const SizedBox(height: 24),
                       PrimaryButton(
