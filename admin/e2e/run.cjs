@@ -94,6 +94,20 @@ const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} 
   const body = await page.locator('body').innerText();
   check('member file shows no message text or reporter', !body.includes('ayesha_farhan'));
 
+  // Every member, newest first, a page at a time; a row opens the member file.
+  await page.getByRole('link', { name: 'Members' }).click();
+  await page.getByRole('navigation', { name: 'Pages' }).waitFor();
+  const pager = await page.getByRole('navigation', { name: 'Pages' }).innerText();
+  check('members page lists everyone with a page count', /of \d+ members/.test(pager) && pager.includes('Page 1 of 1'), pager.replace(/\s+/g, ' '));
+  check('list rows match the count', (await page.locator('tbody tr').count()) === Number(pager.match(/of (\d+) members/)[1]));
+  await page.getByLabel('Members per page').selectOption('50');
+  await page.waitForURL(/size=50/);
+  check('page size goes in the address', page.url().includes('size=50'));
+  await shot('07b-members-list');
+  await page.locator('tbody tr', { hasText: 'Farhan Malik' }).click();
+  await page.getByRole('heading', { name: 'Farhan Malik' }).waitFor();
+  check('a row in the list opens the member file', true);
+
   // Search, then grant credits.
   await page.getByRole('link', { name: 'Members' }).click();
   await page.getByLabel('Search members').fill('Imran');

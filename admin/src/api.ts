@@ -43,6 +43,9 @@ export interface MemberSummary {
   live: boolean; held: boolean; suspended: boolean; disabled: boolean; gender: string | null; createdAt: Millis;
 }
 
+/** One page of all members, newest first. */
+export interface MemberPage { members: MemberSummary[]; page: number; pages: number; total: number; pageSize: number }
+
 export interface RiskSignals {
   openReports: number; upheldReports: number; systemFlags: number; blockedBy: number;
   rejectedDocuments: number; accountAgeDays: number | null; held: boolean;
@@ -124,6 +127,8 @@ export const api = {
   risk: () => call<{ members: RiskRow[] }>('adminRiskList'),
 
   search: (query: string) => call<{ members: MemberSummary[] }>('adminSearchMembers', { query }),
+  listMembers: (page: number, pageSize: number, fresh = false) =>
+    call<MemberPage>('adminListMembers', { page, pageSize, fresh }),
   member: (uid: string) => call<MemberFile>('adminGetMember', { uid }),
   photos: (uid: string) => call<{ published: string[]; draft: string[] }>('adminPhotoUrls', { uid }),
   setSuspended: (uid: string, suspended: boolean, reason: string) =>

@@ -38,7 +38,7 @@ test('reviewers cannot use admin tools, and members cannot use any', async () =>
     'adminGetConfig', 'adminUpdateLimits', 'adminAuditLog', 'adminListPurchases']) {
     assert.equal(await code(r(name, { uid: 'plainm', email: 'x@y.z', role: 'reviewer', reason: 'x' })), 'functions/permission-denied', name);
   }
-  for (const name of ['adminStats', 'adminSearchMembers', 'adminGetMember', 'adminHoldProfile', 'adminListDocuments', 'adminRiskList']) {
+  for (const name of ['adminStats', 'adminSearchMembers', 'adminListMembers', 'adminGetMember', 'adminHoldProfile', 'adminListDocuments', 'adminRiskList']) {
     assert.equal(await code(m(name, { uid: 'staffrev', query: 'sara', reason: 'x' })), 'functions/permission-denied', name);
   }
 });
@@ -134,6 +134,31 @@ test('search finds a member by email, phone, id or name', async () => {
     assert.ok(members.some((m: any) => m.uid === 'findme'), query);
   }
   assert.equal(await code(r('adminSearchMembers', { query: 'x' })), 'functions/invalid-argument');
+});
+
+test('all members, newest first, a page at a time, for staff only', async () => {
+  for (let i = 0; i < 3; i++) {
+    await auth.createUser({ uid: `pg-${i}`, email: `pg${i}@nikah.test` }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 1100)); // creation times have one-second steps
+  }
+  await db.doc('profiles/pg-2').set(profile('pg-2', 'female', { name: 'Newest Member' }));
+  const r = await reviewer();
+  const first = await r('adminListMembers', { page: 1, pageSize: 25, fresh: true });
+  const ids = first.members.map((m: { uid: string }) => m.uid);
+  assert.ok(ids.indexOf('pg-2') < ids.indexOf('pg-1') && ids.indexOf('pg-1') < ids.indexOf('pg-0'), 'newest first');
+  assert.equal(first.members.find((m: { uid: string }) => m.uid === 'pg-2').name, 'Newest Member');
+  assert.equal(first.page, 1);
+  assert.ok(first.members.length <= 25);
+  assert.equal(first.pages, Math.max(1, Math.ceil(first.total / 25)));
+  assert.ok(first.total >= 3);
+  await db.doc('drafts/pg-1').set({ fullName: 'Draft Only Name' });
+  const again = await r('adminListMembers', { page: 1, pageSize: 25 });
+  assert.equal(again.members.find((m: { uid: string }) => m.uid === 'pg-1').name, 'Draft Only Name', 'a name typed before a profile shows too');
+  const beyond = await r('adminListMembers', { page: 9999, pageSize: 25 });
+  assert.equal(beyond.page, beyond.pages, 'a page past the end shows the last page');
+
+  const m = await member('pg-member');
+  assert.equal(await code(m('adminListMembers', { page: 1 })), 'functions/permission-denied');
 });
 
 test('a member file hides who reported them, and holds no messages', async () => {

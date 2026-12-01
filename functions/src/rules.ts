@@ -1043,6 +1043,18 @@ export function holdReasons(draft: Record<string, unknown>): string[] {
   return reasons;
 }
 
+// ─── Paging through members ────────────────────────────────────────────────
+export const MEMBER_PAGE_SIZES = [25, 50, 100];
+
+/** One page of [items]. Pages start at 1; a page past the end shows the last one. */
+export function pageOf<T>(items: readonly T[], page: unknown, size: unknown) {
+  const pageSize = MEMBER_PAGE_SIZES.includes(size as number) ? (size as number) : MEMBER_PAGE_SIZES[0];
+  const total = items.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(pages, Math.max(1, Number.isInteger(page) ? (page as number) : 1));
+  return { items: items.slice((current - 1) * pageSize, current * pageSize), page: current, pages, total, pageSize };
+}
+
 // ─── Keeping the busy functions awake ──────────────────────────────────────
 // Each function shuts down when idle, and the next call then waits seconds for
 // it to start. These are the ones a member or reviewer waits on, so keepWarm
@@ -1054,6 +1066,6 @@ export const WARM_FUNCTIONS = [
   'sendProposal', 'respondProposal', 'hideProfile', 'setBookmark', 'updatePrivacy', 'previewIntroductions',
   'requestContact',
   // The admin site
-  'adminSession', 'adminStats', 'listReviewQueue', 'reviewProfile', 'adminSearchMembers', 'adminGetMember',
+  'adminSession', 'adminStats', 'listReviewQueue', 'reviewProfile', 'adminSearchMembers', 'adminListMembers', 'adminGetMember',
   'adminListDocuments', 'getDocumentUrl', 'reviewDocument', 'listReports', 'adminPhotoUrls',
 ] as const;

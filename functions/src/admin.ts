@@ -134,12 +134,40 @@ async function summary(uid: string, user?: UserRecord | null) {
   ]);
   const a = account.data() ?? {};
   const p = profile.data() ?? {};
+  // Before a profile is live, the name they typed is only in their draft.
+  const name: string | null = p.name ?? ((await db.doc(`drafts/${uid}`).get()).data()?.fullName || null);
   return {
-    uid, name: p.name ?? null, email: u?.email ?? null, phone: u?.phoneNumber ?? a.phone ?? null,
+    uid, name, email: u?.email ?? null, phone: u?.phoneNumber ?? a.phone ?? null,
     stage: a.stage ?? 'draft', live: p.live === true, held: p.held === true, suspended: a.suspended === true,
     disabled: u?.disabled ?? false, gender: p.gender ?? null, createdAt: u ? Date.parse(u.metadata.creationTime) : null,
   };
 }
+
+// Everyone who has signed in, newest first. Listing takes one call per thousand
+// accounts, so one copy serves page after page for a minute; Refresh asks for a new one.
+let signIns: { at: number; users: UserRecord[] } | null = null;
+async function allSignIns(fresh: boolean): Promise<UserRecord[]> {
+  if (!fresh && signIns && Date.now() - signIns.at < 60000) return signIns.users;
+  const users: UserRecord[] = [];
+  let token: string | undefined;
+  do {
+    const page = await getAuth().listUsers(1000, token);
+    users.push(...page.users);
+    token = page.pageToken;
+  } while (token);
+  const created = (u: UserRecord) => Date.parse(u.metadata.creationTime);
+  users.sort((a, b) => created(b) - created(a) || a.uid.localeCompare(b.uid));
+  signIns = { at: Date.now(), users };
+  return users;
+}
+
+/** Every member, newest first, a page at a time. */
+export const adminListMembers = onCall(async (req) => {
+  reviewerUid(req);
+  const users = await allSignIns(req.data?.fresh === true);
+  const { items, ...paging } = R.pageOf(users, req.data?.page, req.data?.pageSize);
+  return { members: await Promise.all(items.map((u) => summary(u.uid, u))), ...paging };
+});
 
 export const adminSearchMembers = onCall(async (req) => {
   reviewerUid(req);

@@ -643,3 +643,16 @@ test('every function kept awake exists and refuses a call without sign-in first'
     assert.match(firstLine, /(uidOf|approvedUid|reviewerUid)\(req\)/, `${name} checks sign-in first`);
   }
 });
+
+test('member pages start at 1, keep to the allowed sizes, and stop at the last page', () => {
+  const items = Array.from({ length: 60 }, (_, i) => i);
+  assert.deepEqual(r.pageOf(items, 1, 25).items, items.slice(0, 25));
+  const last = r.pageOf(items, 3, 25);
+  assert.deepEqual([last.items, last.page, last.pages, last.total], [items.slice(50), 3, 3, 60]);
+  assert.equal(r.pageOf(items, 99, 25).page, 3, 'past the end shows the last page');
+  assert.equal(r.pageOf(items, 0, 25).page, 1);
+  assert.equal(r.pageOf(items, 'x', 25).page, 1);
+  assert.equal(r.pageOf(items, 1, 7).pageSize, 25, 'only the offered sizes');
+  assert.equal(r.pageOf(items, 1, 100).items.length, 60);
+  assert.deepEqual(r.pageOf([], 1, 25), { items: [], page: 1, pages: 1, total: 0, pageSize: 25 });
+});
