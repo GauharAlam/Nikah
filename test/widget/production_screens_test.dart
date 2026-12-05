@@ -813,6 +813,23 @@ void main() {
       expect(backend.sentIds, <String>[id, id]);
     });
 
+    testWidgets('reply ideas fill the box and never send on their own', (WidgetTester tester) async {
+      await openChat(tester);
+      final Finder idea = find.descendant(
+        of: find.byKey(const Key('reply_ideas')),
+        matching: find.text('Assalamu alaikum, how are you?'),
+      );
+      expect(idea, findsOneWidget);
+      await tester.tap(idea);
+      await tester.pump();
+      final TextField box = tester.widget<TextField>(find.byKey(const Key('chat_input')));
+      expect(box.controller!.text, 'Assalamu alaikum, how are you? ');
+      expect(store.messages('a'), isEmpty);
+      expect(backend.sentIds, isEmpty);
+      // Once there is text, short phrases that fit after it take their place.
+      expect(find.descendant(of: find.byKey(const Key('reply_ideas')), matching: find.text('MashaAllah')), findsOneWidget);
+    });
+
     testWidgets('the screen shows no invented online status', (WidgetTester tester) async {
       await openChat(tester);
       expect(find.textContaining('Online'), findsNothing);

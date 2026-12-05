@@ -99,31 +99,25 @@ class _HadithQuoteStrip extends StatelessWidget {
   }
 }
 
-/// Tap-to-insert icebreaker chips; nothing is sent automatically.
+/// Tap-to-insert reply ideas; nothing is sent automatically.
 class _IcebreakerChips extends StatelessWidget {
-  const _IcebreakerChips({required this.onPick});
+  const _IcebreakerChips({required this.ideas, required this.onPick});
 
+  final List<String> ideas;
   final ValueChanged<String> onPick;
-
-  static const List<String> _phrases = <String>[
-    'MashaAllah',
-    'In sha Allah',
-    'Jazak Allah khayr',
-    'Assalamu alaikum',
-    'Barakallahu fikum',
-  ];
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 44,
       child: ListView.separated(
+        key: const Key('reply_ideas'),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _phrases.length,
+        itemCount: ideas.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (BuildContext context, int index) =>
-            _IcebreakerChip(phrase: _phrases[index], onPick: onPick),
+            _IcebreakerChip(phrase: ideas[index], onPick: onPick),
       ),
     );
   }

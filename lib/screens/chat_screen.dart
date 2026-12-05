@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../app_router.dart';
 import '../config/app_config.dart';
 import '../l10n/app_strings.dart';
+import '../services/reply_suggestions.dart';
 import '../services/scam_detector.dart';
 import '../models/chat_message.dart';
 import '../models/match_profile.dart';
@@ -23,7 +24,7 @@ part 'chat_screen_parts.dart';
 const int _seedMessageCount = 4;
 
 /// Full chat screen for one [MatchProfile], showing messages from
-/// [AppStore.messages], quick icebreakers and a supervised input bar.
+/// [AppStore.messages], reply ideas and a supervised input bar.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.matchId});
 
@@ -100,6 +101,13 @@ class _ChatScreenState extends State<ChatScreen> {
       TextPosition(offset: _textController.text.length),
     );
     _focusNode.requestFocus();
+  }
+
+  /// Reply ideas while the box is empty; short phrases once they are typing.
+  List<String> _ideas(List<ChatMessage> messages, MatchProfile match) {
+    if (_canSend) return ReplySuggestions.phrases;
+    final List<String> ideas = ReplySuggestions.forThread(messages, match);
+    return ideas.isEmpty ? ReplySuggestions.phrases : ideas;
   }
 
   Future<void> _reportConversation() =>
@@ -222,7 +230,7 @@ class _ChatScreenState extends State<ChatScreen> {
             else if (messages.length <= _seedMessageCount)
               const _HadithQuoteStrip(),
             if (open) ...<Widget>[
-              _IcebreakerChips(onPick: _insertIcebreaker),
+              _IcebreakerChips(ideas: _ideas(messages, match), onPick: _insertIcebreaker),
               _ChatInputBar(
                 controller: _textController,
                 focusNode: _focusNode,
