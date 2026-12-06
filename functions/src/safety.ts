@@ -15,6 +15,7 @@ export const updatePrivacy = onCall(async (req) => {
   if (req.data?.photoPrivacy === 'everyone' || req.data?.photoPrivacy === 'matches') update.photoPrivacy = req.data.photoPrivacy;
   if (typeof req.data?.showCaste === 'boolean') update.showCaste = req.data.showCaste;
   if (typeof req.data?.allowFamilyShare === 'boolean') update.allowFamilyShare = req.data.allowFamilyShare;
+  if (typeof req.data?.showOnline === 'boolean') update.showOnline = req.data.showOnline;
   // Browsing privately belongs to the account: it is never part of the public card.
   const browse = typeof req.data?.browsePrivately === 'boolean' ? req.data.browsePrivately as boolean : undefined;
   if (Object.keys(update).length === 0 && browse === undefined) throw new HttpsError('invalid-argument', 'Nothing to change.');
@@ -45,7 +46,10 @@ export const updatePartnerPrefs = onCall(async (req) => {
   return { ok: true };
 });
 
-/** Called when the app opens. Stale profiles leave discovery. */
+/**
+ * Called when the app opens and every two minutes while it is in use. Stale
+ * profiles leave discovery, and a recent one shows as live.
+ */
 export const touchActive = onCall(async (req) => {
   const uid = approvedUid(req);
   const profile = db.doc(`profiles/${uid}`);

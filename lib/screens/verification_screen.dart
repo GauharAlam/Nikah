@@ -18,6 +18,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/upload_progress.dart';
 
 /// Full-screen verification checklist (route: /profile/verify).
 class VerificationScreen extends StatelessWidget {
@@ -126,9 +127,13 @@ class VerificationScreen extends StatelessWidget {
     }
     if (!context.mounted || !await _preview(context, doc, paths)) return;
     if (!context.mounted) return;
-    showAppSnack(context, trArgs('Uploading {doc}…', <String, Object>{'doc': tr(doc.title)}), icon: Icons.upload_rounded);
     try {
-      await store.uploadVerificationDoc(doc.id, paths);
+      await runUpload<void>(
+        context,
+        title: trArgs('Uploading {doc}…', <String, Object>{'doc': tr(doc.title)}),
+        files: paths.length,
+        task: (UploadReport report) => store.uploadVerificationDoc(doc.id, paths, onProgress: report),
+      );
       if (context.mounted) {
         showSuccessSnack(
           context,

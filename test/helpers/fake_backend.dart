@@ -197,9 +197,14 @@ class FakeBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
     bool? browsePrivately,
   }) =>
-      _record(browsePrivately == null ? 'privacy:$photoPrivacy' : 'browsePrivately:$browsePrivately');
+      _record(browsePrivately != null
+          ? 'browsePrivately:$browsePrivately'
+          : showOnline != null
+              ? 'showOnline:$showOnline'
+              : 'privacy:$photoPrivacy');
   VisitorsPage visitors = const VisitorsPage();
   DateTime? visitorsSince;
   @override
@@ -303,8 +308,11 @@ class FakeBackend implements Backend {
   @override
   Stream<List<VerificationDoc>> watchDocuments(String uid) => documents.stream;
   @override
-  Future<void> submitDocument(String uid, String type, List<String> localPaths) =>
-      _record('document:$type');
+  Future<void> submitDocument(String uid, String type, List<String> localPaths, {void Function(double)? onProgress}) async {
+    onProgress?.call(0.5);
+    await _record('document:$type');
+    onProgress?.call(1);
+  }
   @override
   Future<void> validatePurchase({required String productId, required String platform, required String token}) =>
       _record('purchase:$productId:$platform');

@@ -153,6 +153,15 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 20),
                 SwitchTile(
+                  key: const Key('show_online'),
+                  icon: Icons.circle_outlined,
+                  title: tr('Show when I am online'),
+                  subtitle: tr('Others see Live on your profile while you use the app'),
+                  value: store.profile?.showOnline ?? true,
+                  onChanged: (bool v) => store.updatePrivacy(showOnline: v),
+                ),
+                const Divider(height: 20),
+                SwitchTile(
                   icon: Icons.share_outlined,
                   title: tr('Allow sharing with families'),
                   subtitle: tr('A summary with no photo or number'),

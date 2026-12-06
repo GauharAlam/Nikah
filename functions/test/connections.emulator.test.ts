@@ -17,6 +17,17 @@ async function pair(a: string, b: string) {
 
 before(() => { db = admin().db; });
 
+test('a member without a number shares their email when they accept', async () => {
+  const [a, b] = await pair('ce1', 'ce2');
+  await db.doc('accounts/ce2').set({ stage: 'approved', email: 'sara@example.com' });
+  await a('requestContact', { to: 'ce2' });
+  await b('respondContact', { from: 'ce1', accept: true });
+  const share = (await db.doc('contactShares/ce1_ce2').get()).data();
+  assert.equal(share?.phones?.ce2, '');
+  assert.equal(share?.emails?.ce2, 'sara@example.com');
+  assert.equal(share?.phones?.ce1, '+911');
+});
+
 test('SEC-05: blocking the requester stops a pending contact request', async () => {
   const [a, b] = await pair('c1', 'c2');
   await a('requestContact', { to: 'c2' });

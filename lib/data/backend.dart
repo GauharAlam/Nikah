@@ -113,6 +113,7 @@ class AppLimits {
     this.pendingLimit = 15,
     this.monthlyContactCredits = 30,
     this.requireIdProof = true,
+    this.requirePhone = false,
     this.graduatesOnly = true,
     this.subscriptionIds = const <String>{'nikah_weekly', 'nikah_monthly', 'nikah_quarterly'},
     this.creditIds = const <String>{'nikah_credit_single', 'nikah_credits_small'},
@@ -128,6 +129,9 @@ class AppLimits {
   final int pendingLimit;
   final int monthlyContactCredits;
   final bool requireIdProof;
+
+  /// A verified mobile number is needed to submit. Off while SMS codes are paused.
+  final bool requirePhone;
   final bool graduatesOnly;
 
   /// Store product ids. Prices always come from the store.
@@ -497,6 +501,7 @@ abstract class Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
     bool? browsePrivately,
   });
   /// Records that the member opened [target]'s full profile.
@@ -575,7 +580,8 @@ abstract class Backend {
 
   // Verification
   Stream<List<VerificationDoc>> watchDocuments(String uid);
-  Future<void> submitDocument(String uid, String type, List<String> localPaths);
+  /// [onProgress] runs from 0 to 1 across all the files.
+  Future<void> submitDocument(String uid, String type, List<String> localPaths, {void Function(double)? onProgress});
 
   // Purchases
   Future<void> validatePurchase({

@@ -79,7 +79,7 @@ class PositiveOutlinedButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: gold ? AppTheme.goldInk : Colors.white,
-          backgroundColor: gold ? AppTheme.warningBg : Colors.transparent,
+          backgroundColor: gold ? AppTheme.brandSoft : Colors.transparent,
           side: BorderSide(
             color: gold
                 ? AppTheme.goldAccent.withValues(alpha: 0.7)

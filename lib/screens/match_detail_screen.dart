@@ -14,6 +14,7 @@ import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/university_badge.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
@@ -381,55 +382,61 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final List<String> photos = match.photos.isEmpty ? <String>[match.imageUrl] : match.photos;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-      child: ArchFrame(
-        bottomRadius: 24,
-        borderColor: AppTheme.goldAccent,
-        child: AspectRatio(
-          aspectRatio: 0.84,
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child: PageView.builder(
-                  controller: _photoController,
-                  onPageChanged: (int i) => setState(() => _photoIndex = i),
-                  itemCount: photos.length,
-                  itemBuilder: (BuildContext context, int i) => _PhotoSlide(
-                    match: match,
-                    url: photos[i],
-                    slideKey: i == 0 ? Key('photo_${match.id}') : null,
-                    showQuote: i == 0,
-                    onOpen: () => _openPhoto(match, photos[i]),
+      child: Stack(
+        children: <Widget>[
+          ArchFrame(
+            bottomRadius: 24,
+            borderColor: AppTheme.goldAccent,
+            child: AspectRatio(
+              aspectRatio: 0.84,
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fill(
+                    child: PageView.builder(
+                      controller: _photoController,
+                      onPageChanged: (int i) => setState(() => _photoIndex = i),
+                      itemCount: photos.length,
+                      itemBuilder: (BuildContext context, int i) => _PhotoSlide(
+                        match: match,
+                        url: photos[i],
+                        slideKey: i == 0 ? Key('photo_${match.id}') : null,
+                        showQuote: i == 0,
+                        onOpen: () => _openPhoto(match, photos[i]),
+                      ),
+                    ),
                   ),
-                ),
+                  Positioned(
+                    bottom: 12,
+                    right: 12,
+                    child: Semantics(
+                      key: const Key('photo_position'),
+                      label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
+                      child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: AppTheme.night.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          for (int i = 0; i < photos.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: 5),
+                            _CarouselDot(active: _photoIndex == i),
+                          ],
+                        ],
+                      ),
+                    ),
+                    ),
+                  ),
+                ],
               ),
-              Positioned(
-                bottom: 12,
-                right: 12,
-                child: Semantics(
-                  key: const Key('photo_position'),
-                  label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
-                  child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: AppTheme.night.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (int i = 0; i < photos.length; i++) ...<Widget>[
-                        if (i > 0) const SizedBox(width: 5),
-                        _CarouselDot(active: _photoIndex == i),
-                      ],
-                    ],
-                  ),
-                ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          // The university seal sits in the corner the arch leaves open.
+          Positioned(left: 0, top: 0, child: UniversityBadge(university: match.university, size: 54)),
+        ],
       ),
     );
   }
@@ -1124,11 +1131,15 @@ class _ContactCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          _ContactRow(
-            icon: Icons.phone_outlined,
-            label: tr('Phone'),
-            value: phone.isEmpty ? tr('Not available') : phone,
-          ),
+          // Without a number, the email they gave is shared instead.
+          if (phone.contains('@'))
+            _ContactRow(icon: Icons.mail_outline_rounded, label: tr('Email'), value: phone)
+          else
+            _ContactRow(
+              icon: Icons.phone_outlined,
+              label: tr('Phone'),
+              value: phone.isEmpty ? tr('Not available') : phone,
+            ),
           if (AppConfig.guardianFeatures) ...<Widget>[
             const SizedBox(height: 8),
             _ContactRow(

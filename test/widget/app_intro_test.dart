@@ -19,7 +19,7 @@ void main() {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{AppStore.kWelcomeSeen: true});
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     backend = FakeBackend();
     final RemoteAppStore store = RemoteAppStore(prefs, backend);

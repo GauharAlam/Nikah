@@ -16,7 +16,7 @@ export function toPublicCard(
 ) {
   // Partner preferences are private, so they never reach another member.
   const {
-    dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused,
+    dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused, showOnline,
     partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects, ...rest
   } = d;
   const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
@@ -29,6 +29,7 @@ export function toPublicCard(
   return {
     ...R.redactCard({ ...rest, photos: d.photoPaths ?? [] }, viewerMatched), id, age, matchPercent: score,
     activeDaysAgo: active === undefined ? null : Math.floor((now.getTime() - active) / 86400000),
+    activeNow: R.isLive(active, now.getTime(), showOnline),
     isNew: (approvedAt as Timestamp | undefined)?.toMillis() !== undefined &&
       now.getTime() - (approvedAt as Timestamp).toMillis() < 7 * 86400000,
   };

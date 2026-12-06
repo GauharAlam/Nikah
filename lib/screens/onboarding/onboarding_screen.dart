@@ -20,6 +20,7 @@ import '../../widgets/app_snacks.dart';
 import '../../widgets/onboarding_shell.dart';
 import '../../widgets/partner_prefs_fields.dart';
 import '../../widgets/photo_manager.dart';
+import '../../widgets/upload_progress.dart';
 import '../../widgets/picker_sheets.dart';
 
 /// The six profile steps. Each Next saves the draft, so a member resumes
@@ -46,7 +47,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _familyLocation;
   late final TextEditingController _career;
   late final TextEditingController _subjectPhone;
-  double? _uploadProgress;
+
+  /// Saves what has been filled in a moment after the last change, so leaving
+  /// by mistake never loses it. Coming back opens the same step, as it was.
+  Timer? _autosave;
+  bool _dirty = false;
+  late final AppStore _store;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -61,10 +68,52 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _familyLocation = TextEditingController(text: _d.familyLocation);
     _career = TextEditingController(text: _d.careerDescription);
     _subjectPhone = TextEditingController(text: _d.subjectPhone);
+    _store = context.read<AppStore>();
+    for (final TextEditingController c in _typed) {
+      c.addListener(_scheduleSave);
+    }
+    // The app going to the background (home button, a call, being swiped
+    // away) saves at once, rather than waiting for the timer.
+    _lifecycle = AppLifecycleListener(onHide: _saveNow, onPause: _saveNow);
+  }
+
+  List<TextEditingController> get _typed => <TextEditingController>[
+        _name, _company, _invite, _about, _familyBackground, _familyLocation, _career, _subjectPhone,
+      ];
+
+  /// Whatever is on screen, with the step the member is on.
+  WardProfile get _snapshot => _withTyped().copyWith(onboardingStep: _step);
+
+  void _scheduleSave() {
+    _dirty = true;
+    _autosave?.cancel();
+    _autosave = Timer(const Duration(milliseconds: 1200), _saveNow);
+  }
+
+  /// Saves now if anything changed since the last save. A failed save is
+  /// quiet: the next change or Next tries again, and Next says if it fails.
+  Future<void> _saveNow() async {
+    _autosave?.cancel();
+    _autosave = null;
+    if (!_dirty || _busy || !_store.isSignedIn) return;
+    _dirty = false;
+    try {
+      await _store.saveDraft(_snapshot);
+    } on Object {
+      _dirty = true; // Kept on screen; tried again with the next change.
+    }
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _autosave?.cancel();
+    if (_dirty) {
+      // Saved after this frame: the store tells the router, which may not
+      // rebuild while this screen is being taken down.
+      final WardProfile snapshot = _snapshot;
+      if (_store.isSignedIn) scheduleMicrotask(() => _store.saveDraft(snapshot).catchError((Object _) {}));
+    }
     _name.dispose();
     _company.dispose();
     _invite.dispose();
@@ -76,10 +125,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _set(WardProfile next) => setState(() {
-        _d = next;
-        _error = null;
-      });
+  void _set(WardProfile next) {
+    setState(() {
+      _d = next;
+      _error = null;
+    });
+    _scheduleSave();
+  }
 
   WardProfile _withTyped() => _d.copyWith(
         displayName: _name.text.trim(),
@@ -107,7 +159,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           return tr('Tell us about children.');
         }
         if (d.city.isEmpty) return tr('Choose your home city.');
-        if (store.verifiedPhone.isEmpty) return tr('Verify your phone number.');
+        if (store.requirePhone && store.verifiedPhone.isEmpty) return tr('Verify your phone number.');
       case 2:
         if (d.managedBy == 'family' && !d.candidateConsent) {
           return tr('Confirm that the person has agreed to this profile.');
@@ -145,6 +197,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final String? problem = _problem(typed);
     setState(() => _error = problem);
     if (problem != null) return;
+    _autosave?.cancel();
+    _dirty = false;
     setState(() => _busy = true);
     final AppStore store = context.read<AppStore>();
     try {
@@ -162,21 +216,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         }
       }
     } on BackendException catch (e) {
+      _dirty = true;
       if (mounted) showAppSnack(context, e.message);
     } on Object {
+      _dirty = true;
       if (mounted) showAppSnack(context, 'Could not save. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /// One step back, keeping everything filled in on this one.
   void _back() {
+    if (_busy) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _d = _withTyped();
       _error = null;
       _step--;
     });
+    _dirty = true;
+    _saveNow();
+  }
+
+  /// Leaves the profile for now. It is saved first, so the member can come back
+  /// and carry on from this step.
+  Future<void> _exit() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    await _saveNow();
+    if (!mounted) return;
+    showAppSnack(context, tr('Saved. You can finish your profile any time.'));
+    final ReviewStage stage = _store.reviewStage;
+    context.go(stage == ReviewStage.changesRequested || stage == ReviewStage.rejected
+        ? AppRoutes.reviewStatus
+        : AppRoutes.homeDiscovery);
   }
 
   Future<void> _pickDob() async {
@@ -194,20 +268,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _uploadAll(List<XFile> files) async {
     if (files.isEmpty || !mounted) return;
     final AppStore store = context.read<AppStore>();
-    setState(() {
-      _busy = true;
-      _uploadProgress = 0;
-    });
+    setState(() => _busy = true);
     try {
-      final List<String> stored = <String>[];
-      for (int i = 0; i < files.length; i++) {
-        stored.add(await store.uploadPhoto(
-          files[i].path,
-          onProgress: (double p) {
-            if (mounted) setState(() => _uploadProgress = (i + p) / files.length);
-          },
-        ));
-      }
+      // The upload card shows a line per photo, and chimes when all are in.
+      final List<String> stored = await runUpload<List<String>>(
+        context,
+        title: files.length > 1 ? tr('Uploading your photos') : tr('Uploading your photo'),
+        files: files.length,
+        task: (UploadReport report) async {
+          final List<String> done = <String>[];
+          for (int i = 0; i < files.length; i++) {
+            done.add(await store.uploadPhoto(
+              files[i].path,
+              onProgress: (double p) => report((i + p) / files.length),
+            ));
+          }
+          return done;
+        },
+      );
       _set(_d.copyWith(photos: <String>[..._d.photos, ...stored]));
       await store.saveDraft(_d);
     } on BackendException catch (e) {
@@ -216,10 +294,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (mounted) showAppSnack(context, 'Upload failed. Please try again.');
     } finally {
       if (mounted) {
-        setState(() {
-          _busy = false;
-          _uploadProgress = null;
-        });
+        setState(() => _busy = false);
       }
     }
   }
@@ -466,7 +541,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           onTap: () => _choose(tr('Preferred language'), OptionLists.languages,
               (String v) => _set(_d.copyWith(preferredLanguage: v))),
         ),
-        _label(tr('Phone number'), required: true),
+        _label(tr('Phone number'), required: context.watch<AppStore>().requirePhone),
         _phoneRow(),
       ],
     );
@@ -488,7 +563,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.phone_iphone_rounded, color: AppTheme.goldDeep),
       title: Text(tr('Verify your phone number')),
-      subtitle: Text(tr('Needed before you can submit your profile.')),
+      subtitle: Text(context.watch<AppStore>().requirePhone
+          ? tr('Needed before you can submit your profile.')
+          : tr('Optional. Without one, your email is shared when you accept a contact request.')),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => context.push(AppRoutes.verifyPhone),
     );
@@ -742,38 +819,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         );
     return Column(
       children: <Widget>[
-        if (_d.photos.isNotEmpty || _uploadProgress != null)
-          PhotoManager(
-            photos: _d.photos,
-            rejected: context.watch<AppStore>().rejectedPhotos,
-            progress: _uploadProgress,
-            onRemove: _removePhoto,
-            onReorder: _reorderPhotos,
-          ),
-        if (_d.photos.isNotEmpty && _d.photos.length < _maxPhotos)
-          TextButton.icon(
-            key: const Key('add_more_photos'),
-            onPressed: _busy ? null : _pickPhotos,
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: Text(tr('Add more photos')),
-          ),
+        PhotoManager(
+          photos: _d.photos,
+          rejected: context.watch<AppStore>().rejectedPhotos,
+          onRemove: _removePhoto,
+          onReorder: _reorderPhotos,
+          onAdd: _busy ? null : _pickPhotos,
+          slots: _maxPhotos,
+        ),
+        const SizedBox(height: 6),
         TextButton.icon(
           key: const Key('take_photo'),
           onPressed: _busy ? null : _takePhoto,
           icon: const Icon(Icons.photo_camera_outlined),
           label: Text(tr('Take a photo')),
         ),
-        SwitchListTile(
-          key: const Key('photos_after_match'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('Show my photos only after we match')),
-          subtitle: Text(tr('Others see your details, but not your face, until you match.')),
-          value: _d.photoPrivacy == 'matches',
-          onChanged: (bool v) =>
-              _set(_d.copyWith(photoPrivacy: v ? 'matches' : 'everyone')),
+        const SizedBox(height: 6),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: AppTheme.slate200),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile(
+            key: const Key('photos_after_match'),
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+            title: Text(tr('Photo privacy'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.slate900)),
+            subtitle: Text(tr('Show my photos only after we match'), style: AppTheme.bodySmall),
+            value: _d.photoPrivacy == 'matches',
+            onChanged: (bool v) =>
+                _set(_d.copyWith(photoPrivacy: v ? 'matches' : 'everyone')),
+          ),
         ),
         const SizedBox(height: 18),
-        Text(tr('PLEASE AVOID'), style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.slate400)),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(tr('PLEASE AVOID'), style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.slate400)),
+        ),
         const SizedBox(height: 10),
         avoid(tr('AI-edited or filtered photos')),
         avoid(tr('Blurry or dark photos')),
@@ -848,7 +931,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   TextButton(
                     key: Key('edit_step_$step'),
-                    onPressed: () => setState(() => _step = step),
+                    onPressed: () {
+                      setState(() => _step = step);
+                      _scheduleSave();
+                    },
                     child: Text(tr('Edit')),
                   ),
                 ],
@@ -937,45 +1023,77 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       1 => (tr('Basic information'), null, _basicsStep()),
       2 => (tr('Personal and family'), null, _personalFamilyStep()),
       3 => (tr('Education & profession'), null, _educationStep()),
-      4 => (tr('Add your photos'), tr('A clear photo helps your profile get noticed.'), _photoStep()),
+      4 => (tr('Add your photos'), tr('Add at least one clear photo of yourself. The first is your main photo.'), _photoStep()),
       5 => (tr('Verification'), null, _verificationStep()),
       _ => (tr('Review and submit'), 'Our team checks every profile.', _reviewStep()),
     };
     final bool needsPhotos = _step == 4 && _d.photos.isEmpty;
-    return OnboardingShell(
-      step: _step,
-      title: title,
-      subtitle: subtitle,
-      onBack: _step > 1 ? _back : null,
-      bottom: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _error!,
-                key: const Key('onboarding_error'),
-                textAlign: TextAlign.center,
-                style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.danger),
+    // Back goes to the previous step; on the first step it saves and leaves.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (didPop) return;
+        _step > 1 ? _back() : _exit();
+      },
+      child: OnboardingShell(
+        step: _step,
+        title: title,
+        subtitle: subtitle,
+        onBack: _step > 1 ? _back : _exit,
+        backIcon: _step > 1 ? Icons.arrow_back_rounded : Icons.close_rounded,
+        backTooltip: _step > 1 ? tr('Back') : tr('Save and exit'),
+        bottom: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _error!,
+                  key: const Key('onboarding_error'),
+                  textAlign: TextAlign.center,
+                  style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.danger),
+                ),
               ),
+            Row(
+              children: <Widget>[
+                if (_step > 1) ...<Widget>[
+                  SizedBox(
+                    height: 54,
+                    child: OutlinedButton.icon(
+                      key: const Key('onboarding_back'),
+                      style: OutlinedButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                      ),
+                      onPressed: _busy ? null : _back,
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: Text(tr('Back')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: PrimaryButton(
+                    key: const Key('onboarding_next'),
+                    label: _busy
+                        ? tr('Please wait…')
+                        : needsPhotos
+                            ? tr('Add photos')
+                            : _step == OnboardingShell.totalSteps
+                                ? tr('Submit for review')
+                                : tr('Next'),
+                    icon: needsPhotos ? Icons.add_photo_alternate_outlined : Icons.arrow_forward_rounded,
+                    progress: _busy,
+                    onPressed: _busy ? null : (needsPhotos ? _pickPhotos : _next),
+                  ),
+                ),
+              ],
             ),
-          PrimaryButton(
-            key: const Key('onboarding_next'),
-            label: _busy
-                ? tr('Please wait…')
-                : needsPhotos
-                    ? tr('Add photos')
-                    : _step == OnboardingShell.totalSteps
-                        ? tr('Submit for review')
-                        : tr('Next'),
-            icon: needsPhotos ? Icons.add_photo_alternate_outlined : Icons.arrow_forward_rounded,
-            progress: _busy,
-            onPressed: _busy ? null : (needsPhotos ? _pickPhotos : _next),
-          ),
-        ],
+          ],
+        ),
+        child: body,
       ),
-      child: body,
     );
   }
 }

@@ -11,6 +11,7 @@ import 'screens/contact_details_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/phone_signin_screen.dart';
 import 'screens/quick_start_screen.dart';
+import 'screens/registered_screen.dart';
 import 'screens/plans_screen.dart';
 import 'screens/review_queue_screen.dart';
 import 'screens/review_status_screen.dart';
@@ -58,6 +59,7 @@ class AppRoutes {
 
   /// Name, email and who they look for, before looking around.
   static const String quickStart = '/quick-start';
+  static const String registered = '/quick-start/done';
   static const String onboarding = '/onboarding';
   static const String reviewStatus = '/review/status';
   static const String approved = '/approved';
@@ -184,7 +186,8 @@ String? _draftRoute(AppStore store, String location) {
       at(AppRoutes.notifications) ||
       at(AppRoutes.settings) ||
       at(AppRoutes.about) ||
-      at(AppRoutes.quickStart);
+      at(AppRoutes.quickStart) ||
+      at(AppRoutes.registered);
   return allowed ? null : AppRoutes.homeDiscovery;
 }
 
@@ -200,6 +203,7 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(path: AppRoutes.landing, builder: (_, _) => const LandingScreen()),
       GoRoute(path: AppRoutes.signIn, builder: (_, _) => const PhoneSignInScreen()),
       GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
+      GoRoute(path: AppRoutes.registered, builder: (_, _) => const RegisteredScreen()),
       GoRoute(
         path: AppRoutes.verifyPhone,
         builder: (_, _) => const PhoneSignInScreen(linking: true),

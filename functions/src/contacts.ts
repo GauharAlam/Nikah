@@ -51,6 +51,7 @@ export const respondContact = onCall(async (req) => {
     }
     tx.set(db.doc(`contactShares/${R.pairId(from, uid)}`), {
       users: [from, uid].sort(), phones: { [from]: a.data()?.phone ?? '', [uid]: b.data()?.phone ?? '' },
+      emails: { [from]: a.data()?.email ?? '', [uid]: b.data()?.email ?? '' },
       createdAt: FieldValue.serverTimestamp(),
     });
     if (!match.exists) openMatch(tx, from, uid);

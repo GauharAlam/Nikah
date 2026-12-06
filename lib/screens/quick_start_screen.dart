@@ -1,6 +1,6 @@
 // Quick start: the few details needed to look around Nikah before making a
-// full profile. Name, email, a verified mobile number, who they are looking
-// for, and who the profile is for. The full profile form starts from these.
+// full profile. Name, email, a verified mobile number when that is switched on
+// (otherwise optional), who they are looking for, and who the profile is for. The full profile form starts from these.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -55,7 +55,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
 
   Future<void> _continue(AppStore store) async {
     setState(() => _tried = true);
-    final bool phoneOk = store.verifiedPhone.isNotEmpty;
+    final bool phoneOk = !store.requirePhone || store.verifiedPhone.isNotEmpty;
     if (!(_form.currentState?.validate() ?? false) || _seeking == null || !phoneOk) {
       if (!phoneOk) showAppSnack(context, tr('Verify your mobile number to continue.'));
       return;
@@ -72,7 +72,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
         managedBy: _forWhom,
         quickStart: true,
       ));
-      if (mounted) context.go(AppRoutes.homeDiscovery);
+      if (mounted) context.go(AppRoutes.registered);
     } on Object {
       if (mounted) showAppSnack(context, tr('Could not save. Check your connection and try again.'));
     } finally {
@@ -85,20 +85,49 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
     final AppStore store = context.watchStore(const <StoreArea>{StoreArea.session, StoreArea.profile});
     final String phone = store.verifiedPhone;
 
-    Widget choice(String key, String label, bool selected, VoidCallback onTap) => Expanded(
-          child: Material(
-            color: selected ? AppTheme.night : Colors.white,
-            shape: StadiumBorder(side: BorderSide(color: selected ? AppTheme.night : AppTheme.slate300)),
-            child: InkWell(
-              key: Key(key),
-              customBorder: const StadiumBorder(),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.ts(14, FontWeight.w700, color: selected ? AppTheme.gold : AppTheme.slate700),
+    // A tile with an icon over its label; the chosen one turns midnight.
+    Widget choice(String key, String label, IconData icon, bool selected, VoidCallback onTap) => Expanded(
+          child: Semantics(
+            selected: selected,
+            button: true,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                color: selected ? AppTheme.night : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: selected ? AppTheme.night : AppTheme.slate200, width: 1.4),
+                boxShadow: selected
+                    ? <BoxShadow>[BoxShadow(color: AppTheme.night.withValues(alpha: 0.18), blurRadius: 16, offset: const Offset(0, 6))]
+                    : null,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: Key(key),
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+                    child: Column(
+                      children: <Widget>[
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: selected ? Colors.white.withValues(alpha: 0.1) : AppTheme.brandSoft,
+                          ),
+                          child: Icon(icon, size: 26, color: selected ? AppTheme.gold : AppTheme.brand),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.ts(14, FontWeight.w700, color: selected ? AppTheme.gold : AppTheme.slate800),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -110,8 +139,11 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
       body: SafeArea(
         child: Form(
           key: _form,
-          child: ListView(
+          // Short enough to build at once, so Continue always exists.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+            child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Align(
                 alignment: Alignment.centerLeft,
@@ -157,15 +189,15 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 validator: (String? v) => _emailPattern.hasMatch((v ?? '').trim()) ? null : tr('Enter a valid email address.'),
               ),
               const SizedBox(height: 12),
-              _PhoneRow(phone: phone, missing: _tried && phone.isEmpty),
+              _PhoneRow(phone: phone, required: store.requirePhone, missing: _tried && store.requirePhone && phone.isEmpty),
               const SizedBox(height: 22),
               Text(tr('I am looking for'), style: AppTheme.ts(13, FontWeight.w700, color: AppTheme.slate700)),
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  choice('quick_bride', tr('A bride'), _seeking == Gender.female, () => setState(() => _seeking = Gender.female)),
-                  const SizedBox(width: 10),
-                  choice('quick_groom', tr('A groom'), _seeking == Gender.male, () => setState(() => _seeking = Gender.male)),
+                  choice('quick_bride', tr('A bride'), Icons.face_3_outlined, _seeking == Gender.female, () => setState(() => _seeking = Gender.female)),
+                  const SizedBox(width: 12),
+                  choice('quick_groom', tr('A groom'), Icons.face_6_outlined, _seeking == Gender.male, () => setState(() => _seeking = Gender.male)),
                 ],
               ),
               if (_tried && _seeking == null)
@@ -178,9 +210,9 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  choice('quick_self', tr('Myself'), _forWhom == 'self', () => setState(() => _forWhom = 'self')),
-                  const SizedBox(width: 10),
-                  choice('quick_family', tr('A family member'), _forWhom == 'family', () => setState(() => _forWhom = 'family')),
+                  choice('quick_self', tr('Myself'), Icons.person_outline_rounded, _forWhom == 'self', () => setState(() => _forWhom = 'self')),
+                  const SizedBox(width: 12),
+                  choice('quick_family', tr('A family member'), Icons.family_restroom_rounded, _forWhom == 'family', () => setState(() => _forWhom = 'family')),
                 ],
               ),
               const SizedBox(height: 28),
@@ -197,6 +229,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -204,11 +237,13 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
   }
 }
 
-/// The verified mobile number, or the way to verify one (Google sign-ins have none).
+/// The verified mobile number, or the way to verify one (Google sign-ins have
+/// none). Optional unless [required].
 class _PhoneRow extends StatelessWidget {
-  const _PhoneRow({required this.phone, required this.missing});
+  const _PhoneRow({required this.phone, required this.required, required this.missing});
 
   final String phone;
+  final bool required;
   final bool missing;
 
   @override
@@ -230,9 +265,12 @@ class _PhoneRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(tr('Mobile number'), style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate500)),
                 Text(
-                  phone.isEmpty ? tr('Not verified yet') : phone,
+                  required || phone.isNotEmpty ? tr('Mobile number') : tr('Mobile number (optional)'),
+                  style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate500),
+                ),
+                Text(
+                  phone.isEmpty ? (required ? tr('Not verified yet') : tr('Not added')) : phone,
                   style: AppTheme.ts(14.5, FontWeight.w700, color: AppTheme.slate900),
                 ),
               ],
@@ -242,7 +280,7 @@ class _PhoneRow extends StatelessWidget {
             TextButton(
               key: const Key('quick_verify_phone'),
               onPressed: () => context.push(AppRoutes.verifyPhone),
-              child: Text(tr('Verify')),
+              child: Text(required ? tr('Verify') : tr('Add')),
             ),
         ],
       ),

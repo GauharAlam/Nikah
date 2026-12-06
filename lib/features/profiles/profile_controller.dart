@@ -92,6 +92,7 @@ class ProfileController extends FeatureController {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
   }) {
     updateProfile((WardProfile p) => p.copyWith(
           photoPrivacy: photoPrivacy,
@@ -99,6 +100,7 @@ class ProfileController extends FeatureController {
           allowFamilyShare: allowFamilyShare,
           nearbyOptIn: nearbyOptIn,
           allowContactRequests: allowContactRequests,
+          showOnline: showOnline,
         ));
     if (_session.isActive) {
       send(() => backend.updatePrivacy(
@@ -107,6 +109,7 @@ class ProfileController extends FeatureController {
             allowFamilyShare: allowFamilyShare,
             nearbyOptIn: nearbyOptIn,
             allowContactRequests: allowContactRequests,
+            showOnline: showOnline,
           ));
     }
   }
@@ -126,9 +129,9 @@ class ProfileController extends FeatureController {
     }
   }
 
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths) {
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths, {void Function(double)? onProgress}) {
     if (_session.user == null) throw const BackendException('Please sign in again.');
-    return backend.submitDocument(_session.uid, docId, localPaths);
+    return backend.submitDocument(_session.uid, docId, localPaths, onProgress: onProgress);
   }
 
   @override

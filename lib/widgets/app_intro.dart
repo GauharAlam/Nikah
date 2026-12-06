@@ -8,6 +8,7 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import 'app_brand.dart';
+import 'skyline.dart';
 
 /// The welcome that plays once each time the app starts, over whatever the
 /// router shows underneath. The logo begins where Android's launch screen left
@@ -158,6 +159,17 @@ class _Stage extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               CustomPaint(painter: _BackdropPainter(t)),
+              // A mosque rises on the horizon behind the words.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: fadeUp(
+                  _span(t, 0.08, 0.5),
+                  const MosqueSkyline(color: AppTheme.midnight, windows: Color(0x66CBEFA3)),
+                  by: 40,
+                ),
+              ),
               // The logo, from the middle of the screen up to its place.
               Align(
                 alignment: Alignment(0, -0.38 * rise),

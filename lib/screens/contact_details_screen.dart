@@ -39,7 +39,9 @@ class ContactDetailsScreen extends StatelessWidget {
             leading: Icon(Icons.swap_horiz_rounded),
             title: Text(tr('Sharing preference')),
             subtitle: Text(
-              tr('Manual approval. Your number is shared only when you accept a request.'),
+              p?.e164Phone.isEmpty ?? true
+                  ? tr('Manual approval. Without a number, your email is shared only when you accept a request.')
+                  : tr('Manual approval. Your number is shared only when you accept a request.'),
             ),
           ),
         ],

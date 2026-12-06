@@ -274,6 +274,9 @@ class DemoAppStore extends AppStore {
   bool get isPremium => false;
   @override
   bool get requireIdProof => true;
+
+  @override
+  bool get requirePhone => false;
   @override
   bool get graduatesOnly => true;
   @override
@@ -295,6 +298,7 @@ class DemoAppStore extends AppStore {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
   }) {
     updateProfile((WardProfile p) => p.copyWith(
           photoPrivacy: photoPrivacy,
@@ -302,6 +306,7 @@ class DemoAppStore extends AppStore {
           allowFamilyShare: allowFamilyShare,
           nearbyOptIn: nearbyOptIn,
           allowContactRequests: allowContactRequests,
+          showOnline: showOnline,
         ));
   }
 
@@ -979,9 +984,12 @@ class DemoAppStore extends AppStore {
   @override
   Future<void> uploadVerificationDoc(
     String docId,
-    List<String> localPaths,
-  ) async =>
-      submitVerificationDoc(docId);
+    List<String> localPaths, {
+    void Function(double)? onProgress,
+  }) async {
+    submitVerificationDoc(docId);
+    onProgress?.call(1);
+  }
 
   /// Demo upload — moves a document from missing to under review.
   void submitVerificationDoc(String docId) {

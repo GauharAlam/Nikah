@@ -85,6 +85,9 @@ void main() {
     await tap(tester, find.byKey(const Key('quick_continue')));
     expect(store.isExplorer, isTrue);
     expect(store.profile?.email, 'sara@example.com');
+    // A congratulations, then a look around before the full profile.
+    expect(find.byKey(const Key('registered_title')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('registered_later')));
     expect(find.byKey(const Key('explore_progress')), findsOneWidget);
     await tap(tester, find.byKey(const Key('explore_progress')));
 
@@ -432,6 +435,19 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('a member can hide when they are online', (WidgetTester tester) async {
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: <String, Object>{
+      ...activePrefs,
+      'bk_profile': WardProfile.encode(const WardProfile(displayName: 'Sara', quickStart: true)),
+    });
+    router.go(AppRoutes.settings);
+    await tester.pumpAndSettle();
+    expect(store.profile!.showOnline, isTrue, reason: 'on unless turned off');
+    await tap(tester, find.descendant(of: find.byKey(const Key('show_online')), matching: find.byType(Switch)));
+    expect(store.profile!.showOnline, isFalse);
+    await drain(tester);
+  });
+
   testWidgets('toggles modesty blur in settings', (WidgetTester tester) async {
     final (AppStore store, GoRouter router) =
         await pumpApp(tester, prefs: activePrefs);
@@ -553,17 +569,23 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('the tab bar is frosted glass, and no page ends up stuck under it', (
+  testWidgets('the tab bar has no background, and no page ends up stuck under it', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester, prefs: activePrefs);
     final Finder glass = find.byKey(const Key('tab_bar_glass'));
-    expect(find.ancestor(of: glass, matching: find.byType(BackdropFilter)), findsOneWidget);
+    // Fully transparent: no blur and no fill behind the tabs.
+    expect(find.byType(BackdropFilter), findsNothing);
     final double barTop = tester.getRect(glass).top;
     final double screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
 
-    // Today: the deck stops above the bar, so the card's buttons stay clear.
-    expect(tester.getRect(find.byKey(const Key('discovery_deck'))).bottom, lessThanOrEqualTo(barTop));
+    // Today: the deck runs under the bar so the next card peeks out, but the
+    // current card's buttons stay clear of it.
+    expect(tester.getRect(find.byKey(const Key('discovery_deck'))).bottom, greaterThan(barTop));
+    final Finder send = find.byWidgetPredicate(
+      (Widget w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('discovery_intro_'),
+    ).first;
+    expect(tester.getRect(send).bottom, lessThanOrEqualTo(barTop));
 
     // List tabs run behind the bar, but their last item can scroll above it.
     for (final String tab in <String>['tab_proposals', 'tab_journey', 'tab_me']) {

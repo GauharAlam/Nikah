@@ -40,7 +40,7 @@ void main() {
   }
 
   test('the app carries its own logo, not the Flutter default', () {
-    for (final String name in <String>['nikah-logo', 'nikah-word-gold', 'nikah-word-midnight']) {
+    for (final String name in <String>['nikah-logo', 'nikah-word-light', 'nikah-word-dark']) {
       expect(File('assets/brand/$name.png').existsSync(), isTrue, reason: name);
     }
     const String res = 'android/app/src/main/res';

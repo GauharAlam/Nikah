@@ -14,6 +14,8 @@ export interface Limits {
   proposalExpiryDays: number;
   minPhotos: number;
   requireIdProof: boolean;
+  /** On: a verified mobile number (an SMS code) is needed to submit a profile. */
+  requirePhone: boolean;
   graduatesOnly: boolean;
   staleDays: number;
   reportHoldThreshold: number;
@@ -41,6 +43,8 @@ export const DEFAULT_LIMITS: Limits = {
   proposalExpiryDays: 30,
   minPhotos: 1,
   requireIdProof: true,
+  // Off while SMS codes are paused; members may still add a number.
+  requirePhone: false,
   graduatesOnly: true,
   staleDays: 45,
   reportHoldThreshold: 3,
@@ -476,6 +480,7 @@ export function ageOn(dobMillis: number, now: Date): number {
 }
 
 export interface Draft {
+  email?: string;
   fullName?: string; gender?: string; maritalStatus?: string; marriageReadiness?: string;
   homeCity?: string; homeCountry?: string; dateOfBirth?: number; caste?: string; height?: string;
   almaMaters?: string[]; qualification?: string; qualificationGraduate?: boolean;
@@ -822,6 +827,17 @@ export function parseAdminEmails(raw: string | undefined): string[] {
   return (raw ?? '').split(',').map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
 }
 
+/**
+ * The email shared when a member accepts a contact request: the one they gave
+ * at quick start, else their sign-in email. Null when neither looks valid.
+ */
+export function contactEmail(given: unknown, signIn: unknown): string | null {
+  for (const e of [given, signIn]) {
+    if (typeof e === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim())) return e.trim().toLowerCase();
+  }
+  return null;
+}
+
 /** Only a verified address counts, so nobody can claim an owner's email. */
 export function isOwner(email: unknown, verified: unknown, owners: string[]): boolean {
   return typeof email === 'string' && verified === true && owners.includes(email.toLowerCase());
@@ -837,6 +853,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   proposalExpiryDays: { kind: 'int', min: 1, max: 365 },
   minPhotos: { kind: 'int', min: 0, max: 6 },
   requireIdProof: { kind: 'bool' },
+  requirePhone: { kind: 'bool' },
   graduatesOnly: { kind: 'bool' },
   staleDays: { kind: 'int', min: 7, max: 3650 },
   reportHoldThreshold: { kind: 'int', min: 1, max: 50 },
@@ -966,6 +983,18 @@ export const PROFILE_OF_DAY_MIN_SCORE = 60;
 
 export function recentlyActive(lastActiveAt: number | undefined, now: number): boolean {
   return lastActiveAt !== undefined && now - lastActiveAt <= SUGGEST_ACTIVE_DAYS * DAY_MS;
+}
+
+/** The app checks in every two minutes while open, so this covers a missed one. */
+export const LIVE_MINUTES = 5;
+
+/**
+ * Whether a card shows the member as live: using the app in the last few
+ * minutes, unless they turned that off in their privacy settings.
+ */
+export function isLive(lastActiveAt: number | undefined, now: number, showOnline: unknown): boolean {
+  if (showOnline === false || lastActiveAt === undefined) return false;
+  return now - lastActiveAt >= -60_000 && now - lastActiveAt <= LIVE_MINUTES * 60_000;
 }
 
 /**

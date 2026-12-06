@@ -152,4 +152,60 @@ void main() {
     expect(find.byKey(const Key('profile_of_day_tag')), findsOneWidget);
     expect(find.text('Profile of the day'), findsOneWidget);
   });
+
+  testWidgets('one profile fills the page, with the photo on top and the choices below', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[
+      IntroductionPage(<MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{
+          'id': 'a', 'name': 'Ayesha Khan', 'age': 26, 'university': 'Jamia Millia Islamia',
+          'photos': <String>['https://example.com/a.jpg'],
+        }),
+        MatchProfile.fromCard(<String, dynamic>{'id': 'b', 'name': 'Zainab', 'age': 25, 'photos': <String>['https://example.com/b.jpg']}),
+      ], null),
+    ]);
+    final Rect screen = Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(tester.getRect(deckCard('a')).height, greaterThan(screen.height * 0.75), reason: 'the card fills the page');
+    expect(find.text('Zainab, 25').hitTestable(), findsNothing, reason: 'the next profile waits off the page');
+    // First name and age, the university seal on the photo, and the choices.
+    expect(find.text('Ayesha'), findsOneWidget);
+    expect(find.descendant(of: deckCard('a'), matching: find.byKey(const Key('university_badge'))), findsOneWidget);
+    final Rect photo = tester.getRect(find.descendant(of: deckCard('a'), matching: find.byType(Image)).first);
+    final Rect send = tester.getRect(find.byKey(const Key('discovery_intro_a')));
+    expect(photo.top, lessThan(send.top));
+    expect(send.bottom, lessThanOrEqualTo(screen.bottom));
+  });
+
+  testWidgets('a live, ID-checked member shows Live and Verified at the top right', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[
+      IntroductionPage(<MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{
+          'id': 'a', 'name': 'Ayesha', 'age': 26, 'activeNow': true, 'verifiedDocs': <String>['name-proof'],
+          'photos': <String>['https://example.com/a.jpg'],
+        }),
+        MatchProfile.fromCard(<String, dynamic>{'id': 'b', 'name': 'Zainab', 'age': 25, 'activeDaysAgo': 2}),
+      ], null),
+    ]);
+    final Finder live = find.descendant(of: deckCard('a'), matching: find.byKey(const Key('discovery_live')));
+    final Finder verified = find.descendant(of: deckCard('a'), matching: find.byKey(const Key('discovery_verified')));
+    expect(live, findsOneWidget);
+    expect(verified, findsOneWidget);
+    expect(find.text('Active now'), findsOneWidget);
+    final Rect card = tester.getRect(deckCard('a'));
+    expect(tester.getRect(verified).center.dx, greaterThan(card.center.dx), reason: 'on the right');
+    expect(tester.getRect(live).top, lessThan(card.top + 80), reason: 'at the top');
+
+    await swipe(tester);
+    expect(find.descendant(of: deckCard('b'), matching: find.byKey(const Key('discovery_live'))), findsNothing);
+    expect(find.descendant(of: deckCard('b'), matching: find.byKey(const Key('discovery_verified'))), findsNothing);
+    expect(find.text('Active 2d ago'), findsOneWidget);
+  });
+
+  testWidgets('the save button bookmarks the profile', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'])]);
+    expect(store.isBookmarked('a'), isFalse);
+    await tester.tap(find.byKey(const Key('discovery_save_a')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('bookmark:a:true'));
+  });
+
 }

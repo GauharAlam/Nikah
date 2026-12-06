@@ -12,13 +12,28 @@ before(() => { db = admin().db; });
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
 const phoneOf = (uid: string) => `+9188${String(Math.abs(hash(uid))).padEnd(8, '0').slice(0, 8)}`;
 
-async function submit(uid: string, limits: object = {}, draft: object = {}) {
+async function submit(uid: string, limits: object = {}, draft: object = {}, withPhone = true) {
   await db.doc('config/app').set({ limits: { minPhotos: 0, ...limits } });
   await db.doc(`drafts/${uid}`).set(validDraft({ photos: [], fullName: `Member ${uid}`, ...draft }));
   await db.doc(`accounts/${uid}/documents/name-proof`).set({ status: 'pending' });
-  const u = await user(uid, {}, phoneOf(uid));
+  const u = await user(uid, {}, withPhone ? phoneOf(uid) : undefined);
   return { u, res: await u('submitProfile') };
 }
+
+test('without a verified number a profile is still submitted, and its email is kept for contact', async () => {
+  const { res } = await submit('gl-np', {}, { email: 'Sara@Example.com' }, false);
+  assert.equal(res.stage, 'approved');
+  const acc = (await db.doc('accounts/gl-np').get()).data();
+  assert.equal(acc?.phone, undefined);
+  assert.equal(acc?.email, 'sara@example.com');
+});
+
+test('a verified number is needed again once requirePhone is on', async () => {
+  await assert.rejects(submit('gl-np2', { requirePhone: true }, {}, false), /Verify your phone number first/);
+  const { res } = await submit('gl-np3', { requirePhone: true });
+  assert.equal(res.stage, 'approved');
+  assert.match((await db.doc('accounts/gl-np3').get()).data()?.phone, /^\+9188/);
+});
 
 test('a submitted profile goes live at once, and the team is told', async () => {
   await db.doc('staff/gl-staff').set({ email: 'staff@nikah.test', role: 'reviewer' });

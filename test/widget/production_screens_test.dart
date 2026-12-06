@@ -26,6 +26,7 @@ import 'package:nikah_app/screens/match_detail_screen.dart';
 import 'package:nikah_app/screens/partner_preferences_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
 import 'package:nikah_app/screens/plans_screen.dart';
+import 'package:nikah_app/screens/quick_start_screen.dart';
 import 'package:nikah_app/screens/premium_screen.dart';
 import 'package:nikah_app/screens/proposals_screen.dart';
 import 'package:nikah_app/screens/review_status_screen.dart';
@@ -50,12 +51,13 @@ void main() {
     AccountState? account,
     bool approved = true,
     Map<String, dynamic>? draft,
+    String phone = '+911',
   }) async {
     await tester.runAsync(() async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
+      SharedPreferences.setMockInitialValues(<String, Object>{AppStore.kWelcomeSeen: true});
       backend = FakeBackend()..draft = draft;
       store = RemoteAppStore(await SharedPreferences.getInstance(), backend);
-      backend.auth.add(AuthUser(uid: 'me', isApproved: approved, phone: '+911'));
+      backend.auth.add(AuthUser(uid: 'me', isApproved: approved, phone: phone));
       await Future<void>.delayed(const Duration(milliseconds: 20));
       backend.account.add(account ?? const AccountState(stage: ReviewStage.approved));
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -164,12 +166,11 @@ void main() {
 
       expect(find.byKey(const Key('photo_tile_0')), findsOneWidget);
       expect(find.byKey(const Key('photo_tile_1')), findsOneWidget);
-      expect(find.text('Lucknow, Uttar Pradesh, India'), findsOneWidget);
       expect(find.text('United Kingdom'), findsNothing);
 
       // The list builds lazily, so the later sections are scrolled to.
       for (final String value in <String>[
-        'Aligarh Muslim University', 'B.Tech / BE', 'Software Engineer / Developer',
+        'Lucknow, Uttar Pradesh, India', 'Aligarh Muslim University', 'B.Tech / BE', 'Software Engineer / Developer',
       ]) {
         await tester.scrollUntilVisible(find.text(value), 300, scrollable: find.byType(Scrollable).first);
         expect(find.text(value), findsOneWidget);
@@ -616,7 +617,10 @@ void main() {
       expect(backend.calls, contains('previewIntroductions'));
       expect(backend.calls.where((String c) => c.startsWith('fetchIntroductions')), isEmpty, reason: 'member-only list is never asked for');
       expect(find.byKey(const Key('discovery_card_sara')), findsOneWidget);
-      expect(find.text('Make your profile to see photos'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key('discovery_card_sara')), matching: find.text('Make your profile to see photos')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('explore_progress')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('discovery_intro_sara')));
@@ -782,6 +786,59 @@ void main() {
       await tester.tap(find.descendant(of: find.byKey(const Key('verification_doc_name-proof')), matching: find.byType(InkWell)).first);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('doc_file')), findsOneWidget);
+    });
+  });
+
+  group('quick start without a mobile number', () {
+    // Google sign-ins have no number; SMS codes cost money, so it is optional
+    // unless the requirePhone setting is on.
+    Future<void> open(WidgetTester tester) async {
+      await signIn(tester, phone: '', approved: false, account: const AccountState(stage: ReviewStage.draft));
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final GoRouter router = GoRouter(
+        initialLocation: AppRoutes.quickStart,
+        routes: <RouteBase>[
+          GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
+          GoRoute(path: AppRoutes.registered, builder: (_, _) => const Scaffold(body: Text('registered'))),
+          GoRoute(path: AppRoutes.verifyPhone, builder: (_, _) => const Scaffold(body: Text('verify phone'))),
+        ],
+      );
+      await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
+        value: store,
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('quick_name')), 'Sara Khan');
+      await tester.enterText(find.byKey(const Key('quick_email')), 'sara@example.com');
+      await tester.tap(find.byKey(const Key('quick_groom')));
+      await tester.pump();
+    }
+
+    testWidgets('is optional, and the member goes on', (WidgetTester tester) async {
+      await open(tester);
+      expect(find.text('Mobile number (optional)'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('quick_continue')));
+      await tester.tap(find.byKey(const Key('quick_continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('registered'), findsOneWidget);
+      expect(backend.savedDraft?['email'], 'sara@example.com');
+    });
+
+    testWidgets('is required again once the setting is on', (WidgetTester tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        backend.limits.add(const AppLimits(requirePhone: true));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Not verified yet'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('quick_continue')));
+      await tester.tap(find.byKey(const Key('quick_continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('registered'), findsNothing);
+      expect(find.text('Verify your mobile number to continue.'), findsOneWidget);
     });
   });
 

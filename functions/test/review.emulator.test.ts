@@ -72,12 +72,18 @@ test('SEC-04: a decision on an older version is refused', async () => {
   assert.equal(await code(r('reviewProfile', { uid: 'stale', decision: 'approve', version })), 'functions/failed-precondition');
 });
 
-test('SEC-06: submitting needs a verified phone, and only that number is stored', async () => {
+test('SEC-06: with requirePhone on, submitting needs a verified phone, and only that number is stored', async () => {
   await db.doc('drafts/nophone').set(validDraft({ photos: [], phone: '+910000000000' }));
   await db.doc('accounts/nophone/documents/name-proof').set({ status: 'pending' });
-  await db.doc('config/app').set({ limits: { minPhotos: 0, reviewBeforeLive: true } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, reviewBeforeLive: true, requirePhone: true } });
   const u = await user('nophone', {});
   assert.equal(await code(u('submitProfile')), 'functions/failed-precondition');
+
+  // Off, the profile goes in, but a typed number is still never stored.
+  await db.doc('config/app').set({ limits: { minPhotos: 0, reviewBeforeLive: true } });
+  await u('submitProfile');
+  assert.equal((await db.doc('accounts/nophone').get()).data()?.phone, undefined);
+  await db.doc('config/app').set({ limits: { minPhotos: 0, reviewBeforeLive: true, requirePhone: true } });
 
   await db.doc('drafts/hasphone').set(validDraft({ photos: [], phone: '+910000000000' }));
   await db.doc('accounts/hasphone/documents/name-proof').set({ status: 'pending' });

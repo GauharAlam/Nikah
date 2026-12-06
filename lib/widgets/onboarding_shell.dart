@@ -13,6 +13,8 @@ class OnboardingShell extends StatelessWidget {
     required this.bottom,
     this.subtitle,
     this.onBack,
+    this.backIcon = Icons.arrow_back_rounded,
+    this.backTooltip,
   });
 
   static const int totalSteps = 6;
@@ -31,6 +33,8 @@ class OnboardingShell extends StatelessWidget {
   final Widget child;
   final Widget bottom;
   final VoidCallback? onBack;
+  final IconData backIcon;
+  final String? backTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +47,9 @@ class OnboardingShell extends StatelessWidget {
         leading: onBack == null
             ? null
             : IconButton(
-                tooltip: tr('Back'),
-                icon: const Icon(Icons.arrow_back_rounded),
+                key: const Key('onboarding_leave'),
+                tooltip: backTooltip ?? tr('Back'),
+                icon: Icon(backIcon),
                 onPressed: onBack,
               ),
         title: Text(
@@ -113,7 +118,7 @@ class OnboardingShell extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     title,
-                    style: AppTheme.ts(18, FontWeight.w800, color: AppTheme.slate900),
+                    style: AppTheme.serif(27, color: AppTheme.night, height: 1.15),
                   ),
                   if (subtitle != null) ...<Widget>[
                     const SizedBox(height: 6),

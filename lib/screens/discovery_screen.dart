@@ -19,10 +19,12 @@ import '../theme/app_theme.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/app_images.dart';
+import '../widgets/university_badge.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/upsell_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
+import '../widgets/report_sheet.dart';
 import '../widgets/tab_bar_inset.dart';
 
 /// Discovery deck tab of the home shell.
@@ -215,9 +217,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             ),
             Expanded(
               child: Padding(
-                // The deck stops above the frosted tab bar, so each card's
-                // buttons are never under it.
-                padding: EdgeInsets.only(bottom: tabBarInset(context)),
+                // Messages stop above the frosted tab bar. The deck runs on
+                // under it: each card ends above the bar, and the next one
+                // shows below.
+                padding: EdgeInsets.only(bottom: profiles.isEmpty ? tabBarInset(context) : 0),
                 child: profiles.isEmpty && store.isLoadingIntroductions
                   ? const AppSkeleton()
                   : profiles.isEmpty && store.reachedProfileLimit
@@ -248,13 +251,17 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         ],
                       ),
                     )
-                  : RefreshIndicator(
+                  : LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints box) {
+return RefreshIndicator(
                       color: AppTheme.brand,
                       // Pulling down on the first card refreshes, as in a feed.
                       onRefresh: _pullToRefresh,
                       child: PageView.builder(
                         key: const Key('discovery_deck'),
                         controller: _pageController,
+                        // One profile fills the page; swipe up for the next.
+                        padEnds: false,
                         scrollDirection: Axis.vertical,
                         // Always scrollable, so a single card can still be pulled.
                         physics: const PageScrollPhysics(
@@ -302,6 +309,12 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                                 _markIncompatible(profiles[index], index),
                             onProposal: () =>
                                 _sendProposal(profiles[index], index),
+                            onSave: explorer
+                                ? () => _gate(tr('Make your profile to save profiles.'))
+                                : () => store.setBookmark(
+                                      profiles[index].id,
+                                      saved: !store.isBookmarked(profiles[index].id),
+                                    ),
                             onOpen: () => explorer
                                 ? _gate(trArgs('Make your profile to see all about {name}, and their photos.',
                                     <String, Object>{'name': profiles[index].firstName}))
@@ -309,6 +322,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           );
                         },
                       ),
+                        );
+                      },
                     ),
               ),
             ),
@@ -646,14 +661,16 @@ class _UnlockMoreCard extends StatelessWidget {
   }
 }
 
-/// One introduction: the photo in the arch, a biodata grid, what our team
-/// checked, and the two choices.
+/// One introduction, filling the page: a large photo with the university seal
+/// and what our team checked, then a details sheet with the fit ring, the main
+/// facts and the choices: save, not for me, or send a proposal.
 class _IntroCard extends StatelessWidget {
   const _IntroCard({
     required this.profile,
     required this.onPass,
     required this.onProposal,
     required this.onOpen,
+    required this.onSave,
     this.showSwipeHint = false,
     this.locked = false,
   });
@@ -666,226 +683,366 @@ class _IntroCard extends StatelessWidget {
   final VoidCallback onPass;
   final VoidCallback onProposal;
   final VoidCallback onOpen;
+  final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
-    final String studied = profile.university.isNotEmpty
-        ? profile.university
-        : profile.education;
-    final bool idChecked =
-        profile.verifiedDocs.contains('name-proof') || profile.isVerified;
-    final String? active = profile.activeDaysAgo == null
+    final AppStore store = context.watch<AppStore>();
+    final bool saved = store.isBookmarked(profile.id);
+    final String studied = profile.university.isNotEmpty ? profile.university : profile.education;
+    final bool idChecked = profile.verifiedDocs.contains('name-proof') || profile.isVerified;
+    final bool hidden = profile.photosHidden || profile.imageUrl.trim().isEmpty;
+    final String? active = profile.activeNow
+        ? tr('Active now')
+        : profile.activeDaysAgo == null
         ? null
         : profile.activeDaysAgo == 0
-        ? tr('Active today')
-        : trArgs('Active {count}d ago', <String, Object>{
-            'count': profile.activeDaysAgo!,
-          });
-    final List<(String, String)> facts = <(String, String)>[
-      if (profile.profession.isNotEmpty) (tr('Works as'), profile.profession),
-      if (studied.isNotEmpty) (tr('Studied'), studied),
-      if (profile.location.isNotEmpty) (tr('Lives in'), profile.location),
-      if (profile.height.isNotEmpty)
-        (tr('Height'), profile.height.split(' ').first),
-      if (profile.maritalStatus.isNotEmpty)
-        (tr('Status'), tr(profile.maritalStatus)),
-      if (profile.caste.isNotEmpty) (tr('Caste'), _caste(profile.caste)),
+            ? tr('Active today')
+            : trArgs('Active {count}d ago', <String, Object>{'count': profile.activeDaysAgo!});
+    final String readiness = profile.marriageReadiness.replaceFirst('Ready ', '').trim();
+    final List<(IconData, String)> lines = <(IconData, String)>[
+      if (profile.profession.isNotEmpty) (Icons.work_outline_rounded, profile.profession),
+      if (studied.isNotEmpty) (Icons.school_outlined, studied),
+      if (profile.location.isNotEmpty) (Icons.place_outlined, profile.location),
     ];
-    final String readiness = profile.marriageReadiness
-        .replaceFirst('Ready ', '')
-        .trim();
+    final List<(IconData, String)> chips = <(IconData, String)>[
+      if (profile.height.isNotEmpty) (Icons.person_outline_rounded, profile.height.split(' ').first),
+      if (profile.maritalStatus.isNotEmpty) (Icons.diamond_outlined, tr(profile.maritalStatus)),
+      if (profile.sect.isNotEmpty) (Icons.mosque_outlined, tr(profile.sect)),
+    ];
+    final double text = MediaQuery.textScalerOf(context).scale(1);
+
+    Widget photo() => ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              if (hidden)
+                _HiddenPhoto(name: profile.name, locked: locked)
+              else
+                // Faces sit in the upper part of most portraits.
+                AppNetworkImage(url: profile.imageUrl, alignment: const Alignment(0, -0.3)),
+              // A light shade at the top keeps the badges readable on any photo.
+              const Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 110,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[Color(0x590B2E04), Color(0x000B2E04)],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 12,
+                top: 12,
+                // Leaves room for Live, Verified and the menu on the right.
+                right: 12 + 42 + (idChecked ? 92 : 0) + (profile.activeNow ? 66 : 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    UniversityBadge(university: profile.university, size: 44),
+                    if (University.find(profile.university) != null) const SizedBox(width: 8),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          if (profile.isProfileOfDay)
+                            const _PhotoTag(
+                              key: Key('profile_of_day_tag'),
+                              icon: Icons.star_rounded,
+                              label: 'Profile of the day',
+                              gold: true,
+                            ),
+                          if (profile.isWaliVerified) _GlassPill(icon: Icons.shield_outlined, label: tr('Wali verified')),
+                          if (profile.isNew && !profile.isProfileOfDay)
+                            _PhotoTag(icon: Icons.auto_awesome_rounded, label: tr('New'), gold: true),
+                          if (!profile.isSelfManaged)
+                            _GlassPill(icon: Icons.family_restroom_rounded, label: tr('Family-run profile')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (profile.activeNow) ...<Widget>[const _LivePill(), const SizedBox(width: 6)],
+                    if (idChecked) ...<Widget>[
+                      _GlassPill(
+                        key: const Key('discovery_verified'),
+                        icon: Icons.verified_rounded,
+                        label: tr('Verified'),
+                        iconColor: AppTheme.moonlight,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    _CardMenu(
+                      onOpen: onOpen,
+                      onReport: () => showReportSheet(context, context.read<AppStore>(), profile.id),
+                    ),
+                  ],
+                ),
+              ),
+              if (showSwipeHint)
+                const Positioned(left: 0, right: 0, bottom: 36, child: Center(child: _SwipeHint())),
+            ],
+          ),
+        );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      // The card fills the page; the tab bar floats over the space below it.
+      padding: EdgeInsets.fromLTRB(12, 0, 12, tabBarInset(context) + 8),
       child: Material(
         key: Key('discovery_card_${profile.id}'),
         color: Colors.white,
+        elevation: 2,
+        shadowColor: AppTheme.night.withValues(alpha: 0.25),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(30),
-          side: const BorderSide(color: AppTheme.slate200),
+          side: BorderSide(color: AppTheme.goldAccent.withValues(alpha: 0.35)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: const Key('discovery_view_profile'),
           onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                // The photo, in the arch of the logo.
-                Expanded(
-                  child: Stack(
-                    children: <Widget>[
-                      Positioned.fill(
-                        child: ArchFrame(
-                          bottomRadius: 22,
-                          borderColor: AppTheme.goldAccent,
-                          borderWidth: 2,
-                          child:
-                              profile.photosHidden ||
-                                  profile.imageUrl.trim().isEmpty
-                              ? _HiddenPhoto(name: profile.name, locked: locked)
-                              : AppNetworkImage(url: profile.imageUrl),
-                        ),
-                      ),
-                      if (!showSwipeHint)
-                        Positioned(
-                          left: 12,
-                          bottom: 12,
-                          child: _PhotoTag(
-                            icon: profile.isSelfManaged
-                                ? Icons.person_outline_rounded
-                                : Icons.family_restroom_rounded,
-                            label: profile.isSelfManaged
-                                ? tr('Own profile')
-                                : tr('Family-run profile'),
-                          ),
-                        ),
-                      if (profile.isNew && !profile.isProfileOfDay && !showSwipeHint)
-                        Positioned(
-                          right: 12,
-                          bottom: 12,
-                          child: _PhotoTag(
-                            icon: Icons.auto_awesome_rounded,
-                            label: tr('New'),
-                            gold: true,
-                          ),
-                        ),
-                      if (showSwipeHint)
-                        const Positioned.fill(
-                          child: Align(
-                            alignment: Alignment(0, 0.93),
-                            child: _SwipeHint(),
-                          ),
-                        ),
-                    ],
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) {
+              // The details keep their natural height and the photo takes the
+              // rest. On a small screen, or with large text, details give way
+              // before the photo gets too small: the marriage line first, then
+              // the chips, then a line at a time. The full profile has them all.
+              int shown = lines.length;
+              bool withChips = chips.isNotEmpty;
+              bool withReady = readiness.isNotEmpty;
+              double details() =>
+                  16 + 84 * text.clamp(1.0, 1.4) + 18 +
+                  shown * 27 * text +
+                  (withChips ? 3 + 36 * text : 0) +
+                  (withReady ? 12 + 40 * text : 0) +
+                  14 + 56 + 14 + 8;
+              const double smallest = 170;
+              while (box.maxHeight - details() + 26 - 8 < smallest) {
+                if (withReady) {
+                  withReady = false;
+                } else if (withChips) {
+                  withChips = false;
+                } else if (shown > 1) {
+                  shown--;
+                } else {
+                  break;
+                }
+              }
+              return Column(
+                children: <Widget>[
+                  // The photo runs on under the top of the details sheet.
+                  Expanded(
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[Positioned(left: 8, top: 8, right: 8, bottom: -26, child: photo())],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                if (profile.isProfileOfDay) ...<Widget>[
-                  const _PhotoTag(
-                    key: Key('profile_of_day_tag'),
-                    icon: Icons.star_rounded,
-                    label: 'Profile of the day',
-                    gold: true,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: <InlineSpan>[
-                            TextSpan(text: profile.name),
-                            TextSpan(
-                              text: '  ${profile.age}',
-                              style: AppTheme.serif(24, color: AppTheme.rose),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.paper,
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: CustomPaint(
+                      painter: _ArchWatermark(),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      // First name, as on a card; the age always shows.
+                                      Row(
+                                        children: <Widget>[
+                                          Flexible(
+                                            child: Text(
+                                              profile.firstName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTheme.serif(29, color: AppTheme.ink, height: 1.1),
+                                            ),
+                                          ),
+                                          Text(
+                                            ', ${profile.age}',
+                                            style: AppTheme.serif(29, color: AppTheme.ink, height: 1.1),
+                                          ),
+                                        ],
+                                      ),
+                                      if (active != null) ...<Widget>[
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: <Widget>[
+                                            Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: const BoxDecoration(
+                                                color: AppTheme.goldAccent,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                active,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate500),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                if (profile.matchPercent > 0) _FitRing(percent: profile.matchPercent),
+                              ],
+                            ),
+                            const Divider(height: 18, color: AppTheme.slate200),
+                            for (final (IconData icon, String label) in lines.take(shown))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 5),
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(icon, size: 20, color: AppTheme.slate700),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.ts(15, FontWeight.w500, color: AppTheme.ink),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (withChips) ...<Widget>[
+                              const SizedBox(height: 3),
+                              // One row; a chip that does not fit fades out at the edge.
+                              ShaderMask(
+                                blendMode: BlendMode.dstIn,
+                                shaderCallback: (Rect r) => const LinearGradient(
+                                  colors: <Color>[Colors.black, Colors.black, Colors.transparent],
+                                  stops: <double>[0, 0.9, 1],
+                                ).createShader(r),
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  child: Row(
+                                    children: <Widget>[
+                                      for (final (IconData icon, String label) in chips)
+                                        _FactChip(icon: icon, label: label),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (withReady) ...<Widget>[
+                              const SizedBox(height: 12),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.brandSoft,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    const Icon(Icons.calendar_month_outlined, size: 20, color: AppTheme.brand),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        trArgs('Hoping to marry {when}', <String, Object>{'when': readiness.toLowerCase()}),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.night),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            Row(
+                              children: <Widget>[
+                                _RoundAction(
+                                  key: Key('discovery_save_${profile.id}'),
+                                  tooltip: saved ? tr('Saved') : tr('Save'),
+                                  icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                  color: AppTheme.ink,
+                                  background: Colors.white,
+                                  onTap: onSave,
+                                ),
+                                const SizedBox(width: 12),
+                                _RoundAction(
+                                  key: Key('discovery_pass_${profile.id}'),
+                                  tooltip: tr('Not for me'),
+                                  icon: Icons.close_rounded,
+                                  color: AppTheme.danger,
+                                  background: AppTheme.dangerBg,
+                                  onTap: onPass,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    key: Key('discovery_intro_${profile.id}'),
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 56),
+                                      backgroundColor: AppTheme.brand,
+                                      foregroundColor: Colors.white,
+                                      shape: const StadiumBorder(),
+                                      elevation: 3,
+                                      shadowColor: AppTheme.brand.withValues(alpha: 0.4),
+                                      textStyle: AppTheme.ts(16, FontWeight.w700),
+                                    ),
+                                    onPressed: onProposal,
+                                    icon: const Icon(Icons.favorite_border_rounded, size: 22),
+                                    label: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(tr('Send proposal'), maxLines: 1),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.serif(
-                          26,
-                          color: AppTheme.night,
-                          height: 1.1,
-                        ),
                       ),
-                    ),
-                    if (profile.matchPercent > 0)
-                      _FitBadge(percent: profile.matchPercent),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: <Widget>[
-                    if (idChecked)
-                      _TrustBit(
-                        icon: Icons.verified_user_outlined,
-                        label: tr('ID checked'),
-                        color: AppTheme.success,
-                      ),
-                    if (profile.isWaliVerified)
-                      _TrustBit(
-                        icon: Icons.shield_outlined,
-                        label: tr('Wali verified'),
-                        color: AppTheme.brand,
-                      ),
-                    if (active != null)
-                      _TrustBit(
-                        icon: Icons.schedule_rounded,
-                        label: active,
-                        color: AppTheme.slate500,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _BiodataGrid(facts: facts.take(6).toList()),
-                if (readiness.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    trArgs('Hoping to marry {when}', <String, Object>{
-                      'when': readiness.toLowerCase(),
-                    }),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.ts(
-                      12.5,
-                      FontWeight.w600,
-                      color: AppTheme.slate600,
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    OutlinedButton(
-                      key: Key('discovery_pass_${profile.id}'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 50),
-                        foregroundColor: AppTheme.slate700,
-                        side: const BorderSide(color: AppTheme.slate300),
-                      ),
-                      onPressed: onPass,
-                      child: Text(tr('Not for me')),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: Key('discovery_intro_${profile.id}'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 50),
-                          backgroundColor: AppTheme.rose,
-                          foregroundColor: Colors.white,
-                          shape: const StadiumBorder(),
-                          textStyle: AppTheme.ts(15, FontWeight.w800),
-                        ),
-                        onPressed: onProposal,
-                        icon: const Icon(Icons.favorite_rounded, size: 18),
-                        label: Text(tr('Send proposal')),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  static String _caste(String caste) {
-    final String c = caste.trim();
-    if (c.toLowerCase() == 'beyond caste') return tr('Open to all');
-    return tr(c);
-  }
 }
 
 /// Stands in for a photo that is shown only after a match, or missing.
@@ -899,24 +1056,24 @@ class _HiddenPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: const BoxDecoration(gradient: AppTheme.brandWash),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Text(
-            name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-            style: AppTheme.serif(64, color: AppTheme.gold),
-          ),
-          const SizedBox(height: 4),
-          if (locked) const Icon(Icons.lock_outline_rounded, size: 16, color: AppTheme.moonlight),
-          Text(
-            locked ? tr('Make your profile to see photos') : tr('Photos shown after you match'),
-            style: AppTheme.ts(
-              11.5,
-              FontWeight.w600,
-              color: AppTheme.moonlight,
+      // The bottom of the photo sits under the details sheet.
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: AppTheme.serif(60, color: AppTheme.gold),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            _GlassPill(
+              icon: Icons.lock_outline_rounded,
+              label: locked ? tr('Make your profile to see photos') : tr('Photos shown after you match'),
+              large: true,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -950,34 +1107,35 @@ class _PhotoTag extends StatelessWidget {
   }
 }
 
-/// How well the profile fits the member's preferences, as a short bar.
-class _FitBadge extends StatelessWidget {
-  const _FitBadge({required this.percent});
+/// A see-through pill over the photo: white text on a soft dark glass.
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({super.key, required this.icon, required this.label, this.large = false, this.iconColor});
 
-  final int percent;
+  final IconData icon;
+  final String label;
+  final bool large;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 10, bottom: 3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: large ? 16 : 10, vertical: large ? 9 : 6),
+      decoration: BoxDecoration(
+        color: AppTheme.night.withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            trArgs('{percent}% fit', <String, Object>{'percent': percent}),
-            style: AppTheme.ts(12, FontWeight.w800, color: AppTheme.brand),
-          ),
-          const SizedBox(height: 3),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: SizedBox(
-              width: 56,
-              height: 5,
-              child: LinearProgressIndicator(
-                value: (percent / 100).clamp(0.0, 1.0),
-                backgroundColor: AppTheme.brandSoft,
-                color: AppTheme.goldAccent,
-              ),
+          Icon(icon, size: large ? 18 : 15, color: iconColor ?? Colors.white),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.ts(large ? 13.5 : 12, FontWeight.w700, color: Colors.white),
             ),
           ),
         ],
@@ -986,97 +1144,203 @@ class _FitBadge extends StatelessWidget {
   }
 }
 
-class _TrustBit extends StatelessWidget {
-  const _TrustBit({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+/// Using the app right now: a bright dot and "Live", on the same glass.
+class _LivePill extends StatelessWidget {
+  const _LivePill();
+
+  static const Color _dot = Color(0xFF7DE85A);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('discovery_live'),
+      padding: const EdgeInsets.fromLTRB(9, 6, 10, 6),
+      decoration: BoxDecoration(
+        color: AppTheme.night.withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: _dot,
+              shape: BoxShape.circle,
+              boxShadow: <BoxShadow>[BoxShadow(color: _dot.withValues(alpha: 0.8), blurRadius: 6)],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(tr('Live'), style: AppTheme.ts(12, FontWeight.w700, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The round menu at the photo's corner: the full profile, or a report.
+class _CardMenu extends StatelessWidget {
+  const _CardMenu({required this.onOpen, required this.onReport});
+
+  final VoidCallback onOpen;
+  final VoidCallback onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      key: const Key('discovery_more'),
+      tooltip: tr('More'),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (String v) => v == 'report' ? onReport() : onOpen(),
+      itemBuilder: (_) => <PopupMenuEntry<String>>[
+        PopupMenuItem<String>(value: 'open', child: Text(tr('View full profile'))),
+        PopupMenuItem<String>(value: 'report', child: Text(tr('Report'))),
+      ],
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: AppTheme.night.withValues(alpha: 0.42),
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.more_vert_rounded, color: Colors.white, size: 22),
+      ),
+    );
+  }
+}
+
+/// How well the profile fits the member's preferences, as a ring.
+class _FitRing extends StatelessWidget {
+  const _FitRing({required this.percent});
+
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 10),
+      child: Column(
+        children: <Widget>[
+          SizedBox(
+            width: 58,
+            height: 58,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                CircularProgressIndicator(
+                  value: (percent / 100).clamp(0.0, 1.0),
+                  strokeWidth: 5,
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: AppTheme.brandSoft,
+                  color: AppTheme.brand,
+                ),
+                Center(
+                  child: Text(
+                    '$percent%',
+                    textScaler: TextScaler.noScaling,
+                    style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(tr('Profile fit'), style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.ink)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short fact in an outlined pill: height, marital status, sect.
+class _FactChip extends StatelessWidget {
+  const _FactChip({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 4),
-        Text(label, style: AppTheme.ts(12, FontWeight.w700, color: color)),
-      ],
-    );
-  }
-}
-
-/// Up to six facts in two columns, like a printed biodata.
-class _BiodataGrid extends StatelessWidget {
-  const _BiodataGrid({required this.facts});
-
-  final List<(String, String)> facts;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Widget> rows = <Widget>[];
-    for (int i = 0; i < facts.length; i += 2) {
-      rows.add(
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(child: _Fact(facts[i])),
-            const SizedBox(width: 12),
-            Expanded(
-              child: i + 1 < facts.length
-                  ? _Fact(facts[i + 1])
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
-      );
-      if (i + 2 < facts.length) rows.add(const SizedBox(height: 8));
-    }
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.paper,
-        borderRadius: BorderRadius.circular(16),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.slate300),
       ),
-      child: Column(children: rows),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icon, size: 16, color: AppTheme.slate600),
+          const SizedBox(width: 6),
+          Text(label, style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.ink)),
+        ],
+      ),
     );
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact(this.fact);
+/// A round button beside Send proposal: save, or not for me.
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.background,
+    required this.onTap,
+  });
 
-  final (String, String) fact;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final Color background;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          fact.$1.toUpperCase(),
-          maxLines: 1,
-          style: AppTheme.ts(
-            9.5,
-            FontWeight.w800,
-            color: AppTheme.slate400,
-            letterSpacing: 0.8,
-          ),
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: AppTheme.night.withValues(alpha: 0.2),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: 56, height: 56, child: Icon(icon, color: color, size: 26)),
         ),
-        const SizedBox(height: 1),
-        Text(
-          fact.$2,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTheme.ts(13, FontWeight.w700, color: AppTheme.slate800),
-        ),
-      ],
+      ),
     );
   }
+}
+
+/// Faint arch outlines in the details sheet's corner, from the Nikah mark.
+class _ArchWatermark extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = AppTheme.goldAccent.withValues(alpha: 0.08);
+    for (final (double x, double y, double w) in <(double, double, double)>[
+      (size.width * 0.5, 4, size.width * 0.3),
+      (size.width * 0.8, size.height * 0.45, size.width * 0.26),
+    ]) {
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.drawPath(archPath(Size(w, w * 1.3), point: 0.3), line);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArchWatermark old) => false;
 }
 
 /// "Swipe up for the next profile", shown on the first card until the member

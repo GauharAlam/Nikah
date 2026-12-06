@@ -26,7 +26,7 @@ service cloud.firestore {
           'homeCountry', 'workCity', 'workSameAsHome', 'dateOfBirth', 'caste', 'partnerCaste', 'height',
           'phoneCode', 'phoneNumber', 'phone', 'almaMaters', 'qualification', 'qualificationGraduate',
           'profession', 'incomeRange', 'company', 'photos', 'aboutMe', 'step', 'stepVersion', 'sect', 'children',
-          'photoPrivacy', 'showCaste', 'allowFamilyShare', 'intentConfirmed', 'dataConsent', 'candidateConsent',
+          'photoPrivacy', 'showCaste', 'allowFamilyShare', 'showOnline', 'intentConfirmed', 'dataConsent', 'candidateConsent',
           'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'practices', 'extraPractices',
           'halalLifestyle', 'preferredLanguage', 'familyType', 'familyBackground', 'familyValues',
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',

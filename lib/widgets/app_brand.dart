@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The Nikah mark, in gold, for dark surfaces: two interlaced arches with a
+/// The Nikah mark, in light green, for dark surfaces: two interlaced arches with a
 /// door between them. Drawn by `tool/brand/render_brand.py`.
 class NikahLogo extends StatelessWidget {
   const NikahLogo({super.key, this.size = 96});
@@ -18,24 +18,24 @@ class NikahLogo extends StatelessWidget {
       );
 }
 
-/// The mark cropped tight, for small sizes. Gold on dark, or midnight on light.
+/// The mark cropped tight, for small sizes. Light green on dark, or green on light.
 class NikahWordmark extends StatelessWidget {
   const NikahWordmark({super.key, this.size = 24, this.dark = false});
 
   final double size;
-  /// Midnight, for light surfaces. Gold otherwise.
+  /// Green, for light surfaces. Light green otherwise.
   final bool dark;
 
   @override
   Widget build(BuildContext context) => Image.asset(
-        'assets/brand/nikah-word-${dark ? 'midnight' : 'gold'}.png',
+        'assets/brand/nikah-word-${dark ? 'dark' : 'light'}.png',
         width: size,
         height: size,
         excludeFromSemantics: true,
       );
 }
 
-/// Rounded-square midnight app mark with the gold mark.
+/// The app mark: the light green mark on a rounded deep green tile.
 class NikahLogoMark extends StatelessWidget {
   const NikahLogoMark({super.key, this.size = 34});
 
@@ -113,7 +113,7 @@ class GoldSeal extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFFE9CE6E), AppTheme.goldAccent, Color(0xFFB8973B)],
+          colors: <Color>[Color(0xFF7FCB4E), AppTheme.goldAccent, Color(0xFF298F06)],
         ),
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: <BoxShadow>[

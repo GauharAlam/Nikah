@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Nikah design tokens: Midnight & Gold.
+/// Nikah design tokens: the green palette (#F4FFF7, #298F06, #000000,
+/// #CBEFA3, #FFFFFF), with deeper and lighter shades of the green for dark
+/// surfaces and soft fills. The names are older than the palette: [night] and
+/// [midnight] are deep greens, [gold] the light green #CBEFA3, [rose] the green.
 ///
 /// All screens read colors from this file instead of hardcoding hex values.
 /// [paper] is the warm app background, [brand] the midnight blue of primary
@@ -11,76 +14,76 @@ class AppTheme {
 
   // ─── Brand: Midnight ───────────────────────────────────────────────────────
   /// Deepest midnight — dark hero and card backgrounds.
-  static const Color night = Color(0xFF111833);
+  static const Color night = Color(0xFF0B2E04);
 
   /// Midnight — elevated dark surfaces.
-  static const Color midnight = Color(0xFF1C2554);
+  static const Color midnight = Color(0xFF155A04);
 
   /// Primary brand blue — buttons, active states, links.
-  static const Color brand = Color(0xFF1C2554);
+  static const Color brand = Color(0xFF298F06);
 
   /// Pale moonlight — icons and text on dark surfaces.
-  static const Color moonlight = Color(0xFFC5CDF0);
+  static const Color moonlight = Color(0xFFCBEFA3);
 
   /// Mist — secondary blue fills and borders.
-  static const Color mist = Color(0xFFB8C0E0);
+  static const Color mist = Color(0xFFB2E089);
 
   /// The lightest brand tint — selected rows, soft panels.
-  static const Color brandSoft = Color(0xFFE9EBF5);
+  static const Color brandSoft = Color(0xFFE6F8D6);
 
   // ─── Accent: Terracotta ────────────────────────────────────────────────────
   /// Proposals, hearts and warm highlights.
-  static const Color rose = Color(0xFFC2684F);
+  static const Color rose = Color(0xFF298F06);
 
   /// Soft terracotta wash behind [rose].
-  static const Color roseSoft = Color(0xFFF8E9E4);
+  static const Color roseSoft = Color(0xFFE6F8D6);
 
   // ─── Accent: Gold (the logo) ───────────────────────────────────────────────
   /// Champagne — badge pills, light gold surfaces.
-  static const Color gold = Color(0xFFEBDDB0);
+  static const Color gold = Color(0xFFCBEFA3);
 
   /// Metallic gold — borders, ratings, highlights on midnight.
-  static const Color goldAccent = Color(0xFFC9A24C);
+  static const Color goldAccent = Color(0xFF4FAE1E);
 
   /// Deep bronze — text on gold surfaces.
-  static const Color goldDeep = Color(0xFF7A5E22);
+  static const Color goldDeep = Color(0xFF1E6A04);
 
   /// Ink on gold — high-contrast gold text.
-  static const Color goldInk = Color(0xFF33270A);
+  static const Color goldInk = Color(0xFF0B2E04);
 
   // ─── Neutrals: warm paper ─────────────────────────────────────────────────
   /// Pure white cards.
   static const Color ivory = Color(0xFFFFFFFF);
 
   /// Warm ivory — premium and marketing surfaces.
-  static const Color ivoryWarm = Color(0xFFF4EEE2);
+  static const Color ivoryWarm = Color(0xFFEAF9E1);
 
   /// Warm paper app background.
-  static const Color paper = Color(0xFFF8F5EF);
+  static const Color paper = Color(0xFFF4FFF7);
 
   /// Deeper cream for framed areas on [paper].
-  static const Color cream = Color(0xFFEDE6D8);
+  static const Color cream = Color(0xFFDDF3CC);
 
   /// Midnight ink for text and dark chips.
-  static const Color ink = Color(0xFF151A2E);
+  static const Color ink = Color(0xFF000000);
 
   /// Muted gray for outlines and neutral icons.
-  static const Color outline = Color(0xFF7A7E90);
+  static const Color outline = Color(0xFF6E7A6E);
 
   // ─── Neutral slate scale (secondary text, borders, fills) ──────────────────
-  static const Color slate900 = Color(0xFF151A2E);
-  static const Color slate800 = Color(0xFF262B40);
-  static const Color slate700 = Color(0xFF3D4257);
-  static const Color slate600 = Color(0xFF575C71);
-  static const Color slate500 = Color(0xFF767A8C);
-  static const Color slate400 = Color(0xFF9FA2B2);
-  static const Color slate300 = Color(0xFFD6D6DE);
-  static const Color slate200 = Color(0xFFE6E3DD);
-  static const Color slate100 = Color(0xFFF1EEE8);
+  static const Color slate900 = Color(0xFF000000);
+  static const Color slate800 = Color(0xFF1B211B);
+  static const Color slate700 = Color(0xFF343C34);
+  static const Color slate600 = Color(0xFF4E574E);
+  static const Color slate500 = Color(0xFF6B746B);
+  static const Color slate400 = Color(0xFF9AA49A);
+  static const Color slate300 = Color(0xFFCDD9CD);
+  static const Color slate200 = Color(0xFFDDEBDF);
+  static const Color slate100 = Color(0xFFEBF5EC);
 
   // ─── Status ────────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF2E7D4F);
-  static const Color successBg = Color(0xFFE4F2E9);
+  static const Color success = Color(0xFF298F06);
+  static const Color successBg = Color(0xFFE6F8D6);
   static const Color warning = Color(0xFF9A6A00);
   static const Color warningBg = Color(0xFFFCF3E0);
   static const Color danger = Color(0xFFD64545);
@@ -103,7 +106,7 @@ class AppTheme {
   static const LinearGradient brandWash = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF0B1026), night, midnight],
+    colors: [Color(0xFF061C02), night, midnight],
   );
 
   /// Bottom fade used on profile photos so overlays stay legible.
@@ -111,7 +114,7 @@ class AppTheme {
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,
     stops: [0, 0.45, 0.75],
-    colors: [Color(0xF2111833), Color(0x80111833), Color(0x00111833)],
+    colors: [Color(0xF20B2E04), Color(0x800B2E04), Color(0x000B2E04)],
   );
 
   /// The display serif, for names and page titles. Latin only: other scripts
@@ -280,13 +283,24 @@ class AppTheme {
           textStyle: ts(14, FontWeight.w700),
         ),
       ),
+      // Off: a dark knob on a pale, outlined track, so it reads as a switch
+      // (the knob used to match the track and vanish). On: white on brand.
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? Colors.white : slate300,
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? brand : slate300,
-        ),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return states.contains(WidgetState.disabled) ? slate300 : slate500;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return states.contains(WidgetState.disabled) ? brand.withValues(alpha: 0.4) : brand;
+          }
+          return slate100;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return states.contains(WidgetState.disabled) ? slate200 : slate400;
+        }),
+        trackOutlineWidth: WidgetStateProperty.all(1.6),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
@@ -304,7 +318,7 @@ class AppTheme {
       sliderTheme: const SliderThemeData(
         activeTrackColor: brand,
         thumbColor: brand,
-        overlayColor: Color(0x221C2554),
+        overlayColor: Color(0x22298F06),
         inactiveTrackColor: slate200,
         trackHeight: 4,
       ),

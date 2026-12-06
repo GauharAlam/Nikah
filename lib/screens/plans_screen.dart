@@ -564,7 +564,7 @@ class _PayButton extends StatelessWidget {
         child: Ink(
           height: 56,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: <Color>[AppTheme.rose, Color(0xFFA9533D)]),
+            gradient: LinearGradient(colors: <Color>[AppTheme.rose, Color(0xFF1E6A04)]),
           ),
           child: InkWell(
             key: const Key('paywall_buy'),

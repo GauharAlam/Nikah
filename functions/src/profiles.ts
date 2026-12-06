@@ -26,9 +26,9 @@ function recordConsents(tx: Transaction, uid: string, draft: R.Draft, version: s
 export const submitProfile = onCall(async (req) => {
   const uid = uidOf(req);
   const phone = req.auth?.token.phone_number as string | undefined;
-  if (!phone) throw new HttpsError('failed-precondition', 'Verify your phone number first.');
   await rateLimit(uid, 'submit', 10, 86400000);
   const [lim, version] = await Promise.all([limits(), policyVersion()]);
+  if (lim.requirePhone && !phone) throw new HttpsError('failed-precondition', 'Verify your phone number first.');
   const proof = lim.requireIdProof ? await db.doc(`accounts/${uid}/documents/name-proof`).get() : null;
   if (proof && !['pending', 'under_review', 'approved'].includes(proof.data()?.status)) {
     throw new HttpsError('failed-precondition', 'Upload your ID before submitting.');
@@ -49,7 +49,9 @@ export const submitProfile = onCall(async (req) => {
     const next = (acc.submissionVersion ?? 0) + 1;
     tx.set(db.doc(`submissions/${uid}`), { kind: 'new', version: next, draft, createdAt: FieldValue.serverTimestamp() });
     tx.set(accountRef(uid), {
-      stage: 'submitted', submittedAt: FieldValue.serverTimestamp(), submissionVersion: next, phone,
+      stage: 'submitted', submittedAt: FieldValue.serverTimestamp(), submissionVersion: next,
+      // Shared only when they accept a contact request. Without a number, the email is shared.
+      phone: phone ?? FieldValue.delete(), email: R.contactEmail(draft.email, req.auth?.token.email) ?? FieldValue.delete(),
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
     }, { merge: true });
     recordConsents(tx, uid, draft, version);

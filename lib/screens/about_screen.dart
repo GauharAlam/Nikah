@@ -183,7 +183,10 @@ class _FaqTile extends StatelessWidget {
     return AppCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: EdgeInsets.zero,
-      child: Theme(
+      // Its own Material, so the tap ripple shows on the card's background.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
@@ -205,6 +208,7 @@ class _FaqTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ class PhotoManager extends StatelessWidget {
     required this.onRemove,
     required this.onReorder,
     this.progress,
+    this.onAdd,
+    this.slots = 6,
   });
 
   final List<String> photos;
@@ -31,6 +34,12 @@ class PhotoManager extends StatelessWidget {
 
   /// Upload progress from 0 to 1, or null when nothing is uploading.
   final double? progress;
+
+  /// Opens the photo picker from an empty slot; null while busy.
+  final VoidCallback? onAdd;
+
+  /// How many places the grid has: the main photo and the rest.
+  final int slots;
 
   void _makePrimary(String photo) =>
       onReorder(<String>[photo, ...photos.where((String p) => p != photo)]);
@@ -63,28 +72,138 @@ class PhotoManager extends StatelessWidget {
               style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.danger),
             ),
           ),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          children: <Widget>[
-            for (int i = 0; i < photos.length; i++)
-              _PhotoTile(
-                key: Key('photo_tile_$i'),
-                stored: photos[i],
-                primary: i == 0,
-                rejected: rejected.contains(photos[i]),
-                onRemove: () => onRemove(photos[i]),
-                onMakePrimary: i == 0 ? null : () => _makePrimary(photos[i]),
-                onMoveEarlier: i == 0 ? null : () => _moveEarlier(i),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            // The main photo fills two rows and two columns; the rest sit
+            // beside it and in a row below, as in a 3 by 3 grid.
+            const double gap = 10;
+            final double small = (box.maxWidth - 2 * gap) / 3;
+            final double tall = small * 1.25;
+            Widget slot(int i, double width, double height) => SizedBox(
+                  width: width,
+                  height: height,
+                  child: i < photos.length
+                      ? _PhotoTile(
+                          key: Key('photo_tile_$i'),
+                          stored: photos[i],
+                          primary: i == 0,
+                          rejected: rejected.contains(photos[i]),
+                          onRemove: () => onRemove(photos[i]),
+                          onMakePrimary: i == 0 ? null : () => _makePrimary(photos[i]),
+                          onMoveEarlier: i == 0 ? null : () => _moveEarlier(i),
+                        )
+                      : _AddSlot(
+                          key: i == photos.length ? const Key('add_more_photos') : null,
+                          main: i == 0,
+                          onTap: onAdd,
+                        ),
+                );
+            return Column(
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    slot(0, small * 2 + gap, tall * 2 + gap),
+                    const SizedBox(width: gap),
+                    Column(
+                      children: <Widget>[
+                        slot(1, small, tall),
+                        const SizedBox(height: gap),
+                        slot(2, small, tall),
+                      ],
+                    ),
+                  ],
+                ),
+                if (slots > 3) ...<Widget>[
+                  const SizedBox(height: gap),
+                  Row(
+                    children: <Widget>[
+                      for (int i = 3; i < slots && i < 6; i++) ...<Widget>[
+                        if (i > 3) const SizedBox(width: gap),
+                        slot(i, small, tall),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ],
     );
   }
+}
+
+/// An empty place in the grid. A tap opens the photo picker.
+class _AddSlot extends StatelessWidget {
+  const _AddSlot({super.key, required this.main, required this.onTap});
+
+  final bool main;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: main ? tr('Add your main photo') : tr('Add photo'),
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: CustomPaint(
+            painter: _DashedBorder(color: main ? AppTheme.goldAccent : AppTheme.slate300),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    main ? Icons.add_a_photo_outlined : Icons.add_rounded,
+                    size: main ? 30 : 24,
+                    color: main ? AppTheme.goldDeep : AppTheme.slate500,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    main ? tr('Main photo') : tr('Add photo'),
+                    style: AppTheme.ts(main ? 13.5 : 12, FontWeight.w600,
+                        color: main ? AppTheme.goldDeep : AppTheme.slate500),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded dashed outline, like a place waiting to be filled.
+class _DashedBorder extends CustomPainter {
+  _DashedBorder({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    final Path outline = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(0.8), const Radius.circular(18)));
+    for (final PathMetric metric in outline.computeMetrics()) {
+      for (double d = 0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), pen);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color;
 }
 
 class _PhotoTile extends StatelessWidget {
@@ -112,11 +231,11 @@ class _PhotoTile extends StatelessWidget {
       children: <Widget>[
         Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(18),
             border: rejected ? Border.all(color: AppTheme.danger, width: 3) : null,
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(rejected ? 15 : 18),
             child: FutureBuilder<String>(
               future: context.read<AppStore>().photoSource(stored),
               builder: (_, AsyncSnapshot<String> snap) {
@@ -141,17 +260,18 @@ class _PhotoTile extends StatelessWidget {
         ),
         if (primary)
           Positioned(
-            left: 6,
-            bottom: 6,
+            left: 8,
+            top: 8,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppTheme.brand,
-                borderRadius: BorderRadius.circular(6),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x22000000), blurRadius: 6)],
               ),
               child: Text(
-                tr('Primary'),
-                style: AppTheme.ts(10, FontWeight.w800, color: Colors.white),
+                tr('Main photo'),
+                style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate900),
               ),
             ),
           )

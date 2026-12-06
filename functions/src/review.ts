@@ -33,6 +33,7 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
     },
     photoPrivacy: d.photoPrivacy === 'matches' ? 'matches' : 'everyone',
     showCaste: d.showCaste !== false, allowFamilyShare: d.allowFamilyShare !== false,
+    showOnline: d.showOnline !== false,
     approvedAt: FieldValue.serverTimestamp(), lastActiveAt: FieldValue.serverTimestamp(),
   };
 }

@@ -258,6 +258,7 @@ class FirebaseBackend implements Backend {
           pendingLimit: l['pendingLimit'] as int? ?? 15,
           monthlyContactCredits: l['monthlyContactCredits'] as int? ?? 30,
           requireIdProof: l['requireIdProof'] as bool? ?? true,
+          requirePhone: l['requirePhone'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
           subscriptionIds: _productIds(s.data()?['products'], 'subscription') ?? const AppLimits().subscriptionIds,
           creditIds: _productIds(s.data()?['products'], 'credits') ?? const AppLimits().creditIds,
@@ -481,7 +482,9 @@ class FirebaseBackend implements Backend {
         final Map<String, String> out = <String, String>{};
         for (final QueryDocumentSnapshot<Map<String, dynamic>> s in q.docs) {
           final String other = (s.data()['users'] as List).cast<String>().firstWhere((String u) => u != uid);
-          out[other] = ((s.data()['phones'] as Map?)?[other] as String?) ?? '';
+          final String phone = ((s.data()['phones'] as Map?)?[other] as String?) ?? '';
+          // Members who joined without a number share their email instead.
+          out[other] = phone.isNotEmpty ? phone : ((s.data()['emails'] as Map?)?[other] as String?) ?? '';
         }
         return out;
       });
@@ -600,6 +603,7 @@ class FirebaseBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
     bool? browsePrivately,
   }) =>
       _call('updatePrivacy', <String, dynamic>{
@@ -609,6 +613,7 @@ class FirebaseBackend implements Backend {
         'showCaste': ?showCaste,
         'allowFamilyShare': ?allowFamilyShare,
         'nearbyOptIn': ?nearbyOptIn,
+        'showOnline': ?showOnline,
       });
 
   @override
@@ -1029,10 +1034,12 @@ class FirebaseBackend implements Backend {
       });
 
   @override
-  Future<void> submitDocument(String uid, String type, List<String> localPaths) async {
+  Future<void> submitDocument(String uid, String type, List<String> localPaths,
+      {void Function(double)? onProgress}) async {
     final List<String> paths = await _guard(() async {
       final List<String> uploaded = <String>[];
-      for (final String local in localPaths) {
+      for (int i = 0; i < localPaths.length; i++) {
+        final String local = localPaths[i];
         final String lower = local.toLowerCase();
         final (String ext, String type_) = lower.endsWith('.pdf')
             ? ('pdf', 'application/pdf')
@@ -1042,7 +1049,18 @@ class FirebaseBackend implements Backend {
                     ? ('webp', 'image/webp')
                     : ('jpg', 'image/jpeg');
         final String path = 'verification/$uid/$type/${DateTime.now().microsecondsSinceEpoch}.$ext';
-        await _storage.ref(path).putFile(File(local), SettableMetadata(contentType: type_));
+        final UploadTask task = _storage.ref(path).putFile(File(local), SettableMetadata(contentType: type_));
+        final StreamSubscription<TaskSnapshot> progress = task.snapshotEvents.listen(
+          (TaskSnapshot s) {
+            if (s.totalBytes > 0) onProgress?.call((i + s.bytesTransferred / s.totalBytes) / localPaths.length);
+          },
+          onError: (Object _) {},
+        );
+        try {
+          await task;
+        } finally {
+          await progress.cancel();
+        }
         uploaded.add(path);
       }
       return uploaded;

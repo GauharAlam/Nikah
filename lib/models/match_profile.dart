@@ -52,6 +52,9 @@ class MatchProfile {
   /// Documents a reviewer approved.
   final List<String> verifiedDocs;
   final int? activeDaysAgo;
+
+  /// Using the app right now, as of when the card was loaded.
+  final bool activeNow;
   final String children;
   final bool allowFamilyShare;
 
@@ -96,6 +99,7 @@ class MatchProfile {
     this.photosHidden = false,
     this.verifiedDocs = const <String>[],
     this.activeDaysAgo,
+    this.activeNow = false,
     this.children = '',
     this.allowFamilyShare = true,
     this.gender = 'male',
@@ -142,6 +146,7 @@ class MatchProfile {
       photosHidden: c['photosHidden'] as bool? ?? false,
       verifiedDocs: (c['verifiedDocs'] as List?)?.cast<String>() ?? const <String>[],
       activeDaysAgo: (c['activeDaysAgo'] as num?)?.toInt(),
+      activeNow: c['activeNow'] == true,
       children: c['children'] as String? ?? '',
       allowFamilyShare: c['allowFamilyShare'] as bool? ?? true,
       sect: c['sect'] as String? ?? '',
@@ -196,6 +201,7 @@ class MatchProfile {
     'matchPercent': matchPercent,
     'isSelfManaged': isSelfManaged,
     'isNew': isNew,
+    'activeNow': activeNow,
     'marriageReadiness': marriageReadiness,
     'replyRate': replyRate,
     'degreeLevel': degreeLevel,
@@ -231,6 +237,7 @@ class MatchProfile {
     matchPercent: json['matchPercent'] as int? ?? 80,
     isSelfManaged: json['isSelfManaged'] as bool? ?? true,
     isNew: json['isNew'] as bool? ?? false,
+    activeNow: json['activeNow'] as bool? ?? false,
     marriageReadiness:
         json['marriageReadiness'] as String? ?? 'Ready within 1 year',
     replyRate: json['replyRate'] as int? ?? 95,
@@ -303,6 +310,8 @@ class MatchProfile {
     location: 'Birmingham, UK',
     imageUrl: '', // no licensed demo photo — renders the placeholder
     isWaliVerified: true,
+    isVerified: true,
+    activeNow: true,
     faithTags: ['Prays 5x daily', 'Maliki', 'Nikah: 3-6 mos', 'Quran fluent'],
     marriageQuote:
         'Seeking a partnership where faith leads first — a household of sabr, shukr and shared ibadah.',
@@ -462,6 +471,8 @@ class MatchProfile {
   static const List<MatchProfile> femaleSeeds = <MatchProfile>[
     MatchProfile(
       id: 'hafsa-1',
+      isVerified: true,
+      activeNow: true,
       name: 'Hafsa Qureshi',
       age: 26,
       profession: 'Paediatric Doctor',

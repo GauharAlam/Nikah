@@ -84,6 +84,17 @@ abstract class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ─── Welcome ──────────────────────────────────────────────────────────────
+  static const String kWelcomeSeen = 'bk_welcome_seen';
+
+  /// Whether this phone has been through the welcome pages before sign-in.
+  bool get welcomeSeen => prefs.getBool(kWelcomeSeen) ?? false;
+
+  void markWelcomeSeen() {
+    unawaited(prefs.setBool(kWelcomeSeen, true));
+    notifyListeners();
+  }
+
   // ─── Session ──────────────────────────────────────────────────────────────
   String get uid;
   bool get isRestoring;
@@ -117,6 +128,9 @@ abstract class AppStore extends ChangeNotifier {
   int get decisionsPerDay;
   int get pendingLimit;
   bool get requireIdProof;
+
+  /// Whether a verified mobile number is needed before submitting a profile.
+  bool get requirePhone;
   bool get graduatesOnly;
   bool get isPremium;
   DateTime? get premiumUntil;
@@ -144,9 +158,14 @@ abstract class AppStore extends ChangeNotifier {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
   });
   /// Who the member is looking for. Completes when the server has it.
   Future<void> updatePartnerPrefs(PartnerPrefs prefs);
+
+  /// The app is in use. A live member tells the server, at most every minute
+  /// and a half, so others see them as live while it lasts.
+  Future<void> markActive() async {}
   bool get isPaused => false;
   Future<void> setPaused(bool paused) async {}
   Future<List<BlockedMember>> blockedMembers() async => const <BlockedMember>[];
@@ -164,7 +183,7 @@ abstract class AppStore extends ChangeNotifier {
   List<VerificationDoc> get verificationDocs;
   bool get isVerifiedMember;
   int get verificationProgress;
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths);
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths, {void Function(double)? onProgress});
 
   // ─── Discovery ────────────────────────────────────────────────────────────
   List<MatchProfile> get directory;

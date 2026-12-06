@@ -106,6 +106,9 @@ class WardProfile {
   final String photoPrivacy;
   final bool showCaste;
   final bool allowFamilyShare;
+
+  /// Others see a Live badge while this member is using the app.
+  final bool showOnline;
   final bool intentConfirmed;
   final bool dataConsent;
   final bool candidateConsent;
@@ -170,6 +173,7 @@ class WardProfile {
     this.photoPrivacy = 'everyone',
     this.showCaste = true,
     this.allowFamilyShare = true,
+    this.showOnline = true,
     this.intentConfirmed = false,
     this.dataConsent = false,
     this.candidateConsent = false,
@@ -233,6 +237,7 @@ class WardProfile {
     String? photoPrivacy,
     bool? showCaste,
     bool? allowFamilyShare,
+    bool? showOnline,
     bool? intentConfirmed,
     bool? dataConsent,
     bool? candidateConsent,
@@ -295,6 +300,7 @@ class WardProfile {
       photoPrivacy: photoPrivacy ?? this.photoPrivacy,
       showCaste: showCaste ?? this.showCaste,
       allowFamilyShare: allowFamilyShare ?? this.allowFamilyShare,
+      showOnline: showOnline ?? this.showOnline,
       intentConfirmed: intentConfirmed ?? this.intentConfirmed,
       dataConsent: dataConsent ?? this.dataConsent,
       candidateConsent: candidateConsent ?? this.candidateConsent,
@@ -374,6 +380,7 @@ class WardProfile {
     'photoPrivacy': photoPrivacy,
     'showCaste': showCaste,
     'allowFamilyShare': allowFamilyShare,
+    'showOnline': showOnline,
     'intentConfirmed': intentConfirmed,
     'dataConsent': dataConsent,
     'candidateConsent': candidateConsent,
@@ -447,6 +454,7 @@ class WardProfile {
     photoPrivacy: json['photoPrivacy'] as String? ?? 'everyone',
     showCaste: json['showCaste'] as bool? ?? true,
     allowFamilyShare: json['allowFamilyShare'] as bool? ?? true,
+    showOnline: json['showOnline'] as bool? ?? true,
     intentConfirmed: json['intentConfirmed'] as bool? ?? false,
     dataConsent: json['dataConsent'] as bool? ?? false,
     candidateConsent: json['candidateConsent'] as bool? ?? false,
@@ -507,6 +515,7 @@ class WardProfile {
         'photoPrivacy': photoPrivacy,
         'showCaste': showCaste,
         'allowFamilyShare': allowFamilyShare,
+        'showOnline': showOnline,
         'intentConfirmed': intentConfirmed,
         'dataConsent': dataConsent,
         'candidateConsent': candidateConsent,
@@ -576,6 +585,7 @@ class WardProfile {
         photoPrivacy: d['photoPrivacy'] as String? ?? 'everyone',
         showCaste: d['showCaste'] as bool? ?? true,
         allowFamilyShare: d['allowFamilyShare'] as bool? ?? true,
+        showOnline: d['showOnline'] as bool? ?? true,
         intentConfirmed: d['intentConfirmed'] as bool? ?? false,
         dataConsent: d['dataConsent'] as bool? ?? false,
         candidateConsent: d['candidateConsent'] as bool? ?? false,

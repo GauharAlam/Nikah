@@ -101,7 +101,7 @@ class _ArchOutline extends CustomPainter {
 /// A short gold rule with a small eight-point star in the middle, used under
 /// section titles in place of plain dividers.
 class StarRule extends StatelessWidget {
-  const StarRule({super.key, this.color = const Color(0xFFC9A24C), this.width = 120});
+  const StarRule({super.key, this.color = const Color(0xFF4FAE1E), this.width = 120});
 
   final Color color;
   final double width;

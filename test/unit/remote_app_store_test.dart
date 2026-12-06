@@ -359,6 +359,29 @@ void main() {
     expect(backend.calls, contains('touchActive'));
   });
 
+  test('while the app is open it checks in, at most every minute and a half', () async {
+    await signIn();
+    backend.account.add(const AccountState(stage: ReviewStage.approved));
+    await settle();
+    backend.calls.clear();
+    await store.markActive();
+    await settle();
+    expect(backend.calls.where((String c) => c == 'touchActive'), hasLength(1));
+    await store.markActive();
+    await settle();
+    expect(backend.calls.where((String c) => c == 'touchActive'), hasLength(1), reason: 'too soon to check in again');
+  });
+
+  test('the online setting reaches the server', () async {
+    await signIn();
+    backend.account.add(const AccountState(stage: ReviewStage.approved));
+    await settle();
+    store.updatePrivacy(showOnline: false);
+    await settle();
+    expect(store.profile?.showOnline, isFalse);
+    expect(backend.calls, contains('showOnline:false'));
+  });
+
   test('the free limit comes from the server', () async {
     await signIn();
     backend.pages = <IntroductionPage>[

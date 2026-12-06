@@ -232,6 +232,9 @@ class RemoteAppStore extends AppStore {
   int get pendingLimit => connections.pendingLimit;
   @override
   bool get requireIdProof => session.limits.requireIdProof;
+
+  @override
+  bool get requirePhone => session.limits.requirePhone;
   @override
   bool get graduatesOnly => session.limits.graduatesOnly;
   @override
@@ -278,6 +281,7 @@ class RemoteAppStore extends AppStore {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
   }) =>
       drafts.updatePrivacy(
         photoPrivacy: photoPrivacy,
@@ -285,7 +289,19 @@ class RemoteAppStore extends AppStore {
         allowFamilyShare: allowFamilyShare,
         nearbyOptIn: nearbyOptIn,
         allowContactRequests: allowContactRequests,
+        showOnline: showOnline,
       );
+  DateTime? _lastActive;
+
+  @override
+  Future<void> markActive() async {
+    if (!session.isActive) return;
+    final DateTime now = DateTime.now();
+    if (_lastActive != null && now.difference(_lastActive!) < const Duration(seconds: 90)) return;
+    _lastActive = now;
+    _send(_backend.touchActive);
+  }
+
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) async {
     await drafts.updatePartnerPrefs(prefs);
@@ -321,8 +337,8 @@ class RemoteAppStore extends AppStore {
   @override
   int get verificationProgress => drafts.verificationProgress;
   @override
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths) =>
-      drafts.uploadVerificationDoc(docId, localPaths);
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths, {void Function(double)? onProgress}) =>
+      drafts.uploadVerificationDoc(docId, localPaths, onProgress: onProgress);
 
   // ─── Discovery ────────────────────────────────────────────────────────────
   @override

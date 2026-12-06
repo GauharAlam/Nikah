@@ -12,6 +12,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
       ['firstMarriageOnly', 'First marriages only', 'Turn on to refuse divorced and widowed members.'],
       ['minPhotos', 'Photos required', 'At submission.'],
       ['requireIdProof', 'Government ID required', ''],
+      ['requirePhone', 'Mobile number verification required', 'Each SMS code costs money. Off: the number is optional, and an email is shared instead when there is none.'],
       ['reviewBeforeLive', 'Review before profiles go live', 'Off: new profiles go live at once and your team checks them after. On: nobody is visible until approved.'],
     ],
   },

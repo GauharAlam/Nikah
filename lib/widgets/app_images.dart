@@ -13,6 +13,7 @@ class AppNetworkImage extends StatelessWidget {
     this.errorIcon = Icons.person_off_outlined,
     this.filterQuality,
     this.color,
+    this.alignment = Alignment.center,
   });
 
   final String url;
@@ -21,6 +22,9 @@ class AppNetworkImage extends StatelessWidget {
   final IconData errorIcon;
   final FilterQuality? filterQuality;
   final Color? color;
+
+  /// Which part of the photo stays in view when it is cropped.
+  final Alignment alignment;
 
   /// Placeholder shown when there is no photo, or the photo fails to load.
   Widget _placeholder() => Container(
@@ -42,6 +46,7 @@ class AppNetworkImage extends StatelessWidget {
     final Widget image = Image.network(
       url,
       fit: fit,
+      alignment: alignment,
       color: color,
       colorBlendMode: color != null ? BlendMode.srcATop : null,
       filterQuality: filterQuality ?? FilterQuality.low,

@@ -1,8 +1,9 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
@@ -33,6 +34,38 @@ class _HomeShellState extends State<HomeShell> {
   DateTime? _lastBack;
 
   StatefulNavigationShell get shell => widget.shell;
+
+  /// While the app is open the member shows as live: it checks in now, every
+  /// two minutes, and whenever the app comes back to the front.
+  static const Duration heartbeat = Duration(minutes: 2);
+  Timer? _beat;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _startBeat, onHide: _stopBeat);
+    _startBeat();
+  }
+
+  void _startBeat() {
+    _beat?.cancel();
+    final AppStore store = context.read<AppStore>();
+    unawaited(store.markActive());
+    _beat = Timer.periodic(heartbeat, (_) => unawaited(store.markActive()));
+  }
+
+  void _stopBeat() {
+    _beat?.cancel();
+    _beat = null;
+  }
+
+  @override
+  void dispose() {
+    _stopBeat();
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   void _onBack() {
     if (shell.currentIndex != 0) {
@@ -71,8 +104,9 @@ class _HomeShellState extends State<HomeShell> {
         if (!didPop) _onBack();
       },
       child: Scaffold(
-        // Pages run behind the frosted bar; tab pages pad their lists with
-        // tabBarInset() so nothing ends up stuck under it.
+        // Pages run behind the bar, which has no background of its own; tab
+        // pages pad their lists with tabBarInset() so nothing ends up stuck
+        // under it.
         extendBody: true,
         backgroundColor: AppTheme.paper,
         body: shell,
@@ -81,31 +115,22 @@ class _HomeShellState extends State<HomeShell> {
           minimum: const EdgeInsets.only(bottom: 10),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(33),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: Container(
-                  key: const Key('tab_bar_glass'),
-                  height: 66,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.night.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(33),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      for (int i = 0; i < tabs.length; i++)
-                        Expanded(
-                          child: _TabButton(
-                            tab: tabs[i],
-                            active: i == shell.currentIndex,
-                            onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                          ),
+            child: SizedBox(
+              key: const Key('tab_bar_glass'),
+              height: 66,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: <Widget>[
+                    for (int i = 0; i < tabs.length; i++)
+                      Expanded(
+                        child: _TabButton(
+                          tab: tabs[i],
+                          active: i == shell.currentIndex,
+                          onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -138,10 +163,21 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tint = active ? AppTheme.goldAccent : AppTheme.moonlight.withValues(alpha: 0.62);
+    final Color tint = active ? AppTheme.goldAccent : AppTheme.slate600;
+    // The bar has no background, so a soft cream halo keeps icons and labels
+    // readable where a dark photo runs underneath.
+    final List<Shadow> halo = <Shadow>[
+      Shadow(color: AppTheme.paper.withValues(alpha: 0.95), blurRadius: 6),
+      Shadow(color: AppTheme.paper.withValues(alpha: 0.8), blurRadius: 12),
+    ];
     Widget icon = tab.name != null
         ? _Initials(name: tab.name!, active: active)
-        : Icon(active ? tab.activeIcon : tab.icon, size: 22, color: active ? AppTheme.night : tint);
+        : Icon(
+            active ? tab.activeIcon : tab.icon,
+            size: 22,
+            color: active ? AppTheme.night : tint,
+            shadows: active ? null : halo,
+          );
     if (tab.badge > 0) {
       icon = Badge(
         label: Text('${tab.badge}'),
@@ -183,8 +219,8 @@ class _TabButton extends StatelessWidget {
               style: AppTheme.ts(
                 10.5,
                 active ? FontWeight.w800 : FontWeight.w600,
-                color: active ? AppTheme.gold : AppTheme.moonlight.withValues(alpha: 0.62),
-              ),
+                color: active ? AppTheme.night : AppTheme.slate600,
+              ).copyWith(shadows: halo),
             ),
           ],
         ),

@@ -14,6 +14,7 @@ import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/photo_manager.dart';
+import '../widgets/upload_progress.dart';
 import '../widgets/picker_sheets.dart';
 
 /// Lets an approved member change the profile they built in onboarding, with
@@ -36,7 +37,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _dirty = false;
   bool _busy = false;
-  double? _uploadProgress;
+  bool _uploading = false;
 
   @override
   void initState() {
@@ -88,18 +89,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final AppStore store = context.read<AppStore>();
     setState(() {
       _busy = true;
-      _uploadProgress = 0;
+      _uploading = true;
     });
     try {
-      final List<String> stored = <String>[];
-      for (int i = 0; i < files.length; i++) {
-        stored.add(await store.uploadPhoto(
-          files[i].path,
-          onProgress: (double p) {
-            if (mounted) setState(() => _uploadProgress = (i + p) / files.length);
-          },
-        ));
-      }
+      // The upload card shows a line per photo, and chimes when all are in.
+      final List<String> stored = await runUpload<List<String>>(
+        context,
+        title: files.length > 1 ? tr('Uploading your photos') : tr('Uploading your photo'),
+        files: files.length,
+        task: (UploadReport report) async {
+          final List<String> done = <String>[];
+          for (int i = 0; i < files.length; i++) {
+            done.add(await store.uploadPhoto(
+              files[i].path,
+              onProgress: (double p) => report((i + p) / files.length),
+            ));
+          }
+          return done;
+        },
+      );
       await _storePhotos(<String>[..._d.photos, ...stored]);
     } on BackendException catch (e) {
       if (mounted) showAppSnack(context, e.message);
@@ -109,7 +117,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _uploadProgress = null;
+          _uploading = false;
         });
       }
     }
@@ -253,21 +261,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return <Widget>[
       _heading(tr('Photos')),
       const SizedBox(height: 10),
-      if (_d.photos.isNotEmpty || _uploadProgress != null)
-        PhotoManager(
-          photos: _d.photos,
-          rejected: context.watch<AppStore>().rejectedPhotos,
-          progress: _uploadProgress,
-          onRemove: _removePhoto,
-          onReorder: _reorderPhotos,
-        ),
-      if (_d.photos.length < _maxPhotos)
-        TextButton.icon(
-          key: const Key('add_more_photos'),
-          onPressed: _busy ? null : _pickPhotos,
-          icon: const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(_d.photos.isEmpty ? tr('Add photos') : tr('Add more photos')),
-        ),
+      PhotoManager(
+        photos: _d.photos,
+        rejected: context.watch<AppStore>().rejectedPhotos,
+        onRemove: _removePhoto,
+        onReorder: _reorderPhotos,
+        onAdd: _busy ? null : _pickPhotos,
+        slots: _maxPhotos,
+      ),
       if (_d.photos.length < _maxPhotos)
         TextButton.icon(
           key: const Key('take_photo'),
@@ -478,9 +479,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 26),
           PrimaryButton(
             key: const Key('edit_save'),
-            label: _busy && _uploadProgress == null ? tr('Saving…') : tr('Save Changes'),
+            label: _busy && !_uploading ? tr('Saving…') : tr('Save Changes'),
             icon: Icons.check_rounded,
-            progress: _busy && _uploadProgress == null,
+            progress: _busy && !_uploading,
             onPressed: canSave ? _save : null,
           ),
           const SizedBox(height: 14),

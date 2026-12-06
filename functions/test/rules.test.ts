@@ -580,6 +580,16 @@ test('suggestions go only to members active in the last 30 days', () => {
   assert.equal(r.recentlyActive(69 * day, 100 * day), false);
 });
 
+test('a member shows as live for five minutes after the app checks in, unless they hide it', () => {
+  const min = 60_000;
+  const now = 1_000 * min;
+  assert.equal(r.isLive(undefined, now, undefined), false);
+  assert.equal(r.isLive(now - 2 * min, now, undefined), true, 'on by default');
+  assert.equal(r.isLive(now - 5 * min, now, true), true);
+  assert.equal(r.isLive(now - 6 * min, now, true), false, 'gone quiet');
+  assert.equal(r.isLive(now - 1 * min, now, false), false, 'hidden by the member');
+});
+
 test('a proposal reminder comes once, in the last two days', () => {
   const day = 86400000;
   assert.equal(r.dueForProposalReminder(10 * day, 9 * day, false), true);
@@ -655,4 +665,16 @@ test('member pages start at 1, keep to the allowed sizes, and stop at the last p
   assert.equal(r.pageOf(items, 1, 7).pageSize, 25, 'only the offered sizes');
   assert.equal(r.pageOf(items, 1, 100).items.length, 60);
   assert.deepEqual(r.pageOf([], 1, 25), { items: [], page: 1, pages: 1, total: 0, pageSize: 25 });
+});
+
+test('the email shared for contact is the one given, else the sign-in email, and only a real address', () => {
+  assert.equal(r.contactEmail(' Sara@Example.com ', 'g@gmail.com'), 'sara@example.com');
+  assert.equal(r.contactEmail('', 'G@gmail.com'), 'g@gmail.com');
+  assert.equal(r.contactEmail('not-an-email', undefined), null);
+  assert.equal(r.contactEmail(undefined, undefined), null);
+});
+
+test('a verified mobile number is optional by default and can be switched on', () => {
+  assert.equal(r.DEFAULT_LIMITS.requirePhone, false);
+  assert.deepEqual(r.LIMIT_RULES.requirePhone, { kind: 'bool' });
 });

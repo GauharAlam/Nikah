@@ -64,7 +64,7 @@ class BiodataPdf {
     required String link,
     bool includePhone = false,
   }) async {
-    const PdfColor brand = PdfColor.fromInt(0xFF1C2554);
+    const PdfColor brand = PdfColor.fromInt(0xFF298F06);
     final pw.Document doc = pw.Document(title: localized('Biodata'), theme: await _theme());
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
