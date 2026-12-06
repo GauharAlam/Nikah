@@ -121,6 +121,7 @@ class FirebaseBackend implements Backend {
     final User? current = _auth.currentUser;
     if (current == null) {
       await _auth.signInWithCredential(credential);
+      await _linkPendingGoogle();
     } else if ((current.phoneNumber ?? '').isNotEmpty) {
       // Proves it is them again, before something like account deletion.
       await current.reauthenticateWithCredential(credential);
@@ -183,9 +184,57 @@ class FirebaseBackend implements Backend {
         }
         final GoogleSignInAccount account =
             await GoogleSignIn.instance.authenticate();
-        await _auth.signInWithCredential(GoogleAuthProvider.credential(
+        final OAuthCredential credential = GoogleAuthProvider.credential(
           idToken: account.authentication.idToken,
-        ));
+        );
+        _lastGoogle = credential;
+        await _auth.signInWithCredential(credential);
+      });
+
+  /// The Google sign-in that made a second, empty account by mistake. Added
+  /// to the real account once they sign in to it with their number.
+  OAuthCredential? _lastGoogle;
+  OAuthCredential? _pendingGoogle;
+
+  Future<void> _linkPendingGoogle() async {
+    final OAuthCredential? google = _pendingGoogle;
+    final User? user = _auth.currentUser;
+    _pendingGoogle = null;
+    if (google == null || user == null) return;
+    try {
+      await user.linkWithCredential(google);
+    } on FirebaseAuthException {
+      // Only a convenience: they can still sign in with their number.
+    }
+  }
+
+  Future<void> _forgetGoogle() async {
+    if (!_googleReady) return;
+    try {
+      await GoogleSignIn.instance.signOut();
+    } on Object {
+      // Signing out of the app must never fail on this.
+    }
+  }
+
+  @override
+  Future<ExistingAccount?> findMyAccount() => _guard(() async {
+        final Map<String, dynamic> res = await _call('findMyAccount');
+        if (res['found'] != true) return null;
+        return ExistingAccount(
+          method: res['method'] as String? ?? 'phone',
+          hint: res['hint'] as String? ?? '',
+        );
+      });
+
+  @override
+  Future<void> leaveForExistingAccount(ExistingAccount found) => _guard(() async {
+        final OAuthCredential? google = _lastGoogle;
+        await _call('leaveEmptyAccount');
+        await _tokenSub?.cancel();
+        if (found.byPhone) _pendingGoogle = google;
+        await _forgetGoogle();
+        await _auth.signOut();
       });
 
   @override
@@ -204,6 +253,8 @@ class FirebaseBackend implements Backend {
         await _db.doc('accounts/$uid/devices/$token').delete();
       }
     }
+    // The next Google sign-in asks which account, rather than reusing this one.
+    await _forgetGoogle();
     await _auth.signOut();
   }
 

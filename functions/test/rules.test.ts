@@ -678,3 +678,16 @@ test('a verified mobile number is optional by default and can be switched on', (
   assert.equal(r.DEFAULT_LIMITS.requirePhone, false);
   assert.deepEqual(r.LIMIT_RULES.requirePhone, { kind: 'bool' });
 });
+
+test('a typed email is looked up the ways it may have been saved', () => {
+  assert.deepEqual(r.emailVariants('sara@gmail.com'), ['sara@gmail.com', 'Sara@gmail.com']);
+  assert.deepEqual(r.emailVariants(' Sara.K@Gmail.com '), ['Sara.K@Gmail.com', 'sara.k@gmail.com', 'Sara.k@gmail.com']);
+});
+
+test('sign-in hints show only enough to recognise', () => {
+  assert.equal(r.maskPhone('+919876543210'), '+91•••••••210');
+  assert.equal(r.maskPhone('+447700900123'), '+44•••••••123');
+  assert.equal(r.maskPhone('12'), '•••');
+  assert.equal(r.maskEmail('sara@gmail.com'), 's•••@gmail.com');
+  assert.equal(r.maskEmail('nope'), '•••');
+});

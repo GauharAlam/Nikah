@@ -134,4 +134,33 @@ void main() {
     expect(store.profile!.displayName, 'Sara Noor');
     await drain(tester);
   });
+
+  testWidgets('from the documents screen, a button leads back to the profile steps', (WidgetTester tester) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: _at(5));
+    router.go(AppRoutes.onboarding);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('step_doc_name-proof')));
+    expect(router.state.uri.path, AppRoutes.verifyProfile);
+
+    final Finder leave = find.byKey(const Key('verification_continue'));
+    expect(leave, findsOneWidget);
+    await tap(tester, leave);
+    expect(router.state.uri.path, AppRoutes.onboarding);
+    expect(find.byKey(const Key('onboarding_next')), findsOneWidget, reason: 'back on step 5, ready to go on');
+    await drain(tester);
+  });
+
+  testWidgets('back on the start page goes to Today, never out of the app', (WidgetTester tester) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: _at(1));
+    router.go(AppRoutes.startProfile);
+    await tester.pumpAndSettle();
+    await systemBack(tester);
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+
+    router.go(AppRoutes.startProfile);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('start_profile_back')));
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
 }

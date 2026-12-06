@@ -116,6 +116,14 @@ abstract class AppStore extends ChangeNotifier {
   Future<void> confirmOtp(String verificationId, String code);
   Future<void> signInWithGoogle();
   void signOut();
+
+  /// A new, empty account made by mistake: the account this person already
+  /// has, found from the email they signed in with. Null otherwise.
+  ExistingAccount? get existingAccount => null;
+
+  /// Leaves the mistaken account for [existingAccount]. With Google, signs in
+  /// to it straight away; with a phone, the caller opens the number screen.
+  Future<void> useExistingAccount() async {}
   void enterOnboarding();
 
   /// Deletes the member's account and clears this device. Fails, leaving

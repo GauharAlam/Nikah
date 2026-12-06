@@ -32,11 +32,32 @@ class StartProfileScreen extends StatelessWidget {
         ),
       );
 
+  /// Opened with nothing underneath, so back would close the app. It goes to
+  /// Today instead, where a member without a profile can look around.
+  void _back(BuildContext context) {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go(AppRoutes.homeDiscovery);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) _back(context);
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        automaticallyImplyLeading: false,
+        leading: BackButton(key: const Key('start_profile_back'), onPressed: () => _back(context)),
+      ),
       body: SafeArea(
+        top: false,
         child: Padding(
           padding: const EdgeInsets.all(22),
           child: Column(
@@ -83,6 +104,7 @@ class StartProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

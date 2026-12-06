@@ -838,6 +838,31 @@ export function contactEmail(given: unknown, signIn: unknown): string | null {
   return null;
 }
 
+/**
+ * The ways a typed email may have been saved: as signed in, all small, and
+ * with a capital first letter. Firestore matches exactly, so all are tried.
+ */
+export function emailVariants(email: string): string[] {
+  const e = email.trim();
+  const lower = e.toLowerCase();
+  return [...new Set([e, lower, lower.charAt(0).toUpperCase() + lower.slice(1)])];
+}
+
+/** "+91•••••••542": enough for the owner to recognise, not enough to call. */
+export function maskPhone(e164: string): string {
+  const digits = e164.replace(/[^0-9+]/g, '');
+  if (digits.length < 6) return '•••';
+  const code = digits.startsWith('+91') ? '+91' : digits.slice(0, 3);
+  return `${code}${'•'.repeat(Math.max(3, digits.length - code.length - 3))}${digits.slice(-3)}`;
+}
+
+/** "s•••@gmail.com". */
+export function maskEmail(email: string): string {
+  const [name, domain] = email.trim().split('@');
+  if (!name || !domain) return '•••';
+  return `${name.charAt(0)}•••@${domain}`;
+}
+
 /** Only a verified address counts, so nobody can claim an owner's email. */
 export function isOwner(email: unknown, verified: unknown, owners: string[]): boolean {
   return typeof email === 'string' && verified === true && owners.includes(email.toLowerCase());

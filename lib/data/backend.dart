@@ -24,6 +24,18 @@ enum ReviewStage {
       };
 }
 
+/// An account the person made before, found from the email they just proved
+/// with Google. [hint] shows part of how they signed up, such as a masked number.
+class ExistingAccount {
+  const ExistingAccount({required this.method, required this.hint});
+
+  /// 'phone' or 'google'.
+  final String method;
+  final String hint;
+
+  bool get byPhone => method == 'phone';
+}
+
 class AuthUser {
   const AuthUser({
     required this.uid,
@@ -444,6 +456,14 @@ abstract class Backend {
   Future<void> signInWithGoogle();
   Future<void> refreshClaims();
   Future<void> signOut();
+
+  /// For a new, empty account: the account this person already has, when the
+  /// email they signed in with was given on it. Null when there is none.
+  Future<ExistingAccount?> findMyAccount();
+
+  /// Removes the new, empty account and signs out, so they can sign in to
+  /// [found]. Their Google sign-in is added to it once they do.
+  Future<void> leaveForExistingAccount(ExistingAccount found);
 
   /// Confirms the person's identity afresh is the caller's job: this fails with
   /// [FailureKind.recentSignInNeeded] on an old session.

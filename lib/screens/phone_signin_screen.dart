@@ -200,6 +200,27 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
                 child: Text(tr('Change number')),
               ),
             ],
+            if (!widget.linking && !codeStep) ...<Widget>[
+              // Someone who joined with Google must come back through it: a
+              // number never added to their account would make a new one.
+              const SizedBox(height: 26),
+              Text(
+                tr('Made your account with Google?'),
+                textAlign: TextAlign.center,
+                style: AppTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('signin_google'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: _busy ? null : () => _run(context.read<AppStore>().signInWithGoogle),
+                icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                label: Text(tr('Continue with Google')),
+              ),
+            ],
           ],
         ),
       ),

@@ -158,3 +158,40 @@ test('a member can turn off contact requests', async () => {
   const a = await user('nc1', { approved: true });
   assert.equal(await code(a('requestContact', { to: 'nc2' })), 'functions/failed-precondition');
 });
+
+test('signing in with Google by mistake finds the account made with the mobile number', async () => {
+  const phoneAccount = 'acctPhone1';
+  await auth.createUser({ uid: phoneAccount, phoneNumber: '+919811122233' });
+  await db.doc(`drafts/${phoneAccount}`).set({ quickStart: true, email: 'Sara.moved@gmail.com', fullName: 'Sara' });
+
+  // The same person, back through Google: a new, empty account.
+  await auth.createUser({ uid: 'acctGoogle1', email: 'sara.moved@gmail.com', emailVerified: true });
+  await db.doc('accounts/acctGoogle1/devices/t').set({ platform: 'android' });
+  const google = await user('acctGoogle1', {});
+  assert.deepEqual(await google('findMyAccount'), { found: true, method: 'phone', hint: '+91•••••••233' });
+
+  assert.equal(await code(google('leaveEmptyAccount')), 'ok');
+  await assert.rejects(auth.getUser('acctGoogle1'));
+  assert.equal((await db.doc('accounts/acctGoogle1/devices/t').get()).exists, false);
+  assert.equal((await db.doc(`drafts/${phoneAccount}`).get()).data()?.fullName, 'Sara', 'the real account is untouched');
+  assert.ok(await auth.getUser(phoneAccount));
+});
+
+test('an account with its own profile, or an unverified email, is never matched or removed', async () => {
+  await auth.createUser({ uid: 'acctPhone2', phoneNumber: '+919811122244' });
+  await db.doc('drafts/acctPhone2').set({ quickStart: true, email: 'twin@gmail.com' });
+
+  await auth.createUser({ uid: 'acctBusy', email: 'twin@gmail.com', emailVerified: true });
+  await db.doc('drafts/acctBusy').set({ quickStart: true });
+  const busy = await user('acctBusy', {});
+  assert.deepEqual(await busy('findMyAccount'), { found: false });
+  assert.equal(await code(busy('leaveEmptyAccount')), 'functions/failed-precondition');
+  assert.ok(await auth.getUser('acctBusy'));
+
+  await auth.createUser({ uid: 'acctUnverified', email: 'twin@gmail.com'.replace('twin', 'twin2'), emailVerified: false });
+  await db.doc('drafts/acctPhone3').set({ quickStart: true, email: 'twin2@gmail.com' });
+  const unverified = await user('acctUnverified', {});
+  assert.deepEqual(await unverified('findMyAccount'), { found: false });
+  assert.equal(await code(unverified('leaveEmptyAccount')), 'functions/not-found');
+  assert.ok(await auth.getUser('acctUnverified'));
+});

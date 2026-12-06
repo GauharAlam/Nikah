@@ -79,6 +79,19 @@ class FakeBackend implements Backend {
   Future<void> refreshClaims() => _record('refreshClaims');
   @override
   Future<void> signOut() => _record('signOut');
+
+  /// What [findMyAccount] answers.
+  ExistingAccount? existing;
+  @override
+  Future<ExistingAccount?> findMyAccount() async {
+    await _record('findMyAccount');
+    return existing;
+  }
+  @override
+  Future<void> leaveForExistingAccount(ExistingAccount found) async {
+    await _record('leaveForExistingAccount:${found.method}');
+    auth.add(null);
+  }
   @override
   Future<void> deleteAccount() => _record('deleteAccount');
   @override

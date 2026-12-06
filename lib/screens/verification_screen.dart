@@ -16,6 +16,7 @@ import '../l10n/app_strings.dart';
 import '../models/verification_doc.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/upload_progress.dart';
@@ -170,8 +171,23 @@ class VerificationScreen extends StatelessWidget {
   Widget _page(BuildContext context, bool canPop) {
     final AppStore store = context.watch<AppStore>();
     final List<VerificationDoc> docs = store.verificationDocs;
+    final bool anyUploaded = docs.any((VerificationDoc d) => !d.status.needsUpload);
+    // Back to where they came from, such as the profile steps, to carry on.
+    void leave() => canPop ? Navigator.of(context).pop() : _goHome(context);
 
     return Scaffold(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: PrimaryButton(
+            key: const Key('verification_continue'),
+            label: anyUploaded ? tr('Continue') : tr('Do this later'),
+            icon: anyUploaded ? Icons.arrow_forward_rounded : null,
+            onPressed: leave,
+          ),
+        ),
+      ),
       backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,

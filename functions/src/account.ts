@@ -159,6 +159,66 @@ export const resumeDeletion = onCall(async (req) => {
   return { ok: true };
 });
 
+/**
+ * True while an account has nothing of its own: no quick start, no profile,
+ * not under review, not a family member's account. Only such an account is
+ * ever matched against another or removed by its owner here.
+ */
+async function isEmptyAccount(uid: string): Promise<boolean> {
+  const [draft, account, published] = await Promise.all([
+    db.doc(`drafts/${uid}`).get(), accountRef(uid).get(), db.doc(`profiles/${uid}`).get(),
+  ]);
+  const a = account.data() ?? {};
+  return draft.data()?.quickStart !== true && !published.exists && !a.familyOf && (a.stage === undefined || a.stage === 'draft');
+}
+
+interface OtherAccount { uid: string; method: 'phone' | 'google'; hint: string }
+
+/**
+ * The account someone already made, found from the email they proved just
+ * now with Google: it was typed at quick start on an account they made with
+ * their mobile number (or another Google address). Only a verified email
+ * counts, and only a hint of the other sign-in is returned, never the account.
+ */
+async function otherAccountFor(uid: string, token: { email?: unknown; email_verified?: unknown }): Promise<OtherAccount | null> {
+  if (typeof token.email !== 'string' || token.email_verified !== true) return null;
+  const drafts = await db.collection('drafts').where('email', 'in', R.emailVariants(token.email)).limit(10).get();
+  for (const d of drafts.docs) {
+    if (d.id === uid || d.data().quickStart !== true) continue;
+    const other = await getAuth().getUser(d.id).catch(() => null);
+    if (!other || other.disabled) continue;
+    if (other.phoneNumber) return { uid: d.id, method: 'phone', hint: R.maskPhone(other.phoneNumber) };
+    const google = other.providerData.find((p) => p.providerId === 'google.com');
+    const email = google?.email ?? other.email;
+    if (google && email) return { uid: d.id, method: 'google', hint: R.maskEmail(email) };
+  }
+  return null;
+}
+
+/** Says how the caller signed up before, when this new account is a second one by mistake. */
+export const findMyAccount = onCall(async (req) => {
+  const uid = uidOf(req);
+  await rateLimit(uid, 'findAccount', 20, 3600000);
+  if (!(await isEmptyAccount(uid))) return { found: false };
+  const other = await otherAccountFor(uid, req.auth!.token);
+  return other ? { found: true, method: other.method, hint: other.hint } : { found: false };
+});
+
+/**
+ * Removes the caller's empty, mistaken account so they can sign in to the one
+ * they made before, and so their Google sign-in can be added to it.
+ */
+export const leaveEmptyAccount = onCall(async (req) => {
+  const uid = uidOf(req);
+  if (!(await isEmptyAccount(uid))) throw new HttpsError('failed-precondition', 'This account already has a profile.');
+  if (!(await otherAccountFor(uid, req.auth!.token))) throw new HttpsError('not-found', 'We could not find another account for you.');
+  await db.recursiveDelete(accountRef(uid));
+  await db.doc(`drafts/${uid}`).delete();
+  await db.doc(`rateLimits/findAccount_${uid}`).delete();
+  await getAuth().deleteUser(uid).catch(ignoreMissingUser);
+  return { ok: true };
+});
+
 /** Takes the profile out of every list without losing anything. */
 export const setAccountPaused = onCall(async (req) => {
   const uid = approvedUid(req);

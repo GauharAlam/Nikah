@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../app_router.dart';
+import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
@@ -65,7 +66,8 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
     try {
       await store.saveDraft(current.copyWith(
         displayName: _name.text.trim(),
-        email: _email.text.trim(),
+        // Kept in small letters, so a later Google sign-in with it can find this account.
+        email: _email.text.trim().toLowerCase(),
         // Looking for a bride means the profile is a groom's.
         gender: _seeking == Gender.female ? Gender.male : Gender.female,
         hasGender: true,
@@ -166,6 +168,10 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 tr('A few details and you can look around. You make your full profile when you are ready.'),
                 style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate500, height: 1.45),
               ),
+              if (store.existingAccount != null) ...<Widget>[
+                const SizedBox(height: 18),
+                _ExistingAccountCard(found: store.existingAccount!),
+              ],
               const SizedBox(height: 22),
               AppTextField(
                 key: const Key('quick_name'),
@@ -282,6 +288,98 @@ class _PhoneRow extends StatelessWidget {
               onPressed: () => context.push(AppRoutes.verifyPhone),
               child: Text(required ? tr('Verify') : tr('Add')),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown when this new account looks like a second one made by mistake: the
+/// person already has an account, made with their mobile number (or another
+/// Google address), with this email on it.
+class _ExistingAccountCard extends StatefulWidget {
+  const _ExistingAccountCard({required this.found});
+
+  final ExistingAccount found;
+
+  @override
+  State<_ExistingAccountCard> createState() => _ExistingAccountCardState();
+}
+
+class _ExistingAccountCardState extends State<_ExistingAccountCard> {
+  bool _busy = false;
+
+  Future<void> _go() async {
+    final AppStore store = context.read<AppStore>();
+    final GoRouter router = GoRouter.of(context);
+    setState(() => _busy = true);
+    try {
+      await store.useExistingAccount();
+      if (widget.found.byPhone) {
+        router.go(AppRoutes.landing);
+        unawaited(router.push(AppRoutes.signIn));
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => _busy = false);
+        showAppSnack(context, tr('Something went wrong. Please try again.'));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool phone = widget.found.byPhone;
+    return Container(
+      key: const Key('existing_account'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.brandSoft,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.brand.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.manage_accounts_rounded, color: AppTheme.brand),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('You already have an account'),
+                  style: AppTheme.ts(15.5, FontWeight.w800, color: AppTheme.slate900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            trArgs(
+              phone
+                  ? 'It was made with the mobile number {hint}. Sign in with it to see your profile.'
+                  : 'It was made with Google ({hint}). Sign in with it to see your profile.',
+              <String, Object>{'hint': widget.found.hint},
+            ),
+            style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate700, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const Key('existing_account_go'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: _busy ? null : _go,
+            icon: Icon(phone ? Icons.phone_outlined : Icons.g_mobiledata_rounded),
+            label: Text(
+              _busy
+                  ? tr('Please wait…')
+                  : phone
+                      ? tr('Sign in with my mobile number')
+                      : tr('Continue with Google'),
+            ),
+          ),
         ],
       ),
     );

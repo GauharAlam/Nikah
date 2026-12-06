@@ -138,6 +138,7 @@ class RemoteAppStore extends AppStore {
       if (session.refresh(user)) unawaited(discovery.refresh());
       return;
     }
+    _existing = null;
     await _stopAll();
     if (user == null) {
       session.signedOut();
@@ -168,6 +169,40 @@ class RemoteAppStore extends AppStore {
       unawaited(visitorsController.refresh());
     }
     session.restored();
+    if (!(drafts.profile?.quickStart ?? false) && user.email.isNotEmpty) {
+      unawaited(_lookForExistingAccount(user.uid));
+    }
+  }
+
+  ExistingAccount? _existing;
+
+  @override
+  ExistingAccount? get existingAccount => _existing;
+
+  /// A new account with a Google email may be a second one by mistake: the
+  /// person made theirs with a mobile number and gave this email on it.
+  Future<void> _lookForExistingAccount(String uid) async {
+    try {
+      final ExistingAccount? found = await _backend.findMyAccount();
+      if (found == null || session.uid != uid) return;
+      _existing = found;
+      _areaChanged(StoreArea.session);
+    } on Object {
+      // Only a help: without it they simply carry on with a new account.
+    }
+  }
+
+  @override
+  Future<void> useExistingAccount() async {
+    final ExistingAccount? found = _existing;
+    if (found == null) return;
+    await _backend.leaveForExistingAccount(found);
+    _existing = null;
+    // The sign-out reaches the store a moment later; the next screen needs it.
+    for (int i = 0; i < 100 && session.isSignedIn; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    if (!found.byPhone) await _backend.signInWithGoogle();
   }
 
   // ─── Session ──────────────────────────────────────────────────────────────
