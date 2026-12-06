@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nikah_app/data/logo_credits.dart';
 import 'package:nikah_app/data/option_lists.dart';
 import 'package:nikah_app/widgets/university_badge.dart';
 
@@ -56,5 +59,30 @@ void main() {
     final Image logo = tester.widget<Image>(find.byType(Image));
     expect((logo.image as AssetImage).assetName, 'assets/universities/IIT_B.png');
     expect(find.text('IIT D'), findsOneWidget, reason: 'IIT Delhi has no file yet');
+  });
+
+  test('every logo file belongs to a university, and has its source credited', () {
+    final List<String> files = Directory('assets/universities')
+        .listSync()
+        .map((FileSystemEntity f) => f.uri.pathSegments.last)
+        .where((String f) => !f.startsWith('.'))
+        .toList();
+    expect(files, isNotEmpty);
+    final Set<String> names = University.codes.values.map(University.logoName).toSet();
+    for (final String f in files) {
+      expect(names, contains(f.split('.').first), reason: '$f matches no university code');
+    }
+    expect(logoCredits.length, files.length, reason: 'one credit per logo');
+    final String sources = File('docs/UNIVERSITY_LOGO_SOURCES.md').readAsStringSync();
+    for (final String f in files) {
+      expect(sources, contains('`$f`'), reason: '$f is listed in the sources');
+    }
+  });
+
+  testWidgets('a university with a logo file shows it in the badge', (WidgetTester tester) async {
+    await tester.runAsync(University.loadLogos);
+    expect(University.find('Aligarh Muslim University')?.logo, 'assets/universities/AMU.png');
+    expect(University.find('IIT Madras')?.logo, 'assets/universities/IIT_M.png');
+    expect(University.find('IIT Delhi')?.logo, isNull, reason: 'no free logo, so the crest');
   });
 }
