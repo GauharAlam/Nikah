@@ -235,6 +235,43 @@ void main() {
     expect(backend.calls, contains('message:p:Wa alaikum salam'));
   });
 
+  test('at the chat limit nothing is sent or accepted until the member makes room', () async {
+    await signIn();
+    backend.limits.add(const AppLimits(activeChatLimit: 2));
+    backend.proposals.add(<Proposal>[proposal('c', ProposalDirection.incoming, ProposalStatus.pending)]);
+    backend.matches.add(<MatchThread>[
+      const MatchThread(pairId: 'p1', otherId: 'a', isOpen: true),
+      // Accepted by me, waiting for them: it keeps my place.
+      const MatchThread(pairId: 'p2', otherId: 'b', isOpen: false, end: ChatEnd.waiting),
+      // Waiting for me: it does not, and it is not a closed match.
+      MatchThread(pairId: 'p3', otherId: 'd', isOpen: false, end: ChatEnd.waiting, waitingForMe: true,
+          waitUntil: DateTime(2026, 12, 9)),
+      const MatchThread(pairId: 'p4', otherId: 'e', isOpen: false, end: ChatEnd.theirs),
+    ]);
+    await settle();
+
+    expect(store.chatLimit, 2);
+    expect(store.chatRoomUsed, 2);
+    expect(store.chatLimitReached, isTrue);
+    expect(store.chatRoomHolders.map((MatchProfile p) => p.id), unorderedEquals(<String>['a', 'b']));
+    expect(store.waitingForMyRoom.map((MatchProfile p) => p.id), <String>['d']);
+    expect(store.chatWaitUntil('d'), DateTime(2026, 12, 9));
+    expect(store.isWaitingForTheirRoom('b'), isTrue);
+    expect(store.closedMatches.map((MatchProfile p) => p.id), <String>['e']);
+    expect(store.chatEnd('e'), ChatEnd.theirs);
+
+    expect(store.sendProposal('x'), isFalse);
+    expect(store.acceptProposal('c'), isFalse);
+    await settle();
+    expect(backend.calls.where((String c) => c.startsWith('propose') || c.startsWith('respond')), isEmpty);
+
+    // Room again once one closes.
+    backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p1', otherId: 'a', isOpen: true)]);
+    await settle();
+    expect(store.chatLimitReached, isFalse);
+    expect(store.acceptProposal('c'), isTrue);
+  });
+
   test('a closed match cannot be messaged and leaves the lists', () async {
     await signIn();
     backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true)]);

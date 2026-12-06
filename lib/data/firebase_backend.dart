@@ -311,6 +311,9 @@ class FirebaseBackend implements Backend {
           requireIdProof: l['requireIdProof'] as bool? ?? true,
           requirePhone: l['requirePhone'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
+          activeChatLimit: l['activeChatLimit'] as int? ?? 4,
+          chatIdleDays: l['chatIdleDays'] as int? ?? 30,
+          chatWaitDays: l['chatWaitDays'] as int? ?? 7,
           subscriptionIds: _productIds(s.data()?['products'], 'subscription') ?? const AppLimits().subscriptionIds,
           creditIds: _productIds(s.data()?['products'], 'credits') ?? const AppLimits().creditIds,
           boostKinds: _boostKinds(s.data()?['products']) ?? const AppLimits().boostKinds,
@@ -564,6 +567,9 @@ class FirebaseBackend implements Backend {
               otherId: other,
               theirReadAt: ((d['readAt'] as Map?)?[other] as Timestamp?)?.toDate(),
               isOpen: d['status'] == 'active',
+              end: _chatEnd(d, uid),
+              waitingForMe: d['status'] == 'waiting' && d['waitingFor'] == uid,
+              waitUntil: (d['waitUntil'] as Timestamp?)?.toDate(),
               lastMessage: d['lastMessage'] as String? ?? '',
               lastMessageAt: (d['lastMessageAt'] as Timestamp?)?.toDate(),
               unread: ((d['unread'] as Map?)?[uid] as int?) ?? 0,
@@ -571,6 +577,18 @@ class FirebaseBackend implements Backend {
               theirStep: (d['journey'] as Map?)?[other] as String?,
             );
           }).toList());
+
+  static ChatEnd? _chatEnd(Map<String, dynamic> d, String uid) => switch (d['status']) {
+        'active' => null,
+        'waiting' => ChatEnd.waiting,
+        'lapsed' => ChatEnd.lapsed,
+        'blocked' => ChatEnd.blocked,
+        _ => d['closedReason'] == 'idle'
+            ? ChatEnd.idle
+            : d['endedBy'] == uid
+                ? ChatEnd.mine
+                : ChatEnd.theirs,
+      };
 
   static ChatMessage _message(QueryDocumentSnapshot<Map<String, dynamic>> s, String uid) {
     final Map<String, dynamic> d = s.data();

@@ -17,6 +17,7 @@ import '../providers/app_store.dart';
 import '../services/profile_strength.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arch.dart';
+import '../widgets/chat_limit_sheet.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/app_images.dart';
 import '../widgets/university_badge.dart';
@@ -84,6 +85,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     if (send != true || !mounted) return;
     if (store.sendProposal(intent.profileId)) {
       showSuccessSnack(context, trArgs('Proposal sent to {name}.', <String, Object>{'name': intent.name}));
+    } else if (store.chatLimitReached) {
+      unawaited(showChatLimitSheet(context));
     }
   }
 
@@ -164,6 +167,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       return;
     }
     final bool ok = store.sendProposal(profile.id);
+    if (!ok && store.chatLimitReached) {
+      unawaited(showChatLimitSheet(context));
+      return;
+    }
     if (!ok) {
       unawaited(
         showUpsellSheet(

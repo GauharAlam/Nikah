@@ -247,6 +247,27 @@ abstract class AppStore extends ChangeNotifier {
   void unmatch(String matchId);
   bool isBlocked(String matchId);
 
+  // ─── The chat limit ───────────────────────────────────────────────────────
+  /// Conversations a member may have open at once (set in admin).
+  int get chatLimit => 4;
+
+  /// Places in use: open chats, and accepted matches waiting on the other side.
+  int get chatRoomUsed => chatRoomHolders.length;
+  bool get chatLimitReached => chatRoomUsed >= chatLimit;
+
+  /// Who holds a place, so the member can choose whom to end.
+  List<MatchProfile> get chatRoomHolders => chatMatches;
+
+  /// Accepted matches waiting for this member to end another conversation.
+  List<MatchProfile> get waitingForMyRoom => const <MatchProfile>[];
+  DateTime? chatWaitUntil(String matchId) => null;
+
+  /// The match is accepted, and opens once the other member makes room.
+  bool isWaitingForTheirRoom(String matchId) => false;
+
+  /// Why the chat with [matchId] is not open, if it is not.
+  ChatEnd? chatEnd(String matchId) => null;
+
   /// Both complete only once the server has accepted the action.
   Future<void> blockProfile(String matchId);
   Future<void> reportProfile(String matchId, String reason, {String details = '', String context = 'profile'});

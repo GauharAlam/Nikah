@@ -741,6 +741,17 @@ class DemoAppStore extends AppStore {
     unawaited(_prefs.setString(_kDocs, VerificationDoc.encodeList(_docs)));
   }
 
+  /// Open chats, with or without shared numbers. See `chatSlotsUsed` on the server.
+  @override
+  List<MatchProfile> get chatRoomHolders => directory
+      .where((MatchProfile p) => _approved.contains(p.id))
+      .where((MatchProfile p) => !_unmatched.contains(p.id))
+      .where((MatchProfile p) => !_blocked.contains(p.id))
+      .toList();
+
+  @override
+  ChatEnd? chatEnd(String matchId) => _unmatched.contains(matchId) ? ChatEnd.mine : null;
+
   /// Remove a match from the matches decks («Unmatch»).
   @override
   void unmatch(String matchId) {
@@ -808,7 +819,7 @@ class DemoAppStore extends AppStore {
   @override
   bool sendProposal(String matchId) {
     if (hasProposed(matchId)) return true;
-    if (proposalsLeft == 0) return false;
+    if (proposalsLeft == 0 || chatLimitReached) return false;
     if (_proposalDay != _todayKey) {
       _proposalDay = _todayKey;
       _proposalCount = 0;
@@ -916,6 +927,7 @@ class DemoAppStore extends AppStore {
   /// Returns `false` when there is no pending incoming proposal to accept.
   @override
   bool acceptProposal(String matchId) {
+    if (chatLimitReached) return false;
     final Proposal? updated = _transition(
       matchId,
       ProposalDirection.incoming,

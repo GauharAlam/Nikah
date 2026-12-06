@@ -26,6 +26,14 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
+    title: 'Conversations',
+    keys: [
+      ['activeChatLimit', 'Conversations at once', 'Per member, premium too. At the limit, they end one before proposing or accepting.'],
+      ['chatIdleDays', 'Close a quiet chat after (days)', 'No message for this long. Pairs who shared numbers are left alone.'],
+      ['chatWaitDays', 'A yes waits for room (days)', 'When the proposer is full, the match waits this long for them to end one.'],
+    ],
+  },
+  {
     title: 'Free plan',
     keys: [
       ['freeProfileLimit', 'Free profiles to view', ''],

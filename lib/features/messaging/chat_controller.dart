@@ -35,9 +35,36 @@ class ChatController extends FeatureController {
   bool get reachedStart => _reachedStart;
   bool get isLoadingOlder => _loadingOlder;
 
-  /// Ended relationships, for the history view.
-  List<String> get closedIds =>
-      _threads.values.where((MatchThread t) => !t.isOpen).map((MatchThread t) => t.otherId).toList();
+  /// Ended relationships, for the history view. A match waiting for room is not ended.
+  List<String> get closedIds => _threads.values
+      .where((MatchThread t) => !t.isOpen && t.end != ChatEnd.waiting)
+      .map((MatchThread t) => t.otherId)
+      .toList();
+
+  // ─── The chat limit ──────────────────────────────────────────────────────
+
+  /// Places in use, counted as the server counts them (`chatSlotsUsed`).
+  int get roomUsed => _threads.values.where((MatchThread t) => t.takesRoom).length;
+
+  /// Who holds a place: open chats, and matches waiting for the other side.
+  List<String> get roomHolders =>
+      _threads.values.where((MatchThread t) => t.takesRoom).map((MatchThread t) => t.otherId).toList();
+
+  /// Accepted matches waiting for this member to make room, soonest to lapse first.
+  List<String> get waitingForMe {
+    final List<MatchThread> list = _threads.values.where((MatchThread t) => t.waitingForMe).toList()
+      ..sort((MatchThread a, MatchThread b) =>
+          (a.waitUntil ?? DateTime(9999)).compareTo(b.waitUntil ?? DateTime(9999)));
+    return list.map((MatchThread t) => t.otherId).toList();
+  }
+
+  bool isWaitingForThem(String id) {
+    final MatchThread? t = _threads[id];
+    return t != null && t.end == ChatEnd.waiting && !t.waitingForMe;
+  }
+
+  DateTime? waitUntil(String id) => _threads[id]?.waitUntil;
+  ChatEnd? endOf(String id) => _threads[id]?.end;
 
   void start(String uid) => follow(backend.watchMatches(uid), _onMatches);
 

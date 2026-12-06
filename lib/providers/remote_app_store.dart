@@ -475,6 +475,20 @@ class RemoteAppStore extends AppStore {
   @override
   void unmatch(String matchId) => chat.unmatch(matchId);
   @override
+  int get chatLimit => connections.chatLimit;
+  @override
+  int get chatRoomUsed => chat.roomUsed;
+  @override
+  List<MatchProfile> get chatRoomHolders => chat.roomHolders.map(discovery.profileById).toList();
+  @override
+  List<MatchProfile> get waitingForMyRoom => chat.waitingForMe.map(discovery.profileById).toList();
+  @override
+  DateTime? chatWaitUntil(String matchId) => chat.waitUntil(matchId);
+  @override
+  bool isWaitingForTheirRoom(String matchId) => chat.isWaitingForThem(matchId);
+  @override
+  ChatEnd? chatEnd(String matchId) => chat.endOf(matchId);
+  @override
   bool isBlocked(String matchId) => discovery.isBlocked(matchId);
   @override
   Future<void> blockProfile(String matchId) => discovery.block(matchId);

@@ -3,7 +3,6 @@
 // shared numbers are two lists; chats are one tap away in the header.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
@@ -12,8 +11,8 @@ import '../models/nikah_journey.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_images.dart';
-import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
+import '../widgets/chat_limit_sheet.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -32,30 +31,7 @@ class MatchesHubScreen extends StatefulWidget {
 class _MatchesHubScreenState extends State<MatchesHubScreen> {
   _MatchMode _mode = _MatchMode.chats;
 
-  Future<void> _unmatch(MatchProfile profile) async {
-    final bool? sure = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: Text(trArgs('End the journey with {name}?', <String, Object>{'name': profile.firstName})),
-        content: Text(tr('The chat closes for both of you. This cannot be undone.')),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Cancel'))),
-          TextButton(
-            key: const Key('confirm_unmatch'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(tr('Unmatch'), style: const TextStyle(color: AppTheme.danger)),
-          ),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
-    context.read<AppStore>().unmatch(profile.id);
-    showAppSnack(
-      context,
-      trArgs('{name} was removed from your matches.', <String, Object>{'name': profile.firstName}),
-      icon: Icons.heart_broken_outlined,
-    );
-  }
+  Future<void> _unmatch(MatchProfile profile) => confirmEndChat(context, profile);
 
   Future<void> _showList(String title, List<MatchProfile> people, String empty) {
     return showModalBottomSheet<void>(
@@ -91,6 +67,16 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
   /// number, unread messages, and a match who has gone a step ahead.
   List<_Nudge> _nudgesFor(AppStore store, List<MatchProfile> chats) {
     return <_Nudge>[
+      // A yes that lapses unless the member makes room comes first.
+      for (final MatchProfile p in store.waitingForMyRoom)
+        _Nudge(
+          key: Key('nudge_room_${p.id}'),
+          icon: Icons.hourglass_top_rounded,
+          text: trArgs('{name} accepted your proposal. End one conversation to start this one.',
+              <String, Object>{'name': p.firstName}),
+          action: tr('Make room'),
+          onTap: () => showChatLimitSheet(context),
+        ),
       for (final MatchProfile p in store.incomingContactRequests)
         _Nudge(
           key: Key('nudge_contact_${p.id}'),
@@ -200,6 +186,14 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
                 ),
               ],
             ),
+            if (!store.isExplorer) ...<Widget>[
+              const SizedBox(height: 12),
+              _ChatRoom(
+                used: store.chatRoomUsed,
+                limit: store.chatLimit,
+                onTap: () => showChatLimitSheet(context),
+              ),
+            ],
             if (nudges.isNotEmpty) ...<Widget>[
               const SizedBox(height: 14),
               _NeedsYou(nudges: nudges),
@@ -545,6 +539,59 @@ class _Stat extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many of the member's conversation places are in use.
+class _ChatRoom extends StatelessWidget {
+  const _ChatRoom({required this.used, required this.limit, required this.onTap});
+
+  final int used;
+  final int limit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool full = used >= limit;
+    return Material(
+      key: const Key('chat_room'),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: full ? AppTheme.warning.withValues(alpha: 0.5) : AppTheme.slate200),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < limit; i++)
+                Container(
+                  width: 12,
+                  height: 12,
+                  margin: const EdgeInsets.only(right: 5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < used ? (full ? AppTheme.warning : AppTheme.brand) : AppTheme.slate200,
+                  ),
+                ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  full
+                      ? tr('All your conversations are in use. End one to start another.')
+                      : trArgs('Talking to {count} of {limit}', <String, Object>{'count': used, 'limit': limit}),
+                  style: AppTheme.ts(13, FontWeight.w600, color: full ? AppTheme.warning : AppTheme.slate700, height: 1.3),
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+            ],
           ),
         ),
       ),

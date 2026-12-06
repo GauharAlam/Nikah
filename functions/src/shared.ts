@@ -76,13 +76,60 @@ export function notify(
   });
 }
 
-export function openMatch(tx: Transaction, a: string, b: string): void {
-  tx.set(db.doc(`matches/${R.pairId(a, b)}`), {
-    users: [a, b].sort(), status: 'active', createdAt: FieldValue.serverTimestamp(),
-    readAt: {}, unread: { [a]: 0, [b]: 0 },
-  });
+/**
+ * Opens the chat between [a] and [b]. With [waitingFor], that member has no
+ * room yet: the match waits [waitDays] for them to end another conversation.
+ */
+export function openMatch(tx: Transaction, a: string, b: string, waitingFor?: string, waitDays = 7): void {
+  const now = FieldValue.serverTimestamp();
+  const base = { users: [a, b].sort(), createdAt: now, readAt: {}, unread: { [a]: 0, [b]: 0 } };
+  const ref = db.doc(`matches/${R.pairId(a, b)}`);
+  if (waitingFor) {
+    const other = waitingFor === a ? b : a;
+    tx.set(ref, { ...base, status: 'waiting', waitingFor, waitUntil: Timestamp.fromMillis(Date.now() + waitDays * 86400000) });
+    notify(tx, waitingFor, 'match', 'Your proposal was accepted',
+      'End one of your conversations to start this one. It waits a few days for you.', '/home/matches');
+    notify(tx, other, 'match', 'New match', 'The chat opens once they make room. We will tell you.', `/match/${waitingFor}`);
+    return;
+  }
+  tx.set(ref, { ...base, status: 'active', openedAt: now });
   notify(tx, a, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${b}`);
   notify(tx, b, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${a}`);
+}
+
+/** [uid]'s matches, for counting chat places. Inside [tx] when given. */
+export async function chatSlots(uid: string, tx?: Transaction): Promise<R.ChatSlot[]> {
+  const q = db.collection('matches').where('users', 'array-contains', uid).limit(200);
+  const snap = tx ? await tx.get(q) : await q.get();
+  return snap.docs.map((d) => d.data() as R.ChatSlot);
+}
+
+export function chatLimitError(): HttpsError {
+  return new HttpsError('failed-precondition', 'You already have the most conversations open. End one to start another.',
+    { reason: 'chatLimit' });
+}
+
+/** Opens chats that were waiting for [uid] to make room, oldest first, while there is room. */
+export async function openWaitingChats(uid: string): Promise<void> {
+  const lim = await limits();
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(db.collection('matches').where('users', 'array-contains', uid).limit(200));
+    let used = R.chatSlotsUsed(snap.docs.map((d) => d.data() as R.ChatSlot), uid);
+    const waiting = snap.docs
+      .filter((d) => d.data().status === 'waiting' && d.data().waitingFor === uid)
+      .sort((x, y) => (x.data().createdAt?.toMillis() ?? 0) - (y.data().createdAt?.toMillis() ?? 0));
+    for (const d of waiting) {
+      if (used >= lim.activeChatLimit) return;
+      // The other side kept a place for this match, so only [uid] needed room.
+      tx.update(d.ref, {
+        status: 'active', openedAt: FieldValue.serverTimestamp(), waitingFor: FieldValue.delete(), waitUntil: FieldValue.delete(),
+      });
+      const other = (d.data().users as string[]).find((u) => u !== uid) ?? '';
+      notify(tx, uid, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${other}`);
+      notify(tx, other, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${uid}`);
+      used++;
+    }
+  });
 }
 
 /** Takes one contact credit inside [tx], or refuses. Returns the bucket it came from. */
@@ -146,10 +193,21 @@ export async function newUniqueCode(
 export const newCode = (collection: string, data: Record<string, unknown>): Promise<string> =>
   newUniqueCode((code) => db.doc(`${collection}/${code}`), () => data);
 
-export async function closeMatch(a: string, b: string, status: string): Promise<void> {
+/**
+ * Ends the match between [a] and [b], then opens any chat that was waiting for
+ * the room this made. Returns the status it had, if there was a match.
+ */
+export async function closeMatch(a: string, b: string, status: string, endedBy?: string): Promise<string | undefined> {
   const ref = db.doc(`matches/${R.pairId(a, b)}`);
-  if ((await ref.get()).exists) await ref.update({ status });
+  const before = (await ref.get()).data()?.status as string | undefined;
+  if (before !== undefined) {
+    await ref.update({ status, endedAt: FieldValue.serverTimestamp(), ...(endedBy ? { endedBy } : {}) });
+  }
   await db.doc(`contactShares/${R.pairId(a, b)}`).delete();
+  if (before === 'active' || before === 'waiting') {
+    await Promise.all([openWaitingChats(a), openWaitingChats(b)]);
+  }
+  return before;
 }
 
 /** Append-only record of a privileged action. Ids and action names only. */

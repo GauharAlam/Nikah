@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/chat_limit_sheet.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
@@ -467,11 +468,14 @@ class _ReceivedProposalCard extends StatelessWidget {
                   icon: const Icon(Icons.favorite_rounded, size: 17),
                   label: Text(tr('Accept')),
                   onPressed: () {
-                    if (context.read<AppStore>().acceptProposal(profile.id)) {
+                    final AppStore store = context.read<AppStore>();
+                    if (store.acceptProposal(profile.id)) {
                       showSuccessSnack(
                         context,
                         trArgs('It is mutual. Your journey with {name} begins.', <String, Object>{'name': profile.firstName}),
                       );
+                    } else if (store.chatLimitReached) {
+                      showChatLimitSheet(context);
                     }
                   },
                 ),

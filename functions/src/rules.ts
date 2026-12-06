@@ -31,6 +31,12 @@ export interface Limits {
   suspiciousMessagesPerDay: number;
   /** On: nobody is visible until a reviewer approves. Off: live at once, reviewed after. */
   reviewBeforeLive: boolean;
+  /** Conversations a member may have open at once, so Nikah never feels like a dating app. */
+  activeChatLimit: number;
+  /** A conversation with no message for this long closes itself and frees its place. */
+  chatIdleDays: number;
+  /** How long an accepted match waits for the proposer to make room. */
+  chatWaitDays: number;
 }
 
 // 5 (0/5 PROPOSALS SENT), 10 decisions and 15 waiting are observed in the
@@ -60,6 +66,9 @@ export const DEFAULT_LIMITS: Limits = {
   firstMarriageOnly: false,
   suspiciousMessagesPerDay: 300,
   reviewBeforeLive: false,
+  activeChatLimit: 4,
+  chatIdleDays: 30,
+  chatWaitDays: 7,
 };
 
 /** Version of the terms and privacy policy a member accepts. Overridden by config/app. */
@@ -171,6 +180,28 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Meeting update": ["मुलाक़ात की जानकारी", "Meeting update"],
   "Open the app to see more.": ["और जानने के लिए ऐप खोलें।", "Aur jaanne ke liye app kholein."],
   "You have a new message.": ["आपके लिए एक नया संदेश है।", "Aapke liye ek naya message hai."],
+  "Interest is mutual. Chat is now open.": ["रुचि दोनों तरफ़ से है। अब बात शुरू हो सकती है।", "Interest dono taraf se hai. Ab chat khul gayi hai."],
+  "Your proposal was accepted": ["आपका प्रस्ताव स्वीकार हुआ", "Aapka proposal accept hua"],
+  "End one of your conversations to start this one. It waits a few days for you.": [
+    "इसे शुरू करने के लिए अपनी एक बातचीत बंद करें। यह कुछ दिन आपका इंतज़ार करेगी।",
+    "Ise shuru karne ke liye apni ek baat-cheet band karein. Yeh kuch din aapka intezaar karegi.",
+  ],
+  "The chat opens once they make room. We will tell you.": [
+    "उनके जगह बनाते ही बातचीत खुल जाएगी। हम आपको बताएँगे।",
+    "Unke jagah banate hi chat khul jayegi. Hum aapko batayenge.",
+  ],
+  "A conversation has ended": ["एक बातचीत बंद हुई", "Ek baat-cheet band hui"],
+  "It was closed with respect. May Allah write what is best for you.": [
+    "इसे इज़्ज़त से बंद किया गया। अल्लाह आपके लिए ख़ैर लिखे।",
+    "Ise izzat se band kiya gaya. Allah aapke liye khair likhe.",
+  ],
+  "A quiet conversation was closed": ["एक शांत बातचीत बंद हुई", "Ek khamosh baat-cheet band hui"],
+  "No messages for a long while, so it closed to make room.": [
+    "काफ़ी समय से कोई संदेश नहीं था, इसलिए जगह बनाने के लिए यह बंद हो गई।",
+    "Kaafi samay se koi message nahi tha, isliye jagah banane ke liye yeh band ho gayi.",
+  ],
+  "A match could not start": ["एक मैच शुरू नहीं हो सका", "Ek match shuru nahi ho saka"],
+  "There was no room for this chat in time.": ["समय पर इस बातचीत के लिए जगह नहीं बनी।", "Waqt par is chat ke liye jagah nahi bani."],
 };
 
 /** [text] in the member's language. Unknown text and unknown languages stay in English. */
@@ -449,6 +480,24 @@ export function parseCursor(raw: unknown, now: number): DeckCursor | null {
 export const formatCursor = (c: DeckCursor): string => `${c.at}.${c.skip}`;
 
 export const pairId = (a: string, b: string): string => [a, b].sort().join('_');
+
+/** What the chat limit needs to know about one match. */
+export interface ChatSlot { status?: string; waitingFor?: string }
+
+/**
+ * Places [uid] is using. An open chat takes one place on each side. A match
+ * waiting for someone to make room takes a place only from the one who
+ * accepted, who has room; the one it waits for has none to give yet.
+ */
+export function chatSlotsUsed(matches: ChatSlot[], uid: string): number {
+  return matches.filter((m) => m.status === 'active' || (m.status === 'waiting' && m.waitingFor !== uid)).length;
+}
+
+/** An open chat closes after [idleDays] with no message, counted from when it opened if none was sent. */
+export function isChatIdle(lastAt: number | undefined, openedAt: number | undefined, nowMillis: number, idleDays: number): boolean {
+  const since = lastAt ?? openedAt;
+  return since !== undefined && nowMillis - since >= idleDays * 86400000;
+}
 export const proposalId = (from: string, to: string): string => `${from}_${to}`;
 
 export function dayKey(now: Date): string {
@@ -897,6 +946,9 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   firstMarriageOnly: { kind: 'bool' },
   suspiciousMessagesPerDay: { kind: 'int', min: 10, max: 10000 },
   reviewBeforeLive: { kind: 'bool' },
+  activeChatLimit: { kind: 'int', min: 1, max: 20 },
+  chatIdleDays: { kind: 'int', min: 7, max: 365 },
+  chatWaitDays: { kind: 'int', min: 1, max: 30 },
 };
 
 /** The valid limit changes in [raw], and a message for each bad one. Unknown keys are refused. */

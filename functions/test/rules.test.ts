@@ -691,3 +691,28 @@ test('sign-in hints show only enough to recognise', () => {
   assert.equal(r.maskEmail('sara@gmail.com'), 's•••@gmail.com');
   assert.equal(r.maskEmail('nope'), '•••');
 });
+
+test('an open chat takes a place on both sides; a waiting one only from who accepted', () => {
+  const m = [
+    { status: 'active' }, { status: 'closed' }, { status: 'lapsed' }, { status: 'blocked' },
+    { status: 'waiting', waitingFor: 'me' }, { status: 'waiting', waitingFor: 'them' },
+  ];
+  assert.equal(r.chatSlotsUsed(m, 'me'), 2);
+  assert.equal(r.chatSlotsUsed([], 'me'), 0);
+});
+
+test('a chat is quiet after the idle days, counted from when it opened if nobody wrote', () => {
+  const day = 86400000;
+  const now = 100 * day;
+  assert.equal(r.isChatIdle(now - 30 * day, undefined, now, 30), true);
+  assert.equal(r.isChatIdle(now - 29 * day, now - 90 * day, now, 30), false, 'the last message counts, not the opening');
+  assert.equal(r.isChatIdle(undefined, now - 31 * day, now, 30), true);
+  assert.equal(r.isChatIdle(undefined, undefined, now, 30), false);
+});
+
+test('the chat limit is a setting an admin can change within sane bounds', () => {
+  assert.equal(r.DEFAULT_LIMITS.activeChatLimit, 4);
+  assert.deepEqual(r.parseLimitChanges({ activeChatLimit: 6, chatIdleDays: 45, chatWaitDays: 3 }).problems, []);
+  assert.equal(r.parseLimitChanges({ activeChatLimit: 0 }).problems.length, 1);
+  assert.equal(r.parseLimitChanges({ activeChatLimit: 50 }).problems.length, 1);
+});

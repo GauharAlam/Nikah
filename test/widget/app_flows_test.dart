@@ -14,6 +14,7 @@ import 'package:nikah_app/providers/app_store.dart';
 import 'package:nikah_app/providers/demo_app_store.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/models/match_profile.dart';
+import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
 import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/theme/app_theme.dart';
@@ -453,6 +454,55 @@ void main() {
       lessThan(tester.getRect(find.byKey(const Key('detail_section_about'))).top),
     );
     expect(find.byKey(const Key('detail_proposal_bar')), findsNothing);
+    await drain(tester);
+  });
+
+  testWidgets('four conversations at most: a fifth needs one ended first, kindly', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: <String, Object>{
+      ...activePrefs,
+      'bk_approved': 'zayd-1,farhan-2,bilal-4,salman-5',
+    });
+    expect(store.chatLimit, 4);
+    expect(store.chatLimitReached, isTrue);
+
+    // Journey shows the places in use.
+    router.go(AppRoutes.homeMatches);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('chat_room')),
+        matching: find.text('All your conversations are in use. End one to start another.')), findsOneWidget);
+
+    // A proposal waits for room.
+    router.go(AppRoutes.homeDiscovery);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('discovery_intro_imran-3')));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('look_first_send')));
+    expect(find.byKey(const Key('chat_limit_sheet')), findsOneWidget);
+    expect(store.hasProposed('imran-3'), isFalse);
+    for (final String id in <String>['zayd-1', 'farhan-2', 'bilal-4', 'salman-5']) {
+      expect(find.byKey(Key('room_holder_$id')), findsOneWidget, reason: id);
+    }
+
+    // Ending one asks first, then makes room.
+    await tap(tester, find.byKey(const Key('end_chat_bilal-4')));
+    expect(find.text('End the conversation with Bilal?'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('confirm_unmatch')));
+    expect(find.byKey(const Key('chat_limit_sheet')), findsNothing);
+    expect(store.chatRoomUsed, 3);
+    expect(store.chatEnd('bilal-4'), ChatEnd.mine);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('discovery_intro_imran-3')));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('look_first_send')));
+    expect(store.hasProposed('imran-3'), isTrue);
+
+    router.go(AppRoutes.homeMatches);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('chat_room')), matching: find.text('Talking to 3 of 4')), findsOneWidget);
     await drain(tester);
   });
 

@@ -2,7 +2,9 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as R from './rules';
-import { accountRef, approvedUid, blockedEitherWay, db, idArg, limits, notify, openMatch, refundCredit, spendCredit } from './shared';
+import {
+  accountRef, approvedUid, blockedEitherWay, chatSlots, db, idArg, limits, notify, openMatch, refundCredit, spendCredit,
+} from './shared';
 
 export const requestContact = onCall(async (req) => {
   const uid = approvedUid(req);
@@ -43,6 +45,10 @@ export const respondContact = onCall(async (req) => {
     if (accept && await blockedEitherWay(from, uid, tx)) throw new HttpsError('not-found', 'This profile is unavailable.');
     const matchRef = db.doc(`matches/${R.pairId(from, uid)}`);
     const [a, b, match] = await Promise.all([tx.get(accountRef(from)), tx.get(accountRef(uid)), tx.get(matchRef)]);
+    // Sharing numbers opens a chat too, but only when both have room for one.
+    const lim = await limits();
+    const [fromSlots, mySlots] = match.exists ? [[], []] : await Promise.all([chatSlots(from, tx), chatSlots(uid, tx)]);
+    const room = R.chatSlotsUsed(fromSlots, from) < lim.activeChatLimit && R.chatSlotsUsed(mySlots, uid) < lim.activeChatLimit;
     tx.update(ref, { status: accept ? 'accepted' : 'declined', respondedAt: FieldValue.serverTimestamp() });
     if (!accept) {
       // Members pay only for a yes.
@@ -54,7 +60,7 @@ export const respondContact = onCall(async (req) => {
       emails: { [from]: a.data()?.email ?? '', [uid]: b.data()?.email ?? '' },
       createdAt: FieldValue.serverTimestamp(),
     });
-    if (!match.exists) openMatch(tx, from, uid);
+    if (!match.exists && room) openMatch(tx, from, uid);
     notify(tx, from, 'contact', 'Contact shared', 'Your request was accepted.', `/match/${uid}`);
   });
   return { ok: true };

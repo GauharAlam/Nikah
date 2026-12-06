@@ -22,6 +22,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
+import '../widgets/chat_limit_sheet.dart';
 import '../widgets/upsell_sheet.dart';
 import '../widgets/report_sheet.dart';
 
@@ -157,7 +158,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   void _sendProposal(MatchProfile match) {
-    final bool ok = context.read<AppStore>().sendProposal(match.id);
+    final AppStore store = context.read<AppStore>();
+    final bool ok = store.sendProposal(match.id);
+    if (!ok && store.chatLimitReached) {
+      unawaited(showChatLimitSheet(context));
+      return;
+    }
     if (ok) {
       showWaliSnack(
         context,
@@ -299,7 +305,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final bool requested = store.contactRequested(match.id);
     final bool proposed = store.hasProposed(match.id);
     final bool incoming = store.incomingProposal(match.id)?.isPending ?? false;
-    final bool fresh = !incoming && !shared && !approved && !requested && !proposed;
+    final bool waiting = store.isWaitingForTheirRoom(match.id) || store.chatWaitUntil(match.id) != null;
+    final bool fresh = !incoming && !shared && !approved && !requested && !proposed && !waiting;
 
     return Scaffold(
       backgroundColor: AppTheme.paper,
@@ -804,12 +811,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           subtitle: tr('They sent you a proposal'),
           icon: Icons.check_rounded,
           onTap: () {
-            if (store.acceptProposal(match.id)) {
-              showWaliSnack(
-                context,
-                tr('Proposal accepted — you are matched, barakallahu feekum'),
-              );
+            if (!store.acceptProposal(match.id)) {
+              if (store.chatLimitReached) unawaited(showChatLimitSheet(context));
+              return;
             }
+            showWaliSnack(
+              context,
+              tr('Proposal accepted — you are matched, barakallahu feekum'),
+            );
           },
         ),
         const SizedBox(height: 10),
@@ -866,6 +875,23 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           icon: Icons.video_camera_front_outlined,
           gold: true,
           onPressed: () => context.push(AppRoutes.schedule(match.id)),
+        ),
+      ];
+    }
+    final DateTime? waitUntil = store.chatWaitUntil(match.id);
+    if (waitUntil != null || store.isWaitingForTheirRoom(match.id)) {
+      final bool mine = waitUntil != null && !store.isWaitingForTheirRoom(match.id);
+      return <Widget>[
+        _StepButton(
+          key: const Key('detail_waiting_room'),
+          title: mine ? tr('They said yes') : tr('Accepted'),
+          subtitle: mine
+              ? tr('End one of your conversations to start this one')
+              : trArgs('The chat opens once {name} makes room', <String, Object>{'name': match.firstName}),
+          icon: Icons.hourglass_top_rounded,
+          muted: !mine,
+          chevron: mine,
+          onTap: mine ? () => showChatLimitSheet(context) : () {},
         ),
       ];
     }

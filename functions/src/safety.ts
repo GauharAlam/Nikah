@@ -59,7 +59,15 @@ export const touchActive = onCall(async (req) => {
 
 export const unmatch = onCall(async (req) => {
   const uid = approvedUid(req);
-  await closeMatch(uid, idArg(req.data?.other, 'other'), 'closed');
+  const other = idArg(req.data?.other, 'other');
+  const before = await closeMatch(uid, other, 'closed', uid);
+  if (before === 'active' || before === 'waiting') {
+    // A kind word, never a reason, and never that someone else took the place.
+    const batch = db.batch();
+    notify(batch, other, 'match', 'A conversation has ended',
+      'It was closed with respect. May Allah write what is best for you.', `/chat/${uid}`);
+    await batch.commit();
+  }
   return { ok: true };
 });
 

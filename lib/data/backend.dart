@@ -127,6 +127,9 @@ class AppLimits {
     this.requireIdProof = true,
     this.requirePhone = false,
     this.graduatesOnly = true,
+    this.activeChatLimit = 4,
+    this.chatIdleDays = 30,
+    this.chatWaitDays = 7,
     this.subscriptionIds = const <String>{'nikah_weekly', 'nikah_monthly', 'nikah_quarterly'},
     this.creditIds = const <String>{'nikah_credit_single', 'nikah_credits_small'},
     this.boostKinds = const <String, String>{
@@ -145,6 +148,15 @@ class AppLimits {
   /// A verified mobile number is needed to submit. Off while SMS codes are paused.
   final bool requirePhone;
   final bool graduatesOnly;
+
+  /// Conversations open at once. See `activeChatLimit` in `functions/src/rules.ts`.
+  final int activeChatLimit;
+
+  /// A chat with no message for this many days closes itself.
+  final int chatIdleDays;
+
+  /// How long an accepted match waits for the proposer to make room.
+  final int chatWaitDays;
 
   /// Store product ids. Prices always come from the store.
   final Set<String> subscriptionIds;
@@ -229,12 +241,36 @@ class IntroductionPage {
   final String? cursor;
 }
 
+/// Why a match is not an open chat. Null while it is open.
+enum ChatEnd {
+  /// Accepted, but one side must end another conversation first.
+  waiting,
+
+  /// This member ended it.
+  mine,
+
+  /// The other member ended it.
+  theirs,
+
+  /// Nobody wrote for a long while.
+  idle,
+
+  /// It waited too long for room.
+  lapsed,
+
+  /// Blocked.
+  blocked,
+}
+
 /// One open or closed match, seen from this member's side.
 class MatchThread {
   const MatchThread({
     required this.pairId,
     required this.otherId,
     required this.isOpen,
+    this.end,
+    this.waitingForMe = false,
+    this.waitUntil,
     this.lastMessage = '',
     this.lastMessageAt,
     this.unread = 0,
@@ -246,6 +282,16 @@ class MatchThread {
   final String pairId;
   final String otherId;
   final bool isOpen;
+
+  /// Why it is not open, when it is not.
+  final ChatEnd? end;
+
+  /// Waiting for this member to end another conversation, until [waitUntil].
+  final bool waitingForMe;
+  final DateTime? waitUntil;
+
+  /// Takes one of this member's places: open, or waiting on the other side.
+  bool get takesRoom => isOpen || (end == ChatEnd.waiting && !waitingForMe);
   final String lastMessage;
   final DateTime? lastMessageAt;
   final int unread;

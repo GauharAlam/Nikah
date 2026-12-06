@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../app_router.dart';
 import '../config/app_config.dart';
+import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../services/reply_suggestions.dart';
 import '../services/scam_detector.dart';
@@ -16,6 +17,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
+import '../widgets/chat_limit_sheet.dart';
 import '../widgets/report_sheet.dart';
 
 part 'chat_screen_parts.dart';
@@ -121,6 +123,18 @@ class _ChatScreenState extends State<ChatScreen> {
     _focusNode.unfocus();
     _scrollToBottom();
   }
+
+  /// Why the chat is closed, said kindly. Never who else the other chose.
+  String _closedText(AppStore store, MatchProfile match) => switch (store.chatEnd(match.id)) {
+        ChatEnd.waiting => store.isWaitingForTheirRoom(match.id)
+            ? trArgs('You both said yes. The chat opens once {name} makes room.', <String, Object>{'name': match.firstName})
+            : tr('You both said yes. End one of your conversations to start this one.'),
+        ChatEnd.theirs => tr('This conversation was closed with respect. May Allah write what is best for you.'),
+        ChatEnd.mine => tr('You ended this conversation.'),
+        ChatEnd.idle => tr('This conversation closed after a long quiet, to make room.'),
+        ChatEnd.lapsed => tr('This match could not start in time.'),
+        _ => tr('This conversation has ended.'),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -241,10 +255,21 @@ class _ChatScreenState extends State<ChatScreen> {
               Padding(
                 key: const Key('chat_closed'),
                 padding: const EdgeInsets.all(18),
-                child: Text(
-                  tr('This conversation has ended.'),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.bodySmall,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      _closedText(store, match),
+                      textAlign: TextAlign.center,
+                      style: AppTheme.bodySmall,
+                    ),
+                    if (store.waitingForMyRoom.any((MatchProfile p) => p.id == match.id))
+                      TextButton(
+                        key: const Key('chat_make_room'),
+                        onPressed: () => showChatLimitSheet(context),
+                        child: Text(tr('Make room')),
+                      ),
+                  ],
                 ),
               ),
           ],

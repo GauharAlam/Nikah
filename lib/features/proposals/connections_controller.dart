@@ -108,15 +108,19 @@ class ConnectionsController extends FeatureController {
       .toList()
     ..sort((Proposal a, Proposal b) => b.createdAt.compareTo(a.createdAt));
 
+  /// Conversations open at once, as set in admin. Premium does not change it.
+  int get chatLimit => _session.limits.activeChatLimit;
+  bool get chatLimitReached => _chat.roomUsed >= chatLimit;
+
   bool sendProposal(String id) {
     if (hasProposed(id)) return true;
-    if (proposalsLeft == 0 || pendingLimitReached) return false;
+    if (proposalsLeft == 0 || pendingLimitReached || chatLimitReached) return false;
     unawaited(_withCard(id, () => backend.sendProposal(id)));
     return true;
   }
 
   bool accept(String id) {
-    if (!(incoming(id)?.isPending ?? false)) return false;
+    if (!(incoming(id)?.isPending ?? false) || chatLimitReached) return false;
     send(() => backend.respondProposal(id, accept: true));
     return true;
   }
