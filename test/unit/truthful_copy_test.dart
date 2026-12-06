@@ -52,6 +52,11 @@ void main() {
     expect(File('$res/drawable/launch_background.xml').readAsStringSync(), contains('launch_logo'));
   });
 
+  test('store builds always block screenshots', () {
+    // Test builds leave screenshots on for testers; the store build must not.
+    expect(File('tool/build_release.sh').readAsStringSync(), contains('--dart-define=BLOCK_SCREENSHOTS=true'));
+  });
+
   test('fonts are bundled, not fetched while a member waits', () {
     expect(File('pubspec.yaml').readAsStringSync().contains('google_fonts'), isFalse);
     for (final File f in sources) {

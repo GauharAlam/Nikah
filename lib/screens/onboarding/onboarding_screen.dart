@@ -21,6 +21,7 @@ import '../../widgets/onboarding_shell.dart';
 import '../../widgets/partner_prefs_fields.dart';
 import '../../widgets/photo_manager.dart';
 import '../../widgets/upload_progress.dart';
+import '../../services/privacy_shield.dart';
 import '../../widgets/picker_sheets.dart';
 
 /// The six profile steps. Each Next saves the draft, so a member resumes
@@ -865,7 +866,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(tr('Who sees your photos'),
             style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.brand)),
         Text(
-          tr('Only reviewed photos are shown. We block screenshots where the phone allows it, but no app can prevent every copy.'),
+          // Test builds allow screenshots, so they make no promise about them.
+          PrivacyShield.blocksScreenshots
+              ? tr('Only reviewed photos are shown. We block screenshots where the phone allows it, but no app can prevent every copy.')
+              : tr('Only reviewed photos are shown. No app can prevent every copy, so share photos you are comfortable with.'),
           style: AppTheme.bodySmall,
         ),
       ],

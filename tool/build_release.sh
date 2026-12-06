@@ -17,6 +17,7 @@ fi
 [ -f android/app/google-services.json ] || { echo "android/app/google-services.json is missing." >&2; exit 1; }
 flutter analyze
 flutter test
-flutter build appbundle --release \
+# Store builds always block screenshots; test builds leave them on for testers.
+flutter build appbundle --release --dart-define=BLOCK_SCREENSHOTS=true \
   --dart-define=APP_LINK="$APP_LINK" --dart-define=SUPPORT_EMAIL="$SUPPORT_EMAIL" \
   --dart-define=TERMS_URL="$TERMS_URL" --dart-define=PRIVACY_URL="$PRIVACY_URL"

@@ -330,5 +330,13 @@ functions/node_modules/.bin/firebase appdistribution:distribute build/app/output
   --app 1:725810090240:android:5ecf3ce9997f6729d923e5 --groups early-users --release-notes "..." --project nikah-prod
 ```
 
+These test builds allow screenshots, so testers can capture problems. Store builds from
+`tool/build_release.sh` block them (`--dart-define=BLOCK_SCREENSHOTS=true`); add that flag to a
+tester build too once screenshots should be blocked again.
+
+The same APK can also be downloaded by anyone from `https://nikah-prod.web.app/download/nikah.apk`:
+copy it to `public/download/nikah.apk` (kept out of git) and run
+`firebase deploy --only hosting:public`.
+
 Raise the build number in `pubspec.yaml` first, so phones install it as an update. The app is still
 signed with the debug key; create a release key before publishing on Google Play.

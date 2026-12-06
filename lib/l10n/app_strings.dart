@@ -1001,6 +1001,10 @@ class AppStrings {
     '{percent}% complete': <String>['{percent}% पूरा', '{percent}% poora'],
     'Uploading {doc}…': <String>['{doc} अपलोड हो रहा है…', '{doc} upload ho raha hai…'],
     'Uploading your photos': <String>['आपकी फ़ोटो अपलोड हो रही हैं', 'Aapki photos upload ho rahi hain'],
+    'Only reviewed photos are shown. No app can prevent every copy, so share photos you are comfortable with.': <String>[
+      'केवल जाँची गई फ़ोटो दिखती हैं। कोई भी ऐप हर कॉपी नहीं रोक सकता, इसलिए वही फ़ोटो साझा करें जिनसे आप सहज हों।',
+      'Sirf check ki gayi photos dikhti hain. Koi bhi app har copy nahi rok sakta, isliye wahi photos share karein jinse aap comfortable hon.',
+    ],
     'Live': <String>['लाइव', 'Live'],
     'Active now': <String>['अभी सक्रिय', 'Abhi active'],
     'Show when I am online': <String>['ऑनलाइन होने पर दिखाएँ', 'Online hone par dikhayein'],
