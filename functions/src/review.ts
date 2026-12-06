@@ -217,7 +217,11 @@ export const reviewProfile = onCall(async (req) => {
   return { ok: true };
 });
 
-/** Paid once, only when the invited member passes review, so fake sign-ups earn nothing. */
+/**
+ * Paid once, only when the invited member passes review, so fake sign-ups
+ * earn nothing. Both are rewarded: the inviter up to their lifetime cap, the
+ * friend with a welcome amount.
+ */
 async function rewardInviter(uid: string, rawCode: unknown): Promise<void> {
   const code = R.normalizeCode(rawCode);
   if (!code) return;
@@ -229,12 +233,17 @@ async function rewardInviter(uid: string, rawCode: unknown): Promise<void> {
     if (!inviter || inviter === uid || (await tx.get(claim)).exists) return;
     const acc = (await tx.get(accountRef(inviter))).data() ?? {};
     const reward = R.inviteReward(acc.inviteCredits, lim);
-    tx.set(claim, { inviter, reward, createdAt: FieldValue.serverTimestamp() });
+    const welcome = Math.max(0, lim.inviteFriendCredits);
+    tx.set(claim, { inviter, reward, welcome, createdAt: FieldValue.serverTimestamp() });
     tx.set(accountRef(inviter), {
       invitedCount: FieldValue.increment(1), inviteCredits: FieldValue.increment(reward),
       purchasedCredits: FieldValue.increment(reward),
     }, { merge: true });
     if (reward > 0) notify(tx, inviter, 'contact', 'You earned contact credits', 'Someone you invited was approved.', '/invite');
+    if (welcome > 0) {
+      tx.set(accountRef(uid), { purchasedCredits: FieldValue.increment(welcome), inviteWelcome: welcome }, { merge: true });
+      notify(tx, uid, 'contact', 'You got free contact credits', 'A gift for joining with a friend\'s invite.', '/invite');
+    }
   });
 }
 

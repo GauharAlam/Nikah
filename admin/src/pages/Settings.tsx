@@ -53,6 +53,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     keys: [
       ['inviteRewardCredits', 'Credits per approved invite', ''],
       ['inviteRewardCap', 'Most invite credits per member', ''],
+      ['inviteFriendCredits', 'Credits the invited friend gets', 'Once, when their profile is approved.'],
     ],
   },
 ];

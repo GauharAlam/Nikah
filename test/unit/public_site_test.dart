@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const List<String> pages = <String>['index', 'privacy', 'terms', 'delete-account'];
+  const List<String> pages = <String>['index', 'privacy', 'terms', 'delete-account', 'ref'];
   String page(String name) => File('public/$name.html').readAsStringSync();
 
   test('hosting serves the public folder, with clean urls', () {

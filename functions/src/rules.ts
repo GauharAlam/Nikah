@@ -24,6 +24,8 @@ export interface Limits {
   freeProfileWindow: ViewWindow;
   inviteRewardCredits: number;
   inviteRewardCap: number;
+  /** Credits the invited friend gets when their profile is approved. */
+  inviteFriendCredits: number;
   minAge: number;
   firstMarriageOnly: boolean;
   suspiciousMessagesPerDay: number;
@@ -53,6 +55,7 @@ export const DEFAULT_LIMITS: Limits = {
   freeProfileWindow: 'total',
   inviteRewardCredits: 2,
   inviteRewardCap: 10,
+  inviteFriendCredits: 2,
   minAge: 18,
   firstMarriageOnly: false,
   suspiciousMessagesPerDay: 300,
@@ -126,6 +129,8 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Contact request": ["संपर्क अनुरोध", "Contact request"],
   "Contact shared": ["संपर्क साझा हुआ", "Contact share hua"],
   "You earned contact credits": ["आपको संपर्क क्रेडिट मिले", "Aapko contact credits mile"],
+  "You got free contact credits": ["आपको मुफ़्त संपर्क क्रेडिट मिले", "Aapko free contact credits mile"],
+  "A gift for joining with a friend's invite.": ["दोस्त के बुलावे से जुड़ने का तोहफ़ा।", "Dost ke invite se judne ka tohfa."],
   "Family update": ["परिवार की जानकारी", "Family update"],
   "New proposal": ["नया प्रस्ताव", "Naya proposal"],
   "Your profile of the day is ready": ["आज की प्रोफ़ाइल तैयार है", "Aaj ki profile taiyaar hai"],
@@ -887,6 +892,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   freeProfileWindow: { kind: 'enum', values: ['day', 'month', 'total'] },
   inviteRewardCredits: { kind: 'int', min: 0, max: 50 },
   inviteRewardCap: { kind: 'int', min: 0, max: 1000 },
+  inviteFriendCredits: { kind: 'int', min: 0, max: 50 },
   minAge: { kind: 'int', min: 18, max: 40 },
   firstMarriageOnly: { kind: 'bool' },
   suspiciousMessagesPerDay: { kind: 'int', min: 10, max: 10000 },

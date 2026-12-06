@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -104,9 +105,8 @@ class _HomeShellState extends State<HomeShell> {
         if (!didPop) _onBack();
       },
       child: Scaffold(
-        // Pages run behind the bar, which has no background of its own; tab
-        // pages pad their lists with tabBarInset() so nothing ends up stuck
-        // under it.
+        // Pages run behind the bar, a pane of frosted glass; tab pages pad
+        // their lists with tabBarInset() so nothing ends up stuck under it.
         extendBody: true,
         backgroundColor: AppTheme.paper,
         body: shell,
@@ -115,22 +115,48 @@ class _HomeShellState extends State<HomeShell> {
           minimum: const EdgeInsets.only(bottom: 10),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-            child: SizedBox(
+            child: DecoratedBox(
               key: const Key('tab_bar_glass'),
-              height: 66,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  children: <Widget>[
-                    for (int i = 0; i < tabs.length; i++)
-                      Expanded(
-                        child: _TabButton(
-                          tab: tabs[i],
-                          active: i == shell.currentIndex,
-                          onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                        ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(color: AppTheme.night.withValues(alpha: 0.10), blurRadius: 24, offset: const Offset(0, 8)),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                // A light, softly blurred pane: what runs under it shows
+                // through as colour, never as detail that fights the icons.
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    height: 66,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Colors.white.withValues(alpha: 0.72),
+                          AppTheme.paper.withValues(alpha: 0.62),
+                        ],
                       ),
-                  ],
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        for (int i = 0; i < tabs.length; i++)
+                          Expanded(
+                            child: _TabButton(
+                              tab: tabs[i],
+                              active: i == shell.currentIndex,
+                              onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -164,19 +190,12 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color tint = active ? AppTheme.goldAccent : AppTheme.slate600;
-    // The bar has no background, so a soft cream halo keeps icons and labels
-    // readable where a dark photo runs underneath.
-    final List<Shadow> halo = <Shadow>[
-      Shadow(color: AppTheme.paper.withValues(alpha: 0.95), blurRadius: 6),
-      Shadow(color: AppTheme.paper.withValues(alpha: 0.8), blurRadius: 12),
-    ];
     Widget icon = tab.name != null
         ? _Initials(name: tab.name!, active: active)
         : Icon(
             active ? tab.activeIcon : tab.icon,
             size: 22,
             color: active ? AppTheme.night : tint,
-            shadows: active ? null : halo,
           );
     if (tab.badge > 0) {
       icon = Badge(
@@ -220,7 +239,7 @@ class _TabButton extends StatelessWidget {
                 10.5,
                 active ? FontWeight.w800 : FontWeight.w600,
                 color: active ? AppTheme.night : AppTheme.slate600,
-              ).copyWith(shadows: halo),
+              ),
             ),
           ],
         ),

@@ -147,8 +147,8 @@ class ProfileScreen extends StatelessWidget {
               _Row(
                 key: const Key('open_invite'),
                 icon: Icons.card_giftcard_outlined,
-                title: tr('Invite and earn'),
-                subtitle: tr('Earn contact credits'),
+                title: tr('Refer and earn'),
+                subtitle: tr('You and your friend both get credits'),
                 onTap: () => context.push(AppRoutes.invite),
               ),
             ]),

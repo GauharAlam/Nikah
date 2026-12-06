@@ -16,6 +16,7 @@ import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
 import 'package:nikah_app/models/ward_profile.dart';
+import 'package:nikah_app/theme/app_theme.dart';
 import 'package:nikah_app/widgets/app_switch.dart';
 
 import '../helpers/test_app.dart';
@@ -251,6 +252,15 @@ void main() {
 
     await tap(tester, find.byKey(const Key('matches_mode_chats')));
     expect(find.byKey(const Key('match_deck_zayd-1')), findsOneWidget);
+
+    // A dashboard: counts, what needs the member now, and each match's steps.
+    expect(find.byKey(const Key('journey_stat_needs_you')), findsOneWidget);
+    expect(find.byKey(const Key('journey_needs_you')), findsOneWidget);
+    expect(find.text('Zayd sent you a message.'), findsOneWidget);
+    expect(find.byKey(const Key('journey_steps_zayd-1')), findsOneWidget);
+    expect(find.text('Next: Important Questions'), findsOneWidget);
+    await tap(tester, find.text('Reply'));
+    expect(find.byKey(const Key('journey_needs_you')), findsNothing, reason: 'opened the chat');
     await drain(tester);
   });
 
@@ -291,6 +301,158 @@ void main() {
 
     expect(store.isApproved('salman-5'), isFalse);
     expect(store.pendingRequestCount, 1);
+    await drain(tester);
+  });
+
+  testWidgets('Today leads to the whole profile, and the heart asks before sending blind', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) =
+        await pumpApp(tester, prefs: activePrefs);
+    // The card on screen now.
+    String current() {
+      final Finder view = find.byWidgetPredicate(
+        (Widget w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('card_view_'),
+      ).hitTestable();
+      return (tester.widget(view.first).key! as ValueKey<String>).value.substring('card_view_'.length);
+    }
+
+    // Deck buttons are tapped where they stand: scrolling to them turns the page.
+    Future<void> press(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    // Moves on to a card with no proposal either way yet.
+    Future<String> fresh() async {
+      // Let the last "sent" message go first; it sits over the card's buttons.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      for (int i = 0; i < 8; i++) {
+        final String id = current();
+        if (!store.hasProposed(id) && store.incomingProposal(id) == null && !store.isApproved(id)) return id;
+        await tester.drag(find.byKey(const Key('discovery_deck')), const Offset(0, -600));
+        await tester.pumpAndSettle();
+      }
+      throw StateError('no fresh card in the deck');
+    }
+
+    // The big button opens the profile; the proposal waits in a bar at the bottom.
+    final String first = await fresh();
+    await press('card_view_$first');
+    expect(router.state.uri.path, AppRoutes.matchDetail(first));
+    final Finder bar = find.byKey(const Key('detail_proposal_bar'));
+    expect(bar, findsOneWidget);
+    final double screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    expect(tester.getRect(bar).bottom, moreOrLessEquals(screen, epsilon: 1), reason: 'stuck to the bottom');
+    expect(find.descendant(of: bar, matching: find.byKey(const Key('detail_intro'))), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('detail_intro')).hitTestable(), findsOneWidget, reason: 'still there after scrolling');
+    await tap(tester, find.byKey(const Key('detail_intro')));
+    expect(store.hasProposed(first), isTrue);
+    expect(bar, findsNothing, reason: 'sent, so the bar makes way for what comes next');
+    await tap(tester, find.byKey(const Key('detail_back')));
+
+    // The heart on a profile not yet opened asks first. "View profile" opens it.
+    final String second = await fresh();
+    expect(second, isNot(first));
+    await press('discovery_intro_$second');
+    expect(find.byKey(const Key('look_first_sheet')), findsOneWidget);
+    expect(store.hasProposed(second), isFalse);
+    await tap(tester, find.byKey(const Key('look_first_view')));
+    expect(router.state.uri.path, AppRoutes.matchDetail(second));
+    await tap(tester, find.byKey(const Key('detail_back')));
+
+    // Once opened, the heart sends straight away.
+    await press('discovery_intro_$second');
+    expect(find.byKey(const Key('look_first_sheet')), findsNothing);
+    expect(store.hasProposed(second), isTrue);
+
+    // "Send anyway" sends without opening it.
+    final String third = await fresh();
+    await press('discovery_intro_$third');
+    await tap(tester, find.byKey(const Key('look_first_send')));
+    expect(store.hasProposed(third), isTrue);
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
+
+  testWidgets('a full profile reads section by section, and the tabs jump between them', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    unawaited(router.push(AppRoutes.matchDetail('imran-3')));
+    await tester.pumpAndSettle();
+
+    Finder section(String id) => find.byKey(Key('detail_section_$id'));
+    Finder tab(String id) => find.byKey(Key('detail_tab_$id'));
+    bool lit(String id) => (tester.widget<Material>(tab(id))).color == AppTheme.brand;
+    final List<String> order = <String>['about', 'education', 'religion', 'marriage', 'family', 'interests', 'trust'];
+    for (final String id in order) {
+      expect(section(id), findsOneWidget, reason: id);
+      expect(tab(id), findsOneWidget, reason: id);
+    }
+    for (int i = 1; i < order.length; i++) {
+      expect(tester.getRect(section(order[i - 1])).top, lessThan(tester.getRect(section(order[i])).top), reason: order[i]);
+    }
+    expect(lit('about'), isTrue);
+    // Each detail sits in its own section, once.
+    expect(find.descendant(of: section('education'), matching: find.text('MPharm, University of Bath')), findsOneWidget);
+    expect(find.descendant(of: section('religion'), matching: find.text('Five times a day')), findsOneWidget);
+    expect(find.descendant(of: section('marriage'), matching: find.text('Ready within 1 year')), findsOneWidget);
+    // Family details wait for a match.
+    expect(find.descendant(of: section('family'), matching: find.byKey(const Key('family_after_match'))), findsOneWidget);
+    // Nothing to answer yet, so the next step waits after the reading.
+    expect(
+      tester.getRect(find.byKey(const Key('detail_request_contact'))).top,
+      greaterThan(tester.getRect(section('trust')).top),
+    );
+
+    // A tab brings its section up under the tabs, which stay put.
+    final double appBarBottom = tester.getRect(find.byType(AppBar)).bottom;
+    await tester.tap(tab('religion'));
+    await tester.pumpAndSettle();
+    final Rect tabs = tester.getRect(find.byKey(const Key('detail_tabs')));
+    expect(tabs.top, moreOrLessEquals(appBarBottom, epsilon: 1), reason: 'pinned under the app bar');
+    final double tabsBottom = tabs.bottom;
+    expect(tester.getRect(section('religion')).top, moreOrLessEquals(tabsBottom, epsilon: 2));
+    expect(lit('religion'), isTrue);
+    expect(lit('about'), isFalse);
+
+    // Scrolling by hand lights the section being read.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(lit('trust'), isTrue);
+    expect(tester.getRect(tab('trust')).right, lessThanOrEqualTo(tester.getRect(find.byKey(const Key('detail_tabs'))).right),
+        reason: 'the lit tab is scrolled into view');
+    await tester.drag(find.byKey(const Key('detail_tabs')), const Offset(600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(tab('about'));
+    await tester.pumpAndSettle();
+    expect(lit('about'), isTrue);
+    expect(tester.getRect(section('about')).top, moreOrLessEquals(tabsBottom, epsilon: 2));
+    await drain(tester);
+  });
+
+  testWidgets('a matched profile shows the family, and an answer waits above the profile', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    unawaited(router.push(AppRoutes.matchDetail('zayd-1')));
+    await tester.pumpAndSettle();
+    final Finder family = find.byKey(const Key('detail_section_family'));
+    expect(find.descendant(of: family, matching: find.text('1 brother, 1 sister')), findsOneWidget);
+    expect(find.byKey(const Key('family_after_match')), findsNothing);
+
+    // Farhan sent a proposal: accepting comes before reading.
+    unawaited(router.push(AppRoutes.matchDetail('farhan-2')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(const Key('detail_accept'))).top,
+      lessThan(tester.getRect(find.byKey(const Key('detail_section_about'))).top),
+    );
+    expect(find.byKey(const Key('detail_proposal_bar')), findsNothing);
     await drain(tester);
   });
 
@@ -393,6 +555,33 @@ void main() {
     router.go(AppRoutes.familyCircle);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('invite_family')), findsOneWidget);
+    await drain(tester);
+  });
+
+  testWidgets('refer and earn shows the link, both rewards, and what was earned', (WidgetTester tester) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    router.go(AppRoutes.invite);
+    await tester.pumpAndSettle();
+    expect(find.text('Refer and earn'), findsOneWidget);
+    expect(find.byKey(const Key('invite_hero')), findsOneWidget);
+    expect(find.textContaining('/ref/DEMO24'), findsOneWidget);
+    expect(find.byKey(const Key('reward_you')), findsOneWidget);
+    expect(find.byKey(const Key('reward_friend')), findsOneWidget);
+    expect(find.text('You can earn up to 10 credits from invites.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('invite_earned')), 200, scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<Text>(find.byKey(const Key('invite_earned'))).data, '2');
+    expect(find.byKey(const Key('invite_now')), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.byKey(const Key('invite_copy')), -200, scrollable: find.byType(Scrollable).first);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tap(tester, find.byKey(const Key('invite_copy')));
+    expect(copied, 'https://nikah-prod.web.app/ref/DEMO24');
+    expect(find.text('Link copied.'), findsOneWidget);
     await drain(tester);
   });
 
@@ -569,13 +758,13 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('the tab bar has no background, and no page ends up stuck under it', (
+  testWidgets('the tab bar is frosted glass, and no page ends up stuck under it', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester, prefs: activePrefs);
     final Finder glass = find.byKey(const Key('tab_bar_glass'));
-    // Fully transparent: no blur and no fill behind the tabs.
-    expect(find.byType(BackdropFilter), findsNothing);
+    // Frosted: a blur behind a light, see-through pane.
+    expect(find.descendant(of: glass, matching: find.byType(BackdropFilter)), findsOneWidget);
     final double barTop = tester.getRect(glass).top;
     final double screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
 

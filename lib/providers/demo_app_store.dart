@@ -140,7 +140,8 @@ class DemoAppStore extends AppStore {
 
   /// Demo builds have no server, so this code earns nothing.
   @override
-  Future<InviteInfo> inviteInfo() async => const InviteInfo('DEMO24', 0, 0);
+  Future<InviteInfo> inviteInfo() async =>
+      const InviteInfo('DEMO24', 1, 2, link: 'https://nikah-prod.web.app/ref/DEMO24', waiting: 1);
 
   /// Publishes profile edits. Demo builds have no review step.
   @override

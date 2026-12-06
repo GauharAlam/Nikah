@@ -106,6 +106,7 @@ Future<String?> showOptionSheet(
   BuildContext context, {
   required String title,
   required List<String> options,
+  String? Function(String option)? subtitleOf,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -116,28 +117,79 @@ Future<String?> showOptionSheet(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(ctx).height * 0.75,
       ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _SheetHeader(title),
-            const Divider(height: 1),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: options.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, int i) => ListTile(
-                  title: Text(tr(options[i])),
-                  onTap: () => Navigator.of(ctx).pop(options[i]),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: _OptionList(title: title, options: options, subtitleOf: subtitleOf),
     ),
   );
+}
+
+/// A list to pick one from. A long one gets a search box, which also looks in
+/// each option's second line, so "champaran" finds Bettiah.
+class _OptionList extends StatefulWidget {
+  const _OptionList({required this.title, required this.options, this.subtitleOf});
+
+  final String title;
+  final List<String> options;
+  final String? Function(String option)? subtitleOf;
+
+  @override
+  State<_OptionList> createState() => _OptionListState();
+}
+
+class _OptionListState extends State<_OptionList> {
+  static const int _searchFrom = 12;
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final String q = _query.trim().toLowerCase();
+    final List<String> shown = q.isEmpty
+        ? widget.options
+        : widget.options.where((String o) {
+            final String sub = widget.subtitleOf?.call(o) ?? '';
+            return tr(o).toLowerCase().contains(q) || o.toLowerCase().contains(q) || sub.toLowerCase().contains(q);
+          }).toList();
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _SheetHeader(widget.title),
+          if (widget.options.length > _searchFrom)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                key: const Key('option_search'),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: tr('Search…'),
+                ),
+                onChanged: (String v) => setState(() => _query = v),
+              ),
+            ),
+          const Divider(height: 1),
+          Flexible(
+            child: shown.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(tr('Nothing matches. Try another spelling.'), style: AppTheme.bodySmall),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: shown.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, int i) {
+                      final String? sub = widget.subtitleOf?.call(shown[i]);
+                      return ListTile(
+                        title: Text(tr(shown[i])),
+                        subtitle: sub == null ? null : Text(sub, style: AppTheme.bodySmall),
+                        onTap: () => Navigator.of(context).pop(shown[i]),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Searchable university picker: up to [max] picks, grouped by country.
@@ -211,8 +263,8 @@ class _AlmaMaterSheetState extends State<_AlmaMaterSheet> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                         child: Text(
-                          group.key.toUpperCase(),
-                          style: AppTheme.ts(11, FontWeight.w700, color: AppTheme.slate500),
+                          group.key,
+                          style: AppTheme.ts(12.5, FontWeight.w800, color: AppTheme.brand),
                         ),
                       ),
                     for (final String u in group.value)
@@ -415,10 +467,17 @@ class _LocationSheetState extends State<_LocationSheet> {
                   cities.isEmpty
                       ? null
                       : () async {
+                          final String region = _region;
                           final String? v = await showOptionSheet(
                             context,
                             title: tr('City'),
                             options: cities,
+                            subtitleOf: (String city) {
+                              final String? district = OptionLists.districtOf(region, city);
+                              return district == null
+                                  ? null
+                                  : trArgs('{name} district', <String, Object>{'name': district});
+                            },
                           );
                           if (v != null) setState(() => _city = v);
                         },

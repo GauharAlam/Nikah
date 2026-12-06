@@ -170,9 +170,12 @@ void main() {
     expect(find.text('Ayesha'), findsOneWidget);
     expect(find.descendant(of: deckCard('a'), matching: find.byKey(const Key('university_badge'))), findsOneWidget);
     final Rect photo = tester.getRect(find.descendant(of: deckCard('a'), matching: find.byType(Image)).first);
-    final Rect send = tester.getRect(find.byKey(const Key('discovery_intro_a')));
-    expect(photo.top, lessThan(send.top));
-    expect(send.bottom, lessThanOrEqualTo(screen.bottom));
+    final Rect view = tester.getRect(find.byKey(const Key('card_view_a')));
+    final Rect heart = tester.getRect(find.byKey(const Key('discovery_intro_a')));
+    expect(photo.top, lessThan(view.top));
+    expect(view.bottom, lessThanOrEqualTo(screen.bottom));
+    expect(heart.width, lessThan(view.width), reason: 'View profile is the big button; the heart is small');
+    expect(heart.center.dy, moreOrLessEquals(view.center.dy, epsilon: 1), reason: 'on one row');
   });
 
   testWidgets('a live, ID-checked member shows Live and Verified at the top right', (WidgetTester tester) async {
@@ -206,6 +209,29 @@ void main() {
     await tester.tap(find.byKey(const Key('discovery_save_a')));
     await tester.pumpAndSettle();
     expect(backend.calls, contains('bookmark:a:true'));
+  });
+
+  testWidgets('the heart asks first when the profile was not opened, and can still send', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'])]);
+    await tester.tap(find.byKey(const Key('discovery_intro_a')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('look_first_sheet')), findsOneWidget);
+    expect(find.text('You have not seen the whole profile'), findsOneWidget);
+    expect(backend.calls.where((String c) => c.startsWith('propose:')), isEmpty);
+
+    await tester.tap(find.byKey(const Key('look_first_send')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('propose:a'));
+  });
+
+  testWidgets('closing the question sends nothing', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[page(<String>['a', 'b'])]);
+    await tester.tap(find.byKey(const Key('discovery_intro_a')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('look_first_sheet')), findsNothing);
+    expect(backend.calls.where((String c) => c.startsWith('propose:')), isEmpty);
   });
 
 }

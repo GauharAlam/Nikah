@@ -705,10 +705,16 @@ class FirebaseBackend implements Backend {
   @override
   Future<InviteInfo> getInviteCode() async {
     final Map<String, dynamic> res = await _call('getInviteCode');
+    int number(String key, int fallback) => (res[key] as num?)?.toInt() ?? fallback;
     return InviteInfo(
       res['code'] as String,
-      (res['invited'] as num?)?.toInt() ?? 0,
-      (res['earned'] as num?)?.toInt() ?? 0,
+      number('invited', 0),
+      number('earned', 0),
+      link: res['link'] as String? ?? '',
+      waiting: number('waiting', 0),
+      perInvite: number('perInvite', 2),
+      friendGets: number('friendGets', 2),
+      cap: number('cap', 10),
     );
   }
 

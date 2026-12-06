@@ -349,7 +349,9 @@ void main() {
     testWidgets('running out of contact credits offers options, and sends nothing', (WidgetTester tester) async {
       await signIn(tester, account: const AccountState(stage: ReviewStage.approved, monthlyCreditsUsed: 30));
       await show(tester, const MatchDetailScreen(matchId: 'p'));
-      await tester.ensureVisible(find.byKey(const Key('detail_request_contact')));
+      // Mid-screen, clear of the section tabs pinned at the top.
+      await Scrollable.ensureVisible(tester.element(find.byKey(const Key('detail_request_contact'))), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('detail_request_contact')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('upsell_contactCredits')), findsOneWidget);

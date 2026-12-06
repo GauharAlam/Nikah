@@ -61,6 +61,23 @@ class MatchProfile {
   /// 'male' or 'female'. Used to choose demo profiles; the server filters real ones.
   final String gender;
 
+  // Shown on the full profile, section by section.
+  final String prayer;
+  final String workCity;
+  final String employmentStatus;
+  final String educationStatus;
+  final String graduationYear;
+  final String careerDescription;
+
+  /// Family details. The server sends them only once both have matched,
+  /// which [familyShared] records.
+  final String familyType;
+  final String familyBackground;
+  final String familyValues;
+  final String familyLocation;
+  final String siblings;
+  final bool familyShared;
+
   const MatchProfile({
     required this.id,
     required this.name,
@@ -103,6 +120,18 @@ class MatchProfile {
     this.children = '',
     this.allowFamilyShare = true,
     this.gender = 'male',
+    this.prayer = '',
+    this.workCity = '',
+    this.employmentStatus = '',
+    this.educationStatus = '',
+    this.graduationYear = '',
+    this.careerDescription = '',
+    this.familyType = '',
+    this.familyBackground = '',
+    this.familyValues = '',
+    this.familyLocation = '',
+    this.siblings = '',
+    this.familyShared = false,
   });
 
   /// Shown while a real profile is loading or after it became unavailable.
@@ -130,6 +159,7 @@ class MatchProfile {
   factory MatchProfile.fromCard(Map<String, dynamic> c) {
     final List<String> photos =
         (c['photos'] as List?)?.cast<String>() ?? const <String>[];
+    final Map<String, dynamic>? family = (c['family'] as Map?)?.cast<String, dynamic>();
     return MatchProfile(
       id: c['id'] as String,
       name: c['name'] as String? ?? 'Member',
@@ -158,7 +188,7 @@ class MatchProfile {
       waliRelation: '',
       maritalStatus: c['maritalStatus'] as String? ?? '',
       nationality: c['country'] as String? ?? '',
-      languages: '',
+      languages: c['languages'] as String? ?? '',
       university: c['university'] as String? ?? '',
       employer: c['employer'] as String? ?? '',
       caste: c['caste'] as String? ?? '',
@@ -168,6 +198,18 @@ class MatchProfile {
       isProfileOfDay: c['profileOfDay'] as bool? ?? false,
       marriageReadiness: c['marriageReadiness'] as String? ?? '',
       replyRate: 0,
+      prayer: c['prayer'] as String? ?? '',
+      workCity: c['workCity'] as String? ?? '',
+      employmentStatus: c['employmentStatus'] as String? ?? '',
+      educationStatus: c['educationStatus'] as String? ?? '',
+      graduationYear: '${c['graduationYear'] ?? ''}',
+      careerDescription: c['careerDescription'] as String? ?? '',
+      familyType: family?['type'] as String? ?? '',
+      familyBackground: family?['background'] as String? ?? '',
+      familyValues: family?['values'] as String? ?? '',
+      familyLocation: family?['location'] as String? ?? '',
+      siblings: family?['siblings'] as String? ?? '',
+      familyShared: family != null,
     );
   }
 
@@ -206,6 +248,18 @@ class MatchProfile {
     'replyRate': replyRate,
     'degreeLevel': degreeLevel,
     'professionField': professionField,
+    'prayer': prayer,
+    'workCity': workCity,
+    'employmentStatus': employmentStatus,
+    'educationStatus': educationStatus,
+    'graduationYear': graduationYear,
+    'careerDescription': careerDescription,
+    'familyType': familyType,
+    'familyBackground': familyBackground,
+    'familyValues': familyValues,
+    'familyLocation': familyLocation,
+    'siblings': siblings,
+    'familyShared': familyShared,
   };
 
   factory MatchProfile.fromJson(Map<String, dynamic> json) => MatchProfile(
@@ -243,6 +297,18 @@ class MatchProfile {
     replyRate: json['replyRate'] as int? ?? 95,
     degreeLevel: json['degreeLevel'] as String? ?? '',
     professionField: json['professionField'] as String? ?? '',
+    prayer: json['prayer'] as String? ?? '',
+    workCity: json['workCity'] as String? ?? '',
+    employmentStatus: json['employmentStatus'] as String? ?? '',
+    educationStatus: json['educationStatus'] as String? ?? '',
+    graduationYear: json['graduationYear'] as String? ?? '',
+    careerDescription: json['careerDescription'] as String? ?? '',
+    familyType: json['familyType'] as String? ?? '',
+    familyBackground: json['familyBackground'] as String? ?? '',
+    familyValues: json['familyValues'] as String? ?? '',
+    familyLocation: json['familyLocation'] as String? ?? '',
+    siblings: json['siblings'] as String? ?? '',
+    familyShared: json['familyShared'] as bool? ?? false,
   );
 
   static String encodeList(List<MatchProfile> list) =>
@@ -300,6 +366,15 @@ class MatchProfile {
     replyRate: 96,
     degreeLevel: 'Masters',
     professionField: 'Engineering',
+    prayer: 'Five times a day',
+    workCity: 'London',
+    employmentStatus: 'Working',
+    graduationYear: '2018',
+    familyType: 'Nuclear',
+    familyValues: 'Religious',
+    familyLocation: 'London, UK',
+    siblings: '1 brother, 1 sister',
+    familyShared: true,
   );
 
   static const MatchProfile farhan = MatchProfile(
@@ -340,6 +415,9 @@ class MatchProfile {
     replyRate: 92,
     degreeLevel: 'Masters',
     professionField: 'Architecture',
+    prayer: 'Five times a day',
+    workCity: 'Birmingham',
+    employmentStatus: 'Working',
   );
 
   static const MatchProfile imran = MatchProfile(
@@ -379,6 +457,11 @@ class MatchProfile {
     replyRate: 89,
     degreeLevel: 'Masters',
     professionField: 'Healthcare',
+    prayer: 'Five times a day',
+    workCity: 'Manchester',
+    employmentStatus: 'Working',
+    graduationYear: '2021',
+    careerDescription: 'Hospital pharmacist on the cardiology ward, studying for an independent prescriber course.',
   );
 
   static const MatchProfile bilal = MatchProfile(

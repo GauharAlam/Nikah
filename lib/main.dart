@@ -20,6 +20,7 @@ import 'providers/app_store.dart';
 import 'providers/demo_app_store.dart';
 import 'services/app_lock.dart';
 import 'services/privacy_shield.dart';
+import 'widgets/university_badge.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_intro.dart';
 
@@ -42,6 +43,7 @@ void main() async {
     ),
   );
   await PrivacyShield.enable();
+  await University.loadLogos();
   final SharedPreferences prefs = await SharedPreferences.getInstance();
 
   final AppStore store;

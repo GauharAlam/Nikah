@@ -238,7 +238,8 @@ class FakeBackend implements Backend {
   Future<void> touchActive() => _record('touchActive');
   final StreamController<FamilyState> familyStream = StreamController<FamilyState>.broadcast();
   @override
-  Future<InviteInfo> getInviteCode() async => const InviteInfo('ABC234', 1, 2);
+  Future<InviteInfo> getInviteCode() async =>
+      const InviteInfo('ABC234', 1, 2, link: 'https://nikah-prod.web.app/ref/ABC234', waiting: 3);
   @override
   Future<void> submitEdits() => _record('submitEdits');
   @override

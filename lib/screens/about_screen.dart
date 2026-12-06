@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
+import '../data/logo_credits.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
@@ -93,6 +94,22 @@ class AboutScreen extends StatelessWidget {
             subtitle: tr('The rules every member agrees to'),
             onTap: () => _open(context, Uri.parse(AppConfig.termsUrl)),
           ),
+          if (logoCredits.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            SettingsTile(
+              key: const Key('about_logo_credits'),
+              icon: Icons.school_outlined,
+              title: tr('Logo credits'),
+              subtitle: tr('Who made the university logos'),
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                backgroundColor: Colors.white,
+                builder: (_) => const _LogoCredits(),
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           Center(
             child: Text(
@@ -210,6 +227,42 @@ class _FaqTile extends StatelessWidget {
           ],
         ),
         ),
+      ),
+    );
+  }
+}
+
+/// University logos used under licences that ask for credit.
+class _LogoCredits extends StatelessWidget {
+  const _LogoCredits();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.75,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: <Widget>[
+          Text(tr('Logo credits'), style: AppTheme.ts(18, FontWeight.w800, color: AppTheme.slate900)),
+          const SizedBox(height: 6),
+          Text(
+            tr('University logos belong to their institutions and are shown only to say where a member studied. These files come from Wikimedia Commons.'),
+            style: AppTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          for (final LogoCredit c in logoCredits)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(c.university, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+                  Text('${c.author} · ${c.licence}', style: AppTheme.bodySmall),
+                  SelectableText(c.source, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.brand)),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

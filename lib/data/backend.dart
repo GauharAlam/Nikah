@@ -269,10 +269,38 @@ class ContactRequestRecord {
 }
 
 class InviteInfo {
-  const InviteInfo(this.code, this.invited, this.earned);
+  const InviteInfo(
+    this.code,
+    this.invited,
+    this.earned, {
+    this.link = '',
+    this.waiting = 0,
+    this.perInvite = 2,
+    this.friendGets = 2,
+    this.cap = 10,
+  });
   final String code;
+
+  /// Friends approved so far.
   final int invited;
+
+  /// Credits earned so far.
   final int earned;
+
+  /// The page a shared link opens. Empty from an older server.
+  final String link;
+
+  /// Friends who entered the code and are not approved yet.
+  final int waiting;
+
+  /// What each approved friend earns the member, and what the friend gets.
+  final int perInvite;
+  final int friendGets;
+
+  /// The most a member can earn from invites, in all.
+  final int cap;
+
+  bool get capReached => earned >= cap;
 }
 
 /// A profile summary shared with family. Never holds a photo or contact.

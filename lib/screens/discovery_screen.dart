@@ -38,6 +38,10 @@ class DiscoveryScreen extends StatefulWidget {
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   final PageController _pageController = PageController();
 
+  /// Profiles opened in full from this deck. The heart sends to these straight
+  /// away; for the rest it first asks whether to look at the whole profile.
+  final Set<String> _opened = <String>{};
+
   /// The swipe-up hint shows until the member has moved once.
   bool _hasSwiped = false;
 
@@ -122,6 +126,34 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       duration: const Duration(milliseconds: 340),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  void _openProfile(MatchProfile profile) {
+    setState(() => _opened.add(profile.id));
+    context.push(AppRoutes.matchDetail(profile.id));
+  }
+
+  /// The small heart on the card. A proposal is a big step, so if they have
+  /// not opened the whole profile yet, offer that first.
+  Future<void> _heartProposal(MatchProfile profile, int index) async {
+    final AppStore store = context.read<AppStore>();
+    if (store.isExplorer || _opened.contains(profile.id)) {
+      _sendProposal(profile, index);
+      return;
+    }
+    final String? choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      // Over the tab bar too, so nothing else can be tapped meanwhile.
+      useRootNavigator: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (BuildContext ctx) => _LookFirstSheet(profile: profile),
+    );
+    if (!mounted) return;
+    if (choice == 'view') _openProfile(profile);
+    if (choice == 'send') _sendProposal(profile, index);
   }
 
   void _sendProposal(MatchProfile profile, int index) {
@@ -308,7 +340,7 @@ return RefreshIndicator(
                             onPass: () =>
                                 _markIncompatible(profiles[index], index),
                             onProposal: () =>
-                                _sendProposal(profiles[index], index),
+                                _heartProposal(profiles[index], index),
                             onSave: explorer
                                 ? () => _gate(tr('Make your profile to save profiles.'))
                                 : () => store.setBookmark(
@@ -318,7 +350,7 @@ return RefreshIndicator(
                             onOpen: () => explorer
                                 ? _gate(trArgs('Make your profile to see all about {name}, and their photos.',
                                     <String, Object>{'name': profiles[index].firstName}))
-                                : context.push(AppRoutes.matchDetail(profiles[index].id)),
+                                : _openProfile(profiles[index]),
                           );
                         },
                       ),
@@ -997,7 +1029,7 @@ class _IntroCard extends StatelessWidget {
                                   background: Colors.white,
                                   onTap: onSave,
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 8),
                                 _RoundAction(
                                   key: Key('discovery_pass_${profile.id}'),
                                   tooltip: tr('Not for me'),
@@ -1006,24 +1038,34 @@ class _IntroCard extends StatelessWidget {
                                   background: AppTheme.dangerBg,
                                   onTap: onPass,
                                 ),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: 8),
+                                _RoundAction(
+                                  key: Key('discovery_intro_${profile.id}'),
+                                  tooltip: tr('Send proposal'),
+                                  icon: Icons.favorite_rounded,
+                                  color: AppTheme.brand,
+                                  background: AppTheme.brandSoft,
+                                  onTap: onProposal,
+                                ),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: FilledButton.icon(
-                                    key: Key('discovery_intro_${profile.id}'),
+                                    key: Key('card_view_${profile.id}'),
                                     style: FilledButton.styleFrom(
-                                      minimumSize: const Size(0, 56),
+                                      minimumSize: const Size(0, 52),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
                                       backgroundColor: AppTheme.brand,
                                       foregroundColor: Colors.white,
                                       shape: const StadiumBorder(),
                                       elevation: 3,
                                       shadowColor: AppTheme.brand.withValues(alpha: 0.4),
-                                      textStyle: AppTheme.ts(16, FontWeight.w700),
+                                      textStyle: AppTheme.ts(15, FontWeight.w700),
                                     ),
-                                    onPressed: onProposal,
-                                    icon: const Icon(Icons.favorite_border_rounded, size: 22),
+                                    onPressed: onOpen,
+                                    icon: const Icon(Icons.person_search_rounded, size: 19),
                                     label: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: Text(tr('Send proposal'), maxLines: 1),
+                                      child: Text(tr('View profile'), maxLines: 1),
                                     ),
                                   ),
                                 ),
@@ -1043,6 +1085,80 @@ class _IntroCard extends StatelessWidget {
     );
   }
 
+}
+
+/// Asked when the heart is tapped before the whole profile has been opened.
+/// Pops 'view', 'send' or nothing.
+class _LookFirstSheet extends StatelessWidget {
+  const _LookFirstSheet({required this.profile});
+
+  final MatchProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        key: const Key('look_first_sheet'),
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(color: AppTheme.brandSoft, shape: BoxShape.circle),
+              child: const Icon(Icons.person_search_rounded, color: AppTheme.brand, size: 32),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              tr('You have not seen the whole profile'),
+              textAlign: TextAlign.center,
+              style: AppTheme.serif(22, color: AppTheme.night),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              trArgs('Look at {name}\'s family, deen and photos first? A proposal means more when you know them.',
+                  <String, Object>{'name': profile.firstName}),
+              textAlign: TextAlign.center,
+              style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate600),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const Key('look_first_view'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 54),
+                  backgroundColor: AppTheme.brand,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  textStyle: AppTheme.ts(16, FontWeight.w700),
+                ),
+                onPressed: () => Navigator.of(context).pop('view'),
+                icon: const Icon(Icons.person_search_rounded, size: 20),
+                label: Text(tr('View profile')),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                key: const Key('look_first_send'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  foregroundColor: AppTheme.slate700,
+                  textStyle: AppTheme.ts(15, FontWeight.w700),
+                ),
+                onPressed: () => Navigator.of(context).pop('send'),
+                icon: const Icon(Icons.favorite_border_rounded, size: 18),
+                label: Text(tr('Send anyway')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Stands in for a photo that is shown only after a match, or missing.
@@ -1301,6 +1417,9 @@ class _RoundAction extends StatelessWidget {
   final Color background;
   final VoidCallback onTap;
 
+  /// Small enough that four fit in a row with "View profile" readable.
+  static const double size = 52;
+
   @override
   Widget build(BuildContext context) {
     return Tooltip(
@@ -1313,7 +1432,7 @@ class _RoundAction extends StatelessWidget {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(width: 56, height: 56, child: Icon(icon, color: color, size: 26)),
+          child: SizedBox(width: size, height: size, child: Icon(icon, color: color, size: size * 0.46)),
         ),
       ),
     );

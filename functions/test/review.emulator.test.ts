@@ -144,3 +144,26 @@ test('SEC-15: a file whose bytes do not match its type is refused and removed', 
   assert.equal(await code(u('submitDocument', { type: 'name-proof', paths: [path] })), 'functions/invalid-argument');
   assert.equal((await bucket.file(path).exists())[0], false);
 });
+
+test('an approved friend pays both: the inviter and the friend', async () => {
+  const inviter = await user('refInviter', { approved: true });
+  const before = await inviter('getInviteCode');
+  assert.match(before.code, /^[A-Z0-9]{6}$/);
+  assert.equal(before.link, `https://demo-nikah.web.app/ref/${before.code}`);
+  assert.deepEqual([before.invited, before.earned, before.waiting], [0, 0, 0]);
+  assert.deepEqual([before.perInvite, before.friendGets, before.cap], [2, 2, 10]);
+
+  const { version } = await submitted('refFriend', { inviteCode: before.code });
+  await db.doc('drafts/refSlow').set({ quickStart: true, inviteCode: before.code });
+  assert.equal((await inviter('getInviteCode')).waiting, 2, 'both entered the code; neither approved yet');
+
+  const r = await user('refReviewer', { reviewer: true });
+  await r('reviewProfile', { uid: 'refFriend', decision: 'approve', version });
+
+  const after = await inviter('getInviteCode');
+  assert.deepEqual([after.code, after.invited, after.earned, after.waiting], [before.code, 1, 2, 1]);
+  assert.equal((await db.doc('accounts/refInviter').get()).data()?.purchasedCredits, 2);
+  const friend = (await db.doc('accounts/refFriend').get()).data();
+  assert.equal(friend?.purchasedCredits, 2, 'the friend gets credits too');
+  assert.equal((await db.doc('inviteClaims/refFriend').get()).data()?.welcome, 2);
+});

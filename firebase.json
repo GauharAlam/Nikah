@@ -38,7 +38,13 @@
           ]
         }
       ],
-      "target": "public"
+      "target": "public",
+      "rewrites": [
+        {
+          "source": "/ref/**",
+          "destination": "/ref.html"
+        }
+      ]
     },
     {
       "target": "admin",
