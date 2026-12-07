@@ -8,6 +8,7 @@ import { AuditLog } from './pages/AuditLog';
 import { Announcements } from './pages/Announcements';
 import { Bans } from './pages/Bans';
 import { Catalog } from './pages/Catalog';
+import { LegalRecords, LegalRecordView } from './pages/Legal';
 import { Dashboard } from './pages/Dashboard';
 import { Documents } from './pages/Documents';
 import { MemberDetail } from './pages/MemberDetail';
@@ -116,6 +117,7 @@ function Shell() {
               <Link to="/catalog" icon="payments" label="Products & universities" />
               <Link to="/settings" icon="settings" label="Settings" />
               <Link to="/audit" icon="audit" label="Audit log" />
+              {staff.owner && <Link to="/legal" icon="audit" label="Legal records" />}
             </>
           )}
           <div className="side-foot">
@@ -141,6 +143,8 @@ function Shell() {
             <Route path="/bans" element={<AdminOnly><Bans /></AdminOnly>} />
             <Route path="/announcements" element={<AdminOnly><Announcements /></AdminOnly>} />
             <Route path="/catalog" element={<AdminOnly><Catalog /></AdminOnly>} />
+            <Route path="/legal" element={<OwnerOnly><LegalRecords /></OwnerOnly>} />
+            <Route path="/legal/:id" element={<OwnerOnly><LegalRecordView /></OwnerOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
@@ -160,6 +164,13 @@ function Link({ to, icon, label, count }: { to: string; icon: string; label: str
 }
 
 /** The server refuses these calls for reviewers anyway. This keeps the page honest. */
+/** Legal records belong to the owner named in ADMIN_EMAILS. */
+function OwnerOnly({ children }: { children: ReactNode }) {
+  const staff = useStaff();
+  if (!staff.owner) return <div className="card card-pad"><b>Owner only.</b> <span className="muted">Legal records are for the owner of Nikah.</span></div>;
+  return <>{children}</>;
+}
+
 function AdminOnly({ children }: { children: ReactNode }) {
   const staff = useStaff();
   if (staff.role !== 'admin') {

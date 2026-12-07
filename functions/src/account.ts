@@ -4,6 +4,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { dropGuardian } from './family';
+import { heldAmong, recordChat } from './legal';
 import * as R from './rules';
 import { accountRef, approvedUid, audit, db, logEvent, rateLimit, reviewerUid, uidOf } from './shared';
 
@@ -34,9 +35,15 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
     ]);
   },
   // Neither person can open a conversation once a match ends, so it goes with
-  // the account. See the retention table in docs/FIREBASE_SECURITY.md.
+  // the account. See the retention table in docs/FIREBASE_SECURITY.md. If
+  // either person is under a legal hold, a legal record of it is kept first.
   conversations: async (uid) => {
     const matches = await db.collection('matches').where('users', 'array-contains', uid).get();
+    const held = await heldAmong(matches.docs.flatMap((m) => m.data().users as string[]));
+    for (const m of matches.docs) {
+      const caseRef = (m.data().users as string[]).map((u) => held.get(u)).find((c) => c !== undefined);
+      if (caseRef !== undefined) await recordChat(m.ref, 'legal_hold', 'Kept under a legal hold when an account was deleted.', caseRef || 'legal hold');
+    }
     await Promise.all(matches.docs.map((m) => db.recursiveDelete(m.ref)));
   },
   family: async (uid) => {

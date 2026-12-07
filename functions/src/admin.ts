@@ -14,7 +14,8 @@ import { publicReportId } from './safety';
 import * as R from './rules';
 import { getStorage } from 'firebase-admin/storage';
 import {
-  accountRef, audit, banIdentities, closeMatch, db, idArg, ledger, limits, notify, readUrl, reviewerUid, stringArg, uidOf,
+  accountRef, audit, banIdentities, closeMatch, db, idArg, isOwnerRequest, ledger, limits, notify, readUrl, reviewerUid, stringArg,
+  uidOf,
 } from './shared';
 
 const DAY = 86400000;
@@ -57,7 +58,7 @@ export const adminSession = onCall(async (req) => {
     promoted = true;
   }
   // The app reads the new claims after refreshing its token.
-  return { uid, email: token.email ?? null, role, promoted };
+  return { uid, email: token.email ?? null, role, promoted, owner: R.isOwner(token.email, token.email_verified, owners()) };
 });
 
 async function count(query: FirebaseFirestore.Query): Promise<number> {
@@ -264,7 +265,7 @@ export const adminGetMember = onCall(async (req) => {
       rejectionReason: a.rejectionReason ?? null, submittedAt: millis(a.submittedAt), approvedAt: millis(a.approvedAt),
       premiumUntil: millis(a.premiumUntil), plan: a.plan ?? null,
       purchasedCredits: a.purchasedCredits ?? 0, creditsSpentThisMonth: R.countFor(a.creditMonth, a.creditsSpent, R.monthKey(new Date())),
-      invitedCount: a.invitedCount ?? 0,
+      invitedCount: a.invitedCount ?? 0, legalHold: a.legalHold ? true : false,
     },
     // The stored card holds date of birth and partner preferences. Staff see them; members never do.
     profile: profile.exists ? plain({ ...p, photoPaths: undefined, photoCount: (p.photoPaths ?? []).length }) : null,
@@ -625,7 +626,7 @@ export const adminListDocuments = onCall(async (req) => {
   const snap = await db.collectionGroup('documents').where('status', 'in', ['pending', 'under_review']).limit(100).get();
   const docs = snap.docs
     .map((d) => ({ uid: d.ref.parent.parent!.id, type: d.id, status: d.data().status, count: (d.data().paths ?? []).length, submittedAt: millis(d.data().submittedAt) }))
-    .filter((d) => d.uid !== reviewer)
+    .filter((d) => d.uid !== reviewer || isOwnerRequest(req))
     .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0));
   const names = await Promise.all(docs.map((d) => db.doc(`profiles/${d.uid}`).get()));
   const drafts = await Promise.all(docs.map((d, i) => (names[i].exists ? null : db.doc(`drafts/${d.uid}`).get())));

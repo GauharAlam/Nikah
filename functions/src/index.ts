@@ -12,5 +12,6 @@ export * from './messaging';
 export * from './meetings';
 export * from './purchases';
 export * from './admin';
+export * from './legal';
 export * from './warm';
 export { nudgeUnfinishedProfiles, remindPendingProposals, sendProfileOfDay, sendWeeklyDigest } from './suggestions';

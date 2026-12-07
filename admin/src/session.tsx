@@ -9,7 +9,11 @@ export type Session =
   | { status: 'loading' }
   | { status: 'signedOut'; error?: string }
   | { status: 'noAccess'; email: string | null }
-  | { status: 'ready'; user: User; email: string | null; role: Exclude<Role, 'none'> };
+  | {
+    status: 'ready'; user: User; email: string | null; role: Exclude<Role, 'none'>;
+    /** Named in ADMIN_EMAILS. Only the owner makes legal records. */
+    owner: boolean;
+  };
 
 interface SessionApi {
   session: Session;
@@ -37,7 +41,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const role: Role = token.claims.admin === true ? 'admin' : token.claims.reviewer === true ? 'reviewer' : 'none';
       setSession(role === 'none'
         ? { status: 'noAccess', email: user.email }
-        : { status: 'ready', user, email: user.email, role });
+        : { status: 'ready', user, email: user.email, role, owner: info.owner === true });
     } catch (e) {
       await signOut(auth());
       setSession({ status: 'signedOut', error: messageOf(e) });

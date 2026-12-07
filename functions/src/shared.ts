@@ -35,6 +35,29 @@ export function reviewerUid(req: CallableRequest): string {
   return uid;
 }
 
+/** An admin signed in with a verified email named in `ADMIN_EMAILS`. */
+export function isOwnerRequest(req: CallableRequest): boolean {
+  const t = req.auth?.token;
+  return t?.admin === true && R.isOwner(t.email, t.email_verified, R.parseAdminEmails(process.env.ADMIN_EMAILS));
+}
+
+/** Legal records and legal holds belong to the owner alone. */
+export function ownerUid(req: CallableRequest): string {
+  const uid = uidOf(req);
+  if (!isOwnerRequest(req)) throw new HttpsError('permission-denied', 'Only the owner can do this.');
+  return uid;
+}
+
+/**
+ * Staff never review themselves. The owner may, since nobody else can approve
+ * them, and the audit entry says so. Returns whether it is a self-review.
+ */
+export function selfReview(req: CallableRequest, reviewer: string, uid: string, what: string): boolean {
+  if (uid !== reviewer) return false;
+  if (!isOwnerRequest(req)) throw new HttpsError('permission-denied', `You cannot review your own ${what}.`);
+  return true;
+}
+
 export function stringArg(value: unknown, name: string, max = 128): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > max) {
     throw new HttpsError('invalid-argument', `${name} is invalid.`);

@@ -5,8 +5,8 @@ and, for admins, suspend, delete, give credits, manage the team and change limit
 
 It has no power of its own. Every action is a Cloud Function in `functions/src/admin.ts` (plus the
 older reviewer functions in `review.ts` and `safety.ts`) that checks the caller's role and writes
-to `auditLogs`. Private messages are never readable here, by design. See
-`docs/SAFETY_ESCALATION.md`.
+to `auditLogs`. Staff never read private messages. The one exception is a legal record, which
+only the owner can make, for a legal case, and which is audited. See `docs/SAFETY_ESCALATION.md`.
 
 ## Roles
 
@@ -15,7 +15,21 @@ to `auditLogs`. Private messages are never readable here, by design. See
 | Reviewer | Review profiles and documents, decide reports, hold and release profiles, search members, read a member's history, see the fraud list, the test profiles and the funnel, remove one photo or one piece of profile text, close a chat for safety (without reading it) |
 | Admin | Everything above, plus suspend, delete, give credits or premium, act on up to 100 members at once, ban and unban numbers and emails, see payments, manage the team, change limits and feature switches, force an update or pause the app, send announcements, edit products and the university list, read the audit log |
 
-Nobody can act on their own account. Staff cannot be suspended or deleted until their role is removed.
+| Owner (an admin whose verified email is in `ADMIN_EMAILS`) | Everything above, plus legal records and legal holds, and reviewing their own profile and documents |
+
+Nobody can act on their own account, except that the owner may review their own profile and
+documents (the audit entry says "owner, own profile"). Staff cannot be suspended or deleted until
+their role is removed.
+
+**Legal records (owner only).** On a member's page, the Legal card asks for a case reference (an
+FIR number, a court case, a lawyer's notice) and a reason. *Make legal record* copies a whole
+conversation, messages included, with both members' names, emails and phone numbers, and stores
+it where only the server can read it, with a SHA-256 fingerprint. The Legal records page lists
+them; opening one checks the fingerprint again, and it can be printed or downloaded (the
+downloaded file's `sha256sum` is the fingerprint). Making, opening and deleting a record are each
+in the audit log. Delete a record when its case is over. *Put on legal hold* means that if this
+member, or anyone they chatted with, deletes their account, those conversations are copied into
+legal records before they are erased.
 
 **Bulk actions.** On Members, tick members (or press Test profiles, then Select all) and choose
 hold, suspend, lift suspension, delete or give credits. Each member is handled as on their own

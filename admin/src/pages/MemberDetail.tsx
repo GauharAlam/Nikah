@@ -9,6 +9,7 @@ import {
   SkPage, SkPanel,
 } from '../components/ui';
 import { useStaff } from '../session';
+import { LegalCard } from './Legal';
 import { LEVEL_TONE, RiskMeter } from './Risk';
 
 const PROVIDER: Record<string, string> = { 'google.com': 'Google', phone: 'Phone', password: 'Email' };
@@ -65,6 +66,7 @@ export function MemberDetail() {
           <ChatsCard m={m} self={staff.user.uid === m.uid} onDone={refresh} />
           <Documents m={m} />
           <ReportsCard m={m} />
+          {staff.owner && <LegalCard uid={m.uid} />}
         </div>
       </div>
       <div className="card card-pad">

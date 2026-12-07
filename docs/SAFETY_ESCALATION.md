@@ -29,9 +29,13 @@ keep it.
      lifted. **Delete** is final and runs the same deletion as a member's own request.
    - The **Fraud & risk** page ranks members by reports, flags, blocks and holds. It points at
      someone to look at; it never decides.
-4. Reviewers do not read conversations from the app. If evidence from a conversation is
-   needed, ask the reporter for screenshots. No tool gives reviewers access to private messages,
-   and none should be added without legal review.
+4. Reviewers and admins do not read conversations. If evidence from a conversation is needed
+   for a report, ask the reporter for screenshots. Only the owner can read one, by making a
+   **legal record**, and only for a legal case or a request from the police or a court: it needs
+   a case reference and a reason, and making or opening it is in the audit log. A **legal hold**
+   keeps a member's conversations as legal records if an account is deleted. Before this is used,
+   the privacy policy must say that messages can be kept and read for legal reasons (see "Not
+   legal advice").
 5. Every decision writes to `auditLogs`.
 
 ## High message volume

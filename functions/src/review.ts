@@ -3,7 +3,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, audit, checkUpload, db, idArg, limits, logEvent, notify, readUrl, reviewerUid, stringArg } from './shared';
+import {
+  accountRef, audit, checkUpload, db, idArg, isOwnerRequest, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg,
+} from './shared';
 
 /**
  * Partner preferences, copied once at first approval. After that they change
@@ -85,8 +87,8 @@ export const listReviewQueue = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const submissions = await db.collection('submissions').orderBy('createdAt').limit(50).get();
   const held = await db.collection('profiles').where('held', '==', true).limit(50).get();
-  // Nobody sees their own submission in the queue.
-  const queued = submissions.docs.filter((d) => d.id !== reviewer);
+  // Nobody sees their own submission in the queue, except the owner.
+  const queued = submissions.docs.filter((d) => d.id !== reviewer || isOwnerRequest(req));
   const items = await Promise.all(queued.map(async (s) => {
     const draft = s.data().draft ?? {};
     const docs = await accountRef(s.id).collection('documents').get();
@@ -111,7 +113,7 @@ export const getDocumentUrl = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
   const type = idArg(req.data?.type, 'type');
-  if (uid === reviewer) throw new HttpsError('permission-denied', 'You cannot review your own documents.');
+  selfReview(req, reviewer, uid, 'documents');
   if (!R.DOC_TYPES.includes(type)) throw new HttpsError('invalid-argument', 'Unknown document type.');
   const ref = db.doc(`accounts/${uid}/documents/${type}`);
   const snap = await ref.get();
@@ -143,7 +145,7 @@ async function removeOldPublished(uid: string, keep: string[]): Promise<void> {
 export const reviewProfile = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
-  if (uid === reviewer) throw new HttpsError('permission-denied', 'You cannot review your own profile.');
+  const self = selfReview(req, reviewer, uid, 'profile');
   const decision = req.data?.decision;
   if (!R.isReviewDecision(decision)) throw new HttpsError('invalid-argument', 'Unknown decision.');
   const approve = decision === 'approve';
@@ -167,7 +169,7 @@ export const reviewProfile = onCall(async (req) => {
   const lim = await limits();
 
   const batch = db.batch();
-  audit(batch, reviewer, `profile_${decision}`, uid, String(sub.version));
+  audit(batch, reviewer, `profile_${decision}`, uid, self ? `${sub.version} (owner, own profile)` : String(sub.version));
   logEvent(batch, uid, `review_${decision}`, undefined, { edit: isEdit, version: sub.version });
   batch.delete(subSnap.ref);
   if (!approve && isEdit) {
@@ -257,7 +259,7 @@ export const reviewDocument = onCall(async (req) => {
   const uid = idArg(req.data?.uid, 'uid');
   const type = idArg(req.data?.type, 'type');
   if (!R.DOC_TYPES.includes(type)) throw new HttpsError('invalid-argument', 'Unknown document type.');
-  if (uid === reviewer) throw new HttpsError('permission-denied', 'You cannot review your own documents.');
+  const self = selfReview(req, reviewer, uid, 'documents');
   const decision = req.data?.decision as R.DocDecision;
   const outcome = R.DOC_OUTCOME[decision];
   if (!outcome) throw new HttpsError('invalid-argument', 'Unknown decision.');
@@ -273,7 +275,7 @@ export const reviewDocument = onCall(async (req) => {
       status: outcome, reviewedBy: reviewer, reviewedAt: FieldValue.serverTimestamp(),
       rejectionReason: approve ? FieldValue.delete() : reason,
     }, { merge: true });
-    audit(tx, reviewer, `document_${decision}`, uid, type);
+    audit(tx, reviewer, `document_${decision}`, uid, self ? `${type} (owner, own document)` : type);
     notify(tx, uid, 'verification', approve ? 'Document approved' : 'Document needs attention',
       approve ? 'Your document passed review.' : reason, '/profile/verify');
   });

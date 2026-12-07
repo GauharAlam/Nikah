@@ -264,7 +264,9 @@ flowchart LR
   profile. Lifting it restores the exact earlier state. A session already open can last up to
   an hour, until its token expires.
 - **Deletion** by an admin runs `startDeletion`, the same job as a member's own request.
-- **Private messages are never readable.** See `SAFETY_ESCALATION.md`.
+- **Staff never read private messages.** The owner alone can make a legal record of a
+  conversation for a legal case, with a case reference, a fingerprint and an audit entry. See
+  `SAFETY_ESCALATION.md`.
 
 ## Proposal to match
 

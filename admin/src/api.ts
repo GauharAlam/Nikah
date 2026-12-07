@@ -66,7 +66,7 @@ export interface MemberFile {
     stage: string; held: boolean; paused: boolean; suspended: boolean; suspendedReason: string | null;
     editsPending: boolean; rejectionReason: string | null; submittedAt: Millis; approvedAt: Millis;
     premiumUntil: Millis; plan: string | null; purchasedCredits: number; creditsSpentThisMonth: number;
-    invitedCount: number;
+    invitedCount: number; legalHold?: boolean;
   };
   profile: Record<string, unknown> | null;
   draft: Record<string, unknown> | null;
@@ -132,8 +132,29 @@ export interface Ban { id: string; kind: 'phone' | 'email'; hint: string; reason
 export type ReviewDecision = 'approve' | 'changes' | 'reject';
 export type DocDecision = 'approve' | 'reject' | 'resubmit';
 
+/** A conversation, as the owner sees it for a legal record. Never the words. */
+export interface LegalChat {
+  id: string; other: string; otherName: string | null; status: string | null; messages: number;
+  createdAt: Millis; lastMessageAt: Millis;
+}
+export interface LegalHold { caseRef: string; reason: string; at: Millis }
+export interface LegalRecordSummary {
+  id: string; kind: 'chat'; chatId: string; users: string[]; names: (string | null)[]; messages: number;
+  reason: string; caseRef: string; by: string; at: Millis; fingerprint: string;
+}
+export interface LegalMessage { id: string; sender?: string; text?: string; sentAt?: number; [k: string]: unknown }
+export interface LegalPerson { uid: string; name: string | null; email: string | null; phone: string | null; accountPhone: string | null }
+export interface LegalRecord {
+  id: string; caseRef: string; reason: string; by: string; at: Millis; fingerprint: string; intact: boolean;
+  content: {
+    chat: { id: string; status: string | null; createdAt: Millis; openedAt: Millis; closedAt: Millis; closedReason: string | null; endedBy: string | null };
+    members: LegalPerson[];
+    messages: LegalMessage[];
+  };
+}
+
 export const api = {
-  session: () => call<{ uid: string; email: string | null; role: Role; promoted: boolean }>('adminSession'),
+  session: () => call<{ uid: string; email: string | null; role: Role; promoted: boolean; owner?: boolean }>('adminSession'),
   stats: () => call<Stats>('adminStats'),
 
   reviewQueue: () => call<{ items: QueueItem[]; held: HeldProfile[] }>('listReviewQueue'),
@@ -188,4 +209,12 @@ export const api = {
   updateLimits: (limits: Record<string, LimitValue>) => call<{ ok: true }>('adminUpdateLimits', { limits }),
   audit: (target?: string, before?: number) =>
     call<{ entries: AuditEntry[] }>('adminAuditLog', { target: target || undefined, before }),
+  // Legal records: the owner alone. Every call is in the audit log.
+  legalChats: (uid: string) => call<{ chats: LegalChat[]; hold: LegalHold | null }>('adminLegalChats', { uid }),
+  legalRecordChat: (chatId: string, reason: string, caseRef: string) =>
+    call<{ id: string; fingerprint: string; messages: number }>('adminLegalRecordChat', { chatId, reason, caseRef }),
+  legalRecords: () => call<{ records: LegalRecordSummary[] }>('adminLegalRecords'),
+  legalRecord: (id: string) => call<LegalRecord>('adminLegalRecord', { id }),
+  legalRecordDelete: (id: string, reason: string) => call<{ ok: true }>('adminLegalRecordDelete', { id, reason }),
+  legalHold: (uid: string, on: boolean, reason: string, caseRef = '') => call<{ ok: true }>('adminLegalHold', { uid, on, reason, caseRef }),
 };

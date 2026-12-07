@@ -21,7 +21,7 @@ const adminUser = (uid = 'staffadm') => user(uid, { admin: true, reviewer: true 
 test('an owner from ADMIN_EMAILS becomes an admin on first sign-in, and nobody else does', async () => {
   await auth.createUser({ uid: 'owner1', email: 'owner@nikah.test', emailVerified: true }).catch(() => undefined);
   const o = await user('owner1', {});
-  assert.deepEqual(await o('adminSession'), { uid: 'owner1', email: 'owner@nikah.test', role: 'admin', promoted: true });
+  assert.deepEqual(await o('adminSession'), { uid: 'owner1', email: 'owner@nikah.test', role: 'admin', promoted: true, owner: true });
   assert.equal((await auth.getUser('owner1')).customClaims?.admin, true);
   assert.equal((await db.doc('staff/owner1').get()).data()?.role, 'admin');
 

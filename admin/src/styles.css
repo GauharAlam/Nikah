@@ -366,3 +366,10 @@ dialog::backdrop { background: var(--scrim); }
 .gate img { width: 72px; height: 72px; margin: 0 auto; border-radius: 18px; box-shadow: 0 0 0 1px rgba(201, 162, 76, 0.4), 0 10px 30px rgba(0, 0, 0, 0.3); }
 .gate h1 { font-family: 'Display', Georgia, serif; font-size: 28px; font-weight: 400; }
 .google { display: flex; gap: 10px; align-items: center; justify-content: center; width: 100%; padding: 11px; }
+
+/* A legal record prints without the menu. */
+@media print {
+  .side, .mobile-bar, .no-print { display: none !important; }
+  .shell { display: block; }
+  .main { padding: 0; max-width: none; }
+}

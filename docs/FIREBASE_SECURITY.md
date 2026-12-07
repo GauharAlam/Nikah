@@ -62,7 +62,7 @@ audit log. No staff tool can read private messages.
 | Unrelated user | `rules`: accounts, drafts, matches, shares and photos closed |
 | Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
 | Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
-| Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS` |
+| Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS`. `legal`: only the owner makes, opens or deletes legal records and holds, and may review their own profile, audited |
 | Unauthorised admin impersonation | `flow`: a member cannot approve anything. `admin`: a member cannot call any staff function |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
 | Matched and non-matched user | `rules`, `connections`, `meetings`: messages, meeting times and full details |
@@ -76,7 +76,8 @@ These are engineering defaults, and need legal review (blocker X-4).
 | Profile, draft, submission, account, consents, notifications, devices | Deleted |
 | Photos and verification files | Deleted |
 | Proposals, contact requests, shares | Deleted |
-| Conversations | Deleted for both sides. Neither person can open a conversation after a match ends |
+| Conversations | Deleted for both sides. Neither person can open a conversation after a match ends. If either person is under a legal hold, a legal record is made first |
+| Legal records (`legalRecords`, Storage `legal/`) | Kept until the owner deletes them when the case is over |
 | Family circle, memberships, history, invitations, shared summaries | Deleted |
 | Blocks, hidden records and saved profiles pointing at the member | Deleted |
 | Reports made by the member | Reporter removed; report stays for safety review |
