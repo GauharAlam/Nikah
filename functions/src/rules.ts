@@ -37,6 +37,15 @@ export interface Limits {
   chatIdleDays: number;
   /** How long an accepted match waits for the proposer to make room. */
   chatWaitDays: number;
+  /** Feature switches. Off hides the feature in the app and the server refuses it. */
+  featureNearby: boolean;
+  featureInvites: boolean;
+  featureProfileOfDay: boolean;
+  featureWeeklyDigest: boolean;
+  /** Builds below this must update before using the app. 0: no build is too old. */
+  minAppBuild: number;
+  /** On: the app shows a maintenance screen to everyone. */
+  maintenance: boolean;
 }
 
 // 5 (0/5 PROPOSALS SENT), 10 decisions and 15 waiting are observed in the
@@ -69,6 +78,12 @@ export const DEFAULT_LIMITS: Limits = {
   activeChatLimit: 4,
   chatIdleDays: 30,
   chatWaitDays: 7,
+  featureNearby: true,
+  featureInvites: true,
+  featureProfileOfDay: true,
+  featureWeeklyDigest: true,
+  minAppBuild: 0,
+  maintenance: false,
 };
 
 /** Version of the terms and privacy policy a member accepts. Overridden by config/app. */
@@ -1070,7 +1085,56 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   activeChatLimit: { kind: 'int', min: 1, max: 20 },
   chatIdleDays: { kind: 'int', min: 7, max: 365 },
   chatWaitDays: { kind: 'int', min: 1, max: 30 },
+  featureNearby: { kind: 'bool' },
+  featureInvites: { kind: 'bool' },
+  featureProfileOfDay: { kind: 'bool' },
+  featureWeeklyDigest: { kind: 'bool' },
+  minAppBuild: { kind: 'int', min: 0, max: 1000000 },
+  maintenance: { kind: 'bool' },
 };
+
+/**
+ * What the app needs before anyone signs in, kept in `config/status`, which
+ * anyone may read: the oldest build allowed and whether the app is paused.
+ */
+export function appStatus(l: Pick<Limits, 'minAppBuild' | 'maintenance'>): { minAppBuild: number; maintenance: boolean } {
+  return { minAppBuild: l.minAppBuild, maintenance: l.maintenance };
+}
+
+// ─── Bulk actions and bans ─────────────────────────────────────────────────
+
+export const BULK_ACTIONS = ['hold', 'suspend', 'unsuspend', 'delete', 'grant'] as const;
+export type BulkAction = (typeof BULK_ACTIONS)[number];
+export const BULK_MAX = 100;
+
+/** What a member must type to delete [n] accounts at once. */
+export const bulkDeleteWord = (n: number): string => `DELETE ${n}`;
+
+/** The account ids and action of a bulk request, or why it is refused. */
+export function parseBulk(raw: unknown): { uids: string[]; action: BulkAction } | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (!BULK_ACTIONS.includes(d.action as BulkAction)) return 'Choose an action.';
+  if (!Array.isArray(d.uids) || d.uids.length === 0) return 'Choose at least one member.';
+  if (d.uids.length > BULK_MAX) return `At most ${BULK_MAX} members at once.`;
+  if (!d.uids.every((u) => typeof u === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(u))) return 'An account id is invalid.';
+  return { uids: [...new Set(d.uids as string[])], action: d.action as BulkAction };
+}
+
+/** A phone or email as it is compared for a ban: no spaces, lower case. */
+export function banKey(kind: 'phone' | 'email', value: string): string {
+  const v = kind === 'phone' ? value.replace(/[\s()-]/g, '') : value.trim().toLowerCase();
+  return hashOf(`${kind}:${v}`);
+}
+
+/** Enough to recognise a banned number or email, not enough to use it. */
+export function banHint(kind: 'phone' | 'email', value: string): string {
+  if (kind === 'phone') {
+    const v = value.replace(/[\s()-]/g, '');
+    return v.length <= 4 ? '••••' : `${v.slice(0, 3)}•••••${v.slice(-3)}`;
+  }
+  const [name, domain = ''] = value.trim().toLowerCase().split('@');
+  return `${name.slice(0, 2)}•••@${domain}`;
+}
 
 /** The valid limit changes in [raw], and a message for each bad one. Unknown keys are refused. */
 export function parseLimitChanges(raw: unknown): { changes: Partial<Limits>; problems: string[] } {

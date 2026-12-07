@@ -64,6 +64,7 @@ export async function offerProfileOfDay(uid: string, me: Record<string, any>, no
   const acc = (await accountRef(uid).get()).data() ?? {};
   if (acc.profileOfDay?.day === day) return null;
   const lim = await limits();
+  if (!lim.featureProfileOfDay) return null;
   const [excluded, viewed, picked, others] = await Promise.all([
     excludedFor(uid, t),
     accountRef(uid).collection('viewed').get(),
@@ -107,6 +108,7 @@ export async function sendDigestTo(uid: string, me: Record<string, any>, now: Da
   const t = now.getTime();
   if (!R.recentlyActive((me.lastActiveAt as Timestamp | undefined)?.toMillis(), t)) return 0;
   const week = R.weekKey(now);
+  if (!(await limits()).featureWeeklyDigest) return 0;
   if ((await accountRef(uid).get()).data()?.digestWeek === week) return 0;
   const [excluded, newcomers] = await Promise.all([excludedFor(uid, t), othersOf(me, t - 7 * 86400000, 500)]);
   const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };

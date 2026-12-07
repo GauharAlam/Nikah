@@ -17,6 +17,7 @@ import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
 import '../models/verification_doc.dart';
+import '../widgets/status_gate.dart';
 import 'backend.dart';
 
 /// [Backend] on Firebase. Reads Firestore directly where rules allow it; every
@@ -298,6 +299,12 @@ class FirebaseBackend implements Backend {
         );
       });
 
+  /// The update and maintenance switches. Readable before sign-in.
+  Stream<AppStatus> watchStatus() => _db
+      .doc('config/status')
+      .snapshots()
+      .map((DocumentSnapshot<Map<String, dynamic>> s) => AppStatus.fromMap(s.data()));
+
   @override
   Stream<AppLimits> watchLimits() =>
       _db.doc('config/app').snapshots().map((DocumentSnapshot<Map<String, dynamic>> s) {
@@ -314,6 +321,8 @@ class FirebaseBackend implements Backend {
           activeChatLimit: l['activeChatLimit'] as int? ?? 4,
           chatIdleDays: l['chatIdleDays'] as int? ?? 30,
           chatWaitDays: l['chatWaitDays'] as int? ?? 7,
+          nearbyEnabled: l['featureNearby'] as bool? ?? true,
+          invitesEnabled: l['featureInvites'] as bool? ?? true,
           subscriptionIds: _productIds(s.data()?['products'], 'subscription') ?? const AppLimits().subscriptionIds,
           creditIds: _productIds(s.data()?['products'], 'credits') ?? const AppLimits().creditIds,
           boostKinds: _boostKinds(s.data()?['products']) ?? const AppLimits().boostKinds,

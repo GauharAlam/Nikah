@@ -23,6 +23,7 @@ import 'services/privacy_shield.dart';
 import 'widgets/university_badge.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_intro.dart';
+import 'widgets/status_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,13 +48,16 @@ void main() async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
 
   final AppStore store;
+  Stream<AppStatus>? status;
   final BackendMode mode = AppConfig.mode;
   // The release check lets the compiler remove the demo from production.
   if (!kReleaseMode && mode == BackendMode.demo) {
     store = DemoAppStore(prefs);
   } else if (!kReleaseMode && mode == BackendMode.emulator) {
     await Firebase.initializeApp(options: _emulatorOptions);
-    store = RemoteAppStore(prefs, FirebaseBackend.emulator(AppConfig.emulatorHost));
+    final FirebaseBackend backend = FirebaseBackend.emulator(AppConfig.emulatorHost);
+    store = RemoteAppStore(prefs, backend);
+    status = backend.watchStatus();
   } else {
     try {
       await Firebase.initializeApp();
@@ -64,7 +68,9 @@ void main() async {
     _reportCrashes();
     // A failure here must not stop the app. The server decides whether to require it.
     unawaited(FirebaseAppCheck.instance.activate().catchError((Object _) {}));
-    store = RemoteAppStore(prefs, FirebaseBackend());
+    final FirebaseBackend backend = FirebaseBackend();
+    store = RemoteAppStore(prefs, backend);
+    status = backend.watchStatus();
   }
   final GoRouter router = buildRouter(store);
   if (mode == BackendMode.firebase) unawaited(_routePushTaps(router));
@@ -74,7 +80,7 @@ void main() async {
       providers: <SingleChildWidget>[
         ChangeNotifierProvider<AppStore>.value(value: store),
       ],
-      child: NikahApp(router: router),
+      child: NikahApp(router: router, status: status),
     ),
   );
 }
@@ -115,9 +121,12 @@ Future<void> _routePushTaps(GoRouter router) async {
 }
 
 class NikahApp extends StatefulWidget {
-  const NikahApp({super.key, required this.router, this.intro = true});
+  const NikahApp({super.key, required this.router, this.intro = true, this.status});
 
   final GoRouter router;
+
+  /// Update and maintenance switches. None in the demo and in tests.
+  final Stream<AppStatus>? status;
 
   /// Plays the welcome animation when the app starts. Tests turn it off.
   final bool intro;
@@ -172,7 +181,7 @@ class _NikahAppState extends State<NikahApp> {
         final Widget app = Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            page,
+            StatusGate(status: widget.status, child: page),
             if (_intro) Positioned.fill(child: AppIntro(onDone: () => setState(() => _intro = false))),
           ],
         );

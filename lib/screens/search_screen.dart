@@ -72,7 +72,8 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final IntroductionPage page = await context.read<AppStore>().searchProfiles(
             query: _query.text.trim(),
-            nearby: _nearby,
+            // Switched off by the team while the screen was open: back to suggestions.
+            nearby: _nearby && context.read<AppStore>().nearbyEnabled,
             cursor: _cursor,
           );
       if (!mounted) return;
@@ -207,12 +208,13 @@ class _SearchScreenState extends State<SearchScreen> {
                   selected: !_nearby,
                   onSelected: (_) => _setNearby(false),
                 ),
-                ChoiceChip(
-                  key: const Key('mode_nearby'),
-                  label: Text(tr('Nearby')),
-                  selected: _nearby,
-                  onSelected: (_) => _setNearby(true),
-                ),
+                if (context.select<AppStore, bool>((AppStore s) => s.nearbyEnabled))
+                  ChoiceChip(
+                    key: const Key('mode_nearby'),
+                    label: Text(tr('Nearby')),
+                    selected: _nearby,
+                    onSelected: (_) => _setNearby(true),
+                  ),
               ],
             ),
           ),

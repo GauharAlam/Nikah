@@ -334,6 +334,10 @@ abstract class AppStore extends ChangeNotifier {
     required String platform,
     required String token,
   });
+  /// Feature switches the team controls from admin Settings.
+  bool get nearbyEnabled => true;
+  bool get invitesEnabled => true;
+
   Set<String> get subscriptionProductIds => const AppLimits().subscriptionIds;
   Set<String> get creditProductIds => const AppLimits().creditIds;
 

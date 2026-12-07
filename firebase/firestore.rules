@@ -46,6 +46,12 @@ service cloud.firestore {
         && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool);
     }
 
+    // The update and maintenance switches, read before anyone signs in.
+    match /config/status {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Limits and option lists.
     match /config/{doc} {
       allow read: if signedIn();

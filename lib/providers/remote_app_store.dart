@@ -642,6 +642,12 @@ class RemoteAppStore extends AppStore {
   }
 
   @override
+  bool get nearbyEnabled => session.limits.nearbyEnabled;
+
+  @override
+  bool get invitesEnabled => session.limits.invitesEnabled;
+
+  @override
   Set<String> get subscriptionProductIds => session.limits.subscriptionIds;
   @override
   Set<String> get creditProductIds => session.limits.creditIds;

@@ -5,6 +5,7 @@ import { Icon } from './components/icons';
 import { Button, DialogProvider, ToastProvider, useLoad, type Loaded, Sk } from './components/ui';
 import { configured, projectId, usingEmulators } from './firebase';
 import { AuditLog } from './pages/AuditLog';
+import { Bans } from './pages/Bans';
 import { Dashboard } from './pages/Dashboard';
 import { Documents } from './pages/Documents';
 import { MemberDetail } from './pages/MemberDetail';
@@ -108,6 +109,7 @@ function Shell() {
               <div className="nav-group">Admin</div>
               <Link to="/payments" icon="payments" label="Payments" />
               <Link to="/team" icon="team" label="Team" />
+              <Link to="/bans" icon="risk" label="Bans" />
               <Link to="/settings" icon="settings" label="Settings" />
               <Link to="/audit" icon="audit" label="Audit log" />
             </>
@@ -132,6 +134,7 @@ function Shell() {
             <Route path="/team" element={<AdminOnly><Team /></AdminOnly>} />
             <Route path="/settings" element={<AdminOnly><Settings /></AdminOnly>} />
             <Route path="/audit" element={<AdminOnly><AuditLog /></AdminOnly>} />
+            <Route path="/bans" element={<AdminOnly><Bans /></AdminOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

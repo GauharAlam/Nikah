@@ -235,6 +235,16 @@ void main() {
     expect(backend.calls, contains('message:p:Wa alaikum salam'));
   });
 
+  test('the team can switch Nearby and Refer and earn off', () async {
+    await signIn();
+    expect(store.nearbyEnabled, isTrue);
+    expect(store.invitesEnabled, isTrue);
+    backend.limits.add(const AppLimits(nearbyEnabled: false, invitesEnabled: false));
+    await settle();
+    expect(store.nearbyEnabled, isFalse);
+    expect(store.invitesEnabled, isFalse);
+  });
+
   test('at the chat limit nothing is sent or accepted until the member makes room', () async {
     await signIn();
     backend.limits.add(const AppLimits(activeChatLimit: 2));

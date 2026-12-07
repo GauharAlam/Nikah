@@ -83,6 +83,7 @@ These are engineering defaults, and need legal review (blocker X-4).
 | Reports about the member | Kept for safety review |
 | Purchases and credit ledger | Kept for payment law, with the uid replaced by a hash |
 | Audit log | Kept, with ids only |
+| Bans (`bans`) set by staff | Kept, as a hash and a masked hint, so the person cannot join again |
 | History (`events`) | The member's own deleted; lines in others' histories naming them deleted; their id removed from others' deck lines |
 | `deletionRequests/{uid}` | Status and timestamps only |
 

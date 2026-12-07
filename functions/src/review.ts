@@ -228,6 +228,7 @@ async function rewardInviter(uid: string, rawCode: unknown): Promise<void> {
   const code = R.normalizeCode(rawCode);
   if (!code) return;
   const lim = await limits();
+  if (!lim.featureInvites) return;
   await db.runTransaction(async (tx) => {
     const invite = await tx.get(db.doc(`inviteCodes/${code}`));
     const inviter = invite.data()?.uid as string | undefined;

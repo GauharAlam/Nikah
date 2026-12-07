@@ -5,6 +5,22 @@ import { Badge, Button, ErrorBox, PageHead, useAction, useLoad, SkPage, SkPanel,
 /** Every limit in functions/src/rules.ts, grouped and explained. */
 const GROUPS: { title: string; keys: [string, string, string][] }[] = [
   {
+    title: 'Updates and maintenance',
+    keys: [
+      ['maintenance', 'Maintenance mode', 'On: everyone using the app sees a "back shortly" screen until you turn it off. Nothing is lost.'],
+      ['minAppBuild', 'Oldest app build allowed', 'Older builds must update before they can be used. The build is the number after + in the app version, for example 9 in 1.0.0+9. 0 lets every build in.'],
+    ],
+  },
+  {
+    title: 'Features',
+    keys: [
+      ['featureNearby', 'Nearby', 'Finding people from the same home city. Off: hidden in the app, and refused.'],
+      ['featureInvites', 'Refer and earn', 'Off: hidden in the app, and no invite credits are given.'],
+      ['featureProfileOfDay', 'Profile of the day', 'The evening suggestion and its notification.'],
+      ['featureWeeklyDigest', 'Weekly digest', 'The Sunday notification about new members who fit.'],
+    ],
+  },
+  {
     title: 'Who can join',
     keys: [
       ['minAge', 'Minimum age', 'Never below 18.'],

@@ -144,13 +144,14 @@ class ProfileScreen extends StatelessWidget {
                 subtitle: tr('Let family give their opinion'),
                 onTap: () => context.push(AppRoutes.familyCircle),
               ),
-              _Row(
-                key: const Key('open_invite'),
-                icon: Icons.card_giftcard_outlined,
-                title: tr('Refer and earn'),
-                subtitle: tr('You and your friend both get credits'),
-                onTap: () => context.push(AppRoutes.invite),
-              ),
+              if (store.invitesEnabled)
+                _Row(
+                  key: const Key('open_invite'),
+                  icon: Icons.card_giftcard_outlined,
+                  title: tr('Refer and earn'),
+                  subtitle: tr('You and your friend both get credits'),
+                  onTap: () => context.push(AppRoutes.invite),
+                ),
             ]),
             ],
             const SizedBox(height: 20),

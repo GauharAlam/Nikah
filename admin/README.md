@@ -12,10 +12,26 @@ to `auditLogs`. Private messages are never readable here, by design. See
 
 | Role | Can |
 |---|---|
-| Reviewer | Review profiles and documents, decide reports, hold and release profiles, search members, see the fraud list |
-| Admin | Everything above, plus suspend, delete, give credits or premium, see payments, manage the team, change limits, read the audit log |
+| Reviewer | Review profiles and documents, decide reports, hold and release profiles, search members, read a member's history, see the fraud list and the test profiles |
+| Admin | Everything above, plus suspend, delete, give credits or premium, act on up to 100 members at once, ban and unban numbers and emails, see payments, manage the team, change limits and feature switches, force an update or pause the app, read the audit log |
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is removed.
+
+**Bulk actions.** On Members, tick members (or press Test profiles, then Select all) and choose
+hold, suspend, lift suspension, delete or give credits. Each member is handled as on their own
+page; one failure never stops the rest, and the result says what happened. Deleting asks for
+`DELETE <count>` to be typed.
+
+**Bans.** Suspending or deleting has a box: "Also stop their phone number and email from being used
+to join again". A profile submitted with a banned number or email is refused. The Bans page lists
+them, as hints only (the server keeps a hash), and lifts a ban.
+
+**Updates and maintenance.** In Settings. *Oldest app build allowed* makes older builds show an
+update screen; the build is the number after `+` in the app version. *Maintenance mode* shows
+everyone a "back shortly" screen until turned off. Both work before sign-in, from `config/status`.
+
+**Features.** Nearby, Refer and earn, Profile of the day and the weekly digest can each be switched
+off in Settings. The app hides them and the server refuses them.
 
 **Owners.** Emails in `ADMIN_EMAILS` become admins the first time they sign in here. Put them in
 `functions/.env.nikah-prod` (git ignores it), then deploy functions:

@@ -1,4 +1,4 @@
-import { onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { accountRef, approvedUid, db, limits, newCode } from './shared';
 
 /** The page a shared link opens: it shows the code and how to get the app. */
@@ -13,6 +13,7 @@ export function referralLink(code: string): string {
  */
 export const getInviteCode = onCall(async (req) => {
   const uid = approvedUid(req);
+  if (!(await limits()).featureInvites) throw new HttpsError('failed-precondition', 'Invites are switched off for now.');
   const acc = (await accountRef(uid).get()).data() ?? {};
   let code = acc.inviteCode as string | undefined;
   if (!code) {

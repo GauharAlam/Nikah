@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { issueSubjectCode } from './family';
 import { goLiveBeforeReview, holdForReview } from './review';
 import * as R from './rules';
-import { accountRef, approvedUid, checkUpload, db, limits, logEvent, rateLimit, stringArg, uidOf } from './shared';
+import { accountRef, approvedUid, checkUpload, db, isBanned, limits, logEvent, rateLimit, stringArg, uidOf } from './shared';
 
 async function policyVersion(): Promise<string> {
   return (await db.doc('config/app').get()).data()?.policyVersion ?? R.POLICY_VERSION;
@@ -29,6 +29,11 @@ export const submitProfile = onCall(async (req) => {
   await rateLimit(uid, 'submit', 10, 86400000);
   const [lim, version] = await Promise.all([limits(), policyVersion()]);
   if (lim.requirePhone && !phone) throw new HttpsError('failed-precondition', 'Verify your phone number first.');
+  // A member removed by the team cannot come back with a new account.
+  const typedEmail = (await db.doc(`drafts/${uid}`).get()).data()?.email;
+  if (await isBanned([phone], [req.auth?.token.email as string | undefined, typedEmail])) {
+    throw new HttpsError('permission-denied', 'This number or email cannot be used to join Nikah.', { reason: 'banned' });
+  }
   const proof = lim.requireIdProof ? await db.doc(`accounts/${uid}/documents/name-proof`).get() : null;
   if (proof && !['pending', 'under_review', 'approved'].includes(proof.data()?.status)) {
     throw new HttpsError('failed-precondition', 'Upload your ID before submitting.');

@@ -36,6 +36,15 @@ test('nobody can read data while signed out', async () => {
   await assertFails(getDoc(doc(anon, 'accounts/a')));
   await assertFails(getDoc(doc(anon, 'proposals/a_b')));
   await assertFails(getDoc(doc(anon, 'config/app')));
+  await assertFails(getDoc(doc(anon, 'bans/x')));
+});
+
+test('the update and maintenance switches are readable before sign-in, and by nobody writable', async () => {
+  const anon = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(anon, 'config/status')));
+  await assertFails(setDoc(doc(anon, 'config/status'), { maintenance: false }));
+  await assertFails(setDoc(doc(env.authenticatedContext('a').firestore(), 'config/status'), { minAppBuild: 0 }));
+  await assertFails(getDoc(doc(env.authenticatedContext('a').firestore(), 'bans/x')));
 });
 
 test('a member cannot grant themselves anything', async () => {

@@ -27,6 +27,10 @@ class AppConfig {
 
   static BackendMode get mode => resolveMode(_backend, release: kReleaseMode);
 
+  /// This build's number, the part after + in pubspec.yaml. The team can
+  /// require a newer one from admin Settings. A test keeps the two the same.
+  static const int build = 9;
+
   /// The only code the demo sign-in accepts. Real codes come from Firebase.
   static const String demoOtp = '123456';
 

@@ -12,7 +12,9 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { startDeletion } from './account';
 import { publicReportId } from './safety';
 import * as R from './rules';
-import { accountRef, audit, db, idArg, ledger, limits, notify, readUrl, reviewerUid, stringArg, uidOf } from './shared';
+import {
+  accountRef, audit, banIdentities, db, idArg, ledger, limits, notify, readUrl, reviewerUid, stringArg, uidOf,
+} from './shared';
 
 const DAY = 86400000;
 const owners = (): string[] => R.parseAdminEmails(process.env.ADMIN_EMAILS);
@@ -336,9 +338,12 @@ export const adminPhotoUrls = onCall(async (req) => {
 /** Takes a profile out of discovery for a closer look. Release it from the reports page. */
 export const adminHoldProfile = onCall(async (req) => {
   const actor = reviewerUid(req);
-  const uid = idArg(req.data?.uid, 'uid');
+  await holdMember(actor, idArg(req.data?.uid, 'uid'), stringArg(req.data?.reason, 'reason', 300));
+  return { ok: true };
+});
+
+async function holdMember(actor: string, uid: string, reason: string): Promise<void> {
   notSelf(actor, uid);
-  const reason = stringArg(req.data?.reason, 'reason', 300);
   const profile = db.doc(`profiles/${uid}`);
   if (!(await profile.get()).exists) throw new HttpsError('failed-precondition', 'This member has no published profile.');
   const batch = db.batch();
@@ -348,8 +353,7 @@ export const adminHoldProfile = onCall(async (req) => {
   notify(batch, uid, 'review', 'Your profile is being reviewed', 'Our team is taking a look. You will hear from us soon.', '/review/status');
   await batch.commit();
   await setApprovedClaim(uid, false);
-  return { ok: true };
-});
+}
 
 /**
  * Stops a member signing in at all, and hides them. For clear abuse or fraud.
@@ -357,10 +361,16 @@ export const adminHoldProfile = onCall(async (req) => {
  */
 export const adminSetSuspended = onCall(async (req) => {
   const actor = adminUid(req);
-  const uid = idArg(req.data?.uid, 'uid');
+  await suspendMember(
+    actor, idArg(req.data?.uid, 'uid'), req.data?.suspended === true, stringArg(req.data?.reason, 'reason', 300),
+    req.data?.ban === true,
+  );
+  return { ok: true };
+});
+
+/** With [ban], their phone number and email cannot be used to join again. */
+async function suspendMember(actor: string, uid: string, suspend: boolean, reason: string, ban = false): Promise<void> {
   notSelf(actor, uid);
-  const suspend = req.data?.suspended === true;
-  const reason = stringArg(req.data?.reason, 'reason', 300);
   const user = await getAuth().getUser(uid).catch(() => null);
   if (!user) throw new HttpsError('not-found', 'This member has no sign-in record.');
   if (R.roleOf(user.customClaims) !== 'none') throw new HttpsError('failed-precondition', 'Remove their staff role first.');
@@ -385,36 +395,54 @@ export const adminSetSuspended = onCall(async (req) => {
   if (suspend) {
     await getAuth().revokeRefreshTokens(uid);
     await setApprovedClaim(uid, false);
+    if (ban) await banMember(actor, uid, reason);
   } else {
     await setApprovedClaim(uid, a.stage === 'approved' && a.held !== true);
   }
-  return { ok: true };
-});
+}
+
+async function banMember(actor: string, uid: string, reason: string): Promise<void> {
+  const count = await banIdentities(uid, actor, reason);
+  const batch = db.batch();
+  audit(batch, actor, 'member_banned', R.hashOf(uid), `${count} number${count === 1 ? '' : 's'} or emails: ${reason}`);
+  await batch.commit();
+}
 
 /** Deletes an account completely, the same way a member's own request does. */
 export const adminDeleteMember = onCall(async (req) => {
   const actor = adminUid(req);
   const uid = idArg(req.data?.uid, 'uid');
-  notSelf(actor, uid);
   if (req.data?.confirm !== uid) throw new HttpsError('invalid-argument', 'Type the account id to confirm.');
-  const reason = stringArg(req.data?.reason, 'reason', 300);
+  return { status: await deleteMember(actor, uid, stringArg(req.data?.reason, 'reason', 300), req.data?.ban === true) };
+});
+
+/** With [ban], what they signed up with is banned first, while it is still known. */
+async function deleteMember(actor: string, uid: string, reason: string, ban = false): Promise<string | undefined> {
+  notSelf(actor, uid);
   const user = await getAuth().getUser(uid).catch(() => null);
   if (user && R.roleOf(user.customClaims) !== 'none') throw new HttpsError('failed-precondition', 'Remove their staff role first.');
+  if (ban) await banMember(actor, uid, reason);
   const batch = db.batch();
   // The log keeps a hash, so it outlives the account without naming it.
   audit(batch, actor, 'member_deleted', R.hashOf(uid), reason);
   await batch.commit();
-  return { status: await startDeletion(uid, 'admin') };
-});
+  return startDeletion(uid, 'admin');
+}
 
 /** Support tool: contact credits and premium days, for a refund or a goodwill gesture. */
 export const adminGrant = onCall(async (req) => {
   const actor = adminUid(req);
-  const uid = idArg(req.data?.uid, 'uid');
+  await grantMember(
+    actor, idArg(req.data?.uid, 'uid'), req.data?.credits ?? 0, req.data?.premiumDays ?? 0,
+    stringArg(req.data?.reason, 'reason', 300),
+  );
+  return { ok: true };
+});
+
+async function grantMember(actor: string, uid: string, rawCredits: unknown, rawDays: unknown, reason: string): Promise<void> {
+  const credits = rawCredits as number;
+  const premiumDays = rawDays as number;
   notSelf(actor, uid);
-  const reason = stringArg(req.data?.reason, 'reason', 300);
-  const credits = req.data?.credits ?? 0;
-  const premiumDays = req.data?.premiumDays ?? 0;
   if (!Number.isInteger(credits) || credits < -100 || credits > 100) throw new HttpsError('invalid-argument', 'Credits must be from -100 to 100.');
   if (!Number.isInteger(premiumDays) || premiumDays < 0 || premiumDays > 366) throw new HttpsError('invalid-argument', 'Premium days must be from 0 to 366.');
   if (credits === 0 && premiumDays === 0) throw new HttpsError('invalid-argument', 'Nothing to grant.');
@@ -440,6 +468,67 @@ export const adminGrant = onCall(async (req) => {
       notify(tx, uid, 'subscription', 'A gift from the team', 'Something was added to your account.', '/home/premium');
     }
   });
+}
+
+/**
+ * One action for many members at once, each done exactly as on their own
+ * page, one after another. A failure for one never stops the rest; the
+ * result says what happened to each. Deleting asks for "DELETE <count>".
+ */
+export const adminBulk = onCall({ timeoutSeconds: 540 }, async (req) => {
+  const actor = adminUid(req);
+  const parsed = R.parseBulk(req.data);
+  if (typeof parsed === 'string') throw new HttpsError('invalid-argument', parsed);
+  const { uids, action } = parsed;
+  const reason = stringArg(req.data?.reason, 'reason', 300);
+  const ban = req.data?.ban === true;
+  if (action === 'delete' && req.data?.confirm !== R.bulkDeleteWord(uids.length)) {
+    throw new HttpsError('invalid-argument', `Type ${R.bulkDeleteWord(uids.length)} to confirm.`);
+  }
+  const results: { uid: string; ok: boolean; error?: string }[] = [];
+  for (const uid of uids) {
+    try {
+      if (action === 'hold') await holdMember(actor, uid, reason);
+      else if (action === 'suspend' || action === 'unsuspend') await suspendMember(actor, uid, action === 'suspend', reason, ban);
+      else if (action === 'delete') await deleteMember(actor, uid, reason, ban);
+      else await grantMember(actor, uid, req.data?.credits ?? 0, req.data?.premiumDays ?? 0, reason);
+      results.push({ uid, ok: true });
+    } catch (e) {
+      results.push({ uid, ok: false, error: e instanceof HttpsError ? e.message : 'Something went wrong.' });
+    }
+  }
+  const batch = db.batch();
+  audit(batch, actor, `bulk_${action}`, `${uids.length} members`, `${results.filter((r) => r.ok).length} done: ${reason}`);
+  await batch.commit();
+  return { results };
+});
+
+/** The test accounts seeded for trying the app (`accounts.testData`), for removing them together. */
+export const adminTestMembers = onCall(async (req) => {
+  reviewerUid(req);
+  const snap = await db.collection('accounts').where('testData', '==', true).limit(300).get();
+  return { members: await Promise.all(snap.docs.map((d) => summary(d.id))) };
+});
+
+/** Banned numbers and emails, newest first. Only hints: the values are hashed. */
+export const adminListBans = onCall(async (req) => {
+  adminUid(req);
+  const snap = await db.collection('bans').orderBy('at', 'desc').limit(300).get();
+  return {
+    bans: snap.docs.map((d) => ({ id: d.id, kind: d.data().kind, hint: d.data().hint, reason: d.data().reason ?? '', at: millis(d.data().at) })),
+  };
+});
+
+export const adminUnban = onCall(async (req) => {
+  const actor = adminUid(req);
+  const id = idArg(req.data?.id, 'id');
+  const reason = stringArg(req.data?.reason, 'reason', 300);
+  const ref = db.doc(`bans/${id}`);
+  if (!(await ref.get()).exists) throw new HttpsError('not-found', 'No such ban.');
+  const batch = db.batch();
+  batch.delete(ref);
+  audit(batch, actor, 'ban_lifted', id.slice(0, 12), reason);
+  await batch.commit();
   return { ok: true };
 });
 
@@ -550,6 +639,10 @@ export const adminUpdateLimits = onCall(async (req) => {
   if (Object.keys(changes).length === 0) throw new HttpsError('invalid-argument', 'Nothing to change.');
   const batch = db.batch();
   batch.set(db.doc('config/app'), { limits: changes }, { merge: true });
+  // The update and maintenance switches are read before sign-in, from a public copy.
+  if ('minAppBuild' in changes || 'maintenance' in changes) {
+    batch.set(db.doc('config/status'), { ...R.appStatus({ ...(await limits()), ...changes }), updatedAt: FieldValue.serverTimestamp() });
+  }
   audit(batch, actor, 'limits_changed', 'config/app', JSON.stringify(changes).slice(0, 500));
   await batch.commit();
   return { ok: true };
@@ -573,3 +666,4 @@ export const adminAuditLog = onCall(async (req) => {
     })),
   };
 });
+

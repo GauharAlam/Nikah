@@ -134,15 +134,17 @@ class SettingsScreen extends StatelessWidget {
                   value: AppLock.enabled(store.prefs),
                   onChanged: (bool v) => unawaited(_setLock(context, store, v)),
                 ),
-                const Divider(height: 20),
-                SwitchTile(
-                  key: const Key('nearby_setting'),
-                  icon: Icons.near_me_outlined,
-                  title: tr('Nearby discovery'),
-                  subtitle: tr('People who turn this on can find you by home city. Never GPS.'),
-                  value: store.profile?.nearbyOptIn ?? false,
-                  onChanged: (bool v) => store.updatePrivacy(nearbyOptIn: v),
-                ),
+                if (store.nearbyEnabled) ...<Widget>[
+                  const Divider(height: 20),
+                  SwitchTile(
+                    key: const Key('nearby_setting'),
+                    icon: Icons.near_me_outlined,
+                    title: tr('Nearby discovery'),
+                    subtitle: tr('People who turn this on can find you by home city. Never GPS.'),
+                    value: store.profile?.nearbyOptIn ?? false,
+                    onChanged: (bool v) => store.updatePrivacy(nearbyOptIn: v),
+                  ),
+                ],
                 const Divider(height: 20),
                 SwitchTile(
                   icon: Icons.groups_outlined,

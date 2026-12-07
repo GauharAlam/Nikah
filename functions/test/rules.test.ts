@@ -810,3 +810,31 @@ test('the chat limit is a setting an admin can change within sane bounds', () =>
   assert.equal(r.parseLimitChanges({ activeChatLimit: 0 }).problems.length, 1);
   assert.equal(r.parseLimitChanges({ activeChatLimit: 50 }).problems.length, 1);
 });
+
+test('bulk requests name an action and at most a hundred members', () => {
+  assert.equal(typeof r.parseBulk({ action: 'nuke', uids: ['a'] }), 'string');
+  assert.equal(typeof r.parseBulk({ action: 'hold', uids: [] }), 'string');
+  assert.equal(typeof r.parseBulk({ action: 'hold', uids: Array.from({ length: 101 }, (_, i) => `u${i}`) }), 'string');
+  assert.equal(typeof r.parseBulk({ action: 'hold', uids: ['a/b'] }), 'string');
+  assert.deepEqual(r.parseBulk({ action: 'delete', uids: ['test-f-01', 'test-f-01', 'x'] }), { action: 'delete', uids: ['test-f-01', 'x'] });
+  assert.equal(r.bulkDeleteWord(3), 'DELETE 3');
+});
+
+test('bans compare numbers and emails as they are typed, and show only a hint', () => {
+  assert.equal(r.banKey('phone', '+91 98765 43210'), r.banKey('phone', '+919876543210'));
+  assert.equal(r.banKey('email', ' Sara@Gmail.com '), r.banKey('email', 'sara@gmail.com'));
+  assert.notEqual(r.banKey('email', 'sara@gmail.com'), r.banKey('phone', 'sara@gmail.com'));
+  assert.equal(r.banHint('phone', '+919876543210'), '+91•••••210');
+  assert.equal(r.banHint('email', 'Sara.Khan@gmail.com'), 'sa•••@gmail.com');
+});
+
+test('feature switches and the update and maintenance settings are admin settings', () => {
+  for (const key of ['featureNearby', 'featureInvites', 'featureProfileOfDay', 'featureWeeklyDigest', 'maintenance'] as const) {
+    assert.equal(r.DEFAULT_LIMITS[key], key !== 'maintenance');
+    assert.deepEqual(r.parseLimitChanges({ [key]: false }).changes, { [key]: false });
+  }
+  assert.equal(r.DEFAULT_LIMITS.minAppBuild, 0);
+  assert.deepEqual(r.parseLimitChanges({ minAppBuild: 12 }).changes, { minAppBuild: 12 });
+  assert.equal(r.parseLimitChanges({ minAppBuild: -1 }).problems.length, 1);
+  assert.deepEqual(r.appStatus({ ...r.DEFAULT_LIMITS, minAppBuild: 12, maintenance: true }), { minAppBuild: 12, maintenance: true });
+});

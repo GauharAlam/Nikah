@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { getDownloadURL, getStorage } from 'firebase-admin/storage';
 import { setGlobalOptions } from 'firebase-functions/v2';
@@ -249,6 +250,47 @@ export async function closeMatch(a: string, b: string, status: string, endedBy?:
     await Promise.all([openWaitingChats(a), openWaitingChats(b)]);
   }
   return before;
+}
+
+// ─── Bans ──────────────────────────────────────────────────────────────────
+// A banned phone number or email cannot submit a profile again, so a removed
+// member cannot simply sign up anew. Stored as hashes, with a short hint.
+
+/** Every phone number and email [uid] is known by. */
+export async function identitiesOf(uid: string): Promise<{ phones: string[]; emails: string[] }> {
+  const [user, acc, draft] = await Promise.all([
+    getAuth().getUser(uid).catch(() => null), accountRef(uid).get(), db.doc(`drafts/${uid}`).get(),
+  ]);
+  const clean = (xs: unknown[]) => [...new Set(xs.filter((x): x is string => typeof x === 'string' && x.trim() !== ''))];
+  return {
+    phones: clean([user?.phoneNumber, acc.data()?.phone]),
+    emails: clean([user?.email, acc.data()?.email, draft.data()?.email]),
+  };
+}
+
+/** Bans what [uid] signed up with. Returns how many numbers and emails. */
+export async function banIdentities(uid: string, actor: string, reason: string): Promise<number> {
+  const { phones, emails } = await identitiesOf(uid);
+  const batch = db.batch();
+  const all = [...phones.map((v) => ['phone', v] as const), ...emails.map((v) => ['email', v] as const)];
+  for (const [kind, value] of all) {
+    batch.set(db.doc(`bans/${R.banKey(kind, value)}`), {
+      kind, hint: R.banHint(kind, value), reason, by: actor, member: R.hashOf(uid), at: FieldValue.serverTimestamp(),
+    });
+  }
+  if (all.length > 0) await batch.commit();
+  return all.length;
+}
+
+/** Whether any of these is banned. */
+export async function isBanned(phones: (string | undefined)[], emails: (string | undefined)[]): Promise<boolean> {
+  const keys = [
+    ...phones.filter((p): p is string => !!p).map((p) => R.banKey('phone', p)),
+    ...emails.filter((e): e is string => !!e).map((e) => R.banKey('email', e)),
+  ];
+  if (keys.length === 0) return false;
+  const snaps = await db.getAll(...keys.map((k) => db.doc(`bans/${k}`)));
+  return snaps.some((s) => s.exists);
 }
 
 /** Append-only record of a privileged action. Ids and action names only. */

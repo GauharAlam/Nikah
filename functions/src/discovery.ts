@@ -22,6 +22,7 @@ export const fetchIntroductions = onCall(async (req) => {
   const pageSize = R.pageSize(req.data?.limit);
   if (pageSize === null) throw new HttpsError('invalid-argument', 'Page size is invalid.');
   const nearby = req.data?.mode === 'nearby';
+  if (nearby && !lim.featureNearby) throw new HttpsError('failed-precondition', 'Nearby is switched off for now.');
   if (nearby && me.nearbyOptIn !== true) {
     throw new HttpsError('failed-precondition', 'Turn on nearby discovery in settings first.');
   }
@@ -145,7 +146,7 @@ export const fetchIntroductions = onCall(async (req) => {
   }
   // The profile of the day leads the first page for a day, while it can still be seen.
   const potd = accSnap.data()?.profileOfDay as { id: string; at: Timestamp } | undefined;
-  if (!req.data?.cursor && !nearby && potd && now.getTime() - potd.at.toMillis() < 86400000
+  if (!req.data?.cursor && !nearby && lim.featureProfileOfDay && potd && now.getTime() - potd.at.toMillis() < 86400000
     && !blocked.has(potd.id) && !proposed.has(potd.id) && !matched.has(potd.id)) {
     const p = (await db.doc(`profiles/${potd.id}`).get()).data();
     if (p && p.live === true && R.gendersCompatible(me.gender, p.gender)) {

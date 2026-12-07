@@ -130,6 +130,8 @@ class AppLimits {
     this.activeChatLimit = 4,
     this.chatIdleDays = 30,
     this.chatWaitDays = 7,
+    this.nearbyEnabled = true,
+    this.invitesEnabled = true,
     this.subscriptionIds = const <String>{'nikah_weekly', 'nikah_monthly', 'nikah_quarterly'},
     this.creditIds = const <String>{'nikah_credit_single', 'nikah_credits_small'},
     this.boostKinds = const <String, String>{
@@ -157,6 +159,10 @@ class AppLimits {
 
   /// How long an accepted match waits for the proposer to make room.
   final int chatWaitDays;
+
+  /// Feature switches from admin Settings. Off hides the feature.
+  final bool nearbyEnabled;
+  final bool invitesEnabled;
 
   /// Store product ids. Prices always come from the store.
   final Set<String> subscriptionIds;

@@ -5,7 +5,8 @@ import { describeEvent, eventGroup, type HistoryEvent } from '../history';
 import { useStats } from '../App';
 import { ProfileFacts } from '../components/Fields';
 import {
-  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, ErrorBox, PageHead, StageBadge, ago, fmtDate, fmtTime, useAction, useAskReason, useLoad, Sk, SkPage, SkPanel,
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, ErrorBox, PageHead, StageBadge, ago, fmtDate, fmtTime, useAction, useAskChoice, useAskReason, useLoad, Sk,
+  SkPage, SkPanel,
 } from '../components/ui';
 import { useStaff } from '../session';
 import { LEVEL_TONE, RiskMeter } from './Risk';
@@ -162,6 +163,7 @@ function RiskCard({ m }: { m: MemberFile }) {
 function Actions({ m, onDone }: { m: MemberFile; onDone: () => Promise<void> }) {
   const staff = useStaff();
   const ask = useAskReason();
+  const askChoice = useAskChoice();
   const { busy, run } = useAction();
   const navigate = useNavigate();
   const [credits, setCredits] = useState(0);
@@ -177,10 +179,10 @@ function Actions({ m, onDone }: { m: MemberFile; onDone: () => Promise<void> }) 
     if (reason !== null && await run('hold', () => api.hold(m.uid, reason), 'Profile held.')) await onDone();
   };
   const suspend = async (on: boolean) => {
-    const reason = await ask(on
-      ? { title: 'Suspend this member', body: 'They are signed out everywhere and cannot sign in. Their profile is hidden. Nothing is deleted, and you can undo this.', confirm: 'Suspend', tone: 'danger', templates: ['Asked members for money', 'Fake identity', 'Harassment after warnings', 'Already married'] }
-      : { title: 'Lift the suspension', body: 'They can sign in again. If they were approved, their profile goes back into discovery.', confirm: 'Lift suspension', tone: 'primary' });
-    if (reason !== null && await run('suspend', () => api.setSuspended(m.uid, on, reason), on ? 'Member suspended.' : 'Suspension lifted.')) await onDone();
+    const answer = await askChoice(on
+      ? { title: 'Suspend this member', body: 'They are signed out everywhere and cannot sign in. Their profile is hidden. Nothing is deleted, and you can undo this.', confirm: 'Suspend', tone: 'danger', templates: ['Asked members for money', 'Fake identity', 'Harassment after warnings', 'Already married'], checkbox: 'Also stop their phone number and email from being used to join again' }
+      : { title: 'Lift the suspension', body: 'They can sign in again. If they were approved, their profile goes back into discovery. A ban on their number or email stays until you lift it on the Bans page.', confirm: 'Lift suspension', tone: 'primary' });
+    if (answer !== null && await run('suspend', () => api.setSuspended(m.uid, on, answer.reason, on && answer.checked), on ? 'Member suspended.' : 'Suspension lifted.')) await onDone();
   };
   const grant = async () => {
     const reason = await ask({ title: 'Give credits or premium', body: `${credits ? `${credits > 0 ? '+' : ''}${credits} contact credits. ` : ''}${days ? `${days} premium days.` : ''}`, confirm: 'Give', templates: ['Refund for a failed purchase', 'Goodwill after a problem', 'Correction'] });
@@ -191,12 +193,12 @@ function Actions({ m, onDone }: { m: MemberFile; onDone: () => Promise<void> }) 
     }
   };
   const remove = async () => {
-    const reason = await ask({
+    const answer = await askChoice({
       title: 'Delete this account for good',
       body: 'Profile, photos, documents, proposals, matches and conversations are deleted. Purchase records stay, without their name. This cannot be undone.',
-      confirm: 'Delete forever', tone: 'danger', typeToConfirm: m.uid,
+      confirm: 'Delete forever', tone: 'danger', typeToConfirm: m.uid, checkbox: 'Also stop their phone number and email from being used to join again',
     });
-    if (reason !== null && await run('delete', () => api.deleteMember(m.uid, m.uid, reason), 'Account deleted.')) navigate('/members');
+    if (answer !== null && await run('delete', () => api.deleteMember(m.uid, m.uid, answer.reason, answer.checked), 'Account deleted.')) navigate('/members');
   };
 
   return (

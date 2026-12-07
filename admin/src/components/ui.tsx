@@ -318,20 +318,26 @@ export interface ReasonOptions {
   optional?: boolean;
   /** The exact text that must be typed, for actions that cannot be undone. */
   typeToConfirm?: string;
+  /** A box to tick, off at first. Read it with useAskChoice. */
+  checkbox?: string;
 }
 
-interface DialogState extends ReasonOptions { resolve: (v: string | null) => void }
-const DialogContext = createContext<(o: ReasonOptions) => Promise<string | null>>(async () => null);
+export interface ReasonAnswer { reason: string; checked: boolean }
+
+interface DialogState extends ReasonOptions { resolve: (v: ReasonAnswer | null) => void }
+const DialogContext = createContext<(o: ReasonOptions) => Promise<ReasonAnswer | null>>(async () => null);
 
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DialogState | null>(null);
   const [text, setText] = useState('');
   const [typed, setTyped] = useState('');
+  const [checked, setChecked] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
 
-  const ask = useCallback((o: ReasonOptions) => new Promise<string | null>((resolve) => {
+  const ask = useCallback((o: ReasonOptions) => new Promise<ReasonAnswer | null>((resolve) => {
     setText('');
     setTyped('');
+    setChecked(false);
     setState({ ...o, resolve });
   }), []);
 
@@ -343,7 +349,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   const finish = (value: string | null) => {
-    state?.resolve(value);
+    state?.resolve(value === null ? null : { reason: value, checked });
     setState(null);
   };
   const ok = state && (state.optional || text.trim().length > 0) &&
@@ -367,6 +373,12 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 <span>{state.label ?? 'Reason'}{state.optional ? ' (optional)' : ''}</span>
                 <textarea className="input" value={text} maxLength={300} autoFocus onChange={(e) => setText(e.target.value)} />
               </label>
+              {state.checkbox && (
+                <label className="check">
+                  <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+                  <span>{state.checkbox}</span>
+                </label>
+              )}
               {state.typeToConfirm && (
                 <label className="field">
                   <span>Type <b className="mono">{state.typeToConfirm}</b> to confirm</span>
@@ -386,4 +398,10 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 }
 
 /** Asks for a reason. Resolves to null if the person cancels. */
-export const useAskReason = () => useContext(DialogContext);
+export function useAskReason(): (o: ReasonOptions) => Promise<string | null> {
+  const ask = useContext(DialogContext);
+  return useCallback(async (o: ReasonOptions) => (await ask(o))?.reason ?? null, [ask]);
+}
+
+/** Asks for a reason and whether the box was ticked. Null if the person cancels. */
+export const useAskChoice = () => useContext(DialogContext);

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { api, type MemberSummary } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, StageBadge, fmtDate, useLoad } from '../components/ui';
+import { api, type BulkAction, type MemberSummary } from '../api';
+import { BULK_LABEL, BULK_MAX, bulkSummary, deleteWord, toggleAll } from '../bulk';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, StageBadge, fmtDate, useAction, useAskChoice, useLoad } from '../components/ui';
 import { messageOf } from '../firebase';
+import { useStaff } from '../session';
 
 const SIZES = [25, 50, 100];
 
@@ -17,6 +19,11 @@ export function Members() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const isAdmin = useStaff().role === 'admin';
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [tests, setTests] = useState<MemberSummary[] | null>(null);
+  const [report, setReport] = useState<ReturnType<typeof bulkSummary> | null>(null);
+  const { busy: loadingTests, run } = useAction();
 
   // Refresh asks the server for a new list instead of its copy from the last minute.
   const fresh = useRef(false);
@@ -67,15 +74,56 @@ export function Members() {
 
   const searching = q !== '';
   const data = list.data;
+  const select = isAdmin ? { selected, onChange: setSelected } : undefined;
+  const reloadAll = async () => {
+    setSelected(new Set());
+    if (tests) setTests((await api.testMembers()).members);
+    if (searching) await search(undefined, false);
+    fresh.current = true;
+    await list.reload();
+  };
   return (
     <div className="stack">
       <PageHead
         title="Members"
         intro="Everyone who has signed up, newest first. Search by email, phone number, account id, or the start of their name."
-        actions={!searching && (
-          <Button small busy={list.loading && !!data} onClick={() => { fresh.current = true; void list.reload(); }}>Refresh</Button>
+        actions={(
+          <>
+            {isAdmin && !tests && (
+              <Button small busy={loadingTests === 't'} onClick={() => void run('t', async () => setTests((await api.testMembers()).members))}>
+                Test profiles
+              </Button>
+            )}
+            {!searching && (
+              <Button small busy={list.loading && !!data} onClick={() => { fresh.current = true; void list.reload(); }}>Refresh</Button>
+            )}
+          </>
         )}
       />
+      {isAdmin && selected.size > 0 && (
+        <BulkBar selected={selected} onClear={() => setSelected(new Set())} onDone={async (r) => { setReport(r); await reloadAll(); }} />
+      )}
+      {report && (
+        <div className="card card-pad actions" role="status" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <b>{report.line}</b>
+            {report.failures.map((f) => <div key={f.error} className="faint">{f.count} × {f.error}</div>)}
+          </div>
+          <Button small variant="ghost" onClick={() => setReport(null)}>Close</Button>
+        </div>
+      )}
+      {tests && (
+        <div className="card">
+          <div className="card-head actions" style={{ justifyContent: 'space-between' }}>
+            <h2>Test profiles ({tests.length})</h2>
+            <div className="actions">
+              <Button small onClick={() => setSelected(toggleAll(selected, tests.map((m) => m.uid), true))}>Select all{tests.length > BULK_MAX ? ` (first ${BULK_MAX})` : ''}</Button>
+              <Button small onClick={() => setTests(null)}>Hide</Button>
+            </div>
+          </div>
+          {tests.length === 0 ? <Empty title="No test profiles">None are marked as test data.</Empty> : <MemberTable members={tests} select={select} />}
+        </div>
+      )}
       <form className="search" onSubmit={(e) => void search(e)} role="search">
         <input
           className="input" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -94,7 +142,7 @@ export function Members() {
             <div className="card">
               {results.length === 0
                 ? <Empty title="No one found">Check the spelling, or try their email or phone.</Empty>
-                : <MemberTable members={results} />}
+                : <MemberTable members={results} select={select} />}
             </div>
           )}
         </>
@@ -107,7 +155,7 @@ export function Members() {
               {data.total === 0 ? <Empty title="No members yet" /> : (
                 <>
                   <div className={list.loading ? 'is-loading' : undefined} aria-busy={list.loading || undefined}>
-                    <MemberTable members={data.members} />
+                    <MemberTable members={data.members} select={select} />
                   </div>
                   <Pager
                     page={data.page} pages={data.pages} total={data.total} size={data.pageSize} count={data.members.length}
@@ -125,15 +173,35 @@ export function Members() {
   );
 }
 
-function MemberTable({ members }: { members: MemberSummary[] }) {
+interface Selection { selected: Set<string>; onChange: (s: Set<string>) => void }
+
+function MemberTable({ members, select }: { members: MemberSummary[]; select?: Selection }) {
   const navigate = useNavigate();
+  const ids = members.map((m) => m.uid);
+  const all = select && ids.length > 0 && ids.every((id) => select.selected.has(id));
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Member</th><th>Contact</th><th>Status</th><th>Joined</th></tr></thead>
+        <thead>
+          <tr>
+            {select && (
+              <th style={{ width: 32 }}>
+                <input type="checkbox" aria-label="Select all on this page" checked={!!all}
+                  onChange={(e) => select.onChange(toggleAll(select.selected, ids, e.target.checked))} />
+              </th>
+            )}
+            <th>Member</th><th>Contact</th><th>Status</th><th>Joined</th>
+          </tr>
+        </thead>
         <tbody>
           {members.map((m) => (
             <tr key={m.uid} className="clickable" onClick={() => navigate(`/members/${m.uid}`)}>
+              {select && (
+                <td onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" aria-label={`Select ${m.name ?? m.uid}`} checked={select.selected.has(m.uid)}
+                    onChange={(e) => select.onChange(toggleAll(select.selected, [m.uid], e.target.checked))} />
+                </td>
+              )}
               <td>
                 <b>{m.name ?? '—'}</b>
                 <div className="faint mono">{m.uid}</div>
@@ -182,5 +250,54 @@ function Pager({ page, pages, total, size, count, busy, onPage, onSize }: {
         <Button small disabled={busy || page >= pages} onClick={() => onPage(pages)} aria-label="Last page">»</Button>
       </div>
     </nav>
+  );
+}
+
+/** One action for every selected member. Each is done as on their own page. */
+function BulkBar({ selected, onClear, onDone }: {
+  selected: Set<string>; onClear: () => void; onDone: (report: ReturnType<typeof bulkSummary>) => Promise<void>;
+}) {
+  const ask = useAskChoice();
+  const { busy, run } = useAction();
+  const [action, setAction] = useState<BulkAction>('hold');
+  const [credits, setCredits] = useState(0);
+  const [days, setDays] = useState(0);
+  const n = selected.size;
+  const go = async () => {
+    const answer = await ask({
+      title: `${BULK_LABEL[action]}: ${n} member${n === 1 ? '' : 's'}`,
+      body: action === 'delete'
+        ? 'Each account is deleted completely, with its proposals, chats and photos. This cannot be undone.'
+        : action === 'grant' ? `${credits} contact credits and ${days} premium days each.` : 'Staff accounts and your own are skipped.',
+      confirm: BULK_LABEL[action], tone: action === 'delete' || action === 'suspend' ? 'danger' : 'primary',
+      typeToConfirm: action === 'delete' ? deleteWord(n) : undefined,
+      checkbox: action === 'delete' || action === 'suspend' ? 'Also stop their phone numbers and emails from being used to join again' : undefined,
+      templates: action === 'delete' ? ['Test data before launch'] : undefined,
+    });
+    if (answer === null) return;
+    await run('bulk', async () => {
+      const { results } = await api.bulk({
+        uids: [...selected], action, reason: answer.reason, ban: answer.checked,
+        confirm: action === 'delete' ? deleteWord(n) : undefined,
+        ...(action === 'grant' ? { credits, premiumDays: days } : {}),
+      });
+      await onDone(bulkSummary(results));
+    });
+  };
+  return (
+    <div className="card card-pad actions" style={{ position: 'sticky', top: 8, zIndex: 2, flexWrap: 'wrap' }}>
+      <b>{n} selected</b>
+      <select className="input" aria-label="Action" value={action} onChange={(e) => setAction(e.target.value as BulkAction)} style={{ width: 'auto' }}>
+        {(Object.keys(BULK_LABEL) as BulkAction[]).map((a) => <option key={a} value={a}>{BULK_LABEL[a]}</option>)}
+      </select>
+      {action === 'grant' && (
+        <>
+          <label className="faint">Credits <input className="input" type="number" min={-100} max={100} value={credits} onChange={(e) => setCredits(Number(e.target.value))} style={{ width: 80 }} /></label>
+          <label className="faint">Premium days <input className="input" type="number" min={0} max={366} value={days} onChange={(e) => setDays(Number(e.target.value))} style={{ width: 80 }} /></label>
+        </>
+      )}
+      <Button variant={action === 'delete' || action === 'suspend' ? 'danger' : 'primary'} busy={busy === 'bulk'} onClick={() => void go()}>Go</Button>
+      <Button variant="ghost" onClick={onClear}>Clear selection</Button>
+    </div>
   );
 }

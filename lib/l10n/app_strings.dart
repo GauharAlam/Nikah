@@ -217,6 +217,17 @@ class AppStrings {
     'Own profile': <String>['अपनी प्रोफ़ाइल', 'Apni profile'],
     'Family-run profile': <String>['परिवार द्वारा चलाई प्रोफ़ाइल', 'Parivaar ki chalayi profile'],
     'A little outside your preferences': <String>['आपकी पसंद से थोड़ा अलग', 'Aapki pasand se thoda alag'],
+    'Please update Nikah': <String>['कृपया Nikah अपडेट करें', 'Kripya Nikah update karein'],
+    'This version is no longer supported. Update to keep using Nikah.': <String>[
+      'यह वर्शन अब नहीं चलता। Nikah इस्तेमाल करते रहने के लिए अपडेट करें।',
+      'Ye version ab nahi chalta. Nikah istemaal karte rehne ke liye update karein.',
+    ],
+    'Update now': <String>['अभी अपडेट करें', 'Abhi update karein'],
+    'Nikah will be back shortly': <String>['Nikah थोड़ी देर में वापस आएगा', 'Nikah thodi der mein wapas aayega'],
+    'We are making some improvements. Your profile, proposals and chats are safe. Please try again soon.': <String>[
+      'हम कुछ सुधार कर रहे हैं। आपकी प्रोफ़ाइल, प्रस्ताव और बातचीत सुरक्षित हैं। कृपया थोड़ी देर बाद फिर कोशिश करें।',
+      'Hum kuch sudhaar kar rahe hain. Aapki profile, proposals aur chats surakshit hain. Thodi der baad phir koshish karein.',
+    ],
     'New': <String>['नया', 'Naya'],
     'ID checked': <String>['ID जाँचा गया', 'ID check hua'],
     'Wali verified': <String>['वली सत्यापित', 'Wali verified'],

@@ -108,6 +108,13 @@ export interface AuditEntry {
   id: string; actor: string; actorEmail: string | null; action: string; target: string; detail: string; at: Millis;
 }
 
+export type BulkAction = 'hold' | 'suspend' | 'unsuspend' | 'delete' | 'grant';
+export interface BulkRequest {
+  uids: string[]; action: BulkAction; reason: string; ban?: boolean; confirm?: string; credits?: number; premiumDays?: number;
+}
+export interface BulkResult { uid: string; ok: boolean; error?: string }
+export interface Ban { id: string; kind: 'phone' | 'email'; hint: string; reason: string; at: Millis | null }
+
 export type ReviewDecision = 'approve' | 'changes' | 'reject';
 export type DocDecision = 'approve' | 'reject' | 'resubmit';
 
@@ -137,12 +144,16 @@ export const api = {
   history: (uid: string, before?: number | null) =>
     call<{ events: HistoryEvent[]; before: number | null }>('adminMemberHistory', { uid, before: before ?? undefined }),
   photos: (uid: string) => call<{ published: string[]; draft: string[] }>('adminPhotoUrls', { uid }),
-  setSuspended: (uid: string, suspended: boolean, reason: string) =>
-    call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason }),
+  setSuspended: (uid: string, suspended: boolean, reason: string, ban = false) =>
+    call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason, ban }),
   grant: (uid: string, credits: number, premiumDays: number, reason: string) =>
     call<{ ok: true }>('adminGrant', { uid, credits, premiumDays, reason }),
-  deleteMember: (uid: string, confirm: string, reason: string) =>
-    call<{ status: string }>('adminDeleteMember', { uid, confirm, reason }),
+  deleteMember: (uid: string, confirm: string, reason: string, ban = false) =>
+    call<{ status: string }>('adminDeleteMember', { uid, confirm, reason, ban }),
+  bulk: (request: BulkRequest) => call<{ results: BulkResult[] }>('adminBulk', { ...request }),
+  testMembers: () => call<{ members: MemberSummary[] }>('adminTestMembers'),
+  bans: () => call<{ bans: Ban[] }>('adminListBans'),
+  unban: (id: string, reason: string) => call<{ ok: true }>('adminUnban', { id, reason }),
   resumeDeletion: (uid: string) => call<{ ok: true }>('resumeDeletion', { uid }),
 
   purchases: () => call<{ purchases: Purchase[] }>('adminListPurchases'),
