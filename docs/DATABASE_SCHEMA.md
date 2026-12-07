@@ -37,6 +37,8 @@ erDiagram
 |---|---|---|---|---|
 | `config/app` | Limits, eligibility, plans, feature switches | signed-in | admins through functions | n/a |
 | `config/status` | `minAppBuild`, `maintenance`: copied from `config/app` when an admin changes them, so the app can read them before sign-in | anyone | server | n/a |
+| `config/universities` | `added` (`name`, `code`, `group`) and `hidden` names: the team's changes to the app's university list | anyone | admins through functions | n/a |
+| `announcements/{id}` | One sent announcement: `title`, `body`, `audience`, `deepLink`, `by`, `day`, `sent`, `at` | admins through functions | server | per policy |
 | `bans/{hash}` | A banned phone number or email: `kind`, `hint` (a masked form), `reason`, `by`, `member` (a hash of the uid), `at`. The id is a SHA-256 of the normalised value. Checked by `submitProfile` | admins through functions | server | until lifted; outlives the account |
 | `events/{id}` | A member's history: `uid`, `type`, `other?`, `at` and a few details. Never message words, numbers or payment details. See `FIREBASE_SECURITY.md` | staff through functions | server | until account deletion |
 | `drafts/{uid}` | Member's working profile | owner, reviewer | owner | deleted with account |

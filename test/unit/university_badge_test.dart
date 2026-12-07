@@ -85,4 +85,27 @@ void main() {
     expect(University.find('IIT Madras')?.logo, 'assets/universities/IIT_M.png');
     expect(University.find('IIT Delhi')?.logo, isNull, reason: 'no free logo, so the crest');
   });
+
+  test('the team can add a university and hide one, without a new app', () {
+    addTearDown(() => OptionLists.useUniversityChanges(null));
+    expect(University.find('Noorbagh University, Lucknow'), isNull);
+    OptionLists.useUniversityChanges(<String, dynamic>{
+      'added': <Object>[
+        <String, Object>{'name': 'Noorbagh University', 'code': 'NBU', 'group': 'State universities'},
+        <String, Object>{'name': 'Era University', 'code': 'ERA'},
+        'junk',
+      ],
+      'hidden': <Object>['tezpur university'],
+    });
+    expect(University.find('Noorbagh University, Lucknow')?.code, 'NBU');
+    expect(University.find('Tezpur University'), isNull);
+    final Map<String, List<String>> groups = OptionLists.universityGroups;
+    expect(groups['State universities'], contains('Noorbagh University'));
+    expect(groups['More universities'], <String>['Era University']);
+    expect(groups.values.expand((List<String> g) => g), isNot(contains('Tezpur University')));
+
+    OptionLists.useUniversityChanges(null);
+    expect(University.find('Noorbagh University'), isNull);
+    expect(University.find('Tezpur University')?.code, 'TU');
+  });
 }

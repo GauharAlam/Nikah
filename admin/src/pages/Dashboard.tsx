@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
+import { api } from '../api';
+import { acceptRate, funnelRows } from '../funnel';
 import { useStats } from '../App';
 import { BarChart } from '../components/BarChart';
 import { Icon } from '../components/icons';
-import { Button, ErrorBox, PageHead, ago, Sk, SkCharts, SkPage, SkTiles } from '../components/ui';
+import { Button, ErrorBox, PageHead, ago, fmtDate, useLoad, Sk, SkCharts, SkPage, SkTiles } from '../components/ui';
 import { useStaff } from '../session';
 
 /** One thing that needs a decision, with the way straight to it. */
@@ -100,6 +103,8 @@ export function Dashboard() {
         </div>
       </section>
 
+      <FunnelCard />
+
       <section aria-labelledby="activity">
         <h2 id="activity" className="section-title">Activity</h2>
         <div className="tiles">
@@ -109,5 +114,50 @@ export function Dashboard() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** How far members get, from signing up to sharing numbers. Counts only. */
+function FunnelCard() {
+  const [days, setDays] = useState(30);
+  const funnel = useLoad(() => api.funnel(days), [days]);
+  const f = funnel.data;
+  return (
+    <section aria-labelledby="funnel">
+      <div className="actions" style={{ justifyContent: 'space-between' }}>
+        <h2 id="funnel" className="section-title">How far members get</h2>
+        <select className="input" aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))} style={{ width: 'auto' }}>
+          {[7, 30, 90].map((d) => <option key={d} value={d}>Last {d} days</option>)}
+        </select>
+      </div>
+      {funnel.error && <ErrorBox error={funnel.error} onRetry={() => void funnel.reload()} />}
+      {!f && !funnel.error && <Sk h={220} r={14} />}
+      {f && (
+        <div className="card card-pad">
+          <table>
+            <thead><tr><th>Step</th><th>Members</th><th>Of those who signed up</th><th>Of the step before</th></tr></thead>
+            <tbody>
+              {funnelRows(f).map((r) => (
+                <tr key={r.key}>
+                  <td>{r.label}</td>
+                  <td><b>{r.members.toLocaleString('en-IN')}</b></td>
+                  <td>
+                    <div className="meter" aria-hidden="true" style={{ background: 'var(--surface-2)', borderRadius: 99, height: 8, width: 160 }}>
+                      <div style={{ width: `${Math.min(100, r.ofFirst)}%`, height: 8, borderRadius: 99, background: 'var(--brand, #2e7d32)' }} />
+                    </div>
+                    <span className="faint">{r.ofFirst}%</span>
+                  </td>
+                  <td className="faint">{r.ofPrevious === null ? '' : `${r.ofPrevious}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="faint" style={{ margin: '12px 0 0' }}>
+            {f.proposals.sent} proposals sent, {acceptRate(f)}% got a yes.
+            {f.historySince ? ` History is kept from ${fmtDate(f.historySince)}, so earlier steps are not counted.` : ' History starts with the next deploy.'}
+          </p>
+        </div>
+      )}
+    </section>
   );
 }

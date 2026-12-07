@@ -261,6 +261,9 @@ enum ChatEnd {
   /// Nobody wrote for a long while.
   idle,
 
+  /// The Nikah team closed it, for safety.
+  team,
+
   /// It waited too long for room.
   lapsed,
 

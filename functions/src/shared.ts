@@ -236,12 +236,14 @@ export const newCode = (collection: string, data: Record<string, unknown>): Prom
  * Ends the match between [a] and [b], then opens any chat that was waiting for
  * the room this made. Returns the status it had, if there was a match.
  */
-export async function closeMatch(a: string, b: string, status: string, endedBy?: string): Promise<string | undefined> {
+export async function closeMatch(
+  a: string, b: string, status: string, endedBy?: string, extra: Record<string, unknown> = {},
+): Promise<string | undefined> {
   const ref = db.doc(`matches/${R.pairId(a, b)}`);
   const before = (await ref.get()).data()?.status as string | undefined;
   if (before !== undefined) {
     const batch = db.batch();
-    batch.update(ref, { status, endedAt: FieldValue.serverTimestamp(), ...(endedBy ? { endedBy } : {}) });
+    batch.update(ref, { status, endedAt: FieldValue.serverTimestamp(), ...(endedBy ? { endedBy } : {}), ...extra });
     logPair(batch, a, b, 'chat_closed', { reason: status, ...(endedBy ? { endedBy } : {}) });
     await batch.commit();
   }

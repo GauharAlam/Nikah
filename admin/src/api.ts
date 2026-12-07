@@ -77,6 +77,7 @@ export interface MemberFile {
     proposalsWaitingForThem?: number; proposalsAnswered?: number; proposalsLeftToExpire?: number;
   };
   purchases: Purchase[];
+  chats?: OpenChat[];
   risk: Risk;
   audit: { id: string; actor: string; action: string; detail: string; at: Millis }[];
   deletion: { status: string; done: string[] } | null;
@@ -100,13 +101,26 @@ export interface AppConfig {
   overrides: Record<string, LimitValue>;
   defaults: Record<string, LimitValue>;
   rules: Record<string, LimitRule>;
-  products: Record<string, { kind: string; credits?: number; amount?: number; days?: number }>;
+  products: Record<string, Product>;
   policyVersion: string;
 }
 
 export interface AuditEntry {
   id: string; actor: string; actorEmail: string | null; action: string; target: string; detail: string; at: Millis;
 }
+
+export type ProductKind = 'subscription' | 'credits' | 'daily_proposal_boost' | 'pending_limit_boost' | 'profile_views_boost';
+export interface Product { kind: ProductKind; credits?: number; amount?: number; days?: number; active?: boolean }
+export interface Audience { gender?: 'male' | 'female'; city?: string; premium?: boolean }
+export interface Announcement { id: string; title: string; body: string; audience: Audience; deepLink: string; sent: number; at: Millis | null }
+export interface Funnel {
+  days: number; steps: { key: string; label: string; members: number }[];
+  proposals: { sent: number; accepted: number }; historySince: Millis | null;
+}
+export interface AddedUniversity { name: string; code: string; group: string }
+export interface UniversityChanges { added: AddedUniversity[]; hidden: string[] }
+export interface PhotoItem { path: string; url: string }
+export interface OpenChat { other: string; otherName: string | null; status: string; openedAt: Millis | null; lastMessageAt: Millis | null }
 
 export type BulkAction = 'hold' | 'suspend' | 'unsuspend' | 'delete' | 'grant';
 export interface BulkRequest {
@@ -143,7 +157,18 @@ export const api = {
   member: (uid: string) => call<MemberFile>('adminGetMember', { uid }),
   history: (uid: string, before?: number | null) =>
     call<{ events: HistoryEvent[]; before: number | null }>('adminMemberHistory', { uid, before: before ?? undefined }),
-  photos: (uid: string) => call<{ published: string[]; draft: string[] }>('adminPhotoUrls', { uid }),
+  photos: (uid: string) =>
+    call<{ published: string[]; draft: string[]; items?: { published: PhotoItem[]; draft: PhotoItem[] } }>('adminPhotoUrls', { uid }),
+  removePhoto: (uid: string, path: string, reason: string) => call<{ ok: true }>('adminRemovePhoto', { uid, path, reason }),
+  clearField: (uid: string, field: string, reason: string) => call<{ ok: true }>('adminClearField', { uid, field, reason }),
+  closeChat: (uid: string, other: string, reason: string) => call<{ ok: true }>('adminCloseChat', { uid, other, reason }),
+  announce: (a: { title?: string; body?: string; audience: Audience; deepLink: string; dryRun?: boolean }) =>
+    call<{ count: number }>('adminAnnounce', { ...a }),
+  announcements: () => call<{ announcements: Announcement[]; perDay: number }>('adminAnnouncements'),
+  funnel: (days: number) => call<Funnel>('adminFunnel', { days }),
+  updateProducts: (products: Record<string, Product>) => call<{ ok: true }>('adminUpdateProducts', { products }),
+  universities: () => call<UniversityChanges>('adminGetUniversities'),
+  updateUniversities: (c: UniversityChanges) => call<{ ok: true }>('adminUpdateUniversities', { ...c }),
   setSuspended: (uid: string, suspended: boolean, reason: string, ban = false) =>
     call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason, ban }),
   grant: (uid: string, credits: number, premiumDays: number, reason: string) =>

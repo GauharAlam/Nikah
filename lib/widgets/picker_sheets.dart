@@ -258,7 +258,7 @@ class _AlmaMaterSheetState extends State<_AlmaMaterSheet> {
                 children: <Widget>[
                   _row(OptionLists.otherUniversity),
                   for (final MapEntry<String, List<String>> group
-                      in OptionLists.universities.entries) ...<Widget>[
+                      in OptionLists.universityGroups.entries) ...<Widget>[
                     if (group.value.any((String u) => u.toLowerCase().contains(q)))
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

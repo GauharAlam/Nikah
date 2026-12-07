@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/option_lists.dart';
 import '../theme/app_theme.dart';
 
 /// A university from the app's list, found in a profile's free-text
@@ -335,7 +336,11 @@ class University {
     final String lower = text.toLowerCase();
     University? best;
     int at = -1;
-    codes.forEach((String name, String code) {
+    final Map<String, String> all = <String, String>{
+      ...codes,
+      for (final ({String name, String code, String group}) u in OptionLists.addedUniversities) u.name: u.code,
+    }..removeWhere((String name, String _) => OptionLists.hiddenUniversities.contains(name.toLowerCase()));
+    all.forEach((String name, String code) {
       final int i = lower.indexOf(name.toLowerCase());
       if (i < 0) return;
       if (at < 0 || i < at || (i == at && name.length > best!.name.length)) {

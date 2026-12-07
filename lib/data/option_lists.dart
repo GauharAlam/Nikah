@@ -154,6 +154,40 @@ class OptionLists {
 
   static const String otherUniversity = 'Not in the list (Other)';
 
+  /// Universities the team added or hid from the admin website, without a
+  /// new app. Set from `config/universities` by [useUniversityChanges].
+  static List<({String name, String code, String group})> addedUniversities =
+      const <({String name, String code, String group})>[];
+  static Set<String> hiddenUniversities = const <String>{};
+
+  /// Takes the team's changes, from the `config/universities` document.
+  static void useUniversityChanges(Map<String, dynamic>? d) {
+    addedUniversities = <({String name, String code, String group})>[
+      for (final Object? u in (d?['added'] as List?) ?? const <Object?>[])
+        if (u is Map && u['name'] is String && u['code'] is String)
+          (name: u['name'] as String, code: u['code'] as String, group: u['group'] as String? ?? 'More universities'),
+    ];
+    hiddenUniversities = <String>{
+      for (final Object? h in (d?['hidden'] as List?) ?? const <Object?>[]) if (h is String) h.toLowerCase(),
+    };
+  }
+
+  /// The list members pick from: the app's own, less what the team hid, plus
+  /// what it added, in their groups.
+  static Map<String, List<String>> get universityGroups {
+    final Map<String, List<String>> out = <String, List<String>>{
+      for (final MapEntry<String, List<String>> g in universities.entries)
+        g.key: g.value.where((String u) => !hiddenUniversities.contains(u.toLowerCase())).toList(),
+    };
+    for (final ({String name, String code, String group}) u in addedUniversities) {
+      if (hiddenUniversities.contains(u.name.toLowerCase())) continue;
+      final List<String> group = out.putIfAbsent(u.group, () => <String>[]);
+      if (!group.any((String x) => x.toLowerCase() == u.name.toLowerCase())) group.add(u.name);
+    }
+    out.removeWhere((String _, List<String> v) => v.isEmpty);
+    return out;
+  }
+
   /// India's in groups, the two most common first; then other countries.
   static const Map<String, List<String>> universities = <String, List<String>>{
     'Central universities': <String>[

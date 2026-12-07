@@ -12,8 +12,8 @@ to `auditLogs`. Private messages are never readable here, by design. See
 
 | Role | Can |
 |---|---|
-| Reviewer | Review profiles and documents, decide reports, hold and release profiles, search members, read a member's history, see the fraud list and the test profiles |
-| Admin | Everything above, plus suspend, delete, give credits or premium, act on up to 100 members at once, ban and unban numbers and emails, see payments, manage the team, change limits and feature switches, force an update or pause the app, read the audit log |
+| Reviewer | Review profiles and documents, decide reports, hold and release profiles, search members, read a member's history, see the fraud list, the test profiles and the funnel, remove one photo or one piece of profile text, close a chat for safety (without reading it) |
+| Admin | Everything above, plus suspend, delete, give credits or premium, act on up to 100 members at once, ban and unban numbers and emails, see payments, manage the team, change limits and feature switches, force an update or pause the app, send announcements, edit products and the university list, read the audit log |
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is removed.
 
@@ -29,6 +29,22 @@ them, as hints only (the server keeps a hash), and lifts a ban.
 **Updates and maintenance.** In Settings. *Oldest app build allowed* makes older builds show an
 update screen; the build is the number after `+` in the app version. *Maintenance mode* shows
 everyone a "back shortly" screen until turned off. Both work before sign-in, from `config/status`.
+
+**Announcements.** A notification to every live member, or to women or men, one home city, or
+Premium members. Count first, then send. At most two a day. Members who turned off suggestion
+notifications still see it in the app.
+
+**Funnel.** On the dashboard: how many members signed up, sent a profile, went live, looked,
+proposed, matched and shared numbers, in the last 7, 30 or 90 days. Counted from the history, so
+it starts from the deploy that added the history.
+
+**Safety tools on a member's page.** Remove one photo, clear one piece of text (About me, work,
+employer, family background or location), or close an open chat. The member is told why; for a
+chat, both are told the team closed it, never who asked. Nobody reads the chat.
+
+**Products and universities.** Change what each store product gives, add one, or hide it from the
+app (a paid purchase is still given). Prices stay in Play Console. Add universities to the pickers
+and seals, or hide some; a new university shows its short form on a crest until a logo ships.
 
 **Features.** Nearby, Refer and earn, Profile of the day and the weekly digest can each be switched
 off in Settings. The app hides them and the server refuses them.

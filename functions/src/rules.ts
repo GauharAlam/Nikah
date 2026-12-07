@@ -107,7 +107,7 @@ export type ProductKind =
   'subscription' | 'credits' | 'daily_proposal_boost' | 'pending_limit_boost' | 'profile_views_boost';
 
 /** `credits` for a credit pack; `amount`, and `days` where it expires, for a boost. */
-export interface Product { kind: ProductKind; credits?: number; amount?: number; days?: number }
+export interface Product { kind: ProductKind; credits?: number; amount?: number; days?: number; active?: boolean }
 
 // Placeholders until the store listings exist. config/app `products` overrides them.
 // Prices are set in the store, never here.
@@ -134,7 +134,7 @@ export function purchaseProblem(productId: string, v: VerifiedPurchase | null, n
 export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
-  suggestion: 'suggestions', nudge: 'account',
+  suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -151,6 +151,8 @@ export const PUSH_LANGUAGES: PushLanguage[] = ['en', 'hi', 'hinglish'];
 // notification reads the same on the lock screen and inside the app.
 export const PUSH_TEXT: Record<string, [string, string]> = {
   "Contact request": ["संपर्क अनुरोध", "Contact request"],
+  "Our team removed a photo": ["हमारी टीम ने एक फ़ोटो हटाई", "Hamari team ne ek photo hatayi"],
+  "Our team removed part of your profile": ["हमारी टीम ने आपकी प्रोफ़ाइल का एक हिस्सा हटाया", "Hamari team ne aapki profile ka ek hissa hataya"],
   "Contact shared": ["संपर्क साझा हुआ", "Contact share hua"],
   "You earned contact credits": ["आपको संपर्क क्रेडिट मिले", "Aapko contact credits mile"],
   "You got free contact credits": ["आपको मुफ़्त संपर्क क्रेडिट मिले", "Aapko free contact credits mile"],
@@ -1366,3 +1368,136 @@ export const WARM_FUNCTIONS = [
   'adminSession', 'adminStats', 'listReviewQueue', 'reviewProfile', 'adminSearchMembers', 'adminListMembers', 'adminGetMember',
   'adminListDocuments', 'getDocumentUrl', 'reviewDocument', 'listReports', 'adminPhotoUrls',
 ] as const;
+
+// ─── Announcements ─────────────────────────────────────────────────────────
+
+/** Who an announcement goes to. Empty fields mean everyone. */
+export interface Audience { gender?: 'male' | 'female'; city?: string; premium?: boolean }
+
+export const ANNOUNCE_TITLE_MAX = 60;
+export const ANNOUNCE_BODY_MAX = 300;
+/** At most this many announcements a day, so members are never flooded. */
+export const ANNOUNCE_PER_DAY = 2;
+/** Where an announcement may open in the app. */
+export const ANNOUNCE_LINKS = ['/home/discovery', '/home/proposals', '/home/matches', '/home/premium', '/invite', '/profile/edit', '/notifications'];
+
+/** The audience as asked, or why it is refused. */
+export function parseAudience(raw: unknown): Audience | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: Audience = {};
+  if (d.gender !== undefined && d.gender !== null && d.gender !== '') {
+    if (d.gender !== 'male' && d.gender !== 'female') return 'Gender must be men or women.';
+    out.gender = d.gender;
+  }
+  if (typeof d.city === 'string' && d.city.trim() !== '') {
+    if (d.city.trim().length > 60) return 'The city is too long.';
+    out.city = d.city.trim();
+  }
+  if (d.premium === true) out.premium = true;
+  return out;
+}
+
+/** Whether a live member fits [a]. [premium] is whether they have Premium now. */
+export function inAudience(a: Audience, p: { gender?: string; location?: string }, premium: boolean): boolean {
+  if (a.gender && p.gender !== a.gender) return false;
+  if (a.city && cityOf(p.location) !== a.city.toLowerCase()) return false;
+  if (a.premium && !premium) return false;
+  return true;
+}
+
+// ─── Content the team removes ──────────────────────────────────────────────
+
+/**
+ * Profile text staff may clear, as [profile field path, draft field]. For
+ * a phone number in About me and the like; the member writes it again.
+ */
+export const REMOVABLE_FIELDS: Record<string, [string, string]> = {
+  aboutMe: ['aboutMe', 'aboutMe'],
+  careerDescription: ['careerDescription', 'careerDescription'],
+  employer: ['employer', 'company'],
+  familyBackground: ['family.background', 'familyBackground'],
+  familyLocation: ['family.location', 'familyLocation'],
+};
+
+// ─── Products ──────────────────────────────────────────────────────────────
+
+const PRODUCT_KINDS: ProductKind[] = ['subscription', 'credits', 'daily_proposal_boost', 'pending_limit_boost', 'profile_views_boost'];
+
+/**
+ * A product table from the admin website, or why it is refused. Ids must be
+ * the same as in Play Console. Prices are never here: they live in the store.
+ */
+export function parseProducts(raw: unknown): Record<string, Product> | string {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'Send a product table.';
+  const out: Record<string, Product> = {};
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > 30) return 'Between 1 and 30 products.';
+  for (const [id, value] of entries) {
+    if (!/^[a-z0-9_.]{3,100}$/.test(id)) return `${id}: a store id has lower-case letters, digits, _ and . only.`;
+    const v = (value ?? {}) as Record<string, unknown>;
+    if (!PRODUCT_KINDS.includes(v.kind as ProductKind)) return `${id}: unknown kind.`;
+    const kind = v.kind as ProductKind;
+    const whole = (x: unknown, min: number, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max;
+    const p: Product = { kind, active: v.active !== false };
+    if (kind === 'credits') {
+      if (!whole(v.credits, 1, 500)) return `${id}: credits must be from 1 to 500.`;
+      p.credits = v.credits as number;
+    } else if (kind !== 'subscription') {
+      if (!whole(v.amount, 1, 500)) return `${id}: the amount must be from 1 to 500.`;
+      p.amount = v.amount as number;
+      if (v.days !== undefined && v.days !== null) {
+        if (!whole(v.days, 1, 366)) return `${id}: days must be from 1 to 366.`;
+        p.days = v.days as number;
+      }
+    }
+    out[id] = p;
+  }
+  return out;
+}
+
+// ─── Universities ──────────────────────────────────────────────────────────
+
+/** Universities added or hidden from the admin website, on top of the app's list. */
+export interface UniversityChanges { added: { name: string; code: string; group: string }[]; hidden: string[] }
+
+/** The university changes as sent, or why they are refused. */
+export function parseUniversities(raw: unknown): UniversityChanges | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const added = Array.isArray(d.added) ? d.added : [];
+  const hidden = Array.isArray(d.hidden) ? d.hidden : [];
+  if (added.length > 300 || hidden.length > 300) return 'At most 300 each.';
+  const out: UniversityChanges = { added: [], hidden: [] };
+  const names = new Set<string>();
+  for (const u of added) {
+    const x = (u ?? {}) as Record<string, unknown>;
+    const name = typeof x.name === 'string' ? x.name.trim() : '';
+    const code = typeof x.code === 'string' ? x.code.trim() : '';
+    const group = typeof x.group === 'string' && x.group.trim() !== '' ? x.group.trim() : 'More universities';
+    if (name.length < 3 || name.length > 100) return 'Each university needs a name of 3 to 100 characters.';
+    if (!/^[A-Za-z0-9 .&'-]{1,10}$/.test(code)) return `${name}: the short form is 1 to 10 letters or digits.`;
+    if (group.length > 60) return `${name}: the group name is too long.`;
+    if (names.has(name.toLowerCase())) return `${name} is listed twice.`;
+    names.add(name.toLowerCase());
+    out.added.push({ name, code, group });
+  }
+  for (const h of hidden) {
+    if (typeof h !== 'string' || h.trim().length < 2 || h.length > 100) return 'A hidden university name is invalid.';
+    out.hidden.push(h.trim());
+  }
+  return out;
+}
+
+// ─── Funnel ────────────────────────────────────────────────────────────────
+
+/** The steps from joining to sharing numbers, each counted from the history. */
+export const FUNNEL_STEPS: { key: string; label: string; events: string[] }[] = [
+  { key: 'submitted', label: 'Sent their profile', events: ['profile_submitted'] },
+  { key: 'live', label: 'Went live', events: ['profile_live', 'review_approve'] },
+  { key: 'browsed', label: 'Looked at profiles', events: ['deck_shown'] },
+  { key: 'proposed', label: 'Sent a proposal', events: ['proposal_sent'] },
+  { key: 'matched', label: 'Got a match', events: ['chat_opened'] },
+  { key: 'shared', label: 'Shared numbers', events: ['contact_shared'] },
+];
+
+/** The days a funnel may cover. */
+export const FUNNEL_DAYS = [7, 30, 90];

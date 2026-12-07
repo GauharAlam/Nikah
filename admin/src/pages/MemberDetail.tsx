@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api, type MemberFile } from '../api';
+import { api, type MemberFile, type PhotoItem } from '../api';
 import { describeEvent, eventGroup, type HistoryEvent } from '../history';
 import { useStats } from '../App';
 import { ProfileFacts } from '../components/Fields';
@@ -17,6 +17,7 @@ export function MemberDetail() {
   const { uid = '' } = useParams();
   const file = useLoad(() => api.member(uid), [uid]);
   const stats = useStats();
+  const staff = useStaff();
 
   if (file.error && !file.data) return <ErrorBox error={file.error} onRetry={() => void file.reload()} />;
   if (!file.data) {
@@ -60,7 +61,8 @@ export function MemberDetail() {
           <AccountCard m={m} />
         </div>
         <div className="stack">
-          <Photos uid={m.uid} />
+          <Photos uid={m.uid} self={staff.user.uid === m.uid} />
+          <ChatsCard m={m} self={staff.user.uid === m.uid} onDone={refresh} />
           <Documents m={m} />
           <ReportsCard m={m} />
         </div>
@@ -69,6 +71,7 @@ export function MemberDetail() {
         <h2 style={{ marginBottom: 12 }}>{m.profile ? 'Published profile' : 'Draft (not published)'}</h2>
         {m.profile || m.draft ? <ProfileFacts data={(m.profile ?? m.draft)!} /> : <p className="muted">No profile yet.</p>}
         {m.profile && m.draft && m.account.editsPending && <p className="faint">An edit is waiting in the review queue.</p>}
+        {(m.profile || m.draft) && staff.user.uid !== m.uid && <ClearText m={m} onDone={refresh} />}
       </div>
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <Purchases m={m} />
@@ -278,14 +281,41 @@ function AccountCard({ m }: { m: MemberFile }) {
   );
 }
 
-function Photos({ uid }: { uid: string }) {
-  const [urls, setUrls] = useState<{ published: string[]; draft: string[] } | null>(null);
+const PHOTO_REASONS = ['Not a clear photo of the member', 'Shows contact details', 'Not modest', 'Someone else in the photo'];
+
+function Photos({ uid, self }: { uid: string; self: boolean }) {
+  const [urls, setUrls] = useState<{ published: PhotoItem[]; draft: PhotoItem[] } | null>(null);
   const { busy, run } = useAction();
+  const ask = useAskReason();
+  const load = async () => {
+    const r = await api.photos(uid);
+    setUrls(r.items ?? { published: r.published.map((url) => ({ path: '', url })), draft: r.draft.map((url) => ({ path: '', url })) });
+  };
+  const remove = async (p: PhotoItem) => {
+    const reason = await ask({
+      title: 'Remove this photo', body: 'It comes off their profile and draft at once. The member is told why and can add another.',
+      confirm: 'Remove photo', tone: 'danger', templates: PHOTO_REASONS,
+    });
+    if (reason !== null && await run(p.path, () => api.removePhoto(uid, p.path, reason), 'Photo removed.')) await load();
+  };
+  const grid = (items: PhotoItem[]) => (
+    <div className="photos">
+      {items.map((p) => (
+        <div key={p.url} style={{ position: 'relative' }}>
+          <a className="photo" href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" /></a>
+          {p.path && !self && (
+            <Button small variant="danger" busy={busy === p.path} onClick={() => void remove(p)}
+              style={{ position: 'absolute', bottom: 6, left: 6 }}>Remove</Button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className="card card-pad">
       <div className="actions" style={{ justifyContent: 'space-between', marginBottom: urls ? 12 : 0 }}>
         <h2>Photos</h2>
-        {!urls && <Button small busy={busy === 'p'} onClick={() => void run('p', async () => setUrls(await api.photos(uid)))}>Show photos</Button>}
+        {!urls && <Button small busy={busy === 'p'} onClick={() => void run('p', load)}>Show photos</Button>}
       </div>
       {!urls && busy === 'p' && (
         <div className="photos" style={{ marginTop: 12 }} role="status">
@@ -296,12 +326,78 @@ function Photos({ uid }: { uid: string }) {
       {urls && (
         <>
           {urls.published.length > 0 && <h3 className="section-title">Published</h3>}
-          <div className="photos">{urls.published.map((u) => <a key={u} className="photo" href={u} target="_blank" rel="noreferrer"><img src={u} alt="" /></a>)}</div>
+          {grid(urls.published)}
           {urls.draft.length > 0 && <h3 className="section-title">In their draft</h3>}
-          <div className="photos">{urls.draft.map((u) => <a key={u} className="photo" href={u} target="_blank" rel="noreferrer"><img src={u} alt="" /></a>)}</div>
+          {grid(urls.draft)}
           {urls.published.length + urls.draft.length === 0 && <p className="muted">No photos.</p>}
         </>
       )}
+    </div>
+  );
+}
+
+/** Their open conversations, by name and date only. Staff can close one for safety; nobody reads it. */
+function ChatsCard({ m, self, onDone }: { m: MemberFile; self: boolean; onDone: () => Promise<void> }) {
+  const ask = useAskReason();
+  const { busy, run } = useAction();
+  const chats = m.chats ?? [];
+  const close = async (other: string, name: string) => {
+    const reason = await ask({
+      title: `Close the chat with ${name}`,
+      body: 'It ends for both at once. Both are told the team closed it to keep Nikah safe, never who asked. Nobody reads it.',
+      confirm: 'Close chat', tone: 'danger', templates: ['Asked for money', 'Harassment', 'Shared someone else\'s details', 'Reported by the other member'],
+    });
+    if (reason !== null && await run(other, () => api.closeChat(m.uid, other, reason), 'Chat closed.')) await onDone();
+  };
+  return (
+    <div className="card">
+      <div className="card-head"><h2>Open conversations</h2></div>
+      {chats.length === 0 ? <p className="muted card-pad" style={{ margin: 0 }}>None.</p> : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>With</th><th>Since</th><th>Last message</th><th /></tr></thead>
+            <tbody>
+              {chats.map((c) => (
+                <tr key={c.other}>
+                  <td><Link to={`/members/${c.other}`}>{c.otherName ?? c.other.slice(0, 8)}</Link>{c.status === 'waiting' && <div className="faint">Waiting for room</div>}</td>
+                  <td className="nowrap">{c.openedAt ? fmtDate(c.openedAt) : ''}</td>
+                  <td className="nowrap">{c.lastMessageAt ? ago(c.lastMessageAt) : 'None yet'}</td>
+                  <td>{!self && <Button small variant="danger" busy={busy === c.other} onClick={() => void close(c.other, c.otherName ?? 'this member')}>Close</Button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="faint card-pad" style={{ margin: 0 }}>Message words are never shown here.</p>
+    </div>
+  );
+}
+
+const CLEARABLE: [string, string][] = [
+  ['aboutMe', 'About me'], ['careerDescription', 'About their work'], ['employer', 'Employer'],
+  ['familyBackground', 'Family background'], ['familyLocation', 'Family location'],
+];
+
+/** Clears one piece of text, such as a phone number in About me, without rejecting the profile. */
+function ClearText({ m, onDone }: { m: MemberFile; onDone: () => Promise<void> }) {
+  const ask = useAskReason();
+  const { busy, run } = useAction();
+  const [field, setField] = useState(CLEARABLE[0][0]);
+  const label = CLEARABLE.find(([k]) => k === field)?.[1] ?? field;
+  const clear = async () => {
+    const reason = await ask({
+      title: `Clear "${label}"`, body: 'It is emptied on their profile and draft at once. The member is told why and can write it again.',
+      confirm: 'Clear it', tone: 'warn', templates: ['Has a phone number or email', 'Has a link or social media handle', 'Not appropriate'],
+    });
+    if (reason !== null && await run('clear', () => api.clearField(m.uid, field, reason), 'Cleared.')) await onDone();
+  };
+  return (
+    <div className="actions">
+      <select className="input" aria-label="Text to clear" value={field} onChange={(e) => setField(e.target.value)} style={{ width: 'auto' }}>
+        {CLEARABLE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+      <Button small variant="warn" busy={busy === 'clear'} onClick={() => void clear()}>Clear this text</Button>
     </div>
   );
 }

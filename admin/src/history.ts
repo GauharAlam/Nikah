@@ -66,7 +66,7 @@ export function describeEvent(e: HistoryEvent): string {
     case 'proposal_declined':
       return `Proposal declined, with ${who}`;
     case 'chat_closed':
-      return `Chat with ${who} ${CHAT_END[String(d.reason)] ?? 'closed'}`;
+      return d.endedBy === 'team' ? `Chat with ${who} closed by the team` : `Chat with ${who} ${CHAT_END[String(d.reason)] ?? 'closed'}`;
     case 'message_sent':
       return `Sent a message to ${who}${typeof d.length === 'number' ? ` (${d.length} characters)` : ''}`;
     case 'reported':

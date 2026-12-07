@@ -12,8 +12,9 @@ import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https
 import { startDeletion } from './account';
 import { publicReportId } from './safety';
 import * as R from './rules';
+import { getStorage } from 'firebase-admin/storage';
 import {
-  accountRef, audit, banIdentities, db, idArg, ledger, limits, notify, readUrl, reviewerUid, stringArg, uidOf,
+  accountRef, audit, banIdentities, closeMatch, db, idArg, ledger, limits, notify, readUrl, reviewerUid, stringArg, uidOf,
 } from './shared';
 
 const DAY = 86400000;
@@ -233,6 +234,13 @@ export const adminGetMember = onCall(async (req) => {
       db.doc(`deletionRequests/${uid}`).get(),
       db.doc(`staff/${uid}`).get(),
     ]);
+  // Open and waiting chats, with the other member's first name. Never a message.
+  const openChats = matches.docs.filter((m) => ['active', 'waiting'].includes(m.data().status));
+  const chatNames = await Promise.all(openChats.map(async (m) => {
+    const other = (m.data().users as string[]).find((u) => u !== uid) ?? '';
+    const name = (await db.doc(`profiles/${other}`).get()).data()?.name;
+    return { other, name: typeof name === 'string' ? name.split(' ')[0] : null };
+  }));
   if (!user && !account.exists && !profile.exists) throw new HttpsError('not-found', 'No such member.');
   const created = user ? Date.parse(user.metadata.creationTime) : null;
   const a = account.data() ?? {};
@@ -275,6 +283,10 @@ export const adminGetMember = onCall(async (req) => {
       proposalsWaitingForThem: p.pendingIn ?? 0, proposalsAnswered: p.answeredIn ?? 0, proposalsLeftToExpire: p.expiredIn ?? 0,
       matches: matches.size, activeMatches: matches.docs.filter((m) => m.data().status === 'active').length,
     },
+    chats: openChats.map((m, i) => ({
+      other: chatNames[i].other, otherName: chatNames[i].name, status: m.data().status,
+      openedAt: millis(m.data().openedAt ?? m.data().createdAt), lastMessageAt: millis(m.data().lastMessageAt),
+    })),
     purchases: purchases.docs.map((d) => ({
       id: d.id, productId: d.data().productId, kind: d.data().kind, state: d.data().state,
       platform: d.data().platform, createdAt: millis(d.data().createdAt), expiresAt: d.data().expiresAt ?? null,
@@ -332,7 +344,82 @@ export const adminPhotoUrls = onCall(async (req) => {
   const published: string[] = profile.data()?.photoPaths ?? [];
   const pending: string[] = (draft.data()?.photos ?? []).filter((p: string) => p.startsWith(`photos/${uid}/`));
   const sign = (paths: string[]) => Promise.all(paths.map((p) => readUrl(p, 15).catch(() => '')));
-  return { published: (await sign(published)).filter(Boolean), draft: (await sign(pending)).filter(Boolean) };
+  const [pubUrls, draftUrls] = await Promise.all([sign(published), sign(pending)]);
+  const pair = (paths: string[], urls: string[]) => paths.map((path, i) => ({ path, url: urls[i] })).filter((x) => x.url);
+  return {
+    published: pubUrls.filter(Boolean), draft: draftUrls.filter(Boolean),
+    // With their paths, so one can be removed.
+    items: { published: pair(published, pubUrls), draft: pair(pending, draftUrls) },
+  };
+});
+
+/**
+ * Takes one photo off a member's profile and draft, for a photo that breaks
+ * the rules. The member is told why and adds another. Their other photos,
+ * and everything else, stay as they are.
+ */
+export const adminRemovePhoto = onCall(async (req) => {
+  const actor = reviewerUid(req);
+  const uid = idArg(req.data?.uid, 'uid');
+  notSelf(actor, uid);
+  const path = stringArg(req.data?.path, 'path', 300);
+  const reason = stringArg(req.data?.reason, 'reason', 300);
+  if (path.includes('..') || !(path.startsWith(`photos/${uid}/`) || path.startsWith(`published/${uid}/`))) {
+    throw new HttpsError('invalid-argument', 'That photo is not this member\'s.');
+  }
+  const [profile, draft] = await Promise.all([db.doc(`profiles/${uid}`).get(), db.doc(`drafts/${uid}`).get()]);
+  const onProfile = (profile.data()?.photoPaths ?? []).includes(path);
+  const inDraft = (draft.data()?.photos ?? []).includes(path);
+  if (!onProfile && !inDraft) throw new HttpsError('not-found', 'That photo is no longer there.');
+  const batch = db.batch();
+  if (onProfile) batch.update(profile.ref, { photoPaths: FieldValue.arrayRemove(path) });
+  if (inDraft) batch.update(draft.ref, { photos: FieldValue.arrayRemove(path) });
+  audit(batch, actor, 'photo_removed', uid, reason);
+  notify(batch, uid, 'review', 'Our team removed a photo', reason, '/profile/edit');
+  await batch.commit();
+  await getStorage().bucket().file(path).delete().catch(() => undefined);
+  return { ok: true };
+});
+
+/** Clears one piece of profile text, such as a phone number written in About me. */
+export const adminClearField = onCall(async (req) => {
+  const actor = reviewerUid(req);
+  const uid = idArg(req.data?.uid, 'uid');
+  notSelf(actor, uid);
+  const field = R.REMOVABLE_FIELDS[req.data?.field as string];
+  if (!field) throw new HttpsError('invalid-argument', 'That part cannot be cleared here.');
+  const reason = stringArg(req.data?.reason, 'reason', 300);
+  const [profile, draft] = await Promise.all([db.doc(`profiles/${uid}`).get(), db.doc(`drafts/${uid}`).get()]);
+  if (!profile.exists && !draft.exists) throw new HttpsError('not-found', 'This member has no profile.');
+  const batch = db.batch();
+  if (profile.exists) batch.update(profile.ref, { [field[0]]: '' });
+  if (draft.exists) batch.update(draft.ref, { [field[1]]: '' });
+  audit(batch, actor, 'field_cleared', uid, `${req.data.field}: ${reason}`);
+  notify(batch, uid, 'review', 'Our team removed part of your profile', reason, '/profile/edit');
+  await batch.commit();
+  return { ok: true };
+});
+
+/**
+ * Ends a conversation for safety, without anyone reading it. Both members
+ * are told the team closed it, never who asked.
+ */
+export const adminCloseChat = onCall(async (req) => {
+  const actor = reviewerUid(req);
+  const uid = idArg(req.data?.uid, 'uid');
+  const other = idArg(req.data?.other, 'other');
+  notSelf(actor, uid);
+  notSelf(actor, other);
+  const reason = stringArg(req.data?.reason, 'reason', 300);
+  const before = await closeMatch(uid, other, 'closed', 'team', { closedReason: 'team' });
+  if (before !== 'active' && before !== 'waiting') throw new HttpsError('failed-precondition', 'This conversation is not open.');
+  const batch = db.batch();
+  audit(batch, actor, 'chat_closed', uid, `with ${other}: ${reason}`);
+  const text = 'Our team closed this conversation to keep Nikah safe.';
+  notify(batch, uid, 'match', 'A conversation has ended', text, `/chat/${other}`);
+  notify(batch, other, 'match', 'A conversation has ended', text, `/chat/${uid}`);
+  await batch.commit();
+  return { ok: true };
 });
 
 /** Takes a profile out of discovery for a closer look. Release it from the reports page. */
@@ -626,7 +713,8 @@ export const adminGetConfig = onCall(async (req) => {
     overrides: config.limits ?? {},
     defaults: R.DEFAULT_LIMITS,
     rules: R.LIMIT_RULES,
-    products: { ...R.DEFAULT_PRODUCTS, ...(config.products ?? {}) },
+    // What the app offers. Granting a paid purchase still knows the defaults.
+    products: config.products ?? R.DEFAULT_PRODUCTS,
     policyVersion: config.policyVersion ?? R.POLICY_VERSION,
   };
 });
@@ -667,3 +755,128 @@ export const adminAuditLog = onCall(async (req) => {
   };
 });
 
+// ─── Announcements ─────────────────────────────────────────────────────────
+
+/**
+ * A notification to every live member who fits the audience. With `dryRun`,
+ * only counts them. At most ANNOUNCE_PER_DAY a day. Each member can turn
+ * these off with their suggestions notifications.
+ */
+export const adminAnnounce = onCall({ timeoutSeconds: 540 }, async (req) => {
+  const actor = adminUid(req);
+  const audience = R.parseAudience(req.data?.audience);
+  if (typeof audience === 'string') throw new HttpsError('invalid-argument', audience);
+  const dryRun = req.data?.dryRun === true;
+  const title = dryRun ? '' : stringArg(req.data?.title, 'title', R.ANNOUNCE_TITLE_MAX);
+  const body = dryRun ? '' : stringArg(req.data?.body, 'body', R.ANNOUNCE_BODY_MAX);
+  const link = req.data?.deepLink ?? '/notifications';
+  if (!R.ANNOUNCE_LINKS.includes(link)) throw new HttpsError('invalid-argument', 'Choose where it opens.');
+  const day = R.dayKey(new Date());
+  if (!dryRun) {
+    const today = await db.collection('announcements').where('day', '==', day).count().get();
+    if (today.data().count >= R.ANNOUNCE_PER_DAY) {
+      throw new HttpsError('resource-exhausted', `At most ${R.ANNOUNCE_PER_DAY} announcements a day.`);
+    }
+  }
+  const live = await db.collection('profiles').where('live', '==', true).select('gender', 'location').get();
+  const fits = live.docs.filter((d) => R.inAudience(audience, d.data(), true));
+  let targets = fits.map((d) => d.id);
+  if (audience.premium) {
+    const accounts = fits.length ? await db.getAll(...fits.map((d) => accountRef(d.id))) : [];
+    const now = Date.now();
+    targets = accounts.filter((a) => (millis(a.data()?.premiumUntil) ?? 0) > now).map((a) => a.id);
+  }
+  if (dryRun) return { count: targets.length };
+  for (let i = 0; i < targets.length; i += 400) {
+    const batch = db.batch();
+    for (const uid of targets.slice(i, i + 400)) notify(batch, uid, 'announcement', title, body, link);
+    await batch.commit();
+  }
+  const batch = db.batch();
+  batch.set(db.collection('announcements').doc(), {
+    title, body, audience, deepLink: link, by: actor, day, sent: targets.length, at: FieldValue.serverTimestamp(),
+  });
+  audit(batch, actor, 'announcement_sent', `${targets.length} members`, title);
+  await batch.commit();
+  return { count: targets.length };
+});
+
+export const adminAnnouncements = onCall(async (req) => {
+  adminUid(req);
+  const snap = await db.collection('announcements').orderBy('at', 'desc').limit(50).get();
+  return {
+    announcements: snap.docs.map((d) => ({
+      id: d.id, title: d.data().title, body: d.data().body, audience: d.data().audience ?? {},
+      deepLink: d.data().deepLink, sent: d.data().sent ?? 0, at: millis(d.data().at),
+    })),
+    perDay: R.ANNOUNCE_PER_DAY,
+  };
+});
+
+// ─── Funnel ────────────────────────────────────────────────────────────────
+
+/**
+ * How many members reached each step in the last [days], from the history:
+ * joined, sent a profile, went live, looked, proposed, matched, shared
+ * numbers. Each member counts once per step. Counts only, never names.
+ */
+export const adminFunnel = onCall({ timeoutSeconds: 120 }, async (req) => {
+  reviewerUid(req);
+  const days = R.FUNNEL_DAYS.includes(req.data?.days) ? req.data.days as number : 30;
+  const since = Date.now() - days * DAY;
+  const users = await allSignIns(false);
+  const joined = users.filter((u) => Date.parse(u.metadata.creationTime) >= since).length;
+  const steps = await Promise.all(R.FUNNEL_STEPS.map(async (step) => {
+    const snaps = await Promise.all(step.events.map((type) => db.collection('events').where('type', '==', type)
+      .where('at', '>=', Timestamp.fromMillis(since)).select('uid').limit(20000).get()));
+    return { key: step.key, label: step.label, members: new Set(snaps.flatMap((s) => s.docs.map((d) => d.data().uid))).size };
+  }));
+  const [sent, accepted, oldest] = await Promise.all([
+    db.collection('events').where('type', '==', 'proposal_sent').where('at', '>=', Timestamp.fromMillis(since)).count().get(),
+    db.collection('events').where('type', '==', 'proposal_accepted').where('at', '>=', Timestamp.fromMillis(since)).count().get(),
+    db.collection('events').orderBy('at', 'asc').limit(1).get(),
+  ]);
+  return {
+    days, steps: [{ key: 'joined', label: 'Signed up', members: joined }, ...steps],
+    // Each accept is written for both members, so it is halved.
+    proposals: { sent: sent.data().count, accepted: Math.round(accepted.data().count / 2) },
+    historySince: millis(oldest.docs[0]?.data().at),
+  };
+});
+
+// ─── Products and universities ─────────────────────────────────────────────
+
+/** Replaces the product table. Prices stay in Play Console; this says what each id grants. */
+export const adminUpdateProducts = onCall(async (req) => {
+  const actor = adminUid(req);
+  const products = R.parseProducts(req.data?.products);
+  if (typeof products === 'string') throw new HttpsError('invalid-argument', products);
+  const batch = db.batch();
+  // Set as a whole, so a product taken out is really gone.
+  batch.set(db.doc('config/app'), { products }, { mergeFields: ['products'] });
+  audit(batch, actor, 'products_changed', 'config/app', JSON.stringify(products).slice(0, 500));
+  await batch.commit();
+  return { ok: true };
+});
+
+export const adminGetUniversities = onCall(async (req) => {
+  reviewerUid(req);
+  const d = (await db.doc('config/universities').get()).data() ?? {};
+  return { added: d.added ?? [], hidden: d.hidden ?? [] };
+});
+
+/**
+ * Universities added to the app's list, or hidden from it, without a new
+ * app. An added one shows its short form on a crest; a logo still needs a
+ * build. Hiding one removes it from the pickers and its seal.
+ */
+export const adminUpdateUniversities = onCall(async (req) => {
+  const actor = adminUid(req);
+  const changes = R.parseUniversities(req.data);
+  if (typeof changes === 'string') throw new HttpsError('invalid-argument', changes);
+  const batch = db.batch();
+  batch.set(db.doc('config/universities'), { ...changes, updatedAt: FieldValue.serverTimestamp() });
+  audit(batch, actor, 'universities_changed', 'config/universities', `${changes.added.length} added, ${changes.hidden.length} hidden`);
+  await batch.commit();
+  return { ok: true };
+});

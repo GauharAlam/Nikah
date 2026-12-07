@@ -299,6 +299,10 @@ class FirebaseBackend implements Backend {
         );
       });
 
+  /// Universities the team added or hid. Readable before sign-in.
+  Stream<Map<String, dynamic>?> watchUniversityChanges() =>
+      _db.doc('config/universities').snapshots().map((DocumentSnapshot<Map<String, dynamic>> s) => s.data());
+
   /// The update and maintenance switches. Readable before sign-in.
   Stream<AppStatus> watchStatus() => _db
       .doc('config/status')
@@ -333,7 +337,7 @@ class FirebaseBackend implements Backend {
     if (products is! Map) return null;
     return <String, String>{
       for (final MapEntry<dynamic, dynamic> e in products.entries)
-        if (((e.value as Map?)?['kind'] as String? ?? '').endsWith('_boost'))
+        if (((e.value as Map?)?['kind'] as String? ?? '').endsWith('_boost') && (e.value as Map)['active'] != false)
           e.key as String: (e.value as Map)['kind'] as String,
     };
   }
@@ -342,7 +346,7 @@ class FirebaseBackend implements Backend {
     if (products is! Map) return null;
     return <String>{
       for (final MapEntry<dynamic, dynamic> e in products.entries)
-        if ((e.value as Map?)?['kind'] == kind) e.key as String,
+        if ((e.value as Map?)?['kind'] == kind && (e.value as Map)['active'] != false) e.key as String,
     };
   }
 
@@ -594,6 +598,8 @@ class FirebaseBackend implements Backend {
         'blocked' => ChatEnd.blocked,
         _ => d['closedReason'] == 'idle'
             ? ChatEnd.idle
+            : d['closedReason'] == 'team'
+                ? ChatEnd.team
             : d['endedBy'] == uid
                 ? ChatEnd.mine
                 : ChatEnd.theirs,

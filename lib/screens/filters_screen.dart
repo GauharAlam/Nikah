@@ -37,10 +37,10 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   static final List<String> _castes = <String>[_any, ...OptionLists.castes];
 
-  static final List<String> _almaMaters = <String>[
-    _any,
-    for (final List<String> group in OptionLists.universities.values) ...group,
-  ];
+  static List<String> get _almaMaters => <String>[
+        _any,
+        for (final List<String> group in OptionLists.universityGroups.values) ...group,
+      ];
 
   static final List<String> _educationLevels = <String>[
     _any,

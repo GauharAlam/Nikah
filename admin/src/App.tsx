@@ -5,7 +5,9 @@ import { Icon } from './components/icons';
 import { Button, DialogProvider, ToastProvider, useLoad, type Loaded, Sk } from './components/ui';
 import { configured, projectId, usingEmulators } from './firebase';
 import { AuditLog } from './pages/AuditLog';
+import { Announcements } from './pages/Announcements';
 import { Bans } from './pages/Bans';
+import { Catalog } from './pages/Catalog';
 import { Dashboard } from './pages/Dashboard';
 import { Documents } from './pages/Documents';
 import { MemberDetail } from './pages/MemberDetail';
@@ -110,6 +112,8 @@ function Shell() {
               <Link to="/payments" icon="payments" label="Payments" />
               <Link to="/team" icon="team" label="Team" />
               <Link to="/bans" icon="risk" label="Bans" />
+              <Link to="/announcements" icon="reports" label="Announcements" />
+              <Link to="/catalog" icon="payments" label="Products & universities" />
               <Link to="/settings" icon="settings" label="Settings" />
               <Link to="/audit" icon="audit" label="Audit log" />
             </>
@@ -135,6 +139,8 @@ function Shell() {
             <Route path="/settings" element={<AdminOnly><Settings /></AdminOnly>} />
             <Route path="/audit" element={<AdminOnly><AuditLog /></AdminOnly>} />
             <Route path="/bans" element={<AdminOnly><Bans /></AdminOnly>} />
+            <Route path="/announcements" element={<AdminOnly><Announcements /></AdminOnly>} />
+            <Route path="/catalog" element={<AdminOnly><Catalog /></AdminOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

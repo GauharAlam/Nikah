@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_router.dart';
 import 'config/app_config.dart';
 import 'data/firebase_backend.dart';
+import 'data/option_lists.dart';
 import 'l10n/app_strings.dart';
 import 'providers/app_store.dart';
 import 'providers/demo_app_store.dart';
@@ -58,6 +59,7 @@ void main() async {
     final FirebaseBackend backend = FirebaseBackend.emulator(AppConfig.emulatorHost);
     store = RemoteAppStore(prefs, backend);
     status = backend.watchStatus();
+    _followUniversities(backend);
   } else {
     try {
       await Firebase.initializeApp();
@@ -71,6 +73,7 @@ void main() async {
     final FirebaseBackend backend = FirebaseBackend();
     store = RemoteAppStore(prefs, backend);
     status = backend.watchStatus();
+    _followUniversities(backend);
   }
   final GoRouter router = buildRouter(store);
   if (mode == BackendMode.firebase) unawaited(_routePushTaps(router));
@@ -107,6 +110,11 @@ const FirebaseOptions _emulatorOptions = FirebaseOptions(
   projectId: 'demo-nikah',
   storageBucket: 'demo-nikah.appspot.com',
 );
+
+/// Keeps the university list as the team set it. A failure keeps the app's own.
+void _followUniversities(FirebaseBackend backend) {
+  backend.watchUniversityChanges().listen(OptionLists.useUniversityChanges, onError: (Object _) {});
+}
 
 /// Opens the screen named by a tapped notification.
 Future<void> _routePushTaps(GoRouter router) async {

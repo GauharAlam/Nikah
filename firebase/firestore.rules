@@ -52,6 +52,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Universities added or hidden by the team, on top of the app's own list.
+    match /config/universities {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Limits and option lists.
     match /config/{doc} {
       allow read: if signedIn();

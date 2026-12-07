@@ -223,6 +223,15 @@ class AppStrings {
       'Ye version ab nahi chalta. Nikah istemaal karte rehne ke liye update karein.',
     ],
     'Update now': <String>['अभी अपडेट करें', 'Abhi update karein'],
+    'Our team closed this conversation to keep Nikah safe.': <String>[
+      'Nikah को सुरक्षित रखने के लिए हमारी टीम ने यह बातचीत बंद की।',
+      'Nikah ko surakshit rakhne ke liye hamari team ne ye baatcheet band ki.',
+    ],
+    'Our team removed a photo': <String>['हमारी टीम ने एक फ़ोटो हटाई', 'Hamari team ne ek photo hatayi'],
+    'Our team removed part of your profile': <String>[
+      'हमारी टीम ने आपकी प्रोफ़ाइल का एक हिस्सा हटाया',
+      'Hamari team ne aapki profile ka ek hissa hataya',
+    ],
     'Nikah will be back shortly': <String>['Nikah थोड़ी देर में वापस आएगा', 'Nikah thodi der mein wapas aayega'],
     'We are making some improvements. Your profile, proposals and chats are safe. Please try again soon.': <String>[
       'हम कुछ सुधार कर रहे हैं। आपकी प्रोफ़ाइल, प्रस्ताव और बातचीत सुरक्षित हैं। कृपया थोड़ी देर बाद फिर कोशिश करें।',

@@ -838,3 +838,37 @@ test('feature switches and the update and maintenance settings are admin setting
   assert.equal(r.parseLimitChanges({ minAppBuild: -1 }).problems.length, 1);
   assert.deepEqual(r.appStatus({ ...r.DEFAULT_LIMITS, minAppBuild: 12, maintenance: true }), { minAppBuild: 12, maintenance: true });
 });
+
+test('an announcement audience: everyone, or by gender, home city and Premium', () => {
+  assert.deepEqual(r.parseAudience({}), {});
+  assert.deepEqual(r.parseAudience({ gender: 'female', city: ' Lucknow ', premium: true }), { gender: 'female', city: 'Lucknow', premium: true });
+  assert.equal(typeof r.parseAudience({ gender: 'x' }), 'string');
+  assert.equal(r.inAudience({ gender: 'female', city: 'Lucknow' }, { gender: 'female', location: 'lucknow, Uttar Pradesh' }, false), true);
+  assert.equal(r.inAudience({ city: 'Lucknow' }, { location: 'Kanpur, Uttar Pradesh' }, false), false);
+  assert.equal(r.inAudience({ premium: true }, {}, false), false);
+  assert.equal(r.NOTIFICATION_CATEGORIES.announcement, 'suggestions', 'members can turn them off');
+});
+
+test('products from the admin website: store ids, known kinds and sane amounts, never prices', () => {
+  const ok = r.parseProducts({ nikah_credits_large: { kind: 'credits', credits: 10 }, nikah_monthly: { kind: 'subscription', active: false, price: 99 } });
+  assert.deepEqual(ok, { nikah_credits_large: { kind: 'credits', credits: 10, active: true }, nikah_monthly: { kind: 'subscription', active: false } });
+  assert.equal(typeof r.parseProducts({ 'Bad Id': { kind: 'credits', credits: 1 } }), 'string');
+  assert.equal(typeof r.parseProducts({ nikah_x: { kind: 'gold' } }), 'string');
+  assert.equal(typeof r.parseProducts({ nikah_x: { kind: 'credits', credits: 0 } }), 'string');
+  assert.equal(typeof r.parseProducts({}), 'string');
+});
+
+test('universities from the admin website', () => {
+  const ok = r.parseUniversities({ added: [{ name: 'Integral University', code: 'IUL' }], hidden: [' Tezpur University '] });
+  assert.deepEqual(ok, { added: [{ name: 'Integral University', code: 'IUL', group: 'More universities' }], hidden: ['Tezpur University'] });
+  assert.equal(typeof r.parseUniversities({ added: [{ name: 'X', code: 'X' }] }), 'string');
+  assert.equal(typeof r.parseUniversities({ added: [{ name: 'Same Uni', code: 'A' }, { name: 'same uni', code: 'B' }] }), 'string');
+  assert.equal(typeof r.parseUniversities({ added: [{ name: 'Okay Uni', code: '<script>' }] }), 'string');
+});
+
+test('only some profile text can be cleared by the team', () => {
+  assert.deepEqual(r.REMOVABLE_FIELDS.aboutMe, ['aboutMe', 'aboutMe']);
+  assert.deepEqual(r.REMOVABLE_FIELDS.employer, ['employer', 'company']);
+  assert.equal(r.REMOVABLE_FIELDS.name, undefined);
+  assert.ok(r.PUSH_TEXT['Our team removed a photo'] && r.PUSH_TEXT['Our team removed part of your profile']);
+});
