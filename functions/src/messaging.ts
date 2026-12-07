@@ -3,7 +3,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, db, limits, stringArg, uidOf } from './shared';
+import { accountRef, db, limits, logEvent, stringArg, uidOf } from './shared';
 
 export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}', async (event) => {
   const message = event.data?.data();
@@ -17,6 +17,8 @@ export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}'
     lastMessage: String(message.text).slice(0, 80), lastMessageAt: message.sentAt, lastSender: message.sender,
     [`unread.${other}`]: FieldValue.increment(1),
   });
+  // That a message was sent and how long it was. Never its words.
+  await logEvent(null, message.sender, 'message_sent', other, { length: String(message.text ?? '').length });
   await sendPush(other, 'message', 'New message', 'You have a new message.', `/chat/${message.sender}`);
   await watchVolume(message.sender);
 });

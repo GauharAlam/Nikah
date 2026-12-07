@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type MemberFile } from '../api';
+import { describeEvent, eventGroup, type HistoryEvent } from '../history';
 import { useStats } from '../App';
 import { ProfileFacts } from '../components/Fields';
 import {
@@ -72,6 +73,63 @@ export function MemberDetail() {
         <Purchases m={m} />
         <AuditCard m={m} />
       </div>
+      <HistoryCard uid={m.uid} />
+    </div>
+  );
+}
+
+const GROUPS = [
+  ['all', 'Everything'], ['browsing', 'Browsing'], ['proposals', 'Proposals'], ['chats', 'Chats and numbers'], ['account', 'Account'],
+] as const;
+
+/** What this member did and what happened to them, newest first. Never message words or numbers. */
+function HistoryCard({ uid }: { uid: string }) {
+  const [events, setEvents] = useState<HistoryEvent[] | null>(null);
+  const [before, setBefore] = useState<number | null>(null);
+  const [group, setGroup] = useState<(typeof GROUPS)[number][0]>('all');
+  const { busy, run } = useAction();
+  const load = (more: boolean) => run('h', async () => {
+    const page = await api.history(uid, more ? before : null);
+    setEvents((old) => (more && old ? [...old, ...page.events] : page.events));
+    setBefore(page.before);
+  });
+  const shown = (events ?? []).filter((e) => group === 'all' || eventGroup(e.type) === group);
+  return (
+    <div className="card">
+      <div className="card-head actions" style={{ justifyContent: 'space-between' }}>
+        <h2>History</h2>
+        {events
+          ? (
+            <select aria-label="Show" value={group} onChange={(e) => setGroup(e.target.value as typeof group)}>
+              {GROUPS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
+          )
+          : <Button small busy={busy === 'h'} onClick={() => void load(false)}>Show history</Button>}
+      </div>
+      {events && (shown.length === 0 ? <p className="muted card-pad" style={{ margin: 0 }}>Nothing here yet.</p> : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>When</th><th>What</th></tr></thead>
+            <tbody>
+              {shown.map((e) => (
+                <tr key={e.id}>
+                  <td className="nowrap">{e.at ? fmtTime(e.at) : ''}</td>
+                  <td>
+                    {describeEvent(e)}
+                    {e.other && <div className="faint"><Link to={`/members/${e.other}`}>Open this member</Link></div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {events && (
+        <p className="faint card-pad" style={{ margin: 0 }}>
+          Message words and phone numbers are never kept here.
+          {before !== null && <> <Button small busy={busy === 'h'} onClick={() => void load(true)}>Load older</Button></>}
+        </p>
+      )}
     </div>
   );
 }
@@ -95,6 +153,7 @@ function RiskCard({ m }: { m: MemberFile }) {
         <dt>Blocked by</dt><dd>{s.blockedBy} member{s.blockedBy === 1 ? '' : 's'}</dd>
         <dt>Today</dt><dd>{s.messagesToday} messages, {s.proposalsToday} proposals</dd>
         <dt>Activity</dt><dd>{m.activity.proposalsSent} proposals sent, {m.activity.proposalsReceived} received, {m.activity.activeMatches} active matches, {m.activity.reportsMade} reports made</dd>
+        <dt>Answering</dt><dd>{m.activity.proposalsWaitingForThem ?? 0} waiting for them, {m.activity.proposalsAnswered ?? 0} answered, {m.activity.proposalsLeftToExpire ?? 0} left to expire</dd>
       </dl>
     </div>
   );

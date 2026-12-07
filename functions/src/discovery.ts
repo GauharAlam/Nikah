@@ -1,8 +1,10 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { seenOf, toPublicCard, withPhotos } from './cards';
-import { accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, notify, rateLimit, uidOf } from './shared';
+import { rankOf, seenOf, toPublicCard, withPhotos } from './cards';
+import {
+  accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, logEvent, notify, rateLimit, uidOf,
+} from './shared';
 
 /** Profiles read per window, and windows read per call when one has nobody to show. */
 const WINDOW = 60;
@@ -53,17 +55,20 @@ export const fetchIntroductions = onCall(async (req) => {
   // Reads one bounded window at a time, newest approval first, so one member
   // can never page the whole collection. Within a window the best matches come
   // first, and the cursor remembers how many of them were already served.
+  // Once the strict deck runs out, it goes round again for profiles that
+  // nearly fit (age a little outside the range), labelled as such.
   const out: { id: string; photos?: string[] }[] = [];
   const fresh: string[] = [];
   let at = cursor.at;
   let skip = cursor.skip;
+  let loose = cursor.loose === true;
   let next: R.DeckCursor | null = null;
-  for (let w = 0; w < WINDOWS_PER_CALL && out.length === 0; w++) {
+  for (let w = 0; w < WINDOWS_PER_CALL + (loose ? 0 : 1) && out.length === 0; w++) {
     const scanned = await db.collection('profiles')
       .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
       .where('live', '==', true).orderBy('approvedAt', 'desc')
       .startAfter(Timestamp.fromMillis(at)).limit(WINDOW).get();
-    const ranked: { rank: number; approvedAt: number; card: { id: string; photos?: string[] } }[] = [];
+    const ranked: { rank: number; approvedAt: number; city: string; card: { id: string; photos?: string[] } }[] = [];
     for (const doc of scanned.docs) {
       const d = doc.data();
       if (doc.id === uid) continue;
@@ -74,17 +79,21 @@ export const fetchIntroductions = onCall(async (req) => {
       }, now.getTime());
       if (!visible) continue;
       if (nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== myCity)) continue;
-      if (!R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) })) continue;
-      const card = toPublicCard(doc.id, d, now, false, me);
+      const theirs = { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) };
+      if (loose ? !R.nearlyCompatible(mine, theirs) : !R.mutuallyCompatible(mine, theirs)) continue;
+      const card = { ...toPublicCard(doc.id, d, now, false, me), ...(loose ? { nearFit: true } : {}) };
       if (!R.matchesFilters(card as unknown as R.Card, filters)) continue;
       const approvedAt = (d.approvedAt as Timestamp).toMillis();
       ranked.push({
-        rank: R.rankScore(card.matchPercent ?? 0, approvedAt, (d.lastActiveAt as Timestamp | undefined)?.toMillis(), now.getTime()),
-        approvedAt, card: card as { id: string; photos?: string[] },
+        rank: rankOf(card.matchPercent ?? 0, d, now) - (loose ? 10 : 0),
+        approvedAt, city: R.cityOf(d.location), card: card as { id: string; photos?: string[] },
       });
     }
-    // A fixed order, so the same window always pages the same way.
+    // A fixed order, so the same window always pages the same way; and never
+    // three in a row from the same town.
     ranked.sort((a, b) => b.rank - a.rank || b.approvedAt - a.approvedAt || (a.card.id < b.card.id ? -1 : 1));
+    const order = R.diversify(ranked, (r) => r.city);
+    ranked.splice(0, ranked.length, ...order);
     let used = skip;
     while (used < ranked.length && out.length < pageSize) {
       const { card } = ranked[used++];
@@ -97,16 +106,24 @@ export const fetchIntroductions = onCall(async (req) => {
       out.push(card);
     }
     if (used < ranked.length) {
-      next = { at, skip: used };
+      next = { at, skip: used, ...(loose ? { loose } : {}) };
       break;
     }
     if (scanned.size < WINDOW) {
-      next = null;
-      break;
+      // The end. Near-fits follow the strict deck, but not in Nearby.
+      if (loose || nearby) {
+        next = null;
+        break;
+      }
+      loose = true;
+      at = now.getTime();
+      skip = 0;
+      next = { at, skip: 0, loose };
+      continue;
     }
     at = (scanned.docs[scanned.size - 1].data().approvedAt as Timestamp).toMillis();
     skip = 0;
-    next = { at, skip: 0 };
+    next = { at, skip: 0, ...(loose ? { loose } : {}) };
   }
 
   // Re-checked in a transaction, so parallel calls cannot pass the limit.
@@ -138,8 +155,15 @@ export const fetchIntroductions = onCall(async (req) => {
       viewed.add(potd.id);
     }
   }
+  const shown = out.filter((p) => viewed.has(p.id) || premium || granted.has(p.id));
+  if (shown.length > 0) {
+    await logEvent(null, uid, 'deck_shown', undefined, {
+      ids: shown.map((p) => p.id), nearFit: shown.filter((p) => (p as { nearFit?: boolean }).nearFit).map((p) => p.id),
+      ...(nearby ? { nearby } : {}), ...(Object.keys(filters).length > 0 ? { filtered: true } : {}),
+    });
+  }
   return {
-    profiles: await Promise.all(out.filter((p) => viewed.has(p.id) || premium || granted.has(p.id)).map((p) => withPhotos(p, true))),
+    profiles: await Promise.all(shown.map((p) => withPhotos(p, true))),
     cursor: left === 0 || next === null ? null : R.formatCursor(next),
     freeLeft: left, freeLimit: viewLimit, limitReached: left === 0,
   };
@@ -154,6 +178,7 @@ export const setBookmark = onCall(async (req) => {
   const ref = accountRef(uid).collection('bookmarks').doc(target);
   if (req.data?.saved !== true) {
     await ref.delete();
+    await logEvent(null, uid, 'profile_unsaved', target);
     return { saved: false };
   }
   const [snap, me, blocked, existing, count] = await Promise.all([
@@ -168,6 +193,7 @@ export const setBookmark = onCall(async (req) => {
     throw new HttpsError('resource-exhausted', 'Your saved list is full. Remove a profile first.');
   }
   await ref.set({ profileId: target, createdAt: FieldValue.serverTimestamp() });
+  await logEvent(null, uid, 'profile_saved', target);
   return { saved: true };
 });
 
@@ -219,6 +245,7 @@ export const hideProfile = onCall(async (req) => {
     tx.set(accountRef(uid).collection('hidden').doc(target), {
       target, until: Timestamp.fromMillis(Date.now() + lim.hideDays * 86400000),
     });
+    logEvent(tx, uid, 'profile_passed', target);
   });
   return { ok: true };
 });
@@ -233,6 +260,9 @@ export const recordVisit = onCall(async (req) => {
   const uid = approvedUid(req);
   const target = idArg(req.data?.target, 'target');
   if (target === uid) return { recorded: false };
+  // In the viewer's own history even when browsing privately: only the
+  // visited member's list of visitors leaves them out.
+  await logEvent(null, uid, 'profile_opened', target);
   const [acc, me, snap, blocked] = await Promise.all([
     accountRef(uid).get(), db.doc(`profiles/${uid}`).get(), db.doc(`profiles/${target}`).get(), blockedEitherWay(uid, target),
   ]);

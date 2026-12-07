@@ -3,7 +3,8 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, blockedEitherWay, chatSlots, db, idArg, limits, notify, openMatch, refundCredit, spendCredit,
+  accountRef, approvedUid, blockedEitherWay, chatSlots, db, idArg, limits, logEvent, logPair, notify, openMatch, refundCredit,
+  spendCredit,
 } from './shared';
 
 export const requestContact = onCall(async (req) => {
@@ -30,6 +31,8 @@ export const requestContact = onCall(async (req) => {
     const creditSource = spendCredit(tx, uid, acc.data() ?? {}, lim, month, ref.id);
     tx.set(ref, { from: uid, to, status: 'pending', month, creditSource, createdAt: FieldValue.serverTimestamp() });
     notify(tx, to, 'contact', 'Contact request', 'Someone asked to share contact details.', '/home/proposals');
+    logEvent(tx, uid, 'contact_requested', to, { creditSource });
+    logEvent(tx, to, 'contact_request_received', uid);
     return { status: 'pending' };
   });
 });
@@ -53,6 +56,7 @@ export const respondContact = onCall(async (req) => {
     if (!accept) {
       // Members pay only for a yes.
       refundCredit(tx, from, a.data(), snap.data() ?? {}, ref.id);
+      logPair(tx, from, uid, 'contact_declined', { by: uid });
       return;
     }
     tx.set(db.doc(`contactShares/${R.pairId(from, uid)}`), {
@@ -62,6 +66,8 @@ export const respondContact = onCall(async (req) => {
     });
     if (!match.exists && room) openMatch(tx, from, uid);
     notify(tx, from, 'contact', 'Contact shared', 'Your request was accepted.', `/match/${uid}`);
+    // That numbers were shared, never the numbers: they stay in contactShares.
+    logPair(tx, from, uid, 'contact_shared', { by: uid });
   });
   return { ok: true };
 });
@@ -78,5 +84,6 @@ export const expireContactRequests = onSchedule('every 24 hours', async () => {
     const acc = (await tx.get(accountRef(request.from))).data();
     tx.update(doc.ref, { status: 'expired' });
     refundCredit(tx, request.from, acc, request, doc.id);
+    logPair(tx, request.from, request.to, 'contact_expired');
   })));
 });

@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, audit, checkUpload, db, idArg, limits, notify, readUrl, reviewerUid, stringArg } from './shared';
+import { accountRef, audit, checkUpload, db, idArg, limits, logEvent, notify, readUrl, reviewerUid, stringArg } from './shared';
 
 /**
  * Partner preferences, copied once at first approval. After that they change
@@ -58,6 +58,7 @@ export async function goLiveBeforeReview(uid: string, draft: Record<string, any>
   }, { merge: true });
   batch.set(db.doc(`submissions/${uid}`), { live: true }, { merge: true });
   notify(batch, uid, 'review', 'Your profile is live', 'Members can now see you. Our team will also check it soon.', '/home/discovery');
+  logEvent(batch, uid, 'profile_live', undefined, { version });
   for (const s of staff.docs) {
     if (s.id !== uid) notify(batch, s.id, 'review', 'New profile to check', 'A new member is live. Check them on the admin site.', '/notifications');
   }
@@ -167,6 +168,7 @@ export const reviewProfile = onCall(async (req) => {
 
   const batch = db.batch();
   audit(batch, reviewer, `profile_${decision}`, uid, String(sub.version));
+  logEvent(batch, uid, `review_${decision}`, undefined, { edit: isEdit, version: sub.version });
   batch.delete(subSnap.ref);
   if (!approve && isEdit) {
     batch.set(accountRef(uid), { editsPending: false, rejectionReason: reason, rejectedPhotos, reviewedBy: reviewer }, { merge: true });
@@ -240,6 +242,8 @@ async function rewardInviter(uid: string, rawCode: unknown): Promise<void> {
       purchasedCredits: FieldValue.increment(reward),
     }, { merge: true });
     if (reward > 0) notify(tx, inviter, 'contact', 'You earned contact credits', 'Someone you invited was approved.', '/invite');
+    logEvent(tx, inviter, 'invite_rewarded', uid, { credits: reward });
+    logEvent(tx, uid, 'joined_by_invite', inviter, { credits: welcome });
     if (welcome > 0) {
       tx.set(accountRef(uid), { purchasedCredits: FieldValue.increment(welcome), inviteWelcome: welcome }, { merge: true });
       notify(tx, uid, 'contact', 'You got free contact credits', 'A gift for joining with a friend\'s invite.', '/invite');

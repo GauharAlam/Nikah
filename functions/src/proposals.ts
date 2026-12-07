@@ -5,7 +5,8 @@ import { expiredProposalIds } from './expiry';
 import * as R from './rules';
 import { tidyChats } from './chats';
 import {
-  accountRef, approvedUid, blockedEitherWay, chatLimitError, chatSlots, db, idArg, isPremium, limits, notify, openMatch,
+  accountRef, approvedUid, blockedEitherWay, chatLimitError, chatSlots, countAttention, db, idArg, isPremium, limits,
+  logEvent, logPair, notify, openMatch,
 } from './shared';
 
 export const sendProposal = onCall(async (req) => {
@@ -50,6 +51,9 @@ export const sendProposal = onCall(async (req) => {
       // Both sides have now said yes.
       tx.update(reverseRef, { status: 'accepted', respondedAt: now });
       tx.set(ref, { from: uid, to, status: 'accepted', createdAt: now, respondedAt: now });
+      // Their proposal to this member is answered by this one.
+      countAttention(tx, self, { pendingIn: -1, answeredIn: 1 });
+      logPair(tx, uid, to, 'proposal_accepted', { by: uid, mutual: true });
       // They proposed first; if their conversations are full, the chat waits for them.
       const theyAreFull = R.chatSlotsUsed(theirSlots, to) >= lim.activeChatLimit;
       openMatch(tx, uid, to, theyAreFull ? to : undefined, lim.chatWaitDays);
@@ -60,6 +64,9 @@ export const sendProposal = onCall(async (req) => {
       expiresAt: Timestamp.fromMillis(Date.now() + lim.proposalExpiryDays * 86400000),
     });
     notify(tx, to, 'proposal', 'New proposal', 'Someone sent you a proposal.', '/home/proposals');
+    countAttention(tx, target, { pendingIn: 1 });
+    logEvent(tx, uid, 'proposal_sent', to);
+    logEvent(tx, to, 'proposal_received', uid);
     return { status: 'pending' };
   });
 });
@@ -75,6 +82,7 @@ export async function moveProposal(ref: FirebaseFirestore.DocumentReference, act
     if (next === 'accepted' && await blockedEitherWay(p.from, p.to, tx)) {
       throw new HttpsError('not-found', 'This profile is unavailable.');
     }
+    const recipient = await tx.get(db.doc(`profiles/${p.to}`));
     // Accepting needs room; the proposer may still have to make some.
     let proposerFull = false;
     if (next === 'accepted') {
@@ -83,6 +91,8 @@ export async function moveProposal(ref: FirebaseFirestore.DocumentReference, act
       proposerFull = R.chatSlotsUsed(theirs, p.from) >= lim.activeChatLimit;
     }
     tx.update(ref, { status: next, respondedAt: FieldValue.serverTimestamp() });
+    if (p.status === 'pending') countAttention(tx, recipient, next === 'withdrawn' ? { pendingIn: -1 } : { pendingIn: -1, answeredIn: 1 });
+    logPair(tx, p.from, p.to, `proposal_${next}`, { by: actor });
     if (next === 'accepted') openMatch(tx, p.from, p.to, proposerFull ? p.from : undefined, lim.chatWaitDays);
     if (next === 'declined') notify(tx, p.from, 'proposal', 'Proposal update', 'One of your proposals was answered.', '/home/proposals');
   });

@@ -2,7 +2,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onMessagePublished } from 'firebase-functions/v2/pubsub';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, audit, db, ledger, limits, notify, reviewerUid, stringArg, uidOf } from './shared';
+import { accountRef, audit, db, ledger, limits, logEvent, notify, reviewerUid, stringArg, uidOf } from './shared';
 import { appleSecrets, verifyWithStore } from './stores';
 
 // The app ships on Android only for now, so Apple billing stays off and deploying
@@ -49,6 +49,7 @@ async function grant(uid: string, platform: string, token: string, product: R.Pr
       tx.set(accountRef(uid), boost, { merge: true });
     }
     notify(tx, uid, 'subscription', 'Purchase confirmed', 'Thank you. Your purchase is active.', '/home/premium');
+    logEvent(tx, uid, 'purchase', undefined, { productId: verified.productId, kind: product.kind, platform });
   });
 }
 
@@ -76,6 +77,7 @@ async function revoke(platform: string, verified: R.VerifiedPurchase): Promise<v
       if (boost) tx.set(accountRef(p.uid), boost, { merge: true });
     }
     notify(tx, p.uid, 'subscription', 'Purchase refunded', 'A purchase was refunded by the store.', '/home/premium');
+    logEvent(tx, p.uid, 'purchase_refunded', undefined, { productId: p.productId, kind: p.kind });
   });
 }
 

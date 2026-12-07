@@ -4,7 +4,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, audit, blockRef, closeMatch, db, idArg, limits, notify, rateLimit, refundCredit, reviewerUid, stringArg, uidOf,
+  accountRef, approvedUid, audit, blockRef, closeMatch, countAttention, db, idArg, limits, logEvent, notify, rateLimit, refundCredit,
+  reviewerUid, stringArg, uidOf,
 } from './shared';
 
 export const updatePrivacy = onCall(async (req) => {
@@ -53,7 +54,11 @@ export const updatePartnerPrefs = onCall(async (req) => {
 export const touchActive = onCall(async (req) => {
   const uid = approvedUid(req);
   const profile = db.doc(`profiles/${uid}`);
-  if ((await profile.get()).exists) await profile.update({ lastActiveAt: FieldValue.serverTimestamp() });
+  const snap = await profile.get();
+  if (snap.exists) await profile.update({ lastActiveAt: FieldValue.serverTimestamp() });
+  // An app visit at most once an hour, so the history stays readable.
+  const last = (snap.data()?.lastActiveAt as FirebaseFirestore.Timestamp | undefined)?.toMillis() ?? 0;
+  if (Date.now() - last > 3600000) await logEvent(null, uid, 'app_opened');
   return { ok: true };
 });
 
@@ -76,6 +81,8 @@ export const blockProfile = onCall(async (req) => {
   const target = idArg(req.data?.target, 'target');
   if (target === uid) throw new HttpsError('invalid-argument', 'You cannot block yourself.');
   await blockRef(uid, target).set({ target, createdAt: FieldValue.serverTimestamp() });
+  // Only in the history of the one who blocked.
+  await logEvent(null, uid, 'blocked', target);
   await closeMatch(uid, target, 'blocked');
   await Promise.all([
     accountRef(uid).collection('bookmarks').doc(target).delete(),
@@ -93,7 +100,11 @@ export const blockProfile = onCall(async (req) => {
   const pending = [R.proposalId(uid, target), R.proposalId(target, uid)];
   await Promise.all(pending.map((id) => db.runTransaction(async (tx) => {
     const ref = db.doc(`proposals/${id}`);
-    if ((await tx.get(ref)).data()?.status === 'pending') tx.update(ref, { status: 'declined' });
+    const p = (await tx.get(ref)).data();
+    if (p?.status !== 'pending') return;
+    const recipient = await tx.get(db.doc(`profiles/${p.to}`));
+    tx.update(ref, { status: 'declined' });
+    countAttention(tx, recipient, { pendingIn: -1 });
   })));
   return { ok: true };
 });
@@ -110,7 +121,9 @@ export const listBlocks = onCall(async (req) => {
 /** Lifts the block only. A closed match or declined proposal stays closed. */
 export const unblockProfile = onCall(async (req) => {
   const uid = uidOf(req);
-  await blockRef(uid, idArg(req.data?.target, 'target')).delete();
+  const target = idArg(req.data?.target, 'target');
+  await blockRef(uid, target).delete();
+  await logEvent(null, uid, 'unblocked', target);
   return { ok: true };
 });
 
@@ -134,6 +147,8 @@ export const reportProfile = onCall(async (req) => {
     });
     return true;
   });
+  // Only in the reporter's history: the reported member never learns who.
+  if (created) await logEvent(null, uid, 'reported', target, { reason, context });
   if (created) await applyReportCount(target);
   return { ok: true };
 });

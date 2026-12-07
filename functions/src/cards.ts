@@ -17,15 +17,12 @@ export function toPublicCard(
   // Partner preferences are private, so they never reach another member.
   const {
     dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused, showOnline,
-    partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects, ...rest
+    partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects,
+    pendingIn, answeredIn, expiredIn, ...rest
   } = d;
   const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
   const age = R.ageOn(dateOfBirth, now);
-  const score = viewer ? R.matchScore(
-    { ...viewer, age: viewer.dateOfBirth ? R.ageOn(viewer.dateOfBirth, now) : undefined },
-    { age, location: d.location, country: d.country, sect: d.sect, marriageReadiness: d.marriageReadiness,
-      maritalStatus: d.maritalStatus, caste: d.showCaste === false ? undefined : d.caste },
-  ) : undefined;
+  const score = viewer ? R.mutualScore(scoreInputOf(viewer, now), scoreInputOf(d, now)) : undefined;
   return {
     ...R.redactCard({ ...rest, photos: d.photoPaths ?? [] }, viewerMatched), id, age, matchPercent: score,
     activeDaysAgo: active === undefined ? null : Math.floor((now.getTime() - active) / 86400000),
@@ -33,6 +30,28 @@ export function toPublicCard(
     isNew: (approvedAt as Timestamp | undefined)?.toMillis() !== undefined &&
       now.getTime() - (approvedAt as Timestamp).toMillis() < 7 * 86400000,
   };
+}
+
+/** What the match score reads from a profile. A hidden caste is left out. */
+export function scoreInputOf(d: Record<string, any>, now: Date): R.ScoreInput {
+  return {
+    age: typeof d.dateOfBirth === 'number' ? R.ageOn(d.dateOfBirth, now) : undefined,
+    location: d.location, country: d.country, sect: d.sect, caste: d.showCaste === false ? undefined : d.caste,
+    marriageReadiness: d.marriageReadiness, maritalStatus: d.maritalStatus, partnerCaste: d.partnerCaste,
+    prayer: d.prayer, practices: Array.isArray(d.practices) ? d.practices : undefined, children: d.children,
+    education: d.education, profession: d.profession, familyValues: d.family?.values, familyType: d.family?.type,
+    language: d.languages,
+  };
+}
+
+/** How a profile ranks in a deck, from the fit the viewer already has. */
+export function rankOf(match: number, d: Record<string, any>, now: Date): number {
+  return R.deckRank(match, {
+    approvedAt: (d.approvedAt as Timestamp | undefined)?.toMillis(),
+    lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(),
+    aboutMe: d.aboutMe, photoCount: (d.photoPaths ?? []).length, verifiedDocs: d.verifiedDocs,
+    pendingIn: d.pendingIn, answeredIn: d.answeredIn, expiredIn: d.expiredIn,
+  }, now.getTime());
 }
 
 export function seenOf(d: Record<string, any>, now: Date): R.Seen {

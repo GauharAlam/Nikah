@@ -270,6 +270,7 @@ export const adminGetMember = onCall(async (req) => {
     }))),
     activity: {
       reportsMade, proposalsSent: sent, proposalsReceived: received,
+      proposalsWaitingForThem: p.pendingIn ?? 0, proposalsAnswered: p.answeredIn ?? 0, proposalsLeftToExpire: p.expiredIn ?? 0,
       matches: matches.size, activeMatches: matches.docs.filter((m) => m.data().status === 'active').length,
     },
     purchases: purchases.docs.map((d) => ({
@@ -281,6 +282,44 @@ export const adminGetMember = onCall(async (req) => {
     deletion: deletion.exists ? { status: deletion.data()?.status, done: deletion.data()?.done ?? [] } : null,
     staffRole: staff.data()?.role ?? null,
   };
+});
+
+const HISTORY_PAGE = 50;
+
+/**
+ * One member's history, newest first, a page at a time. What they did and
+ * what happened to them, with the other member's first name. Never the words
+ * of a message or a phone number: the history does not hold them. Who a
+ * member reported stays hidden, as everywhere else.
+ */
+export const adminMemberHistory = onCall(async (req) => {
+  reviewerUid(req);
+  const uid = idArg(req.data?.uid, 'uid');
+  const before = req.data?.before;
+  if (before !== undefined && before !== null && (typeof before !== 'number' || !Number.isSafeInteger(before))) {
+    throw new HttpsError('invalid-argument', 'before is invalid.');
+  }
+  let q = db.collection('events').where('uid', '==', uid).orderBy('at', 'desc');
+  if (typeof before === 'number') q = q.startAfter(Timestamp.fromMillis(before));
+  const snap = await q.limit(HISTORY_PAGE).get();
+  const others = [...new Set(snap.docs.map((d) => d.data()).filter((e) => e.type !== 'reported' && e.other).map((e) => e.other as string))];
+  const names = new Map<string, string>();
+  await Promise.all(others.map(async (o) => {
+    const name = (await db.doc(`profiles/${o}`).get()).data()?.name;
+    names.set(o, typeof name === 'string' ? name.split(' ')[0] : '');
+  }));
+  const events = snap.docs.map((d) => {
+    const { uid: _u, type, other, at, ids, nearFit, ...data } = d.data();
+    const hidden = type === 'reported';
+    return {
+      id: d.id, type, at: millis(at),
+      other: hidden ? null : other ?? null, otherName: hidden || !other ? null : names.get(other) || null,
+      ...(Array.isArray(ids) ? { shown: ids.length, nearFits: Array.isArray(nearFit) ? nearFit.length : 0 } : {}),
+      data,
+    };
+  });
+  const last = events[events.length - 1]?.at;
+  return { events, before: snap.size === HISTORY_PAGE && last ? last : null };
 });
 
 /** A short-lived link to one of a member's profile photos. */

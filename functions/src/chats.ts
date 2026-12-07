@@ -2,7 +2,7 @@
 // waited too long for room lapse. Runs once a day with proposal expiry.
 import { FieldPath, FieldValue, QueryDocumentSnapshot, Timestamp } from 'firebase-admin/firestore';
 import * as R from './rules';
-import { db, limits, notify, openWaitingChats } from './shared';
+import { db, limits, logPair, notify, openWaitingChats } from './shared';
 
 const PAGE = 300;
 
@@ -28,6 +28,7 @@ export async function tidyChats(nowMillis: number): Promise<void> {
         const text = 'No messages for a long while, so it closed to make room.';
         notify(tx, a, 'match', 'A quiet conversation was closed', text, `/chat/${b}`);
         notify(tx, b, 'match', 'A quiet conversation was closed', text, `/chat/${a}`);
+        logPair(tx, a, b, 'chat_closed', { reason: 'idle' });
         return true;
       });
       if (closed) (doc.data().users as string[]).forEach((u) => freed.add(u));
@@ -49,6 +50,7 @@ export async function tidyChats(nowMillis: number): Promise<void> {
       const text = 'There was no room for this chat in time.';
       notify(tx, a, 'match', 'A match could not start', text, `/match/${b}`);
       notify(tx, b, 'match', 'A match could not start', text, `/match/${a}`);
+      logPair(tx, a, b, 'chat_lapsed');
       return true;
     });
     if (lapsed) (doc.data().users as string[]).forEach((u) => freed.add(u));

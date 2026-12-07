@@ -210,10 +210,104 @@ test('invite rewards stop at the cap', () => {
 test('match score rises with shared details and stays bounded', () => {
   const me = { age: 28, location: 'Delhi', country: 'India', sect: 'Sunni', marriageReadiness: 'Ready within 1 year', maritalStatus: 'Never married', partnerCaste: 'Syed' };
   const same = { ...me, caste: 'Syed' };
-  assert.equal(r.matchScore({}, {}), 50);
+  assert.equal(r.matchScore({}, {}), 40);
   assert.ok(r.matchScore(me, same) > r.matchScore(me, { age: 45, location: 'London' }));
   assert.ok(r.matchScore(me, same) <= 98);
-  assert.ok(r.matchScore(me, { country: 'India' }) >= 58);
+  assert.ok(r.matchScore(me, { country: 'India' }) > r.matchScore(me, {}));
+});
+
+test('match score weighs deen, stage of life, place, education, family and language', () => {
+  const full = {
+    age: 27, location: 'Lucknow, Uttar Pradesh', country: 'India', sect: 'Sunni', prayer: 'Five times a day',
+    practices: ['Fasting', 'Quran'], marriageReadiness: 'Within a year', maritalStatus: 'Never married', children: 'None',
+    education: 'M.Tech', profession: 'Engineer', familyValues: 'Traditional', familyType: 'Joint', language: 'Urdu',
+    partnerCaste: 'Ansari', caste: 'Ansari',
+  };
+  assert.equal(r.matchScore(full, full), 98);
+  // The same state counts for less than the same town, and more than the same country.
+  const town = r.matchScore({ location: 'Lucknow, Uttar Pradesh' }, { location: 'lucknow, Uttar Pradesh' });
+  const state = r.matchScore({ location: 'Lucknow, Uttar Pradesh' }, { location: 'Kanpur, Uttar Pradesh' });
+  const country = r.matchScore({ location: 'Lucknow, Uttar Pradesh', country: 'India' }, { location: 'Pune, Maharashtra', country: 'India' });
+  assert.ok(town > state && state > country && country > 40);
+  assert.ok(r.matchScore({ sect: 'Sunni', prayer: 'Often' }, { sect: 'Sunni', prayer: 'Often' })
+    > r.matchScore({ sect: 'Sunni' }, { sect: 'Sunni' }));
+  assert.ok(r.matchScore({ age: 27 }, { age: 30 }) > r.matchScore({ age: 27 }, { age: 34 }));
+  assert.ok(r.matchScore({ age: 27 }, { age: 34 }) > r.matchScore({ age: 27 }, { age: 40 }));
+});
+
+test('the mutual score is the lower of the two directions', () => {
+  const a = { partnerCaste: 'Syed', caste: 'Khan' };
+  const b = { partnerCaste: 'Pathan', caste: 'Syed' };
+  assert.ok(r.matchScore(a, b) > r.matchScore(b, a));
+  assert.equal(r.mutualScore(a, b), r.matchScore(b, a));
+  assert.equal(r.mutualScore(a, b), r.mutualScore(b, a));
+});
+
+test('degree levels', () => {
+  assert.equal(r.degreeLevel('PhD'), 4);
+  assert.equal(r.degreeLevel('M.Tech'), 3);
+  assert.equal(r.degreeLevel('MBA'), 3);
+  assert.equal(r.degreeLevel('MBBS'), 2);
+  assert.equal(r.degreeLevel('B.Sc'), 2);
+  assert.equal(r.degreeLevel('Diploma'), 1);
+  assert.equal(r.degreeLevel('Matriculation'), 1);
+  assert.equal(r.degreeLevel(''), 0);
+  assert.equal(r.degreeLevel(undefined), 0);
+});
+
+test('attention: a flooded profile and one that lets proposals expire rank lower', () => {
+  assert.equal(r.attentionAdjust({}), 0);
+  assert.equal(r.attentionAdjust({ pendingIn: 4 }), 0);
+  assert.equal(r.attentionAdjust({ pendingIn: 5 }), -4);
+  assert.equal(r.attentionAdjust({ pendingIn: 12 }), -8);
+  // Too few answers to judge.
+  assert.equal(r.attentionAdjust({ expiredIn: 2 }), 0);
+  assert.equal(r.attentionAdjust({ answeredIn: 0, expiredIn: 4 }), -10);
+  assert.equal(r.attentionAdjust({ answeredIn: 3, expiredIn: 1 }), -3);
+  // Declining is an answer.
+  assert.equal(r.attentionAdjust({ answeredIn: 10 }), 0);
+  assert.equal(r.attentionAdjust({ pendingIn: -3 }), 0);
+});
+
+test('a complete, checked profile ranks a little higher', () => {
+  assert.equal(r.qualityBonus({}), 0);
+  assert.equal(r.qualityBonus({ aboutMe: 'x'.repeat(40), photoCount: 2, verifiedDocs: ['name-proof'] }), 7);
+  assert.equal(r.qualityBonus({ aboutMe: 'short', photoCount: 1, verifiedDocs: ['education-proof'] }), 0);
+  const t = Date.UTC(2026, 0, 30);
+  assert.equal(r.deckRank(70, { pendingIn: 10, photoCount: 2 }, t), 70 - 8 + 2);
+});
+
+test('diversify avoids three in a row from one town and keeps the rest in order', () => {
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id).join('');
+  const town = (id: string, city: string) => ({ id, city });
+  const items = [town('a', 'delhi'), town('b', 'delhi'), town('c', 'delhi'), town('d', 'pune'), town('e', 'delhi')];
+  assert.equal(ids(r.diversify(items, (x) => x.city)), 'abdce');
+  // Nobody from elsewhere nearby: the order stays.
+  assert.equal(ids(r.diversify(items.slice(0, 3), (x) => x.city)), 'abc');
+  // An unknown town is never grouped.
+  assert.equal(ids(r.diversify([town('a', ''), town('b', ''), town('c', ''), town('d', 'x')], (x) => x.city)), 'abcd');
+  assert.equal(r.diversify([], (x: string) => x).length, 0);
+});
+
+test('near fits: age a little outside the range, everything else as asked', () => {
+  const prefs = { partnerMinAge: 25, partnerMaxAge: 30, partnerSects: ['Sunni'] };
+  assert.ok(r.fitsLoosely(prefs, { age: 32, sect: 'Sunni' }));
+  assert.ok(r.fitsLoosely(prefs, { age: 23, sect: 'Sunni' }));
+  assert.ok(!r.fitsLoosely(prefs, { age: 33, sect: 'Sunni' }));
+  assert.ok(!r.fitsLoosely(prefs, { age: 28, sect: 'Shia' }));
+  const me = { prefs: {}, seen: { age: 29 } };
+  assert.ok(r.nearlyCompatible(me, { prefs: {}, seen: { age: 31 } }) === false, 'a strict fit is not a near fit');
+  assert.ok(r.nearlyCompatible({ prefs, seen: { age: 29 } }, { prefs: {}, seen: { age: 32, sect: 'Sunni' } }));
+  // Their own range is never stretched.
+  assert.ok(!r.nearlyCompatible({ prefs: {}, seen: { age: 29 } }, { prefs, seen: { age: 28, sect: 'Sunni' } }));
+});
+
+test('deck cursors carry the near-fit part', () => {
+  assert.deepEqual(r.parseCursor('n1700.4', 0), { at: 1700, skip: 4, loose: true });
+  assert.deepEqual(r.parseCursor('1700.4', 0), { at: 1700, skip: 4 });
+  assert.equal(r.formatCursor({ at: 1700, skip: 4, loose: true }), 'n1700.4');
+  assert.equal(r.formatCursor({ at: 1700, skip: 4 }), '1700.4');
+  assert.equal(r.parseCursor('x1700.4', 0), null);
 });
 
 test('the real type of a file comes from its bytes', () => {

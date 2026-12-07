@@ -83,6 +83,7 @@ These are engineering defaults, and need legal review (blocker X-4).
 | Reports about the member | Kept for safety review |
 | Purchases and credit ledger | Kept for payment law, with the uid replaced by a hash |
 | Audit log | Kept, with ids only |
+| History (`events`) | The member's own deleted; lines in others' histories naming them deleted; their id removed from others' deck lines |
 | `deletionRequests/{uid}` | Status and timestamps only |
 
 ## Deletion job
@@ -93,3 +94,18 @@ safe to repeat. A failure is resumed by the hourly `retryDeletions`, or by a rev
 `resumeDeletion`, starting from the first unfinished step. An admin can start the same job from
 the admin website (`adminDeleteMember`, which asks for the account id to be typed); the audit log
 then keeps only a hash of the id.
+
+## Member history
+
+`events` holds one line per thing that happened to a member: `{uid, type, other?, at, ...}`.
+Proposals, chats opening and closing, a message being sent (its length only), numbers being
+shared (never the numbers), contact requests, blocks, reports (only in the reporter's history),
+saves, passes, profiles opened, decks shown (the ids), meetings, purchases (product only),
+review decisions, invites, pausing, and opening the app (at most hourly). It never holds the
+words of a message, a phone number, an email or a payment detail: those stay where they were.
+
+Only the server writes it; the rules deny every client. Staff read one member at a time
+through `adminMemberHistory`, which hides who a member reported, as the rest of the admin site
+does. Members get their own lines in `exportMyData`, without other members' ids. Account
+deletion removes it, as in the retention table. It feeds the deck order and, later, learning
+which suggestions lead to a yes.

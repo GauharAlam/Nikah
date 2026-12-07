@@ -37,6 +37,10 @@ class MatchProfile {
 
   /// Today's suggestion, picked by the server. It leads the Today deck.
   final bool isProfileOfDay;
+
+  /// Shown once the strict deck ran out: a little outside this member's own
+  /// preferences (age, for now). The other side's preferences still fit.
+  final bool isNearFit;
   final String marriageReadiness;
   final int replyRate;
   final String degreeLevel;
@@ -107,6 +111,7 @@ class MatchProfile {
     this.isSelfManaged = true,
     this.isNew = false,
     this.isProfileOfDay = false,
+    this.isNearFit = false,
     this.marriageReadiness = 'Ready within 1 year',
     this.replyRate = 95,
     this.degreeLevel = '',
@@ -196,6 +201,7 @@ class MatchProfile {
       isSelfManaged: c['selfManaged'] as bool? ?? true,
       isNew: c['isNew'] as bool? ?? false,
       isProfileOfDay: c['profileOfDay'] as bool? ?? false,
+      isNearFit: c['nearFit'] as bool? ?? false,
       marriageReadiness: c['marriageReadiness'] as String? ?? '',
       replyRate: 0,
       prayer: c['prayer'] as String? ?? '',
@@ -243,6 +249,7 @@ class MatchProfile {
     'matchPercent': matchPercent,
     'isSelfManaged': isSelfManaged,
     'isNew': isNew,
+    'isNearFit': isNearFit,
     'activeNow': activeNow,
     'marriageReadiness': marriageReadiness,
     'replyRate': replyRate,
@@ -291,6 +298,7 @@ class MatchProfile {
     matchPercent: json['matchPercent'] as int? ?? 80,
     isSelfManaged: json['isSelfManaged'] as bool? ?? true,
     isNew: json['isNew'] as bool? ?? false,
+    isNearFit: json['isNearFit'] as bool? ?? false,
     activeNow: json['activeNow'] as bool? ?? false,
     marriageReadiness:
         json['marriageReadiness'] as String? ?? 'Ready within 1 year',

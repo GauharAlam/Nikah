@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { approvedUid, db, idArg, notify } from './shared';
+import { approvedUid, db, idArg, logPair, notify } from './shared';
 
 // A meeting is an agreed time and nothing more. The app hosts no call and
 // shares no address; the two members settle those in their conversation.
@@ -29,6 +29,7 @@ function propose(
   const ref = match.collection('meetings').doc();
   tx.set(ref, { ...proposal, proposedBy: uid, status: 'proposed', replaces, createdAt: FieldValue.serverTimestamp() });
   notify(tx, other, 'meeting', 'Meeting proposed', 'Someone suggested a time to meet.', `/match/${uid}`);
+  logPair(tx, uid, other, 'meeting_proposed', { by: uid, mode: proposal.mode });
   return ref.id;
 }
 
@@ -66,6 +67,7 @@ export const respondMeeting = onCall(async (req) => {
     tx.update(ref, { status, respondedBy: uid, respondedAt: FieldValue.serverTimestamp() });
     if (next) return { status, id: propose(tx, match, uid, other, next, meetingId) };
     notify(tx, other, 'meeting', 'Meeting update', 'A meeting time was answered.', `/match/${uid}`);
+    logPair(tx, uid, other, `meeting_${action}`, { by: uid });
     return { status };
   });
 });

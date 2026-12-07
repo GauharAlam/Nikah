@@ -76,6 +76,41 @@ export function notify(
   });
 }
 
+type Writer = Transaction | FirebaseFirestore.WriteBatch;
+
+/**
+ * One line in a member's own history, kept in `events`: what happened, when,
+ * and with whom. Never the words of a message, a phone number or a payment
+ * detail: those stay where they already are. Only the server writes here,
+ * staff read it one member at a time, and deleting the account deletes it.
+ * Without [writer] it is written on its own, and a failure never stops the
+ * action it records.
+ */
+export function logEvent(
+  writer: Writer | null, uid: string, type: string, other?: string, data: Record<string, unknown> = {},
+): Promise<void> | void {
+  const ref = db.collection('events').doc();
+  const doc = { ...data, uid, type, ...(other ? { other } : {}), at: FieldValue.serverTimestamp() };
+  if (writer) {
+    (writer as FirebaseFirestore.WriteBatch).set(ref, doc);
+    return;
+  }
+  return ref.set(doc).then(() => undefined, () => undefined);
+}
+
+/** The same event in both members' histories. */
+export function logPair(writer: Writer, a: string, b: string, type: string, data: Record<string, unknown> = {}): void {
+  logEvent(writer, a, type, b, data);
+  logEvent(writer, b, type, a, data);
+}
+
+/** Proposal counters on a profile, used to rank it. Skipped when the profile is gone. */
+export type Attention = Partial<Record<'pendingIn' | 'answeredIn' | 'expiredIn', number>>;
+export function countAttention(tx: Transaction, profile: FirebaseFirestore.DocumentSnapshot, delta: Attention): void {
+  if (!profile.exists) return;
+  tx.update(profile.ref, Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, FieldValue.increment(v ?? 0)])));
+}
+
 /**
  * Opens the chat between [a] and [b]. With [waitingFor], that member has no
  * room yet: the match waits [waitDays] for them to end another conversation.
@@ -90,9 +125,11 @@ export function openMatch(tx: Transaction, a: string, b: string, waitingFor?: st
     notify(tx, waitingFor, 'match', 'Your proposal was accepted',
       'End one of your conversations to start this one. It waits a few days for you.', '/home/matches');
     notify(tx, other, 'match', 'New match', 'The chat opens once they make room. We will tell you.', `/match/${waitingFor}`);
+    logPair(tx, a, b, 'chat_waiting', { waitingFor });
     return;
   }
   tx.set(ref, { ...base, status: 'active', openedAt: now });
+  logPair(tx, a, b, 'chat_opened');
   notify(tx, a, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${b}`);
   notify(tx, b, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${a}`);
 }
@@ -127,6 +164,7 @@ export async function openWaitingChats(uid: string): Promise<void> {
       const other = (d.data().users as string[]).find((u) => u !== uid) ?? '';
       notify(tx, uid, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${other}`);
       notify(tx, other, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${uid}`);
+      logPair(tx, uid, other, 'chat_opened', { afterWaiting: true });
       used++;
     }
   });
@@ -201,7 +239,10 @@ export async function closeMatch(a: string, b: string, status: string, endedBy?:
   const ref = db.doc(`matches/${R.pairId(a, b)}`);
   const before = (await ref.get()).data()?.status as string | undefined;
   if (before !== undefined) {
-    await ref.update({ status, endedAt: FieldValue.serverTimestamp(), ...(endedBy ? { endedBy } : {}) });
+    const batch = db.batch();
+    batch.update(ref, { status, endedAt: FieldValue.serverTimestamp(), ...(endedBy ? { endedBy } : {}) });
+    logPair(batch, a, b, 'chat_closed', { reason: status, ...(endedBy ? { endedBy } : {}) });
+    await batch.commit();
   }
   await db.doc(`contactShares/${R.pairId(a, b)}`).delete();
   if (before === 'active' || before === 'waiting') {

@@ -201,11 +201,32 @@ screen, swiped up for the next and down to go back, pulled down on the first car
    caste cannot be inferred.
 4. **Filters.** The member's search filters narrow the list further. Premium-only filters are
    dropped for free members.
-5. **Rank.** It orders the window by `matchScore`, plus a little for profiles approved in the
-   last week or active in the last 3 or 14 days (`rankScore`). A soft caste preference only
-   raises the score.
+5. **Rank.** It orders the window by fit, then adjusts (`deckRank`):
+   - **Fit** (`matchScore`, shown as the match percent): 40 to 98, from 100 points of shared
+     details. Deen 25 (sect 12, prayer 8, practices 5), stage of life 20 (readiness 8, marital
+     status 5, children 2, age gap 5), place 20 (same town 20, else same state 12, else same
+     country 6), education and work 15 (degree level 8, profession 7), family 10 (values 6,
+     type 4), language 5, and 5 when their caste is the one this member said they would like.
+     Nothing about looks, income or skin. The card shows `mutualScore`, the lower of the two
+     directions, since a proposal needs both to say yes.
+   - **New and active** (`rankScore`): +6 if approved in the last week, +6 or +3 if active in the
+     last 3 or 14 days.
+   - **Complete** (`qualityBonus`): +2 for an about-me of 40 characters, +2 for two photos, +3
+     for a checked name proof.
+   - **Attention** (`attentionAdjust`): −4 or −8 for a profile with 5 or 10 proposals already
+     waiting, so a few profiles are not flooded while others go unseen; and up to −10 for one
+     that lets proposals expire unanswered (after 3 answers or expiries). Declining is an
+     answer and costs nothing. The counters `pendingIn`, `answeredIn` and `expiredIn` live on
+     the profile, move inside the proposal transactions, and never reach another member.
+   - **Variety** (`diversify`): never three in a row from the same town while someone from
+     elsewhere is among the next few.
 6. **Page.** The cursor is `<window start>.<profiles served from it>`, so search pages through
    every ranked result once. A window with nobody to show moves on, up to 3 windows per call.
+7. **Near fits.** When the strict deck runs out (not in Nearby), it goes round once more for
+   profiles up to 2 years outside the member's own age range, everything else as asked. The
+   other person's preferences still hold in full. These cards carry `nearFit: true`, show
+   "A little outside your preferences", rank 10 lower, and page with an `n` cursor
+   (`n<window start>.<served>`).
 
 Partner preferences live on the member's own `profiles/{uid}`, which only they can read, and
 `toPublicCard` strips them. They are copied from the draft at first approval. After that,

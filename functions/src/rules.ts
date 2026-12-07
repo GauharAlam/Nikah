@@ -316,23 +316,113 @@ export const PHOTO_URL_MINUTES = 60;
 export interface ScoreInput {
   age?: number; country?: string; location?: string; sect?: string; caste?: string;
   marriageReadiness?: string; maritalStatus?: string; partnerCaste?: string;
+  prayer?: string; practices?: string[]; children?: string; education?: string; profession?: string;
+  familyValues?: string; familyType?: string; language?: string;
+}
+
+/** Roughly how far a qualification goes: 4 doctorate, 3 master's, 2 bachelor's, 1 other, 0 unknown. */
+export function degreeLevel(qualification?: string): number {
+  const q = (qualification ?? '').trim().toLowerCase().replace(/[.\s]/g, '');
+  if (q === '') return 0;
+  if (/^(phd|dphil|doctor|doctorate|dm|mch)/.test(q)) return 4;
+  if (/^(m[a-z]*|ms|md|mba|mtech|llm|ca|cs|cfa|pgd)/.test(q) && !/^(mbbs|matric)/.test(q)) return 3;
+  if (/^(b[a-z]*|mbbs|llb|graduate|ba|bsc|bcom)/.test(q)) return 2;
+  return 1;
+}
+
+/** How much two lists share, from 0 to 1. */
+function overlap(a?: string[], b?: string[]): number {
+  if (!a?.length || !b?.length) return 0;
+  const x = new Set(a.map((v) => v.toLowerCase()));
+  const shared = b.filter((v) => x.has(v.toLowerCase())).length;
+  return shared / Math.max(a.length, b.length);
 }
 
 /**
- * A simple, explainable score from shared details. It says how much two
- * profiles have in common, nothing more.
+ * How well two profiles fit, from shared details only, as a percentage from
+ * 40 to 98. Six parts out of 100: deen 25, stage of life 20, place 20,
+ * education and work 15, family 10, language 5, and 5 for the caste this
+ * member said they would like. Nothing about looks, income or skin.
  */
 export function matchScore(me: ScoreInput, them: ScoreInput): number {
-  let score = 50;
-  const city = (s?: string) => (s ?? '').split(',')[0].trim().toLowerCase();
-  if (city(me.location) !== '' && city(me.location) === city(them.location)) score += 15;
-  else if (me.country && me.country === them.country) score += 8;
-  if (me.sect && me.sect === them.sect) score += 10;
-  if (me.marriageReadiness && me.marriageReadiness === them.marriageReadiness) score += 10;
-  if (me.maritalStatus && me.maritalStatus === them.maritalStatus) score += 5;
-  if (me.age !== undefined && them.age !== undefined && Math.abs(me.age - them.age) <= 5) score += 5;
-  if (me.partnerCaste && them.caste && me.partnerCaste === them.caste) score += 5;
-  return Math.min(score, 98);
+  const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  const part = (s: string | undefined, i: number) => (s ?? '').split(',')[i]?.trim().toLowerCase() ?? '';
+  let raw = 0;
+  // Deen.
+  if (same(me.sect, them.sect)) raw += 12;
+  if (same(me.prayer, them.prayer)) raw += 8;
+  raw += Math.round(5 * overlap(me.practices, them.practices));
+  // Stage of life.
+  if (same(me.marriageReadiness, them.marriageReadiness)) raw += 8;
+  if (same(me.maritalStatus, them.maritalStatus)) raw += 5;
+  if (same(me.children, them.children)) raw += 2;
+  if (me.age !== undefined && them.age !== undefined) {
+    const gap = Math.abs(me.age - them.age);
+    raw += gap <= 5 ? 5 : gap <= 8 ? 2 : 0;
+  }
+  // Place: the same town, else the same state, else the same country.
+  if (part(me.location, 0) !== '' && part(me.location, 0) === part(them.location, 0)) raw += 20;
+  else if (part(me.location, 1) !== '' && part(me.location, 1) === part(them.location, 1)) raw += 12;
+  else if (same(me.country, them.country)) raw += 6;
+  // Education and work.
+  const [mine, theirs] = [degreeLevel(me.education), degreeLevel(them.education)];
+  if (mine > 0 && theirs > 0) raw += mine === theirs ? 8 : Math.abs(mine - theirs) === 1 ? 5 : 0;
+  if (same(me.profession, them.profession)) raw += 7;
+  // Family.
+  if (same(me.familyValues, them.familyValues)) raw += 6;
+  if (same(me.familyType, them.familyType)) raw += 4;
+  if (same(me.language, them.language)) raw += 5;
+  if (me.partnerCaste && them.caste && me.partnerCaste === them.caste) raw += 5;
+  return Math.min(98, Math.round(40 + raw * 0.6));
+}
+
+/** The fit both ways: the lower of the two, since a proposal needs both to say yes. */
+export const mutualScore = (a: ScoreInput, b: ScoreInput): number => Math.min(matchScore(a, b), matchScore(b, a));
+
+/** Counters kept on a profile about the proposals it receives. Never shown to members. */
+export interface Attention { pendingIn?: number; answeredIn?: number; expiredIn?: number }
+
+/**
+ * Less of a member who already has many proposals waiting, so a few profiles
+ * are not flooded while others go unseen; and less of one who lets proposals
+ * expire unanswered. Declining is an answer and costs nothing.
+ */
+export function attentionAdjust(a: Attention): number {
+  const pending = Math.max(0, a.pendingIn ?? 0);
+  const answered = Math.max(0, a.answeredIn ?? 0);
+  const expired = Math.max(0, a.expiredIn ?? 0);
+  let adjust = pending >= 10 ? -8 : pending >= 5 ? -4 : 0;
+  if (answered + expired >= 3) adjust -= Math.round(10 * (expired / (answered + expired)));
+  return adjust;
+}
+
+/** A little more for a profile that is complete and checked. */
+export function qualityBonus(d: { aboutMe?: string; photoCount?: number; verifiedDocs?: string[] }): number {
+  let bonus = 0;
+  if ((d.aboutMe ?? '').trim().length >= 40) bonus += 2;
+  if ((d.photoCount ?? 0) >= 2) bonus += 2;
+  if ((d.verifiedDocs ?? []).includes('name-proof')) bonus += 3;
+  return bonus;
+}
+
+/**
+ * Keeps the order, but avoids three in a row from the same town: the next
+ * one from elsewhere, among the following few, moves up.
+ */
+export function diversify<T>(items: T[], keyOf: (t: T) => string, look = 4): T[] {
+  const rest = [...items];
+  const out: T[] = [];
+  while (rest.length > 0) {
+    const n = out.length;
+    const repeat = n >= 2 && keyOf(out[n - 1]) !== '' && keyOf(out[n - 1]) === keyOf(out[n - 2]);
+    let i = 0;
+    if (repeat) {
+      const j = rest.slice(0, look + 1).findIndex((t) => keyOf(t) !== keyOf(out[n - 1]));
+      if (j > 0) i = j;
+    }
+    out.push(rest.splice(i, 1)[0]);
+  }
+  return out;
 }
 
 /** The value every picker uses for "any". */
@@ -441,6 +531,26 @@ export function fitsPrefs(prefs: PartnerPrefs, them: Seen): boolean {
   return true;
 }
 
+/**
+ * Nearly what [prefs] asked for: age up to [years] outside the range, all
+ * else as asked. Offered, labelled, only once the strict deck runs out.
+ */
+export function fitsLoosely(prefs: PartnerPrefs, them: Seen, years = 2): boolean {
+  return fitsPrefs({
+    ...prefs,
+    partnerMinAge: prefs.partnerMinAge === undefined ? undefined : prefs.partnerMinAge - years,
+    partnerMaxAge: prefs.partnerMaxAge === undefined ? undefined : prefs.partnerMaxAge + years,
+  }, them);
+}
+
+/**
+ * Not a strict fit, but nearly what the viewer [a] asked for. What [b] asked
+ * for still holds in full: nobody is shown to someone outside their own range.
+ */
+export function nearlyCompatible(a: { prefs: PartnerPrefs; seen: Seen }, b: { prefs: PartnerPrefs; seen: Seen }): boolean {
+  return !mutuallyCompatible(a, b) && fitsLoosely(a.prefs, b.seen) && fitsPrefs(b.prefs, a.seen);
+}
+
 /** Both people fit what the other is looking for. */
 export function mutuallyCompatible(a: { prefs: PartnerPrefs; seen: Seen }, b: { prefs: PartnerPrefs; seen: Seen }): boolean {
   return fitsPrefs(a.prefs, b.seen) && fitsPrefs(b.prefs, a.seen);
@@ -462,10 +572,21 @@ export function rankScore(match: number, approvedAt: number | undefined, lastAct
 }
 
 /**
+ * The full deck order for one profile: the fit, how new and active it is, how
+ * complete it is, and how much attention it already has.
+ */
+export function deckRank(match: number, d: {
+  approvedAt?: number; lastActiveAt?: number; aboutMe?: string; photoCount?: number; verifiedDocs?: string[];
+} & Attention, now: number): number {
+  return rankScore(match, d.approvedAt, d.lastActiveAt, now) + qualityBonus(d) + attentionAdjust(d);
+}
+
+/**
  * Where the next page starts: below the approval time [at], after [skip]
  * ranked profiles of that window. Opaque to the app.
  */
-export interface DeckCursor { at: number; skip: number }
+/** Past the strict deck, into profiles that nearly fit. */
+export interface DeckCursor { at: number; skip: number; loose?: boolean }
 
 /** Null for a value that is not a cursor. A missing cursor starts at [now]. */
 export function parseCursor(raw: unknown, now: number): DeckCursor | null {
@@ -473,11 +594,11 @@ export function parseCursor(raw: unknown, now: number): DeckCursor | null {
   // Apps built before ranking send the approval time alone.
   if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? { at: raw, skip: 0 } : null;
   if (typeof raw !== 'string') return null;
-  const m = /^(\d{1,15})\.(\d{1,4})$/.exec(raw);
-  return m ? { at: Number(m[1]), skip: Number(m[2]) } : null;
+  const m = /^(n?)(\d{1,15})\.(\d{1,4})$/.exec(raw);
+  return m ? { at: Number(m[2]), skip: Number(m[3]), ...(m[1] ? { loose: true } : {}) } : null;
 }
 
-export const formatCursor = (c: DeckCursor): string => `${c.at}.${c.skip}`;
+export const formatCursor = (c: DeckCursor): string => `${c.loose ? 'n' : ''}${c.at}.${c.skip}`;
 
 export const pairId = (a: string, b: string): string => [a, b].sort().join('_');
 

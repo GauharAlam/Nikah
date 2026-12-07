@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { issueSubjectCode } from './family';
 import { goLiveBeforeReview, holdForReview } from './review';
 import * as R from './rules';
-import { accountRef, approvedUid, checkUpload, db, limits, rateLimit, stringArg, uidOf } from './shared';
+import { accountRef, approvedUid, checkUpload, db, limits, logEvent, rateLimit, stringArg, uidOf } from './shared';
 
 async function policyVersion(): Promise<string> {
   return (await db.doc('config/app').get()).data()?.policyVersion ?? R.POLICY_VERSION;
@@ -48,6 +48,7 @@ export const submitProfile = onCall(async (req) => {
     if (problems.length > 0) throw new HttpsError('failed-precondition', problems[0], { problems });
     const next = (acc.submissionVersion ?? 0) + 1;
     tx.set(db.doc(`submissions/${uid}`), { kind: 'new', version: next, draft, createdAt: FieldValue.serverTimestamp() });
+    logEvent(tx, uid, 'profile_submitted', undefined, { version: next });
     tx.set(accountRef(uid), {
       stage: 'submitted', submittedAt: FieldValue.serverTimestamp(), submissionVersion: next,
       // Shared only when they accept a contact request. Without a number, the email is shared.

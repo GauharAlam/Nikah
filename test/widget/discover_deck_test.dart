@@ -153,6 +153,19 @@ void main() {
     expect(find.text('Profile of the day'), findsOneWidget);
   });
 
+  testWidgets('a near fit says it is a little outside the preferences', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[
+      IntroductionPage(<MatchProfile>[
+        MatchProfile.fromCard(<String, dynamic>{'id': 'near', 'name': 'Hiba', 'age': 31, 'nearFit': true}),
+        card('b'),
+      ], null),
+    ]);
+    expect(find.byKey(const Key('near_fit_near')), findsOneWidget);
+    expect(find.text('A little outside your preferences'), findsOneWidget);
+    await swipe(tester);
+    expect(find.byKey(const Key('near_fit_b')), findsNothing, reason: 'a strict fit has no label');
+  });
+
   testWidgets('one profile fills the page, with the photo on top and the choices below', (WidgetTester tester) async {
     await open(tester, <IntroductionPage>[
       IntroductionPage(<MatchProfile>[

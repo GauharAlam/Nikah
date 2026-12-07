@@ -216,6 +216,7 @@ class AppStrings {
     'Status': <String>['स्थिति', 'Status'],
     'Own profile': <String>['अपनी प्रोफ़ाइल', 'Apni profile'],
     'Family-run profile': <String>['परिवार द्वारा चलाई प्रोफ़ाइल', 'Parivaar ki chalayi profile'],
+    'A little outside your preferences': <String>['आपकी पसंद से थोड़ा अलग', 'Aapki pasand se thoda alag'],
     'New': <String>['नया', 'Naya'],
     'ID checked': <String>['ID जाँचा गया', 'ID check hua'],
     'Wali verified': <String>['वली सत्यापित', 'Wali verified'],

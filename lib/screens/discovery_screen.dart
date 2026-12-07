@@ -804,6 +804,12 @@ class _IntroCard extends StatelessWidget {
                             _PhotoTag(icon: Icons.auto_awesome_rounded, label: tr('New'), gold: true),
                           if (!profile.isSelfManaged)
                             _GlassPill(icon: Icons.family_restroom_rounded, label: tr('Family-run profile')),
+                          if (profile.isNearFit)
+                            _GlassPill(
+                              key: Key('near_fit_${profile.id}'),
+                              icon: Icons.tune_rounded,
+                              label: tr('A little outside your preferences'),
+                            ),
                         ],
                       ),
                     ),

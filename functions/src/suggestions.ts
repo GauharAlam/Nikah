@@ -5,7 +5,7 @@
 import { getAuth, UserRecord } from 'firebase-admin/auth';
 import { Timestamp } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { seenOf } from './cards';
+import { rankOf, scoreInputOf, seenOf } from './cards';
 import * as R from './rules';
 import { accountRef, db, limits, notify } from './shared';
 
@@ -72,19 +72,15 @@ export async function offerProfileOfDay(uid: string, me: Record<string, any>, no
   ]);
   const seen = new Set(viewed.docs.map((d) => d.id));
   const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };
-  const viewer = { ...me, age: me.dateOfBirth ? R.ageOn(me.dateOfBirth, now) : undefined };
+  const viewer = scoreInputOf(me, now);
   const candidates = others.flatMap((doc) => {
     const d = doc.data();
     if (excluded.has(doc.id) || seen.has(doc.id)) return [];
     const lastActive = (d.lastActiveAt as Timestamp | undefined)?.toMillis();
     if (lastActive !== undefined && t - lastActive > lim.staleDays * 86400000) return [];
     if (!R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) })) return [];
-    const score = R.matchScore(viewer, {
-      age: R.ageOn(d.dateOfBirth, now), location: d.location, country: d.country, sect: d.sect,
-      marriageReadiness: d.marriageReadiness, maritalStatus: d.maritalStatus,
-      caste: d.showCaste === false ? undefined : d.caste,
-    });
-    return [{ id: doc.id, score, rank: R.rankScore(score, (d.approvedAt as Timestamp | undefined)?.toMillis(), lastActive, t) }];
+    const score = R.mutualScore(viewer, scoreInputOf(d, now));
+    return [{ id: doc.id, score, rank: rankOf(score, d, now) }];
   });
   const pick = R.pickProfileOfDay(candidates, new Set(picked.docs.map((d) => d.id)));
   if (!pick) return null;

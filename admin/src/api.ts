@@ -1,6 +1,7 @@
 // Every server call the website makes, with the shapes it gets back. Names
 // match the exports of functions/src.
 import { call } from './firebase';
+import type { HistoryEvent } from './history';
 
 export type Role = 'admin' | 'reviewer' | 'none';
 export type Millis = number | null;
@@ -71,7 +72,10 @@ export interface MemberFile {
   draft: Record<string, unknown> | null;
   documents: { type: string; status: string; count: number; submittedAt: Millis; rejectionReason: string | null }[];
   reports: { id: string; reason: string; details: string; context: string; status: string; system: boolean; createdAt: Millis }[];
-  activity: { reportsMade: number; proposalsSent: number; proposalsReceived: number; matches: number; activeMatches: number };
+  activity: {
+    reportsMade: number; proposalsSent: number; proposalsReceived: number; matches: number; activeMatches: number;
+    proposalsWaitingForThem?: number; proposalsAnswered?: number; proposalsLeftToExpire?: number;
+  };
   purchases: Purchase[];
   risk: Risk;
   audit: { id: string; actor: string; action: string; detail: string; at: Millis }[];
@@ -130,6 +134,8 @@ export const api = {
   listMembers: (page: number, pageSize: number, fresh = false) =>
     call<MemberPage>('adminListMembers', { page, pageSize, fresh }),
   member: (uid: string) => call<MemberFile>('adminGetMember', { uid }),
+  history: (uid: string, before?: number | null) =>
+    call<{ events: HistoryEvent[]; before: number | null }>('adminMemberHistory', { uid, before: before ?? undefined }),
   photos: (uid: string) => call<{ published: string[]; draft: string[] }>('adminPhotoUrls', { uid }),
   setSuspended: (uid: string, suspended: boolean, reason: string) =>
     call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason }),

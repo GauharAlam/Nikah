@@ -5,7 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { dropGuardian } from './family';
 import * as R from './rules';
-import { accountRef, approvedUid, audit, db, rateLimit, reviewerUid, uidOf } from './shared';
+import { accountRef, approvedUid, audit, db, logEvent, rateLimit, reviewerUid, uidOf } from './shared';
 
 /** Deletes everything a query matches, a page at a time. */
 async function deleteAll(query: Query): Promise<void> {
@@ -68,6 +68,17 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
     // A report about someone else stays for safety review, without the reporter.
     const made = await db.collection('reports').where('reporter', '==', uid).get();
     await Promise.all(made.docs.map((d) => d.ref.update({ reporter: FieldValue.delete() })));
+  },
+  // The member's own history, and every mention of them in anyone else's.
+  history: async (uid) => {
+    await Promise.all([
+      deleteAll(db.collection('events').where('uid', '==', uid)),
+      deleteAll(db.collection('events').where('other', '==', uid)),
+    ]);
+    const decks = await db.collection('events').where('ids', 'array-contains', uid).get();
+    await Promise.all(decks.docs.map((d) => d.ref.update({
+      ids: FieldValue.arrayRemove(uid), nearFit: FieldValue.arrayRemove(uid),
+    })));
   },
   payments: async (uid) => {
     // Kept for payment law, with the member's identity replaced by a hash.
@@ -229,6 +240,7 @@ export const setAccountPaused = onCall(async (req) => {
   const batch = db.batch();
   batch.update(db.doc(`profiles/${uid}`), { live: !paused, paused, lastActiveAt: FieldValue.serverTimestamp() });
   batch.set(accountRef(uid), { paused }, { merge: true });
+  logEvent(batch, uid, paused ? 'account_paused' : 'account_resumed');
   await batch.commit();
   return { paused };
 });
@@ -247,7 +259,10 @@ export const exportMyData = onCall(async (req) => {
   const messages = await Promise.all(matches.docs.map((m) => m.ref.collection('messages')
     .where('sender', '==', uid).orderBy('sentAt', 'desc').limit(1000).get()));
   const { reviewedBy, ...ownAccount } = account.data() ?? {};
-  const bookmarks = await accountRef(uid).collection('bookmarks').limit(200).get();
+  const [bookmarks, events] = await Promise.all([
+    accountRef(uid).collection('bookmarks').limit(200).get(),
+    db.collection('events').where('uid', '==', uid).orderBy('at', 'desc').limit(2000).get(),
+  ]);
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
     exportedAt: new Date().toISOString(), account: ownAccount, draft: draft.data() ?? null,
@@ -259,5 +274,10 @@ export const exportMyData = onCall(async (req) => {
     })),
     savedProfiles: bookmarks.docs.map((d) => d.id),
     messages: messages.flatMap((q) => q.docs.map((d) => ({ text: d.data().text, sentAt: d.data().sentAt }))),
+    // What happened and when, without who: other members' ids stay out, as above.
+    history: events.docs.map((d) => {
+      const { uid: _u, other, ids, nearFit, by, waitingFor, endedBy, ...rest } = d.data();
+      return { ...rest, ...(other ? { withAnotherMember: true } : {}), ...(ids ? { profilesShown: ids.length } : {}) };
+    }),
   });
 });
