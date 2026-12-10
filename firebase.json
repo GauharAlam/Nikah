@@ -43,6 +43,10 @@
         {
           "source": "/ref/**",
           "destination": "/ref.html"
+        },
+        {
+          "source": "/p/**",
+          "destination": "/p.html"
         }
       ]
     },

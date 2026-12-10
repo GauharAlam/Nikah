@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, deleteDoc, getDoc, serverTimestamp, setDoc, updateDoc, addDoc, collection } from 'firebase/firestore';
+import { doc, deleteDoc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, addDoc, collection } from 'firebase/firestore';
 import { deleteObject, getBytes, listAll, ref, uploadBytes } from 'firebase/storage';
 
 let env: RulesTestEnvironment;
@@ -227,6 +227,10 @@ test('a member reads their own deletion status and nobody else can', async () =>
 
 test('notifications: mark read only', async () => {
   await assertSucceeds(updateDoc(doc(member('a'), 'accounts/a/notifications/n1'), { read: true }));
+  await assertSucceeds(updateDoc(doc(member('a'), 'accounts/a/notifications/n1'), {
+    read: true, readAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + 86400000),
+  }));
+  await assertFails(updateDoc(doc(member('a'), 'accounts/a/notifications/n1'), { read: true, expireAt: 'never' }));
   await assertFails(updateDoc(doc(member('a'), 'accounts/a/notifications/n1'), { title: 'x' }));
   await assertFails(updateDoc(doc(member('b'), 'accounts/a/notifications/n1'), { read: true }));
 });

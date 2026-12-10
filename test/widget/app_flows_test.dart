@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -163,6 +164,54 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('a shared profile link opens the profile for an approved member, on top of Today', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    router.go('/p/zayd-1');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.matchDetail('zayd-1'));
+    expect(store.pendingSharedProfile, isNull);
+    expect(store.isBookmarked('zayd-1'), isFalse, reason: 'opened at once, so not saved for later');
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    await drain(tester);
+  });
+
+  testWidgets('a profile shared before approval opens after it, and is saved', (
+    WidgetTester tester,
+  ) async {
+    final String old = jsonEncode(<String, Object>{
+      'id': 'zayd-1',
+      'at': DateTime.now().subtract(const Duration(days: 2)).millisecondsSinceEpoch,
+    });
+    final (AppStore store, GoRouter router) =
+        await pumpApp(tester, prefs: <String, Object>{...activePrefs, AppStore.kSharedProfile: old});
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.matchDetail('zayd-1'));
+    expect(store.isBookmarked('zayd-1'), isTrue);
+    await drain(tester);
+  });
+
+  testWidgets('a member not yet approved is told the shared profile waits for approval', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) = await pumpApp(
+      tester,
+      prefs: <String, Object>{
+        'bk_stage': 'onboarding',
+        'bk_profile': WardProfile.encode(const WardProfile(displayName: 'Sara', quickStart: true)),
+      },
+    );
+    router.go('/p/zayd-1');
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
+    expect(find.textContaining('It opens here once your profile is approved'), findsOneWidget);
+    expect(store.pendingSharedProfile, 'zayd-1', reason: 'kept until they are approved');
+    await drain(tester);
+  });
+
   testWidgets('an interrupted member resumes at their saved step', (
     WidgetTester tester,
   ) async {
@@ -247,7 +296,10 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // Switch to Shared Contacts — empty for the seeded persona.
+    // Switch to Shared Contacts — empty for the seeded persona. The mode
+    // buttons are at the top, above the Activity card.
+    await tester.scrollUntilVisible(find.byKey(const Key('matches_mode_contacts')), -150.0,
+        scrollable: find.byType(Scrollable).first);
     await tap(tester, find.byKey(const Key('matches_mode_contacts')));
     expect(find.text('No shared contacts yet'), findsOneWidget);
 
@@ -714,19 +766,34 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('marks every notification read', (WidgetTester tester) async {
+  testWidgets('opening notifications counts them as seen, and the count drops', (WidgetTester tester) async {
     final (AppStore store, GoRouter router) =
         await pumpApp(tester, prefs: activePrefs);
 
-    expect(store.unreadNotificationCount, greaterThan(0));
+    final int unread = store.unreadNotificationCount;
+    expect(unread, greaterThan(0));
 
     router.go(AppRoutes.notifications);
     await tester.pumpAndSettle();
 
-    await tap(tester, find.text('Mark all read'));
-
     expect(store.unreadNotificationCount, 0);
+    expect(store.notifications, isNotEmpty, reason: 'seen ones stay for a day');
     expect(find.text('Mark all read'), findsNothing);
+    await drain(tester);
+  });
+
+  testWidgets('opening Alerts in Activity counts them as seen', (WidgetTester tester) async {
+    final (AppStore store, GoRouter router) =
+        await pumpApp(tester, prefs: activePrefs);
+    final int unread = store.unreadNotificationCount;
+    expect(unread, greaterThan(0));
+
+    router.go(AppRoutes.journeyActivity);
+    await tester.pumpAndSettle();
+    expect(find.text('Alerts ($unread)'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('activity_tab_alerts')));
+    expect(store.unreadNotificationCount, 0);
+    expect(find.text('Alerts'), findsOneWidget);
     await drain(tester);
   });
 
@@ -783,7 +850,6 @@ void main() {
 
     for (final (String tab, String path) in <(String, String)>[
       ('tab_proposals', AppRoutes.homeProposals),
-      ('tab_activity', AppRoutes.homeActivities),
       ('tab_journey', AppRoutes.homeMatches),
       ('tab_me', AppRoutes.homeProfile),
     ]) {
@@ -839,13 +905,14 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('five tabs, and links to the old Premium and Activities pages still land', (
+  testWidgets('four tabs, and links to the old Premium and Activity tabs still land', (
     WidgetTester tester,
   ) async {
     final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
-    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_activity', 'tab_journey', 'tab_me']) {
+    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_journey', 'tab_me']) {
       expect(find.byKey(Key(tab)), findsOneWidget, reason: tab);
     }
+    expect(find.byKey(const Key('tab_activity')), findsNothing);
 
     // Notifications already sent link to /home/premium.
     router.go(AppRoutes.homePremium);
@@ -857,11 +924,15 @@ void main() {
     expect(router.state.uri.path, AppRoutes.homeProfile);
     expect(find.byKey(const Key('me_membership')), findsOneWidget);
 
-    // Activity is a tab again; the address it briefly had under Journey leads there.
-    router.go(AppRoutes.journeyActivity);
+    // Activity lives inside Journey; links to the old tab lead there, and back returns to Journey.
+    router.go(AppRoutes.homeActivities);
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRoutes.homeActivities);
+    expect(router.state.uri.path, AppRoutes.journeyActivity);
     expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeMatches);
+    expect(find.byKey(const Key('journey_activity')), findsOneWidget);
     await drain(tester);
   });
 
@@ -869,8 +940,11 @@ void main() {
     WidgetTester tester,
   ) async {
     final (AppStore store, _) = await pumpApp(tester, prefs: activePrefs);
-    expect(store.newVisitorCount, greaterThan(0), reason: 'the Activity tab carries a badge');
-    await tester.tap(find.byKey(const Key('tab_activity')));
+    expect(store.newVisitorCount, greaterThan(0), reason: 'the Journey tab carries a badge');
+    await tester.tap(find.byKey(const Key('tab_journey')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('journey_activity_new')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('journey_activity')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('visitors_summary')), findsOneWidget);
     expect(find.byKey(const Key('visitor_hidden')), findsWidgets);

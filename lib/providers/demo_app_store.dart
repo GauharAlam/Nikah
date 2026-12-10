@@ -1372,8 +1372,11 @@ class DemoAppStore extends AppStore {
   // ─── Notifications ────────────────────────────────────────────────────────
   List<NotificationItem> _notifications = <NotificationItem>[];
   @override
-  List<NotificationItem> get notifications =>
-      List<NotificationItem>.unmodifiable(_notifications.reversed);
+  List<NotificationItem> get notifications {
+    final DateTime now = DateTime.now();
+    return List<NotificationItem>.unmodifiable(
+        _notifications.reversed.where((n) => !n.goneBy(now)));
+  }
   @override
   int get unreadNotificationCount =>
       _notifications.where((n) => !n.isRead).length;

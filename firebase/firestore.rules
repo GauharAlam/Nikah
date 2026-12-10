@@ -91,8 +91,11 @@ service cloud.firestore {
       }
       match /notifications/{id} {
         allow read: if isUser(uid);
+        // Seen: when, and when the TTL policy on expireAt may delete it.
         allow update: if isUser(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt', 'expireAt'])
+          && request.resource.data.read == true
+          && (!('expireAt' in request.resource.data) || request.resource.data.expireAt is timestamp);
         allow create, delete: if false;
       }
       // Who visited this member. Served by listVisitors only, which decides

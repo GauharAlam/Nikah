@@ -338,5 +338,10 @@ The same APK can also be downloaded by anyone from `https://nikah-prod.web.app/d
 copy it to `public/download/nikah.apk` (kept out of git) and run
 `firebase deploy --only hosting:public`.
 
+**Shared profile links.** Sharing a profile adds `https://nikah-prod.web.app/p/<id>`. That page
+(`public/p.html`, rewritten from `/p/**`) shows nothing about the member: its *Open in Nikah*
+button opens the app when installed, and the download otherwise. Tapping the link itself opens the
+app directly only once `public/.well-known/assetlinks.json` holds the app's signing fingerprint.
+
 Raise the build number in `pubspec.yaml` first, so phones install it as an update. The app is still
 signed with the debug key; create a release key before publishing on Google Play.

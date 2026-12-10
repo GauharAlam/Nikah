@@ -61,7 +61,7 @@ void main() {
       ('02_discovery', AppRoutes.homeDiscovery),
       ('03_proposals', AppRoutes.homeProposals),
       ('04_matches', AppRoutes.homeMatches),
-      ('05_activities', AppRoutes.homeActivities),
+      ('05_activities', AppRoutes.journeyActivity),
       ('06_premium', AppRoutes.homePremium),
       ('07_profile', AppRoutes.homeProfile),
       ('08_settings', AppRoutes.settings),

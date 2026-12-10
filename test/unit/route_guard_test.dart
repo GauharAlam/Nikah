@@ -32,6 +32,28 @@ void main() {
     addTearDown(store.dispose);
   });
 
+  test('a shared profile link is kept, even before sign-in is known, and the member goes on as usual', () async {
+    expect(sharedProfileId('/p/abc_123'), 'abc_123');
+    expect(sharedProfileId('/p/'), isNull);
+    expect(sharedProfileId('/p/a/b'), isNull);
+    expect(sharedProfileId('/p/<script>'), isNull);
+
+    expect(guardRoute(store, '/p/early'), AppRoutes.splash);
+    expect(store.pendingSharedProfile, 'early');
+
+    backend.auth.add(null);
+    await settle();
+    expect(guardRoute(store, '/p/out'), AppRoutes.landing);
+    expect(store.pendingSharedProfile, 'out');
+
+    await member(ReviewStage.approved);
+    expect(guardRoute(store, '/p/in'), AppRoutes.homeDiscovery);
+    final ({String id, bool later})? link = store.takeSharedProfile();
+    expect(link?.id, 'in');
+    expect(link?.later, isFalse);
+    expect(store.pendingSharedProfile, isNull, reason: 'handed over once');
+  });
+
   test('holds on the splash until auth is known', () {
     expect(guardRoute(store, AppRoutes.homeDiscovery), AppRoutes.splash);
     expect(guardRoute(store, AppRoutes.splash), isNull);
@@ -58,7 +80,7 @@ void main() {
     backend.draft = <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'};
     await member(ReviewStage.draft);
     expect(store.isExplorer, isTrue);
-    for (final String tab in <String>[AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeActivities, AppRoutes.homeMatches, AppRoutes.homeProfile]) {
+    for (final String tab in <String>[AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.journeyActivity, AppRoutes.homeMatches, AppRoutes.homeProfile]) {
       expect(guardRoute(store, tab), isNull, reason: tab);
     }
     expect(guardRoute(store, AppRoutes.onboarding), isNull);

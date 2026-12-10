@@ -326,7 +326,7 @@ class _HowItWorks extends StatelessWidget {
               arrow,
               step(Icons.how_to_reg_rounded, tr('Friend joins and is approved')),
               arrow,
-              step(Icons.savings_rounded, tr('You both get credits')),
+              step(Icons.workspace_premium_rounded, tr('You both get credits')),
             ],
           ),
         ],
@@ -468,7 +468,7 @@ class _Rewards extends StatelessWidget {
           IntrinsicHeight(
             child: Row(
               children: <Widget>[
-                half(const Key('reward_you'), Icons.savings_outlined, info.perInvite, tr('for you, for each approved friend')),
+                half(const Key('reward_you'), Icons.stars_outlined, info.perInvite, tr('for you, for each approved friend')),
                 VerticalDivider(width: 22, color: AppTheme.brand.withValues(alpha: 0.25)),
                 half(const Key('reward_friend'), Icons.card_giftcard_rounded, info.friendGets, tr('for your friend too')),
               ],

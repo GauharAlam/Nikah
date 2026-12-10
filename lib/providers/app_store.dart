@@ -95,6 +95,45 @@ abstract class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ─── A profile shared by link ─────────────────────────────────────────────
+  static const String kSharedProfile = 'bk_shared_profile';
+
+  /// Someone sent this phone a profile link (`/p/<id>`). It is kept, even
+  /// across restarts, until the member is approved and it can open.
+  void rememberSharedProfile(String id) {
+    // A redirect runs again on every refresh: only a new link is news.
+    if (pendingSharedProfile == id) return;
+    unawaited(prefs.setString(kSharedProfile, jsonEncode(<String, Object>{
+      'id': id,
+      'at': DateTime.now().millisecondsSinceEpoch,
+    })));
+    // Called from a route redirect: tell the home screen after it, never during a build.
+    scheduleMicrotask(notifyListeners);
+  }
+
+  /// The profile waiting to open, if any.
+  String? get pendingSharedProfile => _sharedLink()?.id;
+
+  /// Hands over the waiting profile once, and forgets it. [later] is true
+  /// when it was shared a while ago, such as before the member was approved.
+  ({String id, bool later})? takeSharedProfile() {
+    final ({String id, int at})? link = _sharedLink();
+    if (link == null) return null;
+    unawaited(prefs.remove(kSharedProfile));
+    final bool later = DateTime.now().millisecondsSinceEpoch - link.at > const Duration(minutes: 5).inMilliseconds;
+    return (id: link.id, later: later);
+  }
+
+  ({String id, int at})? _sharedLink() {
+    try {
+      final Object? raw = jsonDecode(prefs.getString(kSharedProfile) ?? 'null');
+      if (raw is Map && raw['id'] is String && raw['at'] is int) return (id: raw['id'] as String, at: raw['at'] as int);
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
   // ─── Session ──────────────────────────────────────────────────────────────
   String get uid;
   bool get isRestoring;

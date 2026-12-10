@@ -115,7 +115,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
-      StoreArea.chat, StoreArea.connections, StoreArea.discovery, StoreArea.session,
+      StoreArea.chat, StoreArea.connections, StoreArea.discovery, StoreArea.session, StoreArea.visitors,
     });
     final List<MatchProfile> chats = store.chatMatches;
     final List<MatchProfile> contacts = store.sharedContactProfiles;
@@ -198,6 +198,8 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
               const SizedBox(height: 14),
               _NeedsYou(nudges: nudges),
             ],
+            const SizedBox(height: 12),
+            _ActivityEntry(newVisitors: store.newVisitorCount, onTap: () => context.go(AppRoutes.journeyActivity)),
             const SizedBox(height: 6),
             Wrap(
               children: <Widget>[
@@ -547,6 +549,65 @@ class _Stat extends StatelessWidget {
 }
 
 /// How many of the member's conversation places are in use.
+/// The way into Activity: who visited, the timeline and alerts.
+class _ActivityEntry extends StatelessWidget {
+  const _ActivityEntry({required this.newVisitors, required this.onTap});
+
+  final int newVisitors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const Key('journey_activity'),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppTheme.slate200),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: <Widget>[
+              const Icon(Icons.visibility_outlined, size: 22, color: AppTheme.night),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(tr('Activity'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.night)),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr('Who visited you, your timeline and alerts'),
+                      style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+              if (newVisitors > 0)
+                Container(
+                  key: const Key('journey_activity_new'),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: AppTheme.brand, borderRadius: BorderRadius.circular(99)),
+                  child: Text(
+                    newVisitors == 1
+                        ? tr('1 new visitor')
+                        : trArgs('{count} new visitors', <String, Object>{'count': newVisitors}),
+                    style: AppTheme.ts(11, FontWeight.w800, color: Colors.white),
+                  ),
+                ),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ChatRoom extends StatelessWidget {
   const _ChatRoom({required this.used, required this.limit, required this.onTap});
 

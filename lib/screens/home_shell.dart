@@ -6,17 +6,20 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
 
-/// The five tabs, on a floating midnight bar:
-/// Today · Proposals · Activity · Journey · Me.
+/// The four tabs, on a floating bar: Today · Proposals · Journey · Me.
 ///
 /// Proposals carries a badge with the proposals waiting for an answer, and
-/// Activity one with the visitors since the member last looked.
-/// Membership lives inside Me.
+/// Journey one with the visitors since the member last looked (Activity is
+/// inside Journey). Membership lives inside Me.
+///
+/// A profile shared by link opens here, on top of the tabs, once the member
+/// is approved; before that they are told it will.
 ///
 /// Back on another tab returns to Today. Back on Today asks for a second press
 /// before leaving, so the app never closes by accident.
@@ -36,6 +39,32 @@ class _HomeShellState extends State<HomeShell> {
 
   StatefulNavigationShell get shell => widget.shell;
 
+  /// The shared profile is being handled, and the not-yet note was shown.
+  bool _sharedBusy = false;
+  bool _sharedNoted = false;
+
+  void _openShared() {
+    if (!mounted) return;
+    final AppStore store = _store;
+    if (_sharedBusy || store.pendingSharedProfile == null) return;
+    if (!store.isLoggedIn) {
+      if (_sharedNoted) return;
+      _sharedNoted = true;
+      showAppSnack(context, tr('Someone shared a profile with you. It opens here once your profile is approved.'));
+      return;
+    }
+    _sharedBusy = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sharedBusy = false;
+      if (!mounted) return;
+      final ({String id, bool later})? link = store.takeSharedProfile();
+      if (link == null) return;
+      // Shared before they could open it: keep it in Saved as well.
+      if (link.later) unawaited(store.setBookmark(link.id, saved: true).catchError((Object _) {}));
+      unawaited(context.push(AppRoutes.matchDetail(link.id)));
+    });
+  }
+
   /// While the app is open the member shows as live: it checks in now, every
   /// two minutes, and whenever the app comes back to the front.
   static const Duration heartbeat = Duration(minutes: 2);
@@ -47,7 +76,14 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _startBeat, onHide: _stopBeat);
     _startBeat();
+    // A link can arrive while home is open, or approval can come later: check on every change.
+    _store = context.read<AppStore>()..addListener(_openShared);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openShared();
+    });
   }
+
+  late final AppStore _store;
 
   void _startBeat() {
     _beat?.cancel();
@@ -63,6 +99,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _store.removeListener(_openShared);
     _stopBeat();
     _lifecycle.dispose();
     super.dispose();
@@ -89,12 +126,12 @@ class _HomeShellState extends State<HomeShell> {
     });
     final int pending = store.pendingRequestCount;
     final String name = store.profile?.displayName ?? tr('Member');
+
     final List<_Tab> tabs = <_Tab>[
       _Tab('tab_today', tr('Today'), Icons.nightlight_outlined, Icons.nightlight_round),
       _Tab('tab_proposals', tr('Proposals'), Icons.favorite_border_rounded, Icons.favorite_rounded, badge: pending),
-      _Tab('tab_activity', tr('Activity'), Icons.visibility_outlined, Icons.visibility_rounded,
-          badge: store.newVisitorCount),
-      _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded),
+      // Activity lives inside Journey, so new visitors show on its badge.
+      _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded, badge: store.newVisitorCount),
       _Tab('tab_me', tr('Me'), null, null, name: name),
     ];
     // Only reached when the open tab is on its first page: screens opened from

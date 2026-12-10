@@ -201,6 +201,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       if (match.profession.isNotEmpty) match.profession,
       if (match.location.isNotEmpty) match.location,
       if (match.maritalStatus.isNotEmpty) match.maritalStatus,
+      '',
+      // Opens the profile in the app, or offers the download. The page itself shows nothing about them.
+      trArgs('See their profile on Nikah: {link}', <String, Object>{'link': '${AppConfig.shareSite}/p/${match.id}'}),
     ].join('\n');
     unawaited(SharePlus.instance.share(ShareParams(text: summary)));
   }
@@ -986,16 +989,21 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         gold: true,
         onPressed: () => _requestContact(match),
       ),
-      const SizedBox(height: 4),
-      Center(
-        child: TextButton.icon(
+      const SizedBox(height: 10),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
           key: const Key('detail_incompatible'),
           onPressed: () => _markIncompatible(match),
-          icon: const Icon(Icons.close_rounded, size: 16),
-          label: Text(
-            tr('Not a fit — hide from deck'),
-            style: _t(12, FontWeight.w700, AppTheme.slate500),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            foregroundColor: AppTheme.danger,
+            backgroundColor: AppTheme.dangerBg,
+            side: BorderSide(color: AppTheme.danger.withValues(alpha: 0.45)),
+            shape: const StadiumBorder(),
           ),
+          icon: const Icon(Icons.close_rounded, size: 18),
+          label: Text(tr('Not a fit — hide from deck'), style: _t(14, FontWeight.w700, AppTheme.danger)),
         ),
       ),
     ];
@@ -1359,7 +1367,7 @@ class _ProposalBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -1368,7 +1376,7 @@ class _ProposalBar extends StatelessWidget {
                 child: FilledButton.icon(
                   key: const Key('detail_intro'),
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 54),
+                    minimumSize: const Size(0, 48),
                     backgroundColor: AppTheme.brand,
                     foregroundColor: Colors.white,
                     shape: const StadiumBorder(),
@@ -1381,7 +1389,7 @@ class _ProposalBar extends StatelessWidget {
                   label: Text(tr('Send proposal')),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
                 trArgs('{left} of {limit} proposals left today · {credits} gold credits', <String, Object>{
                   'left': store.proposalsLeft,

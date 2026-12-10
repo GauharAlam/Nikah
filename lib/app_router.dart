@@ -66,6 +66,7 @@ class AppRoutes {
   static const String homeDiscovery = '/home/discovery';
   static const String homeProposals = '/home/proposals';
   static const String homeMatches = '/home/matches';
+  /// A former tab; links already sent in notifications lead to [journeyActivity].
   static const String homeActivities = '/home/activities';
   static const String homePremium = '/home/premium';
   static const String homeChats = '/home/chat';
@@ -74,7 +75,7 @@ class AppRoutes {
   /// Premium and credits, inside the Me tab. [homePremium] leads here.
   static const String membership = '/home/profile/membership';
 
-  /// Former place of the activity timeline; it is the Activity tab now.
+  /// Activity (visitors, timeline, alerts), inside the Journey tab.
   static const String journeyActivity = '/home/matches/activity';
   static const String filters = '/filters';
   static const String search = '/search';
@@ -112,7 +113,7 @@ class AppRoutes {
 String? safeDeepLink(Object? link) {
   if (link is! String) return null;
   const Set<String> fixed = <String>{
-    AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities,
+    AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities, AppRoutes.journeyActivity,
     AppRoutes.notifications, AppRoutes.reviewStatus, AppRoutes.verifyProfile, AppRoutes.editProfile,
     AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite,
   };
@@ -120,8 +121,20 @@ String? safeDeepLink(Object? link) {
   return RegExp(r'^/(chat|match)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
 }
 
+/// The profile id in a shared link such as `/p/abc123`, or null.
+String? sharedProfileId(String location) =>
+    RegExp(r'^/p/([A-Za-z0-9_-]{1,128})/?$').firstMatch(location)?.group(1);
+
 /// Where [location] should go for the member's current state, or null to stay.
 String? guardRoute(AppStore store, String location) {
+  // A shared profile link is kept first, even while signing in is restored,
+  // and then the member goes wherever they would on opening the app. The
+  // home screen opens the profile once they are approved.
+  final String? shared = sharedProfileId(location);
+  if (shared != null) {
+    store.rememberSharedProfile(shared);
+    return guardRoute(store, '/') ?? AppRoutes.homeDiscovery;
+  }
   bool at(String path) => location == path;
   if (store.isRestoring) return at(AppRoutes.splash) ? null : AppRoutes.splash;
 
@@ -250,7 +263,7 @@ GoRouter buildRouter(AppStore store) {
         builder: (_, _) => const ReviewQueueScreen(),
       ),
 
-      // ── Main tabs shell: Today · Proposals · Activity · Journey · Me ───────
+      // ── Main tabs shell: Today · Proposals · Journey · Me ──────────────────
       StatefulShellRoute.indexedStack(
         builder: (_, _, StatefulNavigationShell shell) => HomeShell(shell: shell),
         branches: <StatefulShellBranch>[
@@ -268,16 +281,10 @@ GoRouter buildRouter(AppStore store) {
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
-              path: AppRoutes.homeActivities,
-              builder: (_, _) => const ActivitiesScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: <RouteBase>[
-            GoRoute(
               path: AppRoutes.homeMatches,
               builder: (_, _) => const MatchesHubScreen(),
               routes: <RouteBase>[
-                GoRoute(path: 'activity', redirect: (_, _) => AppRoutes.homeActivities),
+                GoRoute(path: 'activity', builder: (_, _) => const ActivitiesScreen()),
               ],
             ),
           ]),
@@ -292,8 +299,9 @@ GoRouter buildRouter(AppStore store) {
           ]),
         ],
       ),
-      // A former tab. Links already sent in notifications still land somewhere.
+      // Former tabs. Links already sent in notifications still land somewhere.
       GoRoute(path: AppRoutes.homePremium, redirect: (_, _) => AppRoutes.membership),
+      GoRoute(path: AppRoutes.homeActivities, redirect: (_, _) => AppRoutes.journeyActivity),
 
       // ── Global (sub) pages ────────────────────────────────────────────────
       GoRoute(

@@ -12,6 +12,14 @@ class NotificationItem {
   final bool isRead;
   final String? deepLink;
 
+  /// When the member first saw it. Older notifications read before this was
+  /// kept have none, and count from [createdAt].
+  final DateTime? readAt;
+
+  /// How long a seen notification stays in the list. The server deletes it
+  /// soon after too, through a TTL policy on `expireAt`.
+  static const Duration keepAfterSeen = Duration(hours: 24);
+
   const NotificationItem({
     required this.id,
     required this.type,
@@ -20,9 +28,13 @@ class NotificationItem {
     required this.createdAt,
     this.isRead = false,
     this.deepLink,
+    this.readAt,
   });
 
-  NotificationItem markRead() =>
+  /// Seen long enough ago that it leaves the list.
+  bool goneBy(DateTime now) => isRead && now.difference(readAt ?? createdAt) >= keepAfterSeen;
+
+  NotificationItem markRead([DateTime? at]) =>
       NotificationItem(
         id: id,
         type: type,
@@ -31,6 +43,7 @@ class NotificationItem {
         createdAt: createdAt,
         isRead: true,
         deepLink: deepLink,
+        readAt: readAt ?? at ?? DateTime.now(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +54,7 @@ class NotificationItem {
     'createdAt': createdAt.millisecondsSinceEpoch,
     'isRead': isRead,
     'deepLink': deepLink,
+    'readAt': readAt?.millisecondsSinceEpoch,
   };
 
   static NotificationItem fromJson(Map<String, dynamic> json) =>
@@ -56,6 +70,7 @@ class NotificationItem {
         ),
         isRead: json['isRead'] as bool? ?? false,
         deepLink: json['deepLink'] as String?,
+        readAt: json['readAt'] is int ? DateTime.fromMillisecondsSinceEpoch(json['readAt'] as int) : null,
       );
 
   static String encodeList(List<NotificationItem> list) =>

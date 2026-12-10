@@ -47,7 +47,7 @@ erDiagram
 | `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below), `legalHold` (set by the owner) | owner | server | deleted with account |
 | `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | files deleted on approval plus policy period |
 | `accounts/{uid}/consents/{category}` | Policy version, timestamps, purpose | owner | server | kept per legal policy |
-| `accounts/{uid}/notifications/{id}` | In-app notifications | owner | server, owner marks read | deleted with account |
+| `accounts/{uid}/notifications/{id}` | In-app notifications. Opening the list marks them seen: `read`, `readAt`, and `expireAt` a day later | owner | server; owner sets only `read`, `readAt`, `expireAt` | a day after it is seen (TTL on `expireAt`); with the account |
 | `accounts/{uid}/devices/{token}` | Push tokens | owner | owner | deleted with account |
 | `accounts/{uid}/blocks/{other}` | Blocks made | server | server | deleted with account, or kept hashed per policy |
 | `accounts/{uid}/hidden/{other}` | "Don't show" | server | server | deleted with account |

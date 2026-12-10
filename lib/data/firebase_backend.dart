@@ -1002,12 +1002,20 @@ class FirebaseBackend implements Backend {
               createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
               isRead: d['read'] as bool? ?? false,
               deepLink: d['deepLink'] as String?,
+              // Just marked seen, before the server has set the time: it is now.
+              readAt: (d['readAt'] as Timestamp?)?.toDate() ??
+                  (d['read'] == true && s.metadata.hasPendingWrites ? DateTime.now() : null),
             );
           }).toList());
 
   @override
   Future<void> markNotificationRead(String uid, String id) => _guard(() async {
-        await _db.doc('accounts/$uid/notifications/$id').update(<String, dynamic>{'read': true});
+        // expireAt drives the TTL policy that deletes it a day after it was seen.
+        await _db.doc('accounts/$uid/notifications/$id').update(<String, dynamic>{
+          'read': true,
+          'readAt': FieldValue.serverTimestamp(),
+          'expireAt': Timestamp.fromDate(DateTime.now().add(NotificationItem.keepAfterSeen)),
+        });
       });
 
   @override

@@ -36,6 +36,22 @@ class ActivitiesScreen extends StatefulWidget {
 class _ActivitiesScreenState extends State<ActivitiesScreen> {
   _ActivityTab _tab = _ActivityTab.visitors;
 
+  /// Alerts that were unread when the member opened them: they keep their dot
+  /// while the screen is open, though they now count as seen.
+  Set<String> _freshAlerts = <String>{};
+
+  void _open(_ActivityTab tab) {
+    if (tab == _ActivityTab.notifications && _tab != tab) {
+      final AppStore store = context.read<AppStore>();
+      _freshAlerts = <String>{
+        ..._freshAlerts,
+        for (final NotificationItem n in store.notifications) if (!n.isRead) n.id,
+      };
+      store.markAllNotificationsRead();
+    }
+    setState(() => _tab = tab);
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
@@ -50,7 +66,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         shape: StadiumBorder(side: BorderSide(color: on ? AppTheme.night : AppTheme.slate300)),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: () => setState(() => _tab = tab),
+          onTap: () => _open(tab),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             child: Text(label, style: AppTheme.ts(13, FontWeight.w700, color: on ? AppTheme.gold : AppTheme.slate600)),
@@ -89,8 +105,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                   pill(_ActivityTab.visitors, tr('Visitors'), const Key('activity_tab_visitors')),
                   pill(_ActivityTab.timeline, trArgs('Timeline ({count})', <String, Object>{'count': log.length}),
                       const Key('activity_tab_timeline')),
-                  pill(_ActivityTab.notifications,
-                      trArgs('Alerts ({count})', <String, Object>{'count': notifications.length}),
+                  pill(
+                      _ActivityTab.notifications,
+                      store.unreadNotificationCount > 0
+                          ? trArgs('Alerts ({count})', <String, Object>{'count': store.unreadNotificationCount})
+                          : tr('Alerts'),
                       const Key('activity_tab_alerts')),
                 ],
               ),
@@ -115,7 +134,8 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                     padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + tabBarInset(context)),
                     itemCount: notifications.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, int index) => _AlertTile(item: notifications[index]),
+                    itemBuilder: (_, int index) =>
+                        _AlertTile(item: notifications[index], fresh: _freshAlerts.contains(notifications[index].id)),
                   ),
               },
             ),
@@ -272,7 +292,7 @@ class _VisitorSummary extends StatelessWidget {
                     Flexible(
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(tr('visits this week'),
+                        child: Text(week == 1 ? tr('visit this week') : tr('visits this week'),
                             style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.moonlight)),
                       ),
                     ),
@@ -576,9 +596,12 @@ class _TimelineTile extends StatelessWidget {
 }
 
 class _AlertTile extends StatelessWidget {
-  const _AlertTile({required this.item});
+  const _AlertTile({required this.item, required this.fresh});
 
   final NotificationItem item;
+
+  /// Unread when Alerts was opened.
+  final bool fresh;
 
   @override
   Widget build(BuildContext context) {
@@ -612,14 +635,14 @@ class _AlertTile extends StatelessWidget {
                       child: Text(
                         tr(item.title),
                         style: AppTheme.ts(
-                          item.isRead ? 13.5 : 13.5,
-                          item.isRead ? FontWeight.w700 : FontWeight.w800,
+                          13.5,
+                          !fresh ? FontWeight.w700 : FontWeight.w800,
                           color: AppTheme.slate900,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (!item.isRead)
+                    if (fresh)
                       Container(
                         width: 8,
                         height: 8,

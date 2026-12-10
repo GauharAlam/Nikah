@@ -239,7 +239,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
           children: <Widget>[
             _TodayHeader(
               firstName: firstName,
-              unread: store.unreadNotificationCount,
               activeFilters: store.filters.activeCount,
               premium: store.isPremium,
               gate: explorer ? _gate : null,
@@ -378,14 +377,12 @@ return RefreshIndicator(
 class _TodayHeader extends StatelessWidget {
   const _TodayHeader({
     required this.firstName,
-    required this.unread,
     required this.activeFilters,
     required this.premium,
     this.gate,
   });
 
   final String firstName;
-  final int unread;
   final int activeFilters;
   final bool premium;
 
@@ -445,13 +442,6 @@ class _TodayHeader extends StatelessWidget {
             onTap: () => gate != null
                 ? gate!(tr('Make your profile to search members by name, place and more.'))
                 : context.push(AppRoutes.search),
-          ),
-          _RoundButton(
-            key: const Key('notifications_bell'),
-            tooltip: tr('Notifications'),
-            icon: Icons.notifications_none_rounded,
-            badge: unread,
-            onTap: () => context.push(AppRoutes.notifications),
           ),
           _RoundButton(
             key: const Key('discovery_open_filters'),
@@ -1021,7 +1011,11 @@ class _IntroCard extends StatelessWidget {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
-                                        trArgs('Hoping to marry {when}', <String, Object>{'when': readiness.toLowerCase()}),
+                                        // "Ready within 6 months" reads best as a sentence; other
+                                        // answers ("Just exploring") are shown as they are.
+                                        profile.marriageReadiness.startsWith('Ready within')
+                                            ? trArgs('Hoping to marry {when}', <String, Object>{'when': readiness.toLowerCase()})
+                                            : tr(profile.marriageReadiness.trim()),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.night),
@@ -1061,24 +1055,28 @@ class _IntroCard extends StatelessWidget {
                                   onTap: onProposal,
                                 ),
                                 const SizedBox(width: 10),
+                                // As wide as its words, at the end of the row.
                                 Expanded(
-                                  child: FilledButton.icon(
-                                    key: Key('card_view_${profile.id}'),
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size(0, 52),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                                      backgroundColor: AppTheme.brand,
-                                      foregroundColor: Colors.white,
-                                      shape: const StadiumBorder(),
-                                      elevation: 3,
-                                      shadowColor: AppTheme.brand.withValues(alpha: 0.4),
-                                      textStyle: AppTheme.ts(15, FontWeight.w700),
-                                    ),
-                                    onPressed: onOpen,
-                                    icon: const Icon(Icons.person_search_rounded, size: 19),
-                                    label: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(tr('View profile'), maxLines: 1),
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: FilledButton.icon(
+                                      key: Key('card_view_${profile.id}'),
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 52),
+                                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                                        backgroundColor: AppTheme.brand,
+                                        foregroundColor: Colors.white,
+                                        shape: const StadiumBorder(),
+                                        elevation: 3,
+                                        shadowColor: AppTheme.brand.withValues(alpha: 0.4),
+                                        textStyle: AppTheme.ts(15, FontWeight.w700),
+                                      ),
+                                      onPressed: onOpen,
+                                      icon: const Icon(Icons.person_search_rounded, size: 19),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(tr('View profile'), maxLines: 1),
+                                      ),
                                     ),
                                   ),
                                 ),

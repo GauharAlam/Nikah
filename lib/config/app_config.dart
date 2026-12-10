@@ -47,6 +47,13 @@ class AppConfig {
     defaultValue: 'https://example.com/app',
   );
 
+  /// The website that opens shared profile links (`/p/<id>`) and serves the
+  /// Android download.
+  static const String shareSite = String.fromEnvironment(
+    'SHARE_SITE',
+    defaultValue: 'https://nikah-prod.web.app',
+  );
+
   /// Where members and policies are sent. Set before release.
   static const String supportEmail = String.fromEnvironment(
     'SUPPORT_EMAIL',

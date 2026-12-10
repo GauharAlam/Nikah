@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/notification_item.dart';
@@ -9,9 +10,28 @@ import '../widgets/app_banners.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 
-/// Full notification feed with read-state handling and deep links.
-class NotificationsScreen extends StatelessWidget {
+/// Full notification feed with deep links. Opening it counts as seeing every
+/// notification: the count drops at once, the new ones keep their dot while
+/// the list is open, and a seen notification leaves the list a day later.
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  Set<String> _fresh = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    final AppStore store = context.read<AppStore>();
+    _fresh = <String>{for (final NotificationItem n in store.notifications) if (!n.isRead) n.id};
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) store.markAllNotificationsRead();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,16 +39,7 @@ class NotificationsScreen extends StatelessWidget {
     final List<NotificationItem> items = store.notifications;
     return Scaffold(
       backgroundColor: AppTheme.paper,
-      appBar: AppBar(
-        title: Text(tr('Notifications')),
-        actions: <Widget>[
-          if (store.unreadNotificationCount > 0)
-            TextButton(
-              onPressed: store.markAllNotificationsRead,
-              child: Text(tr('Mark all read')),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: Text(tr('Notifications'))),
       body: items.isEmpty
           ? EmptyState(
               icon: Icons.notifications_off_outlined,
@@ -44,6 +55,7 @@ class NotificationsScreen extends StatelessWidget {
                 final NotificationItem item = items[index];
                 return _NotificationCard(
                   item: item,
+                  fresh: _fresh.contains(item.id),
                   onTap: () {
                     store.markNotificationRead(item.id);
                     final String? link = item.deepLink;
@@ -65,9 +77,12 @@ class NotificationsScreen extends StatelessWidget {
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.item, required this.onTap});
+  const _NotificationCard({required this.item, required this.fresh, required this.onTap});
 
   final NotificationItem item;
+
+  /// Unread when the list was opened, so it keeps its dot until the member leaves.
+  final bool fresh;
   final VoidCallback onTap;
 
   String get _timeAgo {
@@ -101,7 +116,7 @@ class _NotificationCard extends StatelessWidget {
                   color: notificationForegroundColor(item.type),
                 ),
               ),
-              if (!item.isRead)
+              if (fresh)
                 Positioned(
                   top: 1,
                   right: 1,
@@ -128,8 +143,8 @@ class _NotificationCard extends StatelessWidget {
                       child: Text(
                         tr(item.title),
                         style: AppTheme.ts(
-                          item.isRead ? 13.5 : 14,
-                          item.isRead ? FontWeight.w600 : FontWeight.w800,
+                          !fresh ? 13.5 : 14,
+                          !fresh ? FontWeight.w600 : FontWeight.w800,
                           color: AppTheme.slate900,
                         ),
                       ),
