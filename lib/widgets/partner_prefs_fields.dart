@@ -17,11 +17,19 @@ class PartnerPrefsFields extends StatelessWidget {
   static const int _floor = PartnerPrefs.ageFloor;
   static const int _ceiling = PartnerPrefs.ageCeiling;
 
-  Widget _label(String text) => Padding(
+  Widget _label(IconData icon, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 7, top: 14),
-        child: Text(
-          text.toUpperCase(),
-          style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 15, color: AppTheme.brand),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                text.toUpperCase(),
+                style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
+              ),
+            ),
+          ],
         ),
       );
 
@@ -71,7 +79,7 @@ class PartnerPrefsFields extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Expanded(child: _label(tr('Age'))),
+            Expanded(child: _label(Icons.cake_outlined, tr('Age'))),
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 7),
               child: Text(
@@ -93,18 +101,18 @@ class PartnerPrefsFields extends StatelessWidget {
           inactiveColor: AppTheme.slate200,
           onChanged: (RangeValues v) => onChanged(value.withAges(v.start.round(), v.end.round())),
         ),
-        _label(tr('Marital status')),
+        _label(Icons.favorite_border_rounded, tr('Marital status')),
         _chips('partner_marital', OptionLists.maritalStatus, value.maritalStatuses,
             (List<String> v) => onChanged(value.copyWith(maritalStatuses: v))),
-        _label(tr('Sect')),
+        _label(Icons.mosque_outlined, tr('Sect')),
         _chips('partner_sect', PartnerPrefs.sectOptions, value.sects,
             (List<String> v) => onChanged(value.copyWith(sects: v))),
         const SizedBox(height: 6),
         Text(tr('Choose none to see everyone.'), style: AppTheme.bodySmall),
-        _label(tr('Partner caste')),
+        _label(Icons.groups_outlined, tr('Partner caste')),
         PickerField(
           key: const Key('pick_partner_caste'),
-          icon: Icons.favorite_border_rounded,
+          icon: Icons.groups_outlined,
           value: value.caste,
           hint: tr('No preference'),
           onTap: () => _pickCaste(context),

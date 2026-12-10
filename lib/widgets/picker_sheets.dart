@@ -366,7 +366,7 @@ class _LocationSheetState extends State<_LocationSheet> {
     }
   }
 
-  Widget _row(String label, String value, String hint, VoidCallback? onTap) {
+  Widget _row(IconData icon, String label, String value, String hint, VoidCallback? onTap) {
     final bool enabled = onTap != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -381,6 +381,8 @@ class _LocationSheetState extends State<_LocationSheet> {
           ),
           child: Row(
             children: <Widget>[
+              Icon(icon, size: 19, color: enabled ? AppTheme.brand : AppTheme.slate400),
+              const SizedBox(width: 10),
               Text(
                 label,
                 style: AppTheme.ts(
@@ -426,7 +428,7 @@ class _LocationSheetState extends State<_LocationSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
               children: <Widget>[
-                _row('Country', _country, tr('Select country'), () async {
+                _row(Icons.public_rounded, 'Country', _country, tr('Select country'), () async {
                   final String? v = await showOptionSheet(
                     context,
                     title: tr('Country'),
@@ -441,6 +443,7 @@ class _LocationSheetState extends State<_LocationSheet> {
                   }
                 }),
                 _row(
+                  Icons.map_outlined,
                   'State / Region',
                   _region,
                   tr('Select state or region'),
@@ -461,6 +464,7 @@ class _LocationSheetState extends State<_LocationSheet> {
                         },
                 ),
                 _row(
+                  Icons.location_city_outlined,
                   'City',
                   _city,
                   tr('Select city'),

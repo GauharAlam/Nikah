@@ -16,6 +16,7 @@ import '../widgets/chat_limit_sheet.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
+import '../widgets/icon_facts.dart';
 
 /// Which list the Journey tab is showing.
 enum _MatchMode { chats, contacts }
@@ -51,7 +52,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
             for (final MatchProfile p in people)
               ListTile(
                 title: Text(p.firstName),
-                subtitle: Text(p.location),
+                subtitle: IconFacts(<(IconData, String)>[(Icons.place_outlined, p.location)]),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   context.push(AppRoutes.matchDetail(p.id));
@@ -407,10 +408,8 @@ class _JourneyCard extends StatelessWidget {
                               ),
                           ),
                         const SizedBox(height: 2),
-                        Text(
-                          <String>[profile.profession, profile.location].where((String s) => s.isNotEmpty).join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        IconFacts(
+                          <(IconData, String)>[(Icons.work_outline_rounded, profile.profession), (Icons.place_outlined, profile.location)],
                           style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500),
                         ),
                       ],

@@ -18,6 +18,7 @@ import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
+import '../widgets/icon_facts.dart';
 
 enum _ProposalTab { received, sent }
 
@@ -353,12 +354,7 @@ class _SentProposalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  profile.profession,
-                  style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                IconFacts(<(IconData, String)>[(Icons.work_outline_rounded, profile.profession), (Icons.place_outlined, profile.location)]),
                 const SizedBox(height: 6),
                 Row(
                   children: <Widget>[
@@ -427,12 +423,7 @@ class _ReceivedProposalCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '${profile.profession} · ${profile.location}',
-                      style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    IconFacts(<(IconData, String)>[(Icons.work_outline_rounded, profile.profession), (Icons.place_outlined, profile.location)]),
                     const SizedBox(height: 6),
                     Text(
                       tr(proposal.detail),

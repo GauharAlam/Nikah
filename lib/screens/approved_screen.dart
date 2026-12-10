@@ -11,6 +11,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_images.dart';
 import '../widgets/how_to_use_sheet.dart';
+import '../widgets/icon_facts.dart';
 
 /// First screen after approval: the member's live card and a short pledge.
 class ApprovedScreen extends StatefulWidget {
@@ -92,10 +93,9 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
                                 style: AppTheme.ts(20, FontWeight.w800, color: Colors.white),
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                <String>[p?.profession ?? '', p?.city ?? '']
-                                    .where((String s) => s.isNotEmpty)
-                                    .join(' · '),
+                              IconFacts(
+                                <(IconData, String)>[(Icons.work_outline_rounded, p?.profession ?? ''), (Icons.place_outlined, p?.city ?? '')],
+                                color: Colors.white70,
                                 style: AppTheme.ts(13, FontWeight.w600, color: Colors.white70),
                               ),
                             ],

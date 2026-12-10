@@ -22,6 +22,7 @@ import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
+import '../widgets/icon_facts.dart';
 
 enum _ActivityTab { visitors, timeline, notifications }
 
@@ -361,12 +362,7 @@ class _VisitorRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.serif(18, color: AppTheme.night)),
-                    Text(
-                      <String>[p.profession, p.location].where((String s) => s.isNotEmpty).join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                    ),
+                    IconFacts(<(IconData, String)>[(Icons.work_outline_rounded, p.profession), (Icons.place_outlined, p.location)]),
                     const SizedBox(height: 3),
                     Text(
                       visit.count > 1

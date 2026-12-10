@@ -496,15 +496,15 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         icon: Icons.person_outline_rounded,
         children: <Widget>[
           if (match.aboutMe.isNotEmpty) _Paragraph(match.aboutMe),
-          ..._facts(<(String, String)>[
-            (tr('Age'), match.age > 0 ? trArgs('{age} years', <String, Object>{'age': match.age}) : ''),
-            (tr('Height'), match.height),
-            (tr('Marital status'), v(match.maritalStatus)),
-            (tr('Children'), v(match.children)),
-            (tr('Lives in'), match.location),
-            (tr('Country'), v(match.nationality)),
-            (tr('Language'), match.languages),
-            (tr('Profile made by'), match.isSelfManaged ? tr('Themselves') : tr('Their family')),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.cake_outlined, tr('Age'), match.age > 0 ? trArgs('{age} years', <String, Object>{'age': match.age}) : ''),
+            (Icons.height_rounded, tr('Height'), match.height),
+            (Icons.favorite_border_rounded, tr('Marital status'), v(match.maritalStatus)),
+            (Icons.child_care_outlined, tr('Children'), v(match.children)),
+            (Icons.location_on_outlined, tr('Lives in'), match.location),
+            (Icons.public_rounded, tr('Country'), v(match.nationality)),
+            (Icons.translate_rounded, tr('Language'), match.languages),
+            (Icons.edit_note_rounded, tr('Profile made by'), match.isSelfManaged ? tr('Themselves') : tr('Their family')),
           ]),
         ],
       ),
@@ -515,17 +515,17 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         icon: Icons.school_outlined,
         trailing: uni.isEmpty ? null : UniversityBadge(university: uni, size: 34),
         children: <Widget>[
-          ..._facts(<(String, String)>[
-            (tr('Qualification'), match.education),
-            (tr('Degree level'), v(match.degreeLevel)),
-            (tr('University'), uniRepeats ? '' : uni),
-            (tr('Studies'), v(match.educationStatus)),
-            (tr('Graduation year'), match.graduationYear),
-            (tr('Profession'), match.profession),
-            (tr('Field'), v(match.professionField)),
-            (tr('Works at'), match.employer),
-            (tr('Work'), v(match.employmentStatus)),
-            (tr('Works in'), match.workCity),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.school_outlined, tr('Qualification'), match.education),
+            (Icons.workspace_premium_outlined, tr('Degree level'), v(match.degreeLevel)),
+            (Icons.account_balance_outlined, tr('University'), uniRepeats ? '' : uni),
+            (Icons.menu_book_outlined, tr('Studies'), v(match.educationStatus)),
+            (Icons.event_outlined, tr('Graduation year'), match.graduationYear),
+            (Icons.work_outline_rounded, tr('Profession'), match.profession),
+            (Icons.category_outlined, tr('Field'), v(match.professionField)),
+            (Icons.business_outlined, tr('Works at'), match.employer),
+            (Icons.badge_outlined, tr('Work'), v(match.employmentStatus)),
+            (Icons.location_city_outlined, tr('Works in'), match.workCity),
           ]),
           if (match.careerDescription.isNotEmpty) _Paragraph(match.careerDescription),
         ],
@@ -536,10 +536,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         title: tr('Religion & deen'),
         icon: Icons.mosque_outlined,
         children: <Widget>[
-          ..._facts(<(String, String)>[
-            (tr('Sect'), v(match.sect)),
-            (tr('Prayer'), v(match.prayer)),
-            (tr('Caste'), v(match.caste)),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.mosque_outlined, tr('Sect'), v(match.sect)),
+            (Icons.schedule_rounded, tr('Prayer'), v(match.prayer)),
+            (Icons.groups_outlined, tr('Caste'), v(match.caste)),
           ]),
           if (match.faithTags.isNotEmpty)
             Padding(
@@ -562,9 +562,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         tab: tr('Marriage'),
         title: tr('Marriage plans'),
         icon: Icons.favorite_outline_rounded,
-        children: _facts(<(String, String)>[
-          (tr('Wants to marry'), v(match.marriageReadiness)),
-          (tr('Relocation'), v(match.relocation)),
+        children: _facts(<(IconData, String, String)>[
+          (Icons.event_available_outlined, tr('Wants to marry'), v(match.marriageReadiness)),
+          (Icons.luggage_outlined, tr('Relocation'), v(match.relocation)),
         ]),
       ),
       _Section(
@@ -573,14 +573,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         title: tr('Family'),
         icon: Icons.family_restroom_rounded,
         children: <Widget>[
-          ..._facts(<(String, String)>[
-            (tr('Family type'), v(match.familyType)),
-            (tr('Background'), v(match.familyBackground)),
-            (tr('Values'), v(match.familyValues)),
-            (tr('Family lives in'), match.familyLocation),
-            (tr('Siblings'), match.siblings),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.home_outlined, tr('Family type'), v(match.familyType)),
+            (Icons.history_edu_outlined, tr('Background'), v(match.familyBackground)),
+            (Icons.volunteer_activism_outlined, tr('Values'), v(match.familyValues)),
+            (Icons.home_work_outlined, tr('Family lives in'), match.familyLocation),
+            (Icons.people_outline_rounded, tr('Siblings'), match.siblings),
             if (AppConfig.guardianFeatures && match.waliName.isNotEmpty)
-              (tr('Wali'), '${match.waliName} · ${match.waliRelation}'),
+              (Icons.shield_outlined, tr('Wali'), '${match.waliName} · ${match.waliRelation}'),
           ]),
           if (!match.familyShared)
             _Note(
@@ -613,8 +613,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         icon: Icons.verified_user_outlined,
         children: <Widget>[
           _WhatWasChecked(match: match),
-          ..._facts(<(String, String)>[
+          ..._facts(<(IconData, String, String)>[
             (
+              Icons.access_time_rounded,
               tr('Last active'),
               match.activeNow
                   ? tr('Active now')
@@ -624,7 +625,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                           ? tr('Active today')
                           : trArgs('Active {count}d ago', <String, Object>{'count': match.activeDaysAgo!}),
             ),
-            (tr('Replies'), match.replyRate > 0 ? trArgs('{rate}% of the time', <String, Object>{'rate': match.replyRate}) : ''),
+            (Icons.chat_bubble_outline_rounded, tr('Replies'), match.replyRate > 0 ? trArgs('{rate}% of the time', <String, Object>{'rate': match.replyRate}) : ''),
           ]),
         ],
       ),
@@ -632,11 +633,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return <_Section>[for (final _Section x in all) if (x.children.isNotEmpty) x];
   }
 
-  /// Label and value lines, leaving out the empty ones.
-  List<Widget> _facts(List<(String, String)> rows) {
-    final List<(String, String)> filled = rows.where(((String, String) r) => r.$2.trim().isNotEmpty).toList();
+  /// Icon, label and value lines, leaving out the empty ones.
+  List<Widget> _facts(List<(IconData, String, String)> rows) {
+    final List<(IconData, String, String)> filled =
+        rows.where(((IconData, String, String) r) => r.$3.trim().isNotEmpty).toList();
     return <Widget>[
-      for (int i = 0; i < filled.length; i++) _Fact(label: filled[i].$1, value: filled[i].$2, first: i == 0),
+      for (int i = 0; i < filled.length; i++)
+        _Fact(icon: filled[i].$1, label: filled[i].$2, value: filled[i].$3, first: i == 0),
     ];
   }
 
@@ -1148,10 +1151,11 @@ class _ProfileSection extends StatelessWidget {
   }
 }
 
-/// One "label: value" line in a section.
+/// One "label: value" line in a section, with an icon for what it is.
 class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value, this.first = false});
+  const _Fact({required this.icon, required this.label, required this.value, this.first = false});
 
+  final IconData icon;
   final String label;
   final String value;
   final bool first;
@@ -1167,8 +1171,13 @@ class _Fact extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icon, size: 17, color: AppTheme.brand),
+            ),
+            const SizedBox(width: 10),
             SizedBox(
-              width: 118,
+              width: 104,
               child: Text(label, style: _t(13, FontWeight.w600, AppTheme.slate500)),
             ),
             const SizedBox(width: 10),

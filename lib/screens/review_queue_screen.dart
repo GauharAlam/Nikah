@@ -122,12 +122,33 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
     }
   }
 
+  static const Map<String, IconData> _rowIcons = <String, IconData>{
+    'Managed by': Icons.edit_note_rounded,
+    'Status': Icons.favorite_border_rounded,
+    'Readiness': Icons.event_available_outlined,
+    'Home': Icons.place_outlined,
+    'Education': Icons.school_outlined,
+    'Alma mater': Icons.account_balance_outlined,
+    'Profession': Icons.work_outline_rounded,
+    'Family': Icons.family_restroom_rounded,
+    'About': Icons.notes_rounded,
+  };
+
   Widget _row(String label, Object? value) {
     final String text = value is List ? value.join(', ') : '${value ?? ''}';
     if (text.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 3),
-      child: Text('$label: $text', style: AppTheme.bodySmall),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 1, right: 6),
+            child: Icon(_rowIcons[label] ?? Icons.info_outline_rounded, size: 14, color: AppTheme.slate500),
+          ),
+          Expanded(child: Text('$label: $text', style: AppTheme.bodySmall)),
+        ],
+      ),
     );
   }
 

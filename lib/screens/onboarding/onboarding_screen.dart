@@ -909,14 +909,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _reviewStep() {
-    Widget row(String k, String v) => v.isEmpty
+    Widget row(IconData icon, String k, String v) => v.isEmpty
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SizedBox(width: 110, child: Text(k, style: AppTheme.bodySmall)),
+                Icon(icon, size: 16, color: AppTheme.brand),
+                const SizedBox(width: 8),
+                SizedBox(width: 100, child: Text(k, style: AppTheme.bodySmall)),
                 Expanded(
                   child: Text(v, style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate900)),
                 ),
@@ -951,26 +953,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         section(tr('Basic information'), 1, <Widget>[
-          row('Name', _d.displayName),
-          row('Status', tr(_d.maritalStatus)),
-          row('Readiness', tr(_d.marriageReadiness)),
-          row('Home', <String>[_d.city, _d.homeState, _d.country].where((String s) => s.isNotEmpty).join(', ')),
+          row(Icons.person_outline_rounded, tr('Name'), _d.displayName),
+          row(Icons.favorite_border_rounded, tr('Status'), tr(_d.maritalStatus)),
+          row(Icons.event_available_outlined, tr('Readiness'), tr(_d.marriageReadiness)),
+          row(Icons.place_outlined, tr('Home'), <String>[_d.city, _d.homeState, _d.country].where((String s) => s.isNotEmpty).join(', ')),
         ]),
         section(tr('Personal and family'), 2, <Widget>[
-          row(tr('Managed by'), _d.managedBy == 'family' ? tr('A family Member') : tr('Myself')),
-          row('Caste', _d.caste),
-          row(tr('Height'), _d.height),
-          row(tr('Family type'), _d.familyType),
-          row(tr('Family location'), _d.familyLocation),
+          row(Icons.edit_note_rounded, tr('Managed by'), _d.managedBy == 'family' ? tr('A family Member') : tr('Myself')),
+          row(Icons.groups_outlined, tr('Caste'), _d.caste),
+          row(Icons.height_rounded, tr('Height'), _d.height),
+          row(Icons.home_outlined, tr('Family type'), _d.familyType),
+          row(Icons.home_work_outlined, tr('Family location'), _d.familyLocation),
         ]),
         section(tr('Education & profession'), 3, <Widget>[
-          row(tr('Alma mater'), _d.almaMaters.join(', ')),
-          row('Education', _d.qualification),
-          row(tr('Profession'), <String>[_d.profession, _d.company].where((String s) => s.isNotEmpty).join(', ')),
+          row(Icons.account_balance_outlined, tr('Alma mater'), _d.almaMaters.join(', ')),
+          row(Icons.school_outlined, tr('Education'), _d.qualification),
+          row(Icons.work_outline_rounded, tr('Profession'), <String>[_d.profession, _d.company].where((String s) => s.isNotEmpty).join(', ')),
         ]),
         section(tr('Photos'), 4, <Widget>[
-          row('Photos', '${_d.photos.length}'),
+          row(Icons.photo_library_outlined, tr('Photos'), '${_d.photos.length}'),
           row(
+            Icons.visibility_outlined,
             tr('Who sees them'),
             _d.photoPrivacy == 'matches' ? tr('Only people you match with') : tr('Members who see your profile'),
           ),

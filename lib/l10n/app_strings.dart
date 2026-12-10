@@ -131,6 +131,8 @@ class AppStrings {
     'visits this week': <String>['इस हफ़्ते की विज़िट', 'is hafte ki visits'],
     'visit this week': <String>['इस हफ़्ते की विज़िट', 'is hafte ki visit'],
     'Alerts': <String>['अलर्ट', 'Alerts'],
+    'Readiness': <String>['तैयारी', 'Taiyari'],
+    'Home': <String>['घर', 'Ghar'],
     '{total} in all · {fresh} new': <String>['कुल {total} · {fresh} नए', 'Kul {total} · {fresh} naye'],
     '{total} in all': <String>['कुल {total}', 'Kul {total}'],
     'Visited {count} times · last {ago}': <String>['{count} बार देखा · आख़िरी {ago}', '{count} baar dekha · aakhri {ago}'],
