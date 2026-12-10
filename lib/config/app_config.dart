@@ -29,7 +29,7 @@ class AppConfig {
 
   /// This build's number, the part after + in pubspec.yaml. The team can
   /// require a newer one from admin Settings. A test keeps the two the same.
-  static const int build = 11;
+  static const int build = 12;
 
   /// The only code the demo sign-in accepts. Real codes come from Firebase.
   static const String demoOtp = '123456';
