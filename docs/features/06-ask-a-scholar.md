@@ -3,7 +3,7 @@
 Members ask about nikah, married life and deen. Only scholars that the owner has added can answer, and
 every answer carries its references.
 
-> **Not live yet.** It is built and tested, but not deployed. See [OPEN_ITEMS.md](../OPEN_ITEMS.md).
+> **Live since build 13** (13 December 2026). It needs at least one scholar before anyone gets an answer.
 
 ```mermaid
 flowchart TD

@@ -67,8 +67,7 @@ What happened on the first deploy, so the next one goes faster:
   `onPlayNotification`) failed the first time with an Eventarc permission error, which is normal
   on a new project. Deploying just those three again a few minutes later worked.
 - The public website (`hosting:public`) was not part of the first deploy. It is live now, for shared
-  links and the APK download, but its old policy pages still carry draft notices, and
-  `support@example.com` until the next deploy of `hosting:public`.
+  links and the APK download, but its old policy pages still carry draft notices.
 
 Then, in the Google Cloud console:
 

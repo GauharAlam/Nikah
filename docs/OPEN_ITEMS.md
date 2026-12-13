@@ -9,18 +9,13 @@ Last checked: 13 December 2026.
 
 ## 1. Built, but not live yet
 
-These are on the branch `feature/trust-and-nikah-journey` and are **not deployed**:
+Nothing. Everything up to build 13 was deployed on 13 December 2026: indexes, functions, all three websites and the app.
 
-| What | What it needs |
-|---|---|
-| Ask a scholar (app, server, admin website) | Deploy the indexes, then the functions, then the admin website. Then a new app build |
-| Calmer profile page, new Deen & Practice and Verification pages | A new app build (build 13) |
-| Landing website in green | `npx --prefix functions firebase deploy --only hosting:landing` |
-| Admin website in green, and the phone-width fix | `npx --prefix functions firebase deploy --only hosting:admin` |
+**When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
+pages show errors.
 
-**Order matters:** indexes → functions → websites → app. If the app goes first, the new pages show errors.
-
-Before *Ask a scholar* opens: add at least one scholar, and a few common questions with answers.
+**To do now:** *Ask a scholar* is open, but has no scholar and no answers until you add them. Add at least one scholar
+(admin website → Scholars), and a few common questions (Ask a scholar → Add a common question).
 
 ## 2. Before the Play Store
 

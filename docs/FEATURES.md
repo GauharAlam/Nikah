@@ -27,8 +27,8 @@ it.
 |---|---|---|
 | Six-step profile | Saves by itself | ✅ |
 | Photos | Up to 6, with order and main photo | ✅ |
-| Deen & Practice | Prayer, Quran, lifestyle | ✅, new look 🟡 |
-| Documents and the Verified badge | ID and education checked by our team | ✅, new look 🟡 |
+| Deen & Practice | Prayer, Quran, lifestyle | ✅ |
+| Documents and the Verified badge | ID and education checked by our team | ✅ |
 | Live at once | The team checks after. Risky profiles wait first | ✅ |
 | Pledge | A promise of good intention, once | ✅ |
 | Editing | The old version stays until the new one is checked | ✅ |
@@ -42,7 +42,7 @@ it.
 |---|---|---|
 | Today | One profile at a time, best fit first | ✅ |
 | Fit percent | How much two people have in common, both ways | ✅ |
-| Full profile | Sections, with what our team checked | ✅, new look 🟡 |
+| Full profile | Sections, with what our team checked | ✅ |
 | Partner preferences | Private, and they work both ways | ✅ |
 | Search and filters | Some filters are Premium | ✅ |
 | Nearby | Same home city. Never GPS | ✅ |
@@ -76,8 +76,8 @@ it.
 
 | Feature | In one line | State |
 |---|---|---|
-| Ask and read answers | Four madhabs, always with references | 🟡 |
-| Scholar's desk | Scholars answer on the admin website | 🟡 |
+| Ask and read answers | Four madhabs, always with references | ✅ |
+| Scholar's desk | Scholars answer on the admin website | ✅ |
 
 ## Family · [read more](features/07-family.md)
 
@@ -135,7 +135,7 @@ it.
 | Settings, products, universities | Change the app without a new build | ✅ |
 | Announcements, funnel, audit log | Talk to members, see numbers, see who did what | ✅ |
 | Legal records | Only the owner, only for a real case | ✅ |
-| Scholars and questions | Who may answer | 🟡 |
+| Scholars and questions | Who may answer | ✅ |
 
 ---
 
