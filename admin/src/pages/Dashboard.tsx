@@ -134,6 +134,8 @@ function FunnelCard() {
       {!f && !funnel.error && <Sk h={220} r={14} />}
       {f && (
         <div className="card card-pad">
+          {/* Scrolls sideways on a phone instead of widening the page. */}
+          <div className="table-wrap">
           <table>
             <thead><tr><th>Step</th><th>Members</th><th>Of those who signed up</th><th>Of the step before</th></tr></thead>
             <tbody>
@@ -152,6 +154,7 @@ function FunnelCard() {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="faint" style={{ margin: '12px 0 0' }}>
             {f.proposals.sent} proposals sent, {acceptRate(f)}% got a yes.
             {f.historySince ? ` History is kept from ${fmtDate(f.historySince)}, so earlier steps are not counted.` : ' History starts with the next deploy.'}

@@ -430,7 +430,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                     trailing: section.trailing,
                     children: section.children,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 18),
                 ],
                 if (AppConfig.guardianFeatures) ...<Widget>[
                   _GuardianCard(match: match),
@@ -527,7 +527,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             (Icons.badge_outlined, tr('Work'), v(match.employmentStatus)),
             (Icons.location_city_outlined, tr('Works in'), match.workCity),
           ]),
-          if (match.careerDescription.isNotEmpty) _Paragraph(match.careerDescription),
+          if (match.careerDescription.isNotEmpty) _Paragraph(match.careerDescription, afterFacts: true),
         ],
       ),
       _Section(
@@ -633,14 +633,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return <_Section>[for (final _Section x in all) if (x.children.isNotEmpty) x];
   }
 
-  /// Icon, label and value lines, leaving out the empty ones.
+  /// Icon, label and value tiles, leaving out the empty ones.
   List<Widget> _facts(List<(IconData, String, String)> rows) {
     final List<(IconData, String, String)> filled =
         rows.where(((IconData, String, String) r) => r.$3.trim().isNotEmpty).toList();
-    return <Widget>[
-      for (int i = 0; i < filled.length; i++)
-        _Fact(icon: filled[i].$1, label: filled[i].$2, value: filled[i].$3, first: i == 0),
-    ];
+    return <Widget>[if (filled.isNotEmpty) _FactGrid(filled)];
   }
 
   // ─── Photo carousel (1/2 counter · quote overlay · dots) ─────────────────
@@ -753,14 +750,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               ),
             ],
           ),
-          if (match.activeDaysAgo != null) ...<Widget>[
-            const SizedBox(height: 5),
-            Text(
-              match.activeDaysAgo == 0 ? tr('Active today') : trArgs('Active {count}d ago', <String, Object>{'count': match.activeDaysAgo!}),
-              style: _t(12, FontWeight.w600, AppTheme.slate500),
-            ),
-          ],
-          const SizedBox(height: 7),
+          const SizedBox(height: 8),
           Row(
             children: <Widget>[
               const Icon(
@@ -779,20 +769,25 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               ),
             ],
           ),
-          if (match.isNew || match.isSelfManaged) ...<Widget>[
-            const SizedBox(height: 9),
-            Row(
+          if (match.isNew || match.isSelfManaged || match.activeDaysAgo != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: <Widget>[
-                if (match.isNew) ...<Widget>[
-                  _CoverPill(tr('New profile'), highlight: true),
-                  const SizedBox(width: 6),
-                ],
-                if (match.isSelfManaged)
-                  const _CoverPill('Self-managed'),
+                if (match.isNew) _CoverPill(tr('New profile'), highlight: true),
+                if (match.isSelfManaged) _CoverPill(tr('Self-managed')),
+                if (match.activeDaysAgo != null)
+                  _CoverPill(
+                    match.activeDaysAgo == 0
+                        ? tr('Active today')
+                        : trArgs('Active {count}d ago', <String, Object>{'count': match.activeDaysAgo!}),
+                    dot: match.activeDaysAgo! <= 2,
+                  ),
               ],
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Divider(height: 1, color: AppTheme.slate200.withValues(alpha: 0.7)),
         ],
       ),
@@ -1125,8 +1120,8 @@ class _ProfileSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       key: Key('detail_section_$id'),
-      radius: 20,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1143,7 +1138,7 @@ class _ProfileSection extends StatelessWidget {
               ?trailing,
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           ...children,
         ],
       ),
@@ -1151,54 +1146,120 @@ class _ProfileSection extends StatelessWidget {
   }
 }
 
-/// One "label: value" line in a section, with an icon for what it is.
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.label, required this.value, this.first = false});
+/// A section's details as tiles: two short ones to a row, a long one on its
+/// own, so the page reads at a glance instead of as a long list.
+class _FactGrid extends StatelessWidget {
+  const _FactGrid(this.facts);
 
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool first;
+  final List<(IconData, String, String)> facts;
+
+  static const double _gap = 10;
+
+  /// Fits half a row without crowding.
+  static bool _short((IconData, String, String) f) => f.$3.length <= 18 && f.$2.length <= 18;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    // In their own order: two short ones side by side, anything else on its own.
+    final List<Widget> rows = <Widget>[];
+    for (int i = 0; i < facts.length; i++) {
+      if (_short(facts[i]) && i + 1 < facts.length && _short(facts[i + 1])) {
+        rows.add(IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: _FactTile(facts[i])),
+              const SizedBox(width: _gap),
+              Expanded(child: _FactTile(facts[i + 1])),
+            ],
+          ),
+        ));
+        i++;
+      } else {
+        rows.add(_FactTile(facts[i]));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (int i = 0; i < rows.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: _gap),
+          rows[i],
+        ],
+      ],
+    );
+  }
+}
+
+/// One detail: what it is above, the answer below.
+class _FactTile extends StatelessWidget {
+  const _FactTile(this.fact);
+
+  final (IconData, String, String) fact;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData icon, String label, String value) = fact;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
       decoration: BoxDecoration(
-        border: first ? null : Border(top: BorderSide(color: AppTheme.slate200.withValues(alpha: 0.7))),
+        color: AppTheme.paper,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.slate100),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Icon(icon, size: 17, color: AppTheme.brand),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 104,
-              child: Text(label, style: _t(13, FontWeight.w600, AppTheme.slate500)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(value, style: _t(14, FontWeight.w700, AppTheme.slate900))),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(icon, size: 15, color: AppTheme.brand),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: _t(11.5, FontWeight.w600, AppTheme.slate500),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(value, style: AppTheme.ts(14.5, FontWeight.w700, color: AppTheme.slate900, height: 1.3)),
+        ],
       ),
     );
   }
 }
 
+/// The member's own words, set apart from the details.
 class _Paragraph extends StatelessWidget {
-  const _Paragraph(this.text);
+  const _Paragraph(this.text, {this.afterFacts = false});
 
   final String text;
 
+  /// Placed below the tiles rather than above them.
+  final bool afterFacts;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text, style: AppTheme.bodyLarge),
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(top: afterFacts ? 12 : 0, bottom: afterFacts ? 0 : 14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      decoration: BoxDecoration(
+        color: AppTheme.brandSoft.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Icon(Icons.format_quote_rounded, size: 22, color: AppTheme.brand),
+          const SizedBox(height: 2),
+          Text(text, style: AppTheme.ts(15, FontWeight.w500, color: AppTheme.slate800, height: 1.55)),
+        ],
+      ),
     );
   }
 }
@@ -1516,10 +1577,13 @@ class _StepButton extends StatelessWidget {
 
 /// Pill chip shown in the profile header.
 class _CoverPill extends StatelessWidget {
-  const _CoverPill(this.label, {this.highlight = false});
+  const _CoverPill(this.label, {this.highlight = false, this.dot = false});
 
   final String label;
   final bool highlight;
+
+  /// A green dot: active in the last few days.
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
@@ -1534,13 +1598,26 @@ class _CoverPill extends StatelessWidget {
               : AppTheme.slate200,
         ),
       ),
-      child: Text(
-        label,
-        style: _t(
-          10.5,
-          FontWeight.w800,
-          highlight ? AppTheme.goldInk : AppTheme.slate700,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (dot) ...<Widget>[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(color: AppTheme.success, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: _t(
+              10.5,
+              FontWeight.w800,
+              highlight ? AppTheme.goldInk : AppTheme.slate700,
+            ),
+          ),
+        ],
       ),
     );
   }

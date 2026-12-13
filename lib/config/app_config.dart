@@ -31,14 +31,18 @@ class AppConfig {
   /// require a newer one from admin Settings. A test keeps the two the same.
   static const int build = 12;
 
+  /// The version as members see it, such as 1.0.0+12. The first part is the
+  /// part before + in pubspec.yaml, and the same test checks it.
+  static const String version = '1.0.0+$build';
+
   /// The only code the demo sign-in accepts. Real codes come from Firebase.
   static const String demoOtp = '123456';
 
   /// Demo builds run on seeded local data and show a permanent banner.
   static bool get isDemo => mode == BackendMode.demo;
 
-  /// Guardian portal, chaperoned chat and meeting scheduling have no server
-  /// support yet, so they stay out of production builds.
+  /// The guardian portal and chaperoned chat have no server support, so they
+  /// stay out of production builds. Family Circle is the real feature.
   static bool get guardianFeatures => isDemo;
 
   /// Shown in invites and on the biodata. Set to the store link before release.

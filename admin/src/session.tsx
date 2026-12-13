@@ -13,7 +13,11 @@ export type Session =
     status: 'ready'; user: User; email: string | null; role: Exclude<Role, 'none'>;
     /** Named in ADMIN_EMAILS. Only the owner makes legal records. */
     owner: boolean;
-  };
+    /** Also answers members' questions, so sees the scholar desk too. */
+    scholar: boolean;
+  }
+  /** A scholar who is not on the team: they see their questions and nothing else. */
+  | { status: 'scholar'; user: User; email: string | null };
 
 interface SessionApi {
   session: Session;
@@ -39,9 +43,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const info = await api.session();
       const token = await user.getIdTokenResult(info.promoted);
       const role: Role = token.claims.admin === true ? 'admin' : token.claims.reviewer === true ? 'reviewer' : 'none';
-      setSession(role === 'none'
-        ? { status: 'noAccess', email: user.email }
-        : { status: 'ready', user, email: user.email, role, owner: info.owner === true });
+      const scholar = token.claims.scholar === true;
+      setSession(role !== 'none'
+        ? { status: 'ready', user, email: user.email, role, owner: info.owner === true, scholar }
+        : scholar ? { status: 'scholar', user, email: user.email } : { status: 'noAccess', email: user.email });
     } catch (e) {
       await signOut(auth());
       setSession({ status: 'signedOut', error: messageOf(e) });

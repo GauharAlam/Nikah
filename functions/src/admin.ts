@@ -58,7 +58,10 @@ export const adminSession = onCall(async (req) => {
     promoted = true;
   }
   // The app reads the new claims after refreshing its token.
-  return { uid, email: token.email ?? null, role, promoted, owner: R.isOwner(token.email, token.email_verified, owners()) };
+  return {
+    uid, email: token.email ?? null, role, promoted, owner: R.isOwner(token.email, token.email_verified, owners()),
+    scholar: token.scholar === true,
+  };
 });
 
 async function count(query: FirebaseFirestore.Query): Promise<number> {
@@ -89,7 +92,7 @@ export const adminStats = onCall(async (req) => {
   const since = Timestamp.fromMillis(now - 30 * DAY);
   const [
     submitted, approved, changes, rejected, live, held, queue, edits, reports, documents,
-    activeMatches, pendingProposals, purchases, deletions, suspended,
+    activeMatches, pendingProposals, purchases, deletions, suspended, qaReview, qaAnswered,
   ] = await Promise.all([
     count(db.collection('accounts').where('stage', '==', 'submitted')),
     count(db.collection('accounts').where('stage', '==', 'approved')),
@@ -106,6 +109,8 @@ export const adminStats = onCall(async (req) => {
     count(db.collection('purchases').where('createdAt', '>=', since)),
     count(db.collection('deletionRequests').where('status', '==', 'pending')),
     count(db.collection('accounts').where('suspended', '==', true)),
+    count(db.collection('qa').where('status', '==', 'review')),
+    count(db.collection('qa').where('status', '==', 'answered')),
   ]);
   // The last two weeks, day by day, and how long the oldest profile has waited.
   const fortnight = Timestamp.fromMillis(now - 15 * DAY);
@@ -127,6 +132,8 @@ export const adminStats = onCall(async (req) => {
     stages: { submitted, approved, changesRequested: changes, rejected },
     live, held, queue, edits, reports, documents, activeMatches, pendingProposals,
     purchasesLast30Days: purchases, deletionsPending: deletions, suspended,
+    // Questions for the team to check, and new scholars' answers to read.
+    qa: qaReview + qaAnswered,
   };
 });
 
@@ -693,6 +700,8 @@ export const adminSetRole = onCall(async (req) => {
   const user = await getAuth().getUserByEmail(email).catch(() => null);
   if (!user) throw new HttpsError('not-found', 'Nobody has signed in with that email yet. Ask them to sign in to the app or this website once.');
   notSelf(actor, user.uid);
+  // Anyone can type an address. Only its owner can prove it.
+  if (role !== 'none' && !user.emailVerified) throw new HttpsError('failed-precondition', 'That email is not verified yet. Ask them to sign in with Google.');
   if (role !== 'admin' && owners().includes(email)) {
     throw new HttpsError('failed-precondition', 'This person is an owner. Remove them from ADMIN_EMAILS first.');
   }

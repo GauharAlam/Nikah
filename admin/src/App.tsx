@@ -14,9 +14,12 @@ import { Documents } from './pages/Documents';
 import { MemberDetail } from './pages/MemberDetail';
 import { Members } from './pages/Members';
 import { Payments } from './pages/Payments';
+import { Questions } from './pages/Questions';
 import { Reports } from './pages/Reports';
 import { ReviewQueue } from './pages/ReviewQueue';
 import { Risk } from './pages/Risk';
+import { ScholarDesk } from './pages/ScholarDesk';
+import { Scholars } from './pages/Scholars';
 import { Settings } from './pages/Settings';
 import { SignIn } from './pages/SignIn';
 import { Team } from './pages/Team';
@@ -67,6 +70,7 @@ function Gate() {
       </div>
     );
   }
+  if (session.status === 'scholar') return <ScholarShell email={session.email} />;
   if (session.status !== 'ready') return <SignIn />;
   return <Shell />;
 }
@@ -103,6 +107,8 @@ function Shell() {
           <div className="nav-group">Review</div>
           <Link to="/review" icon="review" label="Profile reviews" count={s?.queue} />
           <Link to="/documents" icon="documents" label="Documents" count={s?.documents} />
+          <Link to="/questions" icon="review" label="Ask a scholar" count={s?.qa} />
+          {staff.scholar && <Link to="/desk" icon="documents" label="Questions for you" />}
           <div className="nav-group">Safety</div>
           <Link to="/reports" icon="reports" label="Reports" count={s?.reports} />
           <Link to="/risk" icon="risk" label="Fraud & risk" />
@@ -117,6 +123,7 @@ function Shell() {
               <Link to="/catalog" icon="payments" label="Products & universities" />
               <Link to="/settings" icon="settings" label="Settings" />
               <Link to="/audit" icon="audit" label="Audit log" />
+              {staff.owner && <Link to="/scholars" icon="team" label="Scholars" />}
               {staff.owner && <Link to="/legal" icon="audit" label="Legal records" />}
             </>
           )}
@@ -132,6 +139,9 @@ function Shell() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/review" element={<ReviewQueue />} />
             <Route path="/documents" element={<Documents />} />
+            <Route path="/questions" element={<Questions />} />
+            {staff.scholar && <Route path="/desk" element={<ScholarDesk />} />}
+            <Route path="/scholars" element={<OwnerOnly><Scholars /></OwnerOnly>} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/risk" element={<Risk />} />
             <Route path="/members" element={<Members />} />
@@ -163,14 +173,37 @@ function Link({ to, icon, label, count }: { to: string; icon: string; label: str
   );
 }
 
-/** The server refuses these calls for reviewers anyway. This keeps the page honest. */
-/** Legal records belong to the owner named in ADMIN_EMAILS. */
+/** Legal records and scholars belong to the owner named in ADMIN_EMAILS. */
 function OwnerOnly({ children }: { children: ReactNode }) {
   const staff = useStaff();
-  if (!staff.owner) return <div className="card card-pad"><b>Owner only.</b> <span className="muted">Legal records are for the owner of Nikah.</span></div>;
+  if (!staff.owner) return <div className="card card-pad"><b>Owner only.</b> <span className="muted">Only the owner of Nikah can open this.</span></div>;
   return <>{children}</>;
 }
 
+/** A scholar not on the team sees their own questions and nothing else. */
+function ScholarShell({ email }: { email: string | null }) {
+  const { signOut } = useSession();
+  return (
+    <div className="shell">
+      <nav className="side" aria-label="Main">
+        <div className="brand">
+          <img src="/logo.png" alt="" />
+          <div><b>Nikah</b><small>Ask a scholar</small></div>
+        </div>
+        <Link to="/" icon="documents" label="Questions for you" />
+        <div className="side-foot">
+          <span className="avatar" aria-hidden="true">{(email ?? '?').charAt(0)}</span>
+          <div className="who">{email}</div>
+          <div style={{ color: 'var(--side-muted)' }}>Scholar</div>
+          <Button small onClick={() => void signOut()}>Sign out</Button>
+        </div>
+      </nav>
+      <main className="main"><ScholarDesk /></main>
+    </div>
+  );
+}
+
+/** The server refuses these calls for reviewers anyway. This keeps the page honest. */
 function AdminOnly({ children }: { children: ReactNode }) {
   const staff = useStaff();
   if (staff.role !== 'admin') {

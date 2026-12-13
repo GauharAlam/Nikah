@@ -5,6 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { dropGuardian } from './family';
 import { heldAmong, recordChat } from './legal';
+import { forgetAsker, forgetScholar, questionsOf } from './qa';
 import * as R from './rules';
 import { accountRef, approvedUid, audit, db, logEvent, rateLimit, reviewerUid, uidOf } from './shared';
 
@@ -75,6 +76,11 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
     // A report about someone else stays for safety review, without the reporter.
     const made = await db.collection('reports').where('reporter', '==', uid).get();
     await Promise.all(made.docs.map((d) => d.ref.update({ reporter: FieldValue.delete() })));
+  },
+  // An answered public question stays without them; the rest of what they asked goes.
+  questions: async (uid) => {
+    await forgetAsker(uid);
+    await forgetScholar(uid);
   },
   // The member's own history, and every mention of them in anyone else's.
   history: async (uid) => {
@@ -266,9 +272,10 @@ export const exportMyData = onCall(async (req) => {
   const messages = await Promise.all(matches.docs.map((m) => m.ref.collection('messages')
     .where('sender', '==', uid).orderBy('sentAt', 'desc').limit(1000).get()));
   const { reviewedBy, ...ownAccount } = account.data() ?? {};
-  const [bookmarks, events] = await Promise.all([
+  const [bookmarks, events, questions] = await Promise.all([
     accountRef(uid).collection('bookmarks').limit(200).get(),
     db.collection('events').where('uid', '==', uid).orderBy('at', 'desc').limit(2000).get(),
+    questionsOf(uid),
   ]);
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
@@ -280,6 +287,7 @@ export const exportMyData = onCall(async (req) => {
       direction: d.data().from === uid ? 'sent' : 'received', status: d.data().status,
     })),
     savedProfiles: bookmarks.docs.map((d) => d.id),
+    questionsToScholars: questions,
     messages: messages.flatMap((q) => q.docs.map((d) => ({ text: d.data().text, sentAt: d.data().sentAt }))),
     // What happened and when, without who: other members' ids stay out, as above.
     history: events.docs.map((d) => {

@@ -39,6 +39,12 @@ void main() {
     }
   });
 
+  test('no page shows a placeholder address', () {
+    for (final String name in <String>[...pages, 'p']) {
+      expect(page(name), isNot(contains('@example.com')), reason: name);
+    }
+  });
+
   test('App Links name this app', () {
     final List<dynamic> links =
         jsonDecode(File('public/.well-known/assetlinks.json').readAsStringSync()) as List<dynamic>;

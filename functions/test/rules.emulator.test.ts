@@ -307,3 +307,22 @@ test('visitors are never read directly, not even by the member visited', async (
   await assertFails(getDoc(doc(member('b'), 'accounts/a/visitors/b')));
   await assertFails(setDoc(doc(member('b'), 'accounts/a/visitors/b'), { viewer: 'b' }));
 });
+
+test('questions to scholars, who asked them, and the scholars themselves are server only', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'qa/q1'), { status: 'published', listed: true, text: 'x' });
+    await setDoc(doc(db, 'qaOwners/q1'), { uid: 'a' });
+    await setDoc(doc(db, 'scholars/s1'), { name: 'S', active: true });
+  });
+  const asker = member('a');
+  const scholar = env.authenticatedContext('s1', { scholar: true }).firestore();
+  for (const db of [asker, scholar]) {
+    await assertFails(getDoc(doc(db, 'qa/q1')));
+    await assertFails(getDoc(doc(db, 'qaOwners/q1')));
+    await assertFails(getDoc(doc(db, 'scholars/s1')));
+    await assertFails(setDoc(doc(db, 'qa/q2'), { status: 'published', listed: true, text: 'x' }));
+  }
+  await assertFails(setDoc(doc(scholar, 'scholars/s1'), { trusted: true }));
+  await assertFails(setDoc(doc(asker, 'accounts/a/qaHelpful/q1'), { at: 1 }));
+});

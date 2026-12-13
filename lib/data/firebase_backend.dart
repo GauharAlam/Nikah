@@ -16,6 +16,7 @@ import '../models/meeting.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
 import '../models/verification_doc.dart';
 import '../widgets/status_gate.dart';
 import 'backend.dart';
@@ -723,6 +724,39 @@ class FirebaseBackend implements Backend {
           ],
         );
       });
+
+  // ─── Ask a scholar ─────────────────────────────────────────────────────────
+
+  List<QaItem> _qaItems(Map<String, dynamic> r) => <QaItem>[
+        for (final dynamic i in r['items'] as List? ?? const <dynamic>[]) QaItem.fromJson(i as Map<dynamic, dynamic>),
+      ];
+
+  @override
+  Future<List<QaItem>> listQa({String? madhab, String? category, String query = ''}) async => _qaItems(
+        await _call('qaList', <String, dynamic>{'madhab': ?madhab, 'category': ?category, 'query': query}),
+      );
+
+  @override
+  Future<QaItem> getQa(String id) async => QaItem.fromJson(await _call('qaGet', <String, dynamic>{'id': id}));
+
+  @override
+  Future<List<QaItem>> myQa() async => _qaItems(await _call('qaMine'));
+
+  @override
+  Future<String> askQa({required String category, required String madhab, required String text, required bool public}) async =>
+      (await _call('qaAsk', <String, dynamic>{
+        'category': category,
+        'madhab': madhab,
+        'text': text,
+        'public': public,
+      }))['id'] as String;
+
+  @override
+  Future<int> markQaHelpful(String id, {required bool on}) async =>
+      ((await _call('qaHelpful', <String, dynamic>{'id': id, 'on': on}))['helpful'] as num?)?.toInt() ?? 0;
+
+  @override
+  Future<void> reportQa(String id, String reason) => _call('qaReport', <String, dynamic>{'id': id, 'reason': reason});
 
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) => _call(

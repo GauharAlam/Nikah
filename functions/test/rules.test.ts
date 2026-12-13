@@ -872,3 +872,24 @@ test('only some profile text can be cleared by the team', () => {
   assert.equal(r.REMOVABLE_FIELDS.name, undefined);
   assert.ok(r.PUSH_TEXT['Our team removed a photo'] && r.PUSH_TEXT['Our team removed part of your profile']);
 });
+
+test('a question to a scholar carries no phone number or link, and an answer needs a real reference', () => {
+  assert.equal(r.qaQuestionProblem('Is mahr due at the nikah or can it be deferred?'), null);
+  assert.match(r.qaQuestionProblem('short') ?? '', /at least/);
+  assert.match(r.qaQuestionProblem('x'.repeat(r.QA_TEXT_MAX + 1)) ?? '', /under/);
+  assert.match(r.qaQuestionProblem('Please call me at +91 98765 43210 about this') ?? '', /phone/);
+  assert.match(r.qaQuestionProblem('See my question at www.example.com please') ?? '', /link/);
+  assert.match(r.qaQuestionProblem('Write to me at someone@mail.in about my case') ?? '', /link/);
+  assert.equal(r.qaQuestionProblem('Is it allowed to talk on WhatsApp before nikah?'), null, 'naming an app is fine');
+
+  assert.equal(r.parseQaReferences([]).problem, 'Add at least one reference.');
+  assert.ok(r.parseQaReferences([{ type: 'opinion', source: 'Me', detail: '1' }]).problem);
+  assert.ok(r.parseQaReferences([{ type: 'quran', source: 'Al-Baqarah', detail: '' }]).problem);
+  const ok = r.parseQaReferences([{ type: 'quran', source: ' An-Nisa ', detail: ' 4:4 ', extra: 'x' }]);
+  assert.deepEqual(ok, { refs: [{ type: 'quran', source: 'An-Nisa', detail: '4:4' }], problem: null });
+
+  assert.deepEqual([...r.QA_MADHABS], ['hanafi', 'shafii', 'maliki', 'hanbali']);
+  assert.ok(r.qaMatches('Is the WALI needed for an adult?', 'adult wali'));
+  assert.equal(r.qaMatches('Is the wali needed?', 'mahr wali'), false);
+  assert.equal(r.NOTIFICATION_CATEGORIES.qa, 'account');
+});

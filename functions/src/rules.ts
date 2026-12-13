@@ -134,7 +134,7 @@ export function purchaseProblem(productId: string, v: VerifiedPurchase | null, n
 export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
-  suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions',
+  suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions', qa: 'account',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -219,6 +219,13 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   ],
   "A match could not start": ["एक मैच शुरू नहीं हो सका", "Ek match shuru nahi ho saka"],
   "There was no room for this chat in time.": ["समय पर इस बातचीत के लिए जगह नहीं बनी।", "Waqt par is chat ke liye jagah nahi bani."],
+  "Your question was answered": ["आपके सवाल का जवाब आ गया", "Aapke sawal ka jawab aa gaya"],
+  "A scholar answered your question with references.": [
+    "एक आलिम ने हवालों के साथ आपके सवाल का जवाब दिया।",
+    "Ek Alim ne hawalon ke saath aapke sawal ka jawab diya.",
+  ],
+  "Your question could not be taken": ["आपका सवाल लिया नहीं जा सका", "Aapka sawal liya nahi ja saka"],
+  "Open it to see why.": ["वजह देखने के लिए खोलें।", "Wajah dekhne ke liye kholein."],
 };
 
 /** [text] in the member's language. Unknown text and unknown languages stay in English. */
@@ -1501,3 +1508,83 @@ export const FUNNEL_STEPS: { key: string; label: string; events: string[] }[] = 
 
 /** The days a funnel may cover. */
 export const FUNNEL_DAYS = [7, 30, 90];
+
+// ─── Ask a scholar ───────────────────────────────────────────────────────────
+// Members ask, verified scholars answer with references. Questions are always
+// shown without a name. See functions/src/qa.ts.
+
+/** The four schools of fiqh. Hanafi comes first: most members in India follow it. */
+export const QA_MADHABS = ['hanafi', 'shafii', 'maliki', 'hanbali'] as const;
+export type QaMadhab = (typeof QA_MADHABS)[number];
+export const isQaMadhab = (v: unknown): v is QaMadhab => QA_MADHABS.includes(v as QaMadhab);
+
+export const QA_CATEGORIES = ['before_nikah', 'nikah', 'married_life', 'family', 'divorce', 'basics'] as const;
+export type QaCategory = (typeof QA_CATEGORIES)[number];
+export const isQaCategory = (v: unknown): v is QaCategory => QA_CATEGORIES.includes(v as QaCategory);
+
+export const QA_TITLES = ['Mufti', 'Maulana', 'Alim', 'Alimah', 'Shaikh'] as const;
+export const isQaTitle = (v: unknown): boolean => QA_TITLES.includes(v as (typeof QA_TITLES)[number]);
+
+export const QA_REFERENCE_TYPES = ['quran', 'hadith', 'book', 'fatwa'] as const;
+export type QaReferenceType = (typeof QA_REFERENCE_TYPES)[number];
+export interface QaReference { type: QaReferenceType; source: string; detail: string }
+
+export const QA_TEXT_MIN = 20;
+export const QA_TEXT_MAX = 1000;
+export const QA_ANSWER_MIN = 40;
+export const QA_ANSWER_MAX = 6000;
+export const QA_REFERENCES_MAX = 10;
+/** Questions a member may send in [QA_WINDOW_DAYS]. */
+export const QA_PER_WEEK = 2;
+export const QA_WINDOW_DAYS = 7;
+/** The longest note the team or a scholar writes when declining or returning one. */
+export const QA_REASON_MAX = 300;
+
+/**
+ * Where a question is. `review`: the team checks it is in scope. `open`: with
+ * the scholars of its madhab. `answered`: waiting for the team to check a new
+ * scholar's answer. `published`: answered. `declined` and `removed` end it.
+ */
+export type QaStatus = 'review' | 'open' | 'answered' | 'published' | 'declined' | 'removed';
+
+const QA_PHONE = /(\+?\d[\d\s-]{8,}\d)/;
+const QA_LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|in|net|org|me|io|co)\b|[^\s@]+@[^\s@]+\.[a-z]{2,})/i;
+
+/** Why a question cannot be sent, or null. Names and numbers stay out, so nobody can be found from one. */
+export function qaQuestionProblem(text: unknown): string | null {
+  if (typeof text !== 'string') return 'Write your question.';
+  const t = text.trim();
+  if (t.length < QA_TEXT_MIN) return `Write at least ${QA_TEXT_MIN} characters.`;
+  if (t.length > QA_TEXT_MAX) return `Keep it under ${QA_TEXT_MAX} characters.`;
+  if (QA_PHONE.test(t)) return 'Remove the phone number. Questions are shown without names or numbers.';
+  if (QA_LINK.test(t)) return 'Remove the link or email. Questions are shown without names or numbers.';
+  return null;
+}
+
+/** The references of an answer, cleaned, or why they cannot be used. At least one is needed. */
+export function parseQaReferences(raw: unknown): { refs: QaReference[]; problem: string | null } {
+  const refs: QaReference[] = [];
+  if (!Array.isArray(raw)) return { refs, problem: 'Add at least one reference.' };
+  if (raw.length > QA_REFERENCES_MAX) return { refs, problem: `Use at most ${QA_REFERENCES_MAX} references.` };
+  for (const r of raw) {
+    const type = (r as Record<string, unknown>)?.type;
+    const source = (r as Record<string, unknown>)?.source;
+    const detail = (r as Record<string, unknown>)?.detail;
+    if (!QA_REFERENCE_TYPES.includes(type as QaReferenceType)) return { refs: [], problem: 'A reference has no type.' };
+    if (typeof source !== 'string' || source.trim().length < 2 || source.length > 120) {
+      return { refs: [], problem: 'Each reference needs its source, such as the surah or the book.' };
+    }
+    if (typeof detail !== 'string' || detail.trim().length < 1 || detail.length > 200) {
+      return { refs: [], problem: 'Each reference needs its place, such as the ayah, number or page.' };
+    }
+    refs.push({ type: type as QaReferenceType, source: source.trim(), detail: detail.trim() });
+  }
+  if (refs.length === 0) return { refs, problem: 'Add at least one reference.' };
+  return { refs, problem: null };
+}
+
+/** Whether [text] matches a search: every word appears, in any order. */
+export function qaMatches(text: string, query: string): boolean {
+  const hay = text.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter((w) => w.length > 0).every((w) => hay.includes(w));
+}

@@ -166,7 +166,7 @@ class ProfileScreen extends StatelessWidget {
               _Row(
                 icon: Icons.lock_outline_rounded,
                 title: tr('Privacy & modesty'),
-                subtitle: store.privacy('blurPhotos') ? tr('Photo blur is ON') : tr('Photo blur is OFF'),
+                subtitle: tr('Photos, contact requests and app lock'),
                 onTap: () => context.push(AppRoutes.settings),
               ),
               if (!store.isExplorer)

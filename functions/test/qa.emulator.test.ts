@@ -1,0 +1,237 @@
+// Ask a scholar: members ask without a name, verified scholars answer with references.
+import './emulator-env';
+import { before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getAuth } from 'firebase-admin/auth';
+import { admin, code, user } from './helpers';
+
+let db: FirebaseFirestore.Firestore;
+const OWNER_EMAIL = 'owner@nikah.test';
+
+before(() => ({ db } = admin()));
+
+async function owner() {
+  const auth = getAuth();
+  const found = await auth.getUserByEmail(OWNER_EMAIL).catch(() => null);
+  const uid = found?.uid ?? 'owner1';
+  if (!found) await auth.createUser({ uid, email: OWNER_EMAIL, emailVerified: true });
+  return user(uid, { admin: true, reviewer: true });
+}
+
+/** A scholar the owner added, signed in with their new claim. */
+async function scholar(uid: string, madhab: string, trusted = false) {
+  const email = `${uid}@scholar.test`;
+  await getAuth().createUser({ uid, email, emailVerified: true }).catch(() => undefined);
+  const own = await owner();
+  await own('adminScholarSave', { email, name: `Name ${uid}`, title: 'Mufti', madhab, institution: 'Darul Uloom X', trusted });
+  return user(uid, (await getAuth().getUser(uid)).customClaims ?? {});
+}
+
+const QUESTION = 'Is the consent of the wali needed for the nikah of an adult woman?';
+const REFS = [{ type: 'hadith', source: 'Sunan Abi Dawud', detail: '2085' }, { type: 'book', source: 'Al-Hidayah', detail: 'Vol 1, Kitab an-Nikah' }];
+const BODY = 'In the Hanafi madhab an adult woman of sound mind may conclude her own nikah, though it is better with the wali.';
+
+test('a question goes from the member, through the team, to a scholar of the same madhab, and back answered', async () => {
+  const member = await user('qa1', { approved: true });
+  const other = await user('qa2', { approved: true });
+  const team = await user('qarev', { reviewer: true });
+  const own = await owner();
+
+  assert.equal(await code((await user('qa0', {}))('qaAsk', { category: 'nikah', madhab: 'hanafi', text: QUESTION })),
+    'functions/permission-denied', 'only approved members ask');
+  assert.equal(await code(member('qaAsk', { category: 'nikah', madhab: 'hanafi', text: 'Call me on 98765 43210 about mahr please' })),
+    'functions/invalid-argument', 'no phone numbers');
+  assert.equal(await code(member('qaAsk', { category: 'nikah', madhab: 'jafari', text: QUESTION })), 'functions/invalid-argument');
+
+  const { id } = await member('qaAsk', { category: 'nikah', madhab: 'hanafi', text: QUESTION, public: true });
+  const stored = (await db.doc(`qa/${id}`).get()).data()!;
+  assert.equal(stored.status, 'review');
+  assert.equal(JSON.stringify(stored).includes('qa1'), false, 'the question never names the asker');
+  assert.equal((await db.doc(`qaOwners/${id}`).get()).data()?.uid, 'qa1');
+
+  // Not visible to others until answered; visible to the asker in their list.
+  assert.equal(await code(other('qaGet', { id })), 'functions/not-found');
+  const mine = await member('qaMine');
+  assert.deepEqual(mine.items.map((i: any) => [i.id, i.status, i.mine]), [[id, 'review', true]]);
+
+  // A scholar sees nothing until the team lets it through.
+  const hanafi = await scholar('sch1', 'hanafi');
+  const shafii = await scholar('sch2', 'shafii');
+  assert.equal((await hanafi('scholarQueue')).open.length, 0);
+  assert.equal(await code(team('adminQaCheck', { id, action: 'publish' })), 'functions/permission-denied', 'reading answers is for admins');
+  await team('adminQaDecide', { id, action: 'accept' });
+  const queue = await hanafi('scholarQueue');
+  assert.deepEqual(queue.open.map((q: any) => q.id), [id]);
+  assert.equal(JSON.stringify(queue).includes('qa1'), false, 'the scholar never learns who asked');
+  assert.equal((await shafii('scholarQueue')).open.length, 0, 'another madhab does not see it');
+  assert.equal(await code(shafii('scholarClaim', { id })), 'functions/not-found');
+
+  // One scholar takes it; an answer needs a reference.
+  await hanafi('scholarClaim', { id });
+  assert.equal(await code(hanafi('scholarAnswer', { id, body: BODY, references: [] })), 'functions/invalid-argument');
+  assert.equal(await code(hanafi('scholarAnswer', { id, body: BODY, references: [{ type: 'quran', source: '', detail: '2:232' }] })),
+    'functions/invalid-argument');
+  assert.deepEqual(await hanafi('scholarAnswer', { id, body: BODY, references: REFS }), { published: false });
+
+  // A new scholar's answer waits for an admin, and the asker sees no answer yet.
+  assert.equal((await member('qaGet', { id })).answer, null);
+  const checks = await own('adminQaQueue');
+  assert.deepEqual(checks.answered.map((q: any) => q.id), [id]);
+
+  // Sent back with a note: the scholar finds their draft and the note.
+  await own('adminQaCheck', { id, action: 'return', note: 'Please add the Quran reference too.' });
+  const back = (await hanafi('scholarQueue')).open.find((q: any) => q.id === id);
+  assert.equal(back.returnNote, 'Please add the Quran reference too.');
+  assert.equal(back.draft.body, BODY);
+  await hanafi('scholarAnswer', { id, body: BODY, references: [...REFS, { type: 'quran', source: 'Al-Baqarah', detail: '2:232' }] });
+  await own('adminQaCheck', { id, action: 'publish' });
+
+  const answered = await member('qaGet', { id });
+  assert.equal(answered.status, 'published');
+  assert.equal(answered.answer.references.length, 3);
+  assert.deepEqual([answered.answer.title, answered.answer.name, answered.answer.madhab], ['Mufti', 'Name sch1', 'hanafi']);
+  assert.equal(JSON.stringify(answered).includes('Darul Uloom'), false, 'members see no institution');
+  const note = (await db.collection('accounts/qa1/notifications').where('type', '==', 'qa').get()).docs[0].data();
+  assert.equal(note.deepLink, `/home/matches/qa/${id}`);
+  assert.equal((await db.doc('scholars/sch1').get()).data()?.answered, 1);
+
+  // Now everyone can read it, find it by madhab or words, and mark it helpful once.
+  assert.equal((await other('qaGet', { id })).answer.body, BODY);
+  assert.ok((await other('qaList', {})).items.some((i: any) => i.id === id));
+  assert.ok((await other('qaList', { madhab: 'hanafi', query: 'wali adult' })).items.some((i: any) => i.id === id));
+  assert.equal((await other('qaList', { madhab: 'shafii' })).items.some((i: any) => i.id === id), false);
+  await other('qaHelpful', { id });
+  await other('qaHelpful', { id });
+  assert.equal((await other('qaGet', { id })).helpful, 1);
+  assert.equal((await other('qaGet', { id })).helpfulByMe, true);
+  await other('qaHelpful', { id, on: false });
+  assert.equal((await other('qaGet', { id })).helpful, 0);
+
+  // A report reaches the team without the reporter, and an admin can take it down.
+  await other('qaReport', { id, reason: 'The reference looks wrong' });
+  const reports = await db.collection(`qa/${id}/reports`).get();
+  assert.equal(JSON.stringify(reports.docs.map((d) => [d.id, d.data()])).includes('qa2'), false);
+  assert.ok((await team('adminQaQueue')).reported.some((q: any) => q.id === id));
+  await own('adminQaRemove', { id, reason: 'Checking the reference' });
+  assert.equal(await code(other('qaGet', { id })), 'functions/not-found');
+  assert.equal((await member('qaGet', { id })).status, 'removed', 'the asker still sees their own question');
+});
+
+test('private questions stay with the asker, a trusted scholar publishes at once, and two a week is the limit', async () => {
+  const member = await user('qp1', { approved: true });
+  const other = await user('qp2', { approved: true });
+  const team = await user('qprev', { reviewer: true });
+  const trusted = await scholar('sch3', 'maliki', true);
+
+  const { id } = await member('qaAsk', { category: 'married_life', madhab: 'maliki', text: QUESTION, public: false });
+  await team('adminQaDecide', { id, action: 'accept' });
+  assert.deepEqual(await trusted('scholarAnswer', { id, body: BODY, references: REFS }), { published: true });
+  assert.equal((await member('qaGet', { id })).answer.body, BODY);
+  assert.equal(await code(other('qaGet', { id })), 'functions/not-found', 'a private answer is for the asker only');
+  assert.equal((await other('qaList', {})).items.some((i: any) => i.id === id), false);
+
+  await member('qaAsk', { category: 'family', madhab: 'hanafi', text: QUESTION });
+  assert.equal(await code(member('qaAsk', { category: 'family', madhab: 'hanafi', text: QUESTION })), 'functions/resource-exhausted');
+
+  // Declined, with the reason the asker sees.
+  const second = (await member('qaMine')).items.find((i: any) => i.status === 'review');
+  await team('adminQaDecide', { id: second.id, action: 'decline', reason: 'Please ask a local mufti about your own case.' });
+  const declined = (await member('qaMine')).items.find((i: any) => i.id === second.id);
+  assert.deepEqual([declined.status, declined.declineReason], ['declined', 'Please ask a local mufti about your own case.']);
+});
+
+test('only the owner manages scholars, a switched-off scholar loses access, and deletion forgets the asker', async () => {
+  const team = await user('qsadmin', { admin: true, reviewer: true });
+  assert.equal(await code(team('adminScholars')), 'functions/permission-denied');
+  assert.equal(await code(team('adminScholarSave', { email: 'x@y.z', name: 'X', title: 'Mufti', madhab: 'hanafi' })),
+    'functions/permission-denied');
+  const own = await owner();
+  assert.equal(await code(own('adminScholarSave', { email: 'sch4@scholar.test', name: 'X', title: 'Doctor', madhab: 'hanafi' })),
+    'functions/invalid-argument', 'a known title');
+
+  const sch = await scholar('sch4', 'hanbali');
+  assert.ok((await own('adminScholars')).scholars.some((s: any) => s.uid === 'sch4' && s.institution === 'Darul Uloom X'));
+  await own('adminScholarSave', { email: 'sch4@scholar.test', name: 'Name sch4', title: 'Mufti', madhab: 'hanbali', active: false });
+  assert.equal(await code(sch('scholarQueue')), 'functions/permission-denied');
+  assert.equal((await getAuth().getUser('sch4')).customClaims?.scholar, undefined);
+  assert.equal(await code((await user('qsm', { approved: true }))('scholarQueue')), 'functions/permission-denied');
+
+  // A seeded question has no asker and goes straight to the scholars.
+  const seeded = await own('adminQaSeed', { category: 'before_nikah', madhab: 'hanafi', text: 'What may be asked when meeting for a rishta?' });
+  assert.equal((await db.doc(`qa/${seeded.id}`).get()).data()?.status, 'open');
+  assert.equal((await db.doc(`qaOwners/${seeded.id}`).get()).exists, false);
+
+  // Deleting an account: answered public questions stay without the link; the rest go.
+  const member = await user('qd1', { approved: true });
+  const rev = await user('qdrev', { reviewer: true });
+  const hanafi = await scholar('sch5', 'hanafi', true);
+  const kept = (await member('qaAsk', { category: 'nikah', madhab: 'hanafi', text: QUESTION })).id;
+  const gone = (await member('qaAsk', { category: 'nikah', madhab: 'hanafi', text: QUESTION, public: false })).id;
+  await rev('adminQaDecide', { id: kept, action: 'accept' });
+  await hanafi('scholarAnswer', { id: kept, body: BODY, references: REFS });
+  const exported = await member('exportMyData');
+  assert.equal(exported.questionsToScholars.length, 2);
+  await own('adminDeleteMember', { uid: 'qd1', confirm: 'qd1', reason: 'Asked to leave' });
+  assert.equal((await db.doc(`qa/${kept}`).get()).data()?.status, 'published');
+  assert.equal((await db.doc(`qaOwners/${kept}`).get()).exists, false);
+  assert.equal((await db.doc(`qa/${gone}`).get()).exists, false);
+});
+
+test('nothing staff can open says who asked', async () => {
+  const member = await user('qh1', { approved: true });
+  const team = await user('qhrev', { reviewer: true });
+  const { id } = await member('qaAsk', { category: 'divorce', madhab: 'hanafi', text: QUESTION });
+  // The same moment in a member's history and in the queue would give them away.
+  const history = await team('adminMemberHistory', { uid: 'qh1' });
+  assert.equal(JSON.stringify(history).includes('qa'), false, 'asking is not in the history staff read');
+  assert.equal(JSON.stringify(await team('adminGetMember', { uid: 'qh1' })).includes(id), false);
+  assert.equal(JSON.stringify(await team('adminQaQueue')).includes('qh1'), false);
+});
+
+test('asking many times at once cannot pass the weekly limit', async () => {
+  const member = await user('qr1', { approved: true });
+  const tries = await Promise.all(Array.from({ length: 6 }, () => code(member('qaAsk', { category: 'nikah', madhab: 'hanafi', text: QUESTION }))));
+  const stored = await db.collection('qaOwners').where('uid', '==', 'qr1').get();
+  assert.ok(stored.size <= 2, `${stored.size} questions got through: ${tries}`);
+});
+
+test('a private answer cannot be marked or reported by another member', async () => {
+  const member = await user('qv1', { approved: true });
+  const other = await user('qv2', { approved: true });
+  const team = await user('qvrev', { reviewer: true });
+  const sch = await scholar('sch6', 'shafii', true);
+  const { id } = await member('qaAsk', { category: 'family', madhab: 'shafii', text: QUESTION, public: false });
+  await team('adminQaDecide', { id, action: 'accept' });
+  await sch('scholarAnswer', { id, body: BODY, references: REFS });
+  assert.equal(await code(other('qaHelpful', { id })), 'functions/not-found');
+  assert.equal(await code(other('qaReport', { id, reason: 'Just guessing ids' })), 'functions/not-found');
+  assert.equal((await member('qaHelpful', { id })).helpful, 1, 'the asker can');
+});
+
+test('a claim that lapsed is free again, and never names the scholar who had it', async () => {
+  const team = await owner();
+  const first = await scholar('sch7', 'hanbali');
+  const second = await scholar('sch8', 'hanbali');
+  const { id } = await team('adminQaSeed', { category: 'nikah', madhab: 'hanbali', text: 'Who may be a witness at a nikah?' });
+  await first('scholarClaim', { id });
+  assert.equal((await second('scholarQueue')).open.length, 0);
+  await db.doc(`qa/${id}`).update({ assignedAt: new Date(Date.now() - 4 * 86400000) });
+  const queue = await second('scholarQueue');
+  assert.equal(queue.open[0].assignedTo, null);
+  assert.equal(JSON.stringify(queue).includes('sch7'), false);
+  await second('scholarClaim', { id });
+  assert.equal((await db.doc(`qa/${id}`).get()).data()?.assignedTo, 'sch8');
+});
+
+test('an address nobody proved cannot become a scholar, and a deleted scholar leaves no contact details', async () => {
+  const own = await owner();
+  await getAuth().createUser({ uid: 'schfake', email: 'mufti@scholar.test', emailVerified: false }).catch(() => undefined);
+  assert.equal(await code(own('adminScholarSave', { email: 'mufti@scholar.test', name: 'X', title: 'Mufti', madhab: 'hanafi' })),
+    'functions/failed-precondition');
+  assert.equal((await getAuth().getUser('schfake')).customClaims?.scholar, undefined);
+
+  await scholar('sch9', 'hanafi');
+  await own('adminDeleteMember', { uid: 'sch9', confirm: 'sch9', reason: 'Asked to leave' });
+  const left = (await db.doc('scholars/sch9').get()).data()!;
+  assert.deepEqual([left.active, left.email, left.institution, left.name], [false, undefined, undefined, 'Name sch9']);
+});

@@ -65,7 +65,7 @@ export function Reports() {
         intro={<>Who reported is never shown, so judge the content. {stats.data?.held ? `${stats.data.held} profile(s) on hold.` : ''} Three open reports hold a profile automatically.</>}
         actions={<Button small busy={list.loading} onClick={() => void list.reload()}>Refresh</Button>}
       />
-      <div className="flag ok">Reviewers cannot read private messages. If you need proof from a conversation, ask the reporter for screenshots.</div>
+      <div className="flag ok">Reviewers cannot read private messages or see who reported. Judge from the details below and the member file. If it is serious and you are not sure, hold the profile while you check.</div>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
       {!list.data && !list.error && <Loading><SkCards count={3} /></Loading>}
       {list.data && reports.length === 0 && <div className="card"><Empty title="No open reports" /></div>}

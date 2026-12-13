@@ -14,6 +14,7 @@ import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/profile_report.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
 import '../models/verification_doc.dart';
 import '../models/ward_profile.dart';
 import '../models/wali.dart';
@@ -1228,6 +1229,94 @@ class DemoAppStore extends AppStore {
   ];
   @override
   bool privacy(String key) => _privacyKeys.contains(key);
+
+  // ─── Ask a scholar (seeded) ───────────────────────────────────────────────
+  // Two sample answers so the screens can be tried. Real answers come only
+  // from scholars the team verified.
+  late final List<QaItem> _qa = <QaItem>[
+    QaItem(
+      id: 'demo-qa-1',
+      category: 'nikah',
+      madhab: 'hanafi',
+      text: 'Is mahr to be given at the time of nikah, or can part of it be given later?',
+      status: QaStatus.published,
+      publishedAt: DateTime.now().subtract(const Duration(days: 2)),
+      answer: const QaAnswer(
+        body: 'Sample answer for the demo app. In the app, verified scholars write each answer with its references.',
+        references: <QaReference>[QaReference(type: 'quran', source: 'An-Nisa', detail: '4:4')],
+        title: 'Mufti',
+        name: 'Sample',
+        madhab: 'hanafi',
+      ),
+      helpful: 12,
+    ),
+    QaItem(
+      id: 'demo-qa-2',
+      category: 'before_nikah',
+      madhab: 'shafii',
+      text: 'How should istikhara be prayed before saying yes to a proposal?',
+      status: QaStatus.published,
+      publishedAt: DateTime.now().subtract(const Duration(days: 5)),
+      answer: const QaAnswer(
+        body: 'Sample answer for the demo app. In the app, verified scholars write each answer with its references.',
+        references: <QaReference>[QaReference(type: 'hadith', source: 'Sahih Bukhari', detail: '1162')],
+        title: 'Shaikh',
+        name: 'Sample',
+        madhab: 'shafii',
+      ),
+      helpful: 4,
+    ),
+  ];
+  final List<QaItem> _qaAsked = <QaItem>[];
+
+  @override
+  Future<List<QaItem>> qaList({String? madhab, String? category, String query = ''}) async => _qa
+      .where((QaItem q) =>
+          (madhab == null || q.madhab == madhab) &&
+          (category == null || q.category == category) &&
+          query.toLowerCase().split(RegExp(r'\s+')).where((String w) => w.isNotEmpty).every(
+              (String w) => '${q.text} ${q.answer?.body ?? ''}'.toLowerCase().contains(w)))
+      .toList();
+
+  @override
+  Future<QaItem> qaGet(String id) async => <QaItem>[..._qa, ..._qaAsked].firstWhere((QaItem q) => q.id == id,
+      orElse: () => throw const BackendException('This question is not available.', code: 'not-found'));
+
+  @override
+  Future<List<QaItem>> qaMine() async => List<QaItem>.of(_qaAsked.reversed);
+
+  @override
+  Future<String> qaAsk({
+    required String category,
+    required String madhab,
+    required String text,
+    required bool public,
+  }) async {
+    final String? problem = qaQuestionProblem(text);
+    if (problem != null) throw BackendException(problem, code: 'invalid-argument');
+    final String id = 'demo-ask-${_qaAsked.length + 1}';
+    _qaAsked.add(QaItem(
+      id: id,
+      category: category,
+      madhab: madhab,
+      text: text.trim(),
+      status: QaStatus.review,
+      public: public,
+      askedAt: DateTime.now(),
+      mine: true,
+    ));
+    return id;
+  }
+
+  @override
+  Future<int> qaHelpful(String id, {required bool on}) async {
+    final int i = _qa.indexWhere((QaItem q) => q.id == id);
+    if (i < 0) return 0;
+    final QaItem q = _qa[i];
+    final int count = q.helpful + (on == q.helpfulByMe ? 0 : (on ? 1 : -1));
+    _qa[i] = q.copyWith(helpful: count, helpfulByMe: on);
+    return count;
+  }
 
   // ─── Profile visitors (seeded) ────────────────────────────────────────────
   bool _browsePrivately = false;

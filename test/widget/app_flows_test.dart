@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
+import 'package:nikah_app/config/app_config.dart';
 import 'package:nikah_app/app_router.dart';
 import 'package:nikah_app/l10n/app_strings.dart';
 import 'package:nikah_app/models/chat_message.dart';
@@ -739,6 +740,20 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('settings and about show the real version', (WidgetTester tester) async {
+    final (AppStore _, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    for (final (String route, String text) in <(String, String)>[
+      (AppRoutes.settings, 'Nikah · v${AppConfig.version}'),
+      (AppRoutes.about, 'v${AppConfig.version}'),
+    ]) {
+      router.go(route);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(text), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text(text), findsOneWidget);
+    }
+    await drain(tester);
+  });
+
   testWidgets('toggles modesty blur in settings', (WidgetTester tester) async {
     final (AppStore store, GoRouter router) =
         await pumpApp(tester, prefs: activePrefs);
@@ -957,6 +972,80 @@ void main() {
     await store.setBrowsePrivately(true);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('visitors_private')), findsOneWidget);
+    await drain(tester);
+  });
+
+  testWidgets('Ask a scholar: read an answer with its references, then ask without a name', (
+    WidgetTester tester,
+  ) async {
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    // The last rows of a tab page sit above the floating tab bar only once scrolled to the end.
+    Future<void> toEnd() async {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const Key('tab_journey')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('journey_qa')), 200);
+    await tester.tap(find.byKey(const Key('journey_qa')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.qa);
+    expect(find.byKey(const Key('qa_demo-qa-1')), findsOneWidget);
+    expect(find.byKey(const Key('qa_demo-qa-2')), findsOneWidget);
+
+    // Narrowing to a madhab shows only its answers.
+    await tester.tap(find.byKey(const Key('qa_madhab_shafii')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_demo-qa-1')), findsNothing);
+    expect(find.byKey(const Key('qa_demo-qa-2')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('qa_madhab_all')));
+    await tester.pumpAndSettle();
+
+    // An answer shows its scholar, madhab and references, and can be marked helpful.
+    await tester.tap(find.byKey(const Key('qa_demo-qa-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_answer')), findsOneWidget);
+    expect(find.text('References'), findsOneWidget);
+    expect(find.text('An-Nisa, 4:4'), findsOneWidget);
+    expect(find.textContaining('Hanafi'), findsWidgets);
+    await toEnd();
+    await tester.tap(find.byKey(const Key('qa_helpful')));
+    await tester.pumpAndSettle();
+    expect(find.text('Helpful (13)'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+
+    // Asking: a phone number is refused, then it is sent.
+    await tester.tap(find.byKey(const Key('qa_ask')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.qaAsk);
+    await tester.tap(find.byKey(const Key('qa_ask_topic_nikah')));
+    await tester.tap(find.byKey(const Key('qa_ask_madhab_maliki')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('qa_ask_text')), 'Call me on 98765 43210 about the mahr please');
+    await toEnd();
+    await tester.tap(find.byKey(const Key('qa_send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_ask_problem')), findsOneWidget);
+    expect(find.textContaining('phone number'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('qa_ask_text')), 'Can the mahr be paid in parts after the nikah?');
+    await toEnd();
+    await tester.tap(find.byKey(const Key('qa_ask_private')));
+    await toEnd();
+    await tester.tap(find.byKey(const Key('qa_send')));
+    await tester.pumpAndSettle();
+
+    // It waits in My questions, and the madhab is remembered for next time.
+    expect(router.state.uri.path, AppRoutes.qaMine);
+    expect(find.byKey(const Key('qa_mine_demo-ask-1')), findsOneWidget);
+    expect(find.text('Being checked'), findsOneWidget);
+    expect(find.text('Private'), findsOneWidget);
+    expect(store.qaMadhab, 'maliki');
+    await tester.tap(find.byKey(const Key('qa_mine_demo-ask-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_status')), findsOneWidget);
+    expect(find.text('Our team is checking your question'), findsOneWidget);
     await drain(tester);
   });
 

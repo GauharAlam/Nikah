@@ -179,7 +179,7 @@ class _BrandHero extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.25)),
             ),
             child: Text(
-              'v1.0.0+1',
+              'v${AppConfig.version}',
               style: AppTheme.ts(10.5, FontWeight.w700, color: Colors.white),
             ),
           ),

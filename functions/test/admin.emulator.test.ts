@@ -21,7 +21,7 @@ const adminUser = (uid = 'staffadm') => user(uid, { admin: true, reviewer: true 
 test('an owner from ADMIN_EMAILS becomes an admin on first sign-in, and nobody else does', async () => {
   await auth.createUser({ uid: 'owner1', email: 'owner@nikah.test', emailVerified: true }).catch(() => undefined);
   const o = await user('owner1', {});
-  assert.deepEqual(await o('adminSession'), { uid: 'owner1', email: 'owner@nikah.test', role: 'admin', promoted: true, owner: true });
+  assert.deepEqual(await o('adminSession'), { uid: 'owner1', email: 'owner@nikah.test', role: 'admin', promoted: true, owner: true, scholar: false });
   assert.equal((await auth.getUser('owner1')).customClaims?.admin, true);
   assert.equal((await db.doc('staff/owner1').get()).data()?.role, 'admin');
 
@@ -110,6 +110,8 @@ test('roles are given and taken by email, and an owner cannot be demoted', async
 
   assert.equal(await code(a('adminSetRole', { email: 'owner@nikah.test', role: 'none' })), 'functions/failed-precondition');
   assert.equal(await code(a('adminSetRole', { email: 'nobody@nikah.test', role: 'reviewer' })), 'functions/not-found');
+  await auth.createUser({ uid: 'unproved', email: 'typed@nikah.test', emailVerified: false }).catch(() => undefined);
+  assert.equal(await code(a('adminSetRole', { email: 'typed@nikah.test', role: 'reviewer' })), 'functions/failed-precondition', 'an address nobody proved');
 });
 
 test('limits are checked before they are saved, and every change is logged', async () => {

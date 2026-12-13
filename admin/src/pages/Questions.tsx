@@ -1,0 +1,174 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { api, type Madhab, type QaCategory, type TeamQuestion } from '../api';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkCards, ago, useAction, useAskReason, useLoad } from '../components/ui';
+import { CATEGORIES, CATEGORY_LABEL, DECLINE_TEMPLATES, MADHABS, MADHAB_LABEL } from '../qa';
+import { useStaff } from '../session';
+import { AnswerView } from './ScholarDesk';
+
+/**
+ * Ask a scholar, for the team. New questions are checked before any scholar
+ * sees them; a new scholar's answers are read by an admin before members do.
+ * Nobody here ever sees who asked.
+ */
+export function Questions() {
+  const staff = useStaff();
+  const isAdmin = staff.role === 'admin';
+  const queue = useLoad(api.qaQueue, []);
+  const { busy, run } = useAction();
+  const ask = useAskReason();
+  const q = queue.data;
+
+  const accept = async (item: TeamQuestion, change: { category?: QaCategory; madhab?: Madhab }) => {
+    if (await run(item.id, () => api.qaDecide(item.id, 'accept', undefined, change), 'Sent to the scholars.')) await queue.reload();
+  };
+  const decline = async (item: TeamQuestion) => {
+    const reason = await ask({
+      title: 'Decline this question', body: 'The member sees this reason. Be kind and say where they can ask instead.',
+      templates: DECLINE_TEMPLATES, confirm: 'Decline', tone: 'danger',
+    });
+    if (reason !== null && await run(item.id, () => api.qaDecide(item.id, 'decline', reason), 'Declined.')) await queue.reload();
+  };
+  const publish = async (item: TeamQuestion) => {
+    if (await run(item.id, () => api.qaCheck(item.id, 'publish'), 'Published. The member was told.')) await queue.reload();
+  };
+  const sendBack = async (item: TeamQuestion) => {
+    const note = await ask({ title: 'Send back to the scholar', label: 'What should change', confirm: 'Send back' });
+    if (note !== null && await run(item.id, () => api.qaCheck(item.id, 'return', note), 'Sent back.')) await queue.reload();
+  };
+  const remove = async (item: TeamQuestion) => {
+    const reason = await ask({ title: 'Take this answer down', body: 'Members stop seeing it. The asker still sees their question.', confirm: 'Take down', tone: 'danger' });
+    if (reason !== null && await run(item.id, () => api.qaRemove(item.id, reason), 'Taken down.')) await queue.reload();
+  };
+
+  return (
+    <div className="stack">
+      <PageHead
+        title="Ask a scholar"
+        intro="Members ask about deen and marriage; scholars the owner added answer with references. Questions never show who asked."
+        actions={<Button small busy={queue.loading && !!q} onClick={() => void queue.reload()}>Refresh</Button>}
+      />
+      {queue.error && <ErrorBox error={queue.error} onRetry={() => void queue.reload()} />}
+      {!q && !queue.error && <Loading><SkCards count={3} /></Loading>}
+      {q && (
+        <>
+          <div className="card card-pad">
+            <b>With scholars now:</b>{' '}
+            {MADHABS.map((m) => <Badge key={m} tone={q.openByMadhab[m] > 0 ? 'info' : 'plain'}>{MADHAB_LABEL[m]} {q.openByMadhab[m] ?? 0}</Badge>)}
+          </div>
+
+          <h2 className="section-title">New questions ({q.review.length})</h2>
+          {q.review.length === 0 ? <div className="card"><Empty title="Nothing to check" /></div> : q.review.map((item) => (
+            <NewQuestion key={item.id} item={item} busy={busy === item.id} onAccept={(c) => void accept(item, c)} onDecline={() => void decline(item)} />
+          ))}
+
+          <h2 className="section-title">Answers to read ({q.answered.length})</h2>
+          <p className="muted">A new scholar's answers wait here. When you trust a scholar, tick Trusted on the Scholars page and their answers go out at once.</p>
+          {q.answered.length === 0 ? <div className="card"><Empty title="No answers waiting" /></div> : q.answered.map((item) => (
+            <div key={item.id} className="card card-pad stack" style={{ gap: 10 }}>
+              <QuestionHead item={item} />
+              {item.answer && <AnswerView answer={item.answer} />}
+              {isAdmin ? (
+                <div className="actions">
+                  <Button variant="primary" small busy={busy === item.id} onClick={() => void publish(item)}>Publish</Button>
+                  <Button small onClick={() => void sendBack(item)}>Send back</Button>
+                </div>
+              ) : <p className="muted">An admin publishes answers.</p>}
+            </div>
+          ))}
+
+          <h2 className="section-title">Reported answers ({q.reported.length})</h2>
+          {q.reported.length === 0 ? <div className="card"><Empty title="No reports" /></div> : q.reported.map((item) => (
+            <div key={item.id} className="card card-pad stack" style={{ gap: 10 }}>
+              <QuestionHead item={item} extra={<Badge tone="danger">{item.reports} report{item.reports === 1 ? '' : 's'}</Badge>} />
+              {item.answer && <AnswerView answer={item.answer} />}
+              {isAdmin && <div className="actions"><Button variant="danger" small busy={busy === item.id} onClick={() => void remove(item)}>Take down</Button></div>}
+            </div>
+          ))}
+
+          {isAdmin && <SeedForm onDone={() => void queue.reload()} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function QuestionHead({ item, extra }: { item: TeamQuestion; extra?: ReactNode }) {
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="chips">
+        <Badge tone="gold">{MADHAB_LABEL[item.madhab]}</Badge>
+        <Badge>{CATEGORY_LABEL[item.category]}</Badge>
+        <Badge tone={item.public ? 'info' : 'plain'}>{item.public ? 'Public' : 'Private'}</Badge>
+        {item.seeded && <Badge>Added by the team</Badge>}
+        {extra}
+        <span className="muted">{ago(item.askedAt)}</span>
+      </div>
+      <div style={{ whiteSpace: 'pre-wrap' }}>{item.text}</div>
+    </div>
+  );
+}
+
+function NewQuestion({ item, busy, onAccept, onDecline }: {
+  item: TeamQuestion; busy: boolean; onAccept: (c: { category?: QaCategory; madhab?: Madhab }) => void; onDecline: () => void;
+}) {
+  const [category, setCategory] = useState<QaCategory>(item.category);
+  const [madhab, setMadhab] = useState<Madhab>(item.madhab);
+  return (
+    <div className="card card-pad stack" style={{ gap: 10 }}>
+      <QuestionHead item={item} />
+      <div className="actions" style={{ alignItems: 'flex-end' }}>
+        <label className="field"><span>Topic</span>
+          <select className="input" value={category} onChange={(e) => setCategory(e.target.value as QaCategory)}>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Madhab</span>
+          <select className="input" value={madhab} onChange={(e) => setMadhab(e.target.value as Madhab)}>
+            {MADHABS.map((m) => <option key={m} value={m}>{MADHAB_LABEL[m]}</option>)}
+          </select>
+        </label>
+        <Button variant="primary" small busy={busy} onClick={() => onAccept({
+          ...(category !== item.category ? { category } : {}), ...(madhab !== item.madhab ? { madhab } : {}),
+        })}>Send to scholars</Button>
+        <Button variant="danger" small onClick={onDecline}>Decline</Button>
+      </div>
+    </div>
+  );
+}
+
+/** A common question, asked by the team so the section is not empty on day one. */
+function SeedForm({ onDone }: { onDone: () => void }) {
+  const { busy, run } = useAction();
+  const [text, setText] = useState('');
+  const [category, setCategory] = useState<QaCategory>('nikah');
+  const [madhab, setMadhab] = useState<Madhab>('hanafi');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run('seed', () => api.qaSeed(category, madhab, text.trim()), 'Added. It is with the scholars now.')) {
+      setText('');
+      onDone();
+    }
+  };
+  return (
+    <form className="card card-pad stack" style={{ gap: 12 }} onSubmit={(e) => void submit(e)}>
+      <h2>Add a common question</h2>
+      <p className="muted">It goes straight to the scholars and is answered in public, so members find answers on day one.</p>
+      <label className="field"><span>Question</span>
+        <textarea className="input" value={text} required minLength={20} maxLength={1000} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="actions" style={{ alignItems: 'flex-end' }}>
+        <label className="field"><span>Topic</span>
+          <select className="input" value={category} onChange={(e) => setCategory(e.target.value as QaCategory)}>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Madhab</span>
+          <select className="input" value={madhab} onChange={(e) => setMadhab(e.target.value as Madhab)}>
+            {MADHABS.map((m) => <option key={m} value={m}>{MADHAB_LABEL[m]}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="btn primary" disabled={busy === 'seed' || text.trim().length < 20}>Add question</button>
+      </div>
+    </form>
+  );
+}

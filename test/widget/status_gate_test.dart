@@ -71,5 +71,6 @@ void main() {
   test('the build number matches pubspec.yaml', () {
     final String version = File('pubspec.yaml').readAsLinesSync().firstWhere((String l) => l.startsWith('version:'));
     expect(int.parse(version.split('+').last.trim()), AppConfig.build);
+    expect(version.replaceFirst('version:', '').trim(), AppConfig.version, reason: 'shown in Settings and About');
   });
 }

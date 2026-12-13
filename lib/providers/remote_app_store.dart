@@ -22,6 +22,7 @@ import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/ward_profile.dart';
@@ -677,6 +678,27 @@ class RemoteAppStore extends AppStore {
     settings.dispose();
     super.dispose();
   }
+
+  // ─── Ask a scholar ────────────────────────────────────────────────────────
+  @override
+  Future<List<QaItem>> qaList({String? madhab, String? category, String query = ''}) =>
+      _backend.listQa(madhab: madhab, category: category, query: query);
+  @override
+  Future<QaItem> qaGet(String id) => _backend.getQa(id);
+  @override
+  Future<List<QaItem>> qaMine() => _backend.myQa();
+  @override
+  Future<String> qaAsk({
+    required String category,
+    required String madhab,
+    required String text,
+    required bool public,
+  }) =>
+      _backend.askQa(category: category, madhab: madhab, text: text.trim(), public: public);
+  @override
+  Future<int> qaHelpful(String id, {required bool on}) => _backend.markQaHelpful(id, on: on);
+  @override
+  Future<void> qaReport(String id, String reason) => _backend.reportQa(id, reason);
 
   // ─── Profile visitors ─────────────────────────────────────────────────────
   @override

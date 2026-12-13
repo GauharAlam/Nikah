@@ -9,6 +9,7 @@ import 'package:nikah_app/l10n/app_strings.dart';
 import 'package:nikah_app/providers/app_store.dart';
 import 'package:nikah_app/screens/account_screens.dart';
 import 'package:nikah_app/screens/family_circle_screen.dart';
+import 'package:nikah_app/screens/islamic_practice_screen.dart';
 import 'package:nikah_app/screens/landing_front_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
 import 'package:nikah_app/screens/review_status_screen.dart';
@@ -37,6 +38,7 @@ void main() {
     'sign-in': const PhoneSignInScreen(),
     'review status': const ReviewStatusScreen(),
     'verification': const VerificationScreen(),
+    'deen and practice': const IslamicPracticeStepScreen(),
     'settings': const SettingsScreen(),
     'family': const FamilyCircleScreen(),
     'search': const SearchScreen(),

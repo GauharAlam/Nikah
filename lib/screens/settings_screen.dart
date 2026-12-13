@@ -276,7 +276,7 @@ class SettingsScreen extends StatelessWidget {
                 const NikahLogoMark(size: 40),
                 const SizedBox(height: 8),
                 Text(
-                  'Nikah · v1.0.0+1',
+                  'Nikah · v${AppConfig.version}',
                   style: AppTheme.ts(11.5, FontWeight.w600,
                       color: AppTheme.slate400),
                 ),

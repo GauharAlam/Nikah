@@ -18,12 +18,15 @@ void main() {
       expect(safeDeepLink('/home/discovery'), '/home/discovery');
       expect(safeDeepLink('/chat/abc_123'), '/chat/abc_123');
       expect(safeDeepLink('/match/u1'), '/match/u1');
+      expect(safeDeepLink('/home/matches/qa/Q1abc'), '/home/matches/qa/Q1abc', reason: 'an answered question');
+      expect(safeDeepLink('/home/matches/qa/mine'), '/home/matches/qa/mine');
     });
 
     test('everything else is ignored', () {
       for (final Object? link in <Object?>[
         null, 42, '', '/', '/admin/review', '/photo/x?url=https://evil.example', 'https://evil.example',
-        '/chat/../admin', '/chat/a/b', '/settings/delete', '//evil.example',
+        '/chat/../admin', '/chat/a/b', '/settings/delete', '//evil.example', '/home/matches/qa/a/b',
+        '/home/matches/qa/../../admin',
       ]) {
         expect(safeDeepLink(link), isNull, reason: '$link');
       }

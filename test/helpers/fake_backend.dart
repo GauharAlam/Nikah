@@ -8,6 +8,7 @@ import 'package:nikah_app/models/meeting.dart';
 import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
+import 'package:nikah_app/models/qa.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 
 MatchProfile card(String id) => MatchProfile.fromCard(<String, dynamic>{
@@ -228,6 +229,46 @@ class FakeBackend implements Backend {
     visitorsSince = since;
     return visitors;
   }
+  /// Ask a scholar: what the server would return.
+  List<QaItem> qaPublished = <QaItem>[];
+  List<QaItem> qaMine = <QaItem>[];
+  Map<String, dynamic>? lastQuestion;
+  @override
+  Future<List<QaItem>> listQa({String? madhab, String? category, String query = ''}) async {
+    await _record('listQa');
+    return qaPublished
+        .where((QaItem q) => (madhab == null || q.madhab == madhab) && (category == null || q.category == category))
+        .toList();
+  }
+
+  @override
+  Future<QaItem> getQa(String id) async {
+    await _record('getQa:$id');
+    return <QaItem>[...qaPublished, ...qaMine].firstWhere((QaItem q) => q.id == id,
+        orElse: () => throw const BackendException('This question is not available.', code: 'not-found'));
+  }
+
+  @override
+  Future<List<QaItem>> myQa() async {
+    await _record('myQa');
+    return qaMine;
+  }
+
+  @override
+  Future<String> askQa({required String category, required String madhab, required String text, required bool public}) async {
+    await _record('askQa');
+    lastQuestion = <String, dynamic>{'category': category, 'madhab': madhab, 'text': text, 'public': public};
+    return 'q${calls.length}';
+  }
+
+  @override
+  Future<int> markQaHelpful(String id, {required bool on}) async {
+    await _record('qaHelpful:$id:$on');
+    return on ? 1 : 0;
+  }
+
+  @override
+  Future<void> reportQa(String id, String reason) => _record('qaReport:$id');
   PartnerPrefs? partnerPrefs;
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) {

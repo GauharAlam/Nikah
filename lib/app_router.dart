@@ -38,6 +38,7 @@ import 'screens/photo_viewer_screen.dart';
 import 'screens/premium_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/proposals_screen.dart';
+import 'screens/qa_screens.dart';
 import 'screens/schedule_meeting_screen.dart';
 import 'screens/partner_preferences_screen.dart';
 import 'screens/search_screen.dart';
@@ -77,6 +78,12 @@ class AppRoutes {
 
   /// Activity (visitors, timeline, alerts), inside the Journey tab.
   static const String journeyActivity = '/home/matches/activity';
+
+  /// Ask a scholar, inside the Journey tab.
+  static const String qa = '/home/matches/qa';
+  static const String qaAsk = '/home/matches/qa/ask';
+  static const String qaMine = '/home/matches/qa/mine';
+  static String qaItem(String id) => '/home/matches/qa/$id';
   static const String filters = '/filters';
   static const String search = '/search';
   static const String notifications = '/notifications';
@@ -115,10 +122,10 @@ String? safeDeepLink(Object? link) {
   const Set<String> fixed = <String>{
     AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities, AppRoutes.journeyActivity,
     AppRoutes.notifications, AppRoutes.reviewStatus, AppRoutes.verifyProfile, AppRoutes.editProfile,
-    AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite,
+    AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite, AppRoutes.qa, AppRoutes.qaMine,
   };
   if (fixed.contains(link)) return link;
-  return RegExp(r'^/(chat|match)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
+  return RegExp(r'^/((chat|match)|home/matches/qa)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
 }
 
 /// The profile id in a shared link such as `/p/abc123`, or null.
@@ -285,6 +292,18 @@ GoRouter buildRouter(AppStore store) {
               builder: (_, _) => const MatchesHubScreen(),
               routes: <RouteBase>[
                 GoRoute(path: 'activity', builder: (_, _) => const ActivitiesScreen()),
+                GoRoute(
+                  path: 'qa',
+                  builder: (_, _) => const QaHomeScreen(),
+                  routes: <RouteBase>[
+                    GoRoute(path: 'ask', builder: (_, _) => const QaAskScreen()),
+                    GoRoute(path: 'mine', builder: (_, _) => const QaMineScreen()),
+                    GoRoute(
+                      path: ':id',
+                      builder: (_, GoRouterState state) => QaDetailScreen(id: state.pathParameters['id']!),
+                    ),
+                  ],
+                ),
               ],
             ),
           ]),

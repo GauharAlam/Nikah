@@ -3,8 +3,7 @@ import 'match_profile.dart';
 /// Discovery / search filters persisted by [AppStore].
 ///
 /// The filter sheet: age slider + single-select rows for
-/// marriage status, caste, alma mater, education, profession and location,
-/// plus the contact-sharing mode.
+/// marriage status, caste, alma mater, education, profession and location.
 class MatchFilters {
   final int minAge;
   final int maxAge;
@@ -16,7 +15,6 @@ class MatchFilters {
   final String location;
   final String sect;
   final String query;
-  final String contactSharing;
 
   /// Legacy fields kept while older screens migrate.
   final List<String> cities;
@@ -30,7 +28,6 @@ class MatchFilters {
   /// preferences alone decide.
   static const int ageFloor = 18;
   static const int ageCeiling = 70;
-  static const String manualApproval = 'Manual approval';
 
   const MatchFilters({
     this.minAge = ageFloor,
@@ -43,7 +40,6 @@ class MatchFilters {
     this.location = anyValue,
     this.sect = anyValue,
     this.query = '',
-    this.contactSharing = manualApproval,
     this.cities = const <String>[],
     this.waliVerifiedOnly = false,
     this.practiceTags = const <String>[],
@@ -60,7 +56,6 @@ class MatchFilters {
         'profession': profession,
         'location': location,
         'sect': sect,
-        'contactSharing': contactSharing,
         'cities': cities,
         'waliVerifiedOnly': waliVerifiedOnly,
         'practiceTags': practiceTags,
@@ -77,7 +72,6 @@ class MatchFilters {
         profession: json['profession'] as String? ?? anyValue,
         location: json['location'] as String? ?? anyValue,
         sect: json['sect'] as String? ?? anyValue,
-        contactSharing: json['contactSharing'] as String? ?? manualApproval,
         cities: (json['cities'] as List?)?.cast<String>() ?? const <String>[],
         waliVerifiedOnly: json['waliVerifiedOnly'] as bool? ?? false,
         practiceTags: (json['practiceTags'] as List?)?.cast<String>() ?? const <String>[],
@@ -95,7 +89,6 @@ class MatchFilters {
       profession == anyValue &&
       location == anyValue &&
       sect == anyValue &&
-      contactSharing == manualApproval &&
       cities.isEmpty &&
       !waliVerifiedOnly &&
       practiceTags.isEmpty &&
@@ -111,7 +104,6 @@ class MatchFilters {
     if (profession != anyValue) n++;
     if (location != anyValue) n++;
     if (sect != anyValue) n++;
-    if (contactSharing != manualApproval) n++;
     if (cities.isNotEmpty) n++;
     if (waliVerifiedOnly) n++;
     if (practiceTags.isNotEmpty) n++;
@@ -130,7 +122,6 @@ class MatchFilters {
     String? location,
     String? sect,
     String? query,
-    String? contactSharing,
     List<String>? cities,
     bool? waliVerifiedOnly,
     List<String>? practiceTags,
@@ -147,7 +138,6 @@ class MatchFilters {
       location: location ?? this.location,
       sect: sect ?? this.sect,
       query: query ?? this.query,
-      contactSharing: contactSharing ?? this.contactSharing,
       cities: cities ?? this.cities,
       waliVerifiedOnly: waliVerifiedOnly ?? this.waliVerifiedOnly,
       practiceTags: practiceTags ?? this.practiceTags,

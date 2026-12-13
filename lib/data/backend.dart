@@ -5,6 +5,7 @@ import '../models/meeting.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
 import '../models/verification_doc.dart';
 
 /// Review progress of a member's profile. Owned by the server.
@@ -611,6 +612,19 @@ abstract class Backend {
   Future<void> recordVisit(String target);
   /// Who visited the member's profile. [since] decides which visits are new.
   Future<VisitorsPage> listVisitors({required DateTime since});
+
+  // Ask a scholar. Questions never carry who asked.
+  /// Answered questions asked in public, newest first.
+  Future<List<QaItem>> listQa({String? madhab, String? category, String query = ''});
+  /// One question: answered and public, or the member's own.
+  Future<QaItem> getQa(String id);
+  /// The member's own questions, in every state.
+  Future<List<QaItem>> myQa();
+  /// Sends a question for the team to check. Returns its id.
+  Future<String> askQa({required String category, required String madhab, required String text, required bool public});
+  /// Marks an answer helpful, or takes the mark back. Returns the new count.
+  Future<int> markQaHelpful(String id, {required bool on});
+  Future<void> reportQa(String id, String reason);
   /// Replaces the member's partner preferences. Takes effect at once, with no review.
   Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   Future<void> touchActive();

@@ -6,65 +6,65 @@ import 'package:flutter/material.dart';
 /// [midnight] are deep greens, [gold] the light green #CBEFA3, [rose] the green.
 ///
 /// All screens read colors from this file instead of hardcoding hex values.
-/// [paper] is the warm app background, [brand] the midnight blue of primary
-/// actions, [gold] the metallic accent of the logo, [rose] the terracotta of
-/// proposals and hearts, and the [slate] scale is the neutral companion.
+/// [paper] is the app background, [brand] the green of primary actions, [gold]
+/// the light green accent, [rose] the green of proposals and hearts, and the
+/// [slate] scale is the neutral companion.
 class AppTheme {
   AppTheme._();
 
-  // ─── Brand: Midnight ───────────────────────────────────────────────────────
-  /// Deepest midnight — dark hero and card backgrounds.
+  // ─── Brand: deep greens ───────────────────────────────────────────────────────
+  /// Deepest green — dark hero and card backgrounds.
   static const Color night = Color(0xFF0B2E04);
 
-  /// Midnight — elevated dark surfaces.
+  /// Dark green — elevated dark surfaces.
   static const Color midnight = Color(0xFF155A04);
 
-  /// Primary brand blue — buttons, active states, links.
+  /// Primary green — buttons, active states, links.
   static const Color brand = Color(0xFF298F06);
 
-  /// Pale moonlight — icons and text on dark surfaces.
+  /// Light green — icons and text on dark surfaces.
   static const Color moonlight = Color(0xFFCBEFA3);
 
-  /// Mist — secondary blue fills and borders.
+  /// Mist — secondary green fills and borders.
   static const Color mist = Color(0xFFB2E089);
 
   /// The lightest brand tint — selected rows, soft panels.
   static const Color brandSoft = Color(0xFFE6F8D6);
 
-  // ─── Accent: Terracotta ────────────────────────────────────────────────────
+  // ─── Accent: proposals ────────────────────────────────────────────────────
   /// Proposals, hearts and warm highlights.
   static const Color rose = Color(0xFF298F06);
 
-  /// Soft terracotta wash behind [rose].
+  /// Soft wash behind [rose].
   static const Color roseSoft = Color(0xFFE6F8D6);
 
-  // ─── Accent: Gold (the logo) ───────────────────────────────────────────────
-  /// Champagne — badge pills, light gold surfaces.
+  // ─── Accent: light green ───────────────────────────────────────────────
+  /// Light green — badge pills, soft surfaces.
   static const Color gold = Color(0xFFCBEFA3);
 
-  /// Metallic gold — borders, ratings, highlights on midnight.
+  /// Mid green — borders, highlights on dark surfaces.
   static const Color goldAccent = Color(0xFF4FAE1E);
 
-  /// Deep bronze — text on gold surfaces.
+  /// Deep green — text on [gold] surfaces.
   static const Color goldDeep = Color(0xFF1E6A04);
 
-  /// Ink on gold — high-contrast gold text.
+  /// Darkest green — high-contrast text on [gold].
   static const Color goldInk = Color(0xFF0B2E04);
 
-  // ─── Neutrals: warm paper ─────────────────────────────────────────────────
+  // ─── Neutrals: paper ─────────────────────────────────────────────────
   /// Pure white cards.
   static const Color ivory = Color(0xFFFFFFFF);
 
-  /// Warm ivory — premium and marketing surfaces.
+  /// Pale green — premium and marketing surfaces.
   static const Color ivoryWarm = Color(0xFFEAF9E1);
 
-  /// Warm paper app background.
+  /// App background.
   static const Color paper = Color(0xFFF4FFF7);
 
-  /// Deeper cream for framed areas on [paper].
+  /// Deeper tint for framed areas on [paper].
   static const Color cream = Color(0xFFDDF3CC);
 
-  /// Midnight ink for text and dark chips.
+  /// Black for text and dark chips.
   static const Color ink = Color(0xFF000000);
 
   /// Muted gray for outlines and neutral icons.
@@ -102,7 +102,7 @@ class AppTheme {
   static const Color onSurface = ink;
   static const Color goldLight = gold;
 
-  /// Night-sky wash behind hero, deck and header areas.
+  /// Dark green wash behind hero, deck and header areas.
   static const LinearGradient brandWash = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

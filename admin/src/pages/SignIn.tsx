@@ -15,7 +15,7 @@ export function SignIn() {
           <>
             <p className="muted">
               <b>{session.email}</b> is not on the team. Ask an admin to add this email on the Team page,
-              then sign in again.
+              then sign in again. Scholars: ask the owner to add you on the Scholars page, then sign in again.
             </p>
             <Button onClick={() => void signOut()}>Use another account</Button>
           </>

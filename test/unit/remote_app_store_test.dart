@@ -8,6 +8,7 @@ import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
+import 'package:nikah_app/models/qa.dart';
 import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/providers/app_store.dart';
 
@@ -504,5 +505,37 @@ void main() {
     await settle();
     expect(store.isPremium, isTrue);
     expect(store.proposalsLeft, greaterThan(1000));
+  });
+
+  test('questions to scholars go to the server, and a server answer is read in full', () async {
+    await signIn();
+    await store.qaAsk(category: 'nikah', madhab: 'hanafi', text: '  Can the mahr be paid in parts later?  ', public: false);
+    expect(backend.lastQuestion, <String, dynamic>{
+      'category': 'nikah',
+      'madhab': 'hanafi',
+      'text': 'Can the mahr be paid in parts later?',
+      'public': false,
+    });
+    expect(store.qaMadhab, 'hanafi', reason: 'Hanafi until the member picks another');
+    await store.rememberQaMadhab('shafii');
+    expect(store.qaMadhab, 'shafii');
+
+    final QaItem item = QaItem.fromJson(<String, dynamic>{
+      'id': 'q1', 'category': 'nikah', 'madhab': 'hanafi', 'text': 'Q', 'status': 'published', 'public': true,
+      'helpful': 3, 'answer': <String, dynamic>{
+        'body': 'A', 'title': 'Mufti', 'name': 'Ahmad', 'madhab': 'hanafi', 'at': 1700000000000,
+        'references': <Map<String, String>>[<String, String>{'type': 'quran', 'source': 'An-Nisa', 'detail': '4:4'}],
+      },
+    });
+    expect(item.isAnswered, isTrue);
+    expect(item.answer!.scholar, 'Mufti Ahmad');
+    expect(item.answer!.references.single.detail, '4:4');
+    backend.qaPublished = <QaItem>[item];
+    expect((await store.qaList(madhab: 'shafii')), isEmpty);
+    expect((await store.qaGet('q1')).helpful, 3);
+    expect(await store.qaHelpful('q1', on: true), 1);
+    await store.qaReport('q1', 'The reference looks wrong');
+    expect(backend.calls, containsAll(<String>['askQa', 'getQa:q1', 'qaHelpful:q1:true', 'qaReport:q1']));
+    expect(qaQuestionProblem('Call 98765 43210 about my mahr please'), contains('phone number'));
   });
 }

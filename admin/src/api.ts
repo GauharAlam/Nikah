@@ -16,6 +16,8 @@ export interface Stats {
   trend?: { signups: number[]; approvals: number[]; reports: number[] };
   /** When the profile that has waited longest was sent for review. */
   oldestWaitingAt?: Millis;
+  /** Questions to scholars for the team to check, and new scholars' answers to read. */
+  qa?: number;
 }
 
 export interface QueueItem {
@@ -153,8 +155,40 @@ export interface LegalRecord {
   };
 }
 
+// ─── Ask a scholar ───────────────────────────────────────────────────────────
+
+export type Madhab = 'hanafi' | 'shafii' | 'maliki' | 'hanbali';
+export type QaCategory = 'before_nikah' | 'nikah' | 'married_life' | 'family' | 'divorce' | 'basics';
+export type QaStatus = 'review' | 'open' | 'answered' | 'published' | 'declined' | 'removed';
+export type ReferenceType = 'quran' | 'hadith' | 'book' | 'fatwa';
+export interface QaReference { type: ReferenceType; source: string; detail: string }
+export interface QaAnswer { body: string; references: QaReference[]; name: string | null; title: string | null; madhab: Madhab | null; at: Millis }
+
+/** A question as a scholar sees it. Never who asked. */
+export interface ScholarQuestion {
+  id: string; category: QaCategory; madhab: Madhab; text: string; public: boolean; status: QaStatus;
+  askedAt: Millis; assignedTo: string | null; assignedAt: Millis; returnNote: string | null;
+  draft: { body: string; references: QaReference[] } | null; answer: QaAnswer | null; publishedAt: Millis; helpful: number;
+}
+/** The same, with what the team needs. Still never who asked. */
+export interface TeamQuestion extends ScholarQuestion { scholar: string | null; reports: number; seeded: boolean; declineReason: string | null }
+export interface QaQueue {
+  review: TeamQuestion[]; answered: TeamQuestion[]; reported: TeamQuestion[]; openByMadhab: Record<Madhab, number>;
+}
+export interface ScholarDesk {
+  me: { name: string; title: string; madhab: Madhab; trusted: boolean; answered: number };
+  open: ScholarQuestion[]; answered: ScholarQuestion[];
+}
+export interface Scholar {
+  uid: string; email: string | null; name: string; title: string; madhab: Madhab; institution: string;
+  paid: boolean; trusted: boolean; active: boolean; answered: number; addedAt: Millis;
+}
+export interface ScholarInput {
+  email: string; name: string; title: string; madhab: Madhab; institution: string; paid: boolean; trusted: boolean; active: boolean;
+}
+
 export const api = {
-  session: () => call<{ uid: string; email: string | null; role: Role; promoted: boolean; owner?: boolean }>('adminSession'),
+  session: () => call<{ uid: string; email: string | null; role: Role; promoted: boolean; owner?: boolean; scholar?: boolean }>('adminSession'),
   stats: () => call<Stats>('adminStats'),
 
   reviewQueue: () => call<{ items: QueueItem[]; held: HeldProfile[] }>('listReviewQueue'),
@@ -217,4 +251,17 @@ export const api = {
   legalRecord: (id: string) => call<LegalRecord>('adminLegalRecord', { id }),
   legalRecordDelete: (id: string, reason: string) => call<{ ok: true }>('adminLegalRecordDelete', { id, reason }),
   legalHold: (uid: string, on: boolean, reason: string, caseRef = '') => call<{ ok: true }>('adminLegalHold', { uid, on, reason, caseRef }),
+
+  qaQueue: () => call<QaQueue>('adminQaQueue'),
+  qaDecide: (id: string, action: 'accept' | 'decline', reason?: string, change: { category?: QaCategory; madhab?: Madhab } = {}) =>
+    call<{ ok: true }>('adminQaDecide', { id, action, reason, ...change }),
+  qaCheck: (id: string, action: 'publish' | 'return', note?: string) => call<{ ok: true }>('adminQaCheck', { id, action, note }),
+  qaRemove: (id: string, reason: string) => call<{ ok: true }>('adminQaRemove', { id, reason }),
+  qaSeed: (category: QaCategory, madhab: Madhab, text: string) => call<{ id: string }>('adminQaSeed', { category, madhab, text }),
+  scholars: () => call<{ scholars: Scholar[] }>('adminScholars'),
+  saveScholar: (s: ScholarInput) => call<{ uid: string }>('adminScholarSave', { ...s }),
+  scholarDesk: () => call<ScholarDesk>('scholarQueue'),
+  scholarClaim: (id: string, release = false) => call<{ ok: true }>('scholarClaim', { id, release }),
+  scholarAnswer: (id: string, body: string, references: QaReference[]) =>
+    call<{ published: boolean }>('scholarAnswer', { id, body, references }),
 };

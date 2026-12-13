@@ -199,107 +199,68 @@ class VerificationScreen extends StatelessWidget {
               ),
         title: Text(tr('Verification')),
       ),
-      body: ListView(
+      // A short page: build it whole, so every document card exists at once.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 26),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // ── Centered trust-signal header ────────────────────────────────
-          Center(
-            child: Text(
-              tr('YOUR TRUST SIGNAL'),
-              style: AppTheme.ts(
-                10,
-                FontWeight.w800,
-                color: AppTheme.brand,
-              ).copyWith(letterSpacing: 1.4),
-            ),
+          _TrustHero(
+            progress: store.verificationProgress,
+            verified: store.isVerifiedMember,
+            // Only required documents count towards the badge, as in the percent.
+            approved: docs
+                .where((VerificationDoc d) => d.isRequired && d.status == VerificationDocStatus.approved)
+                .length,
+            total: docs.where((VerificationDoc d) => d.isRequired).length,
           ),
-          const SizedBox(height: 8),
-          Text(
-            tr('Get the Nikah Verified Badge'),
-            textAlign: TextAlign.center,
-            style: AppTheme.ts(21, FontWeight.w800, color: AppTheme.slate900),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            store.isVerifiedMember
-                ? tr('MashaAllah — every required document is approved. Your '
-                      'badge is live on your profile.')
-                : tr('Verify your profile to earn the Nikah Verified badge — '
-                      'a mark of trust that members recognise instantly.'),
-            textAlign: TextAlign.center,
-            style: AppTheme.ts(
-              12.5,
-              FontWeight.w500,
-              color: AppTheme.slate500,
-              height: 1.55,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppTheme.gold,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: AppTheme.goldAccent.withValues(alpha: 0.8),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Icon(
-                    Icons.workspace_premium_rounded,
-                    size: 14,
-                    color: AppTheme.goldInk,
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      tr('Verified'),
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.goldInk),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 7),
-          Center(
-            child: Text(
-              trArgs('{percent}% complete', <String, Object>{'percent': store.verificationProgress}),
-              style: AppTheme.ts(10.5, FontWeight.w700, color: AppTheme.slate500),
-            ),
-          ),
-          const SizedBox(height: 19),
+          const SizedBox(height: 14),
 
           // ── Why verify ──────────────────────────────────────────────────
-          _BenefitRow(
-            icon: Icons.verified_user_outlined,
-            title: tr('Prove you are who you say you are'),
-            body: tr('ID and education documents reviewed by our team.'),
+          AppCard(
+            radius: 20,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              children: <Widget>[
+                _BenefitRow(
+                  icon: Icons.verified_user_outlined,
+                  title: tr('Prove you are who you say you are'),
+                  body: tr('ID and education documents reviewed by our team.'),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, color: AppTheme.slate100),
+                ),
+                _BenefitRow(
+                  icon: Icons.favorite_outline_rounded,
+                  title: tr('Build confidence with serious seekers'),
+                  body: tr('A badge on your profile shows our team reviewed your documents.'),
+                ),
+              ],
+            ),
           ),
-          _BenefitRow(
-            icon: Icons.favorite_outline_rounded,
-            title: tr('Build confidence with serious seekers'),
-            body: tr('A badge on your profile shows our team reviewed your documents.'),
-            last: true,
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
           // ── Steps ───────────────────────────────────────────────────────
-          SectionLabel(tr('Verification Steps')),
-          const SizedBox(height: 4),
-          Text(
-            tr('Upload your documents below to complete verification.'),
-            style: AppTheme.ts(11.5, FontWeight.w500, color: AppTheme.slate500),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(tr('Verification Steps'), style: AppTheme.serif(20, color: AppTheme.night)),
+                const SizedBox(height: 3),
+                Text(
+                  tr('Upload your documents below to complete verification.'),
+                  style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          for (final VerificationDoc doc in docs) ...<Widget>[
+          for (final (int i, VerificationDoc doc) in docs.indexed) ...<Widget>[
             _DocCard(
               doc: doc,
+              step: i + 1,
               onTap: () {
                 if (doc.status.needsUpload) {
                   unawaited(_upload(context, store, doc));
@@ -320,19 +281,32 @@ class VerificationScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
 
           // ── Good to know ────────────────────────────────────────────────
-          AppCard(
-            padding: const EdgeInsets.all(14),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            decoration: BoxDecoration(
+              color: AppTheme.brandSoft.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.mist.withValues(alpha: 0.45)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  tr('Good to know'),
-                  style: AppTheme.ts(14, FontWeight.w800, color: AppTheme.slate900),
+                Row(
+                  children: <Widget>[
+                    const Icon(Icons.lightbulb_outline_rounded, size: 18, color: AppTheme.brand),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('Good to know'),
+                        style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.night),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 _KnowRow(
                   icon: Icons.image_outlined,
                   text: tr('Clear, well-lit photos. Any image up to 10 MB.'),
@@ -352,74 +326,205 @@ class VerificationScreen extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
-/// Icon in a circle + title/body used in the "why verify" list.
-class _BenefitRow extends StatelessWidget {
-  const _BenefitRow({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.last = false,
+/// The dark card at the top: a ring that fills as documents are approved,
+/// and what the badge means.
+class _TrustHero extends StatelessWidget {
+  const _TrustHero({
+    required this.progress,
+    required this.verified,
+    required this.approved,
+    required this.total,
   });
 
-  final IconData icon;
-  final String title;
-  final String body;
-  final bool last;
+  final int progress;
+  final bool verified;
+  final int approved;
+  final int total;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 12),
-      child: Row(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[AppTheme.night, AppTheme.midnight],
+        ),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppTheme.moonlight.withValues(alpha: 0.3),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 18, color: AppTheme.brand),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  tr(title),
-                  style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.slate900),
+          // The ring sits beside the title, or above it on a narrow screen.
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) {
+              final Widget ring = SizedBox(
+                width: 72,
+                height: 72,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: (progress / 100).clamp(0, 1).toDouble(),
+                        strokeWidth: 5,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: Colors.white.withValues(alpha: 0.14),
+                        color: AppTheme.moonlight,
+                      ),
+                    ),
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: verified ? AppTheme.moonlight : Colors.white.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        verified ? Icons.verified_rounded : Icons.workspace_premium_rounded,
+                        size: 26,
+                        color: verified ? AppTheme.night : AppTheme.moonlight,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  tr(body),
-                  style: AppTheme.ts(
-                    11.5,
-                    FontWeight.w500,
-                    color: AppTheme.slate500,
-                    height: 1.4,
+              );
+              final Widget title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    tr('YOUR TRUST SIGNAL'),
+                    style: AppTheme.ts(10, FontWeight.w800, color: AppTheme.moonlight).copyWith(letterSpacing: 1.4),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('Get the Nikah Verified Badge'),
+                    style: AppTheme.serif(20, color: Colors.white, height: 1.15),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: verified ? AppTheme.moonlight : Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      verified
+                          ? tr('Verified')
+                          : trArgs('{percent}% complete', <String, Object>{'percent': progress}),
+                      style: AppTheme.ts(11, FontWeight.w800, color: verified ? AppTheme.night : Colors.white),
+                    ),
+                  ),
+                ],
+              );
+              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(280)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[ring, const SizedBox(height: 12), title],
+                );
+              }
+              return Row(
+                children: <Widget>[ring, const SizedBox(width: 14), Expanded(child: title)],
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          Text(
+            verified
+                ? tr('MashaAllah — every required document is approved. Your '
+                      'badge is live on your profile.')
+                : tr('Verify your profile to earn the Nikah Verified badge — '
+                      'a mark of trust that members recognise instantly.'),
+            style: AppTheme.ts(12.5, FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.5),
+          ),
+          if (total > 0) ...<Widget>[
+            const SizedBox(height: 14),
+            Row(
+              children: <Widget>[
+                for (int i = 0; i < total; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Container(
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i < approved ? AppTheme.moonlight : Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
-          ),
+            const SizedBox(height: 7),
+            Text(
+              trArgs('{done} of {total} required documents approved', <String, Object>{'done': approved, 'total': total}),
+              style: AppTheme.ts(11, FontWeight.w700, color: Colors.white.withValues(alpha: 0.7)),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Document card with tinted icon square, status detail and an affordance
-/// on the right (Upload › / View › / green check when verified).
+/// Icon in a soft square + title/body used in the "why verify" card.
+class _BenefitRow extends StatelessWidget {
+  const _BenefitRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppTheme.brandSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, size: 20, color: AppTheme.brand),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.slate900)),
+              const SizedBox(height: 3),
+              Text(
+                body,
+                style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One document to upload: its step number, what it is, where it stands, and
+/// what tapping does (Upload / View / approved).
 class _DocCard extends StatelessWidget {
-  const _DocCard({required this.doc, required this.onTap});
+  const _DocCard({required this.doc, required this.step, required this.onTap});
 
   final VerificationDoc doc;
+  final int step;
   final VoidCallback onTap;
 
   static IconData _iconFor(String id) => switch (id) {
@@ -427,120 +532,178 @@ class _DocCard extends StatelessWidget {
         'education-proof' => Icons.school_outlined,
         'photo-proof' => Icons.photo_camera_outlined,
         'income-proof' => Icons.account_balance_wallet_outlined,
+        'employment-proof' => Icons.work_outline_rounded,
         _ => Icons.description_outlined,
       };
 
   @override
   Widget build(BuildContext context) {
-    final bool approved = doc.status == VerificationDocStatus.approved;
-    final bool pending = doc.status.isWaiting;
-    final Color fg = approved
-        ? AppTheme.success
-        : (pending ? AppTheme.warning : AppTheme.slate500);
-    final Color iconField = approved
-        ? AppTheme.successBg
-        : AppTheme.moonlight.withValues(alpha: 0.3);
+    final VerificationDocStatus status = doc.status;
+    final bool approved = status == VerificationDocStatus.approved;
+    final bool pending = status.isWaiting;
+    final bool refused = status == VerificationDocStatus.rejected ||
+        status == VerificationDocStatus.resubmissionRequired;
+    final (Color fg, Color bg, IconData statusIcon) = approved
+        ? (AppTheme.success, AppTheme.successBg, Icons.check_circle_rounded)
+        : pending
+            ? (AppTheme.warning, AppTheme.warningBg, Icons.hourglass_bottom_rounded)
+            : refused
+                ? (AppTheme.danger, AppTheme.dangerBg, Icons.error_outline_rounded)
+                : (AppTheme.slate500, AppTheme.slate100, Icons.radio_button_unchecked_rounded);
+    final String note = doc.rejectionReason.isEmpty ? tr(status.detail) : doc.rejectionReason;
 
     return AppCard(
       key: Key('verification_doc_${doc.id}'),
+      radius: 20,
       backgroundColor: approved ? AppTheme.successBg : null,
       borderColor: approved
-          ? AppTheme.mist.withValues(alpha: 0.5)
-          : AppTheme.slate200.withValues(alpha: 0.8),
-      padding: const EdgeInsets.all(13),
-      child: InkWell(
+          ? AppTheme.mist.withValues(alpha: 0.6)
+          : (refused ? AppTheme.danger.withValues(alpha: 0.35) : AppTheme.slate200.withValues(alpha: 0.8)),
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
         onTap: onTap,
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: iconField,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(
-                _iconFor(doc.id),
-                size: 21,
-                color: approved ? AppTheme.success : AppTheme.brand,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    tr(doc.title),
-                    style: AppTheme.ts(
-                      13.5,
-                      FontWeight.w800,
-                      color: AppTheme.slate900,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: approved ? Colors.white : AppTheme.brandSoft,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(_iconFor(doc.id), size: 22, color: AppTheme.brand),
+                      ),
+                      Positioned(
+                        top: -5,
+                        left: -5,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: approved ? AppTheme.success : AppTheme.night,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: approved
+                              ? const Icon(Icons.check_rounded, size: 10, color: Colors.white)
+                              : Text(
+                                  '$step',
+                                  textScaler: TextScaler.noScaling,
+                                  style: AppTheme.ts(9.5, FontWeight.w800, color: Colors.white),
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    tr(doc.subtitle),
-                    style: AppTheme.ts(
-                      11.5,
-                      FontWeight.w500,
-                      color: AppTheme.slate500,
-                      height: 1.4,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          tr(doc.title),
+                          style: AppTheme.ts(14, FontWeight.w800, color: AppTheme.slate900),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          tr(doc.subtitle),
+                          style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    doc.rejectionReason.isEmpty ? doc.status.detail : doc.rejectionReason,
-                    style: AppTheme.ts(11, FontWeight.w700, color: fg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 10),
-            if (approved)
-              Container(
-                width: 26,
-                height: 26,
-                decoration: const BoxDecoration(
-                  color: AppTheme.success,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  size: 15,
-                  color: Colors.white,
-                ),
-              )
-            else
-              ConstrainedBox(
-                // Large text must not push this off a small screen.
-                constraints: const BoxConstraints(maxWidth: 72),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        pending ? tr('View') : 'Upload',
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.ts(12, FontWeight.w800, color: AppTheme.brand),
-                      ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) {
+                  final bool narrow = box.maxWidth < MediaQuery.textScalerOf(context).scale(300);
+                  final Widget statusLine = Container(
+                    padding: const EdgeInsets.fromLTRB(9, 6, 10, 6),
+                    decoration: BoxDecoration(
+                      color: approved ? Colors.white.withValues(alpha: 0.7) : bg,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 17,
-                      color: AppTheme.brand,
+                    child: Row(
+                      children: <Widget>[
+                        Icon(statusIcon, size: 14, color: fg),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            note,
+                            style: AppTheme.ts(11.5, FontWeight.w700, color: fg),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                  if (approved) return statusLine;
+                  final Widget action = Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: pending ? Colors.transparent : AppTheme.night,
+                      borderRadius: BorderRadius.circular(999),
+                      border: pending ? Border.all(color: AppTheme.slate200) : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(
+                          pending ? Icons.visibility_outlined : Icons.upload_rounded,
+                          size: 14,
+                          color: pending ? AppTheme.brand : Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            pending ? tr('View') : tr('Upload'),
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.ts(12, FontWeight.w800, color: pending ? AppTheme.brand : Colors.white),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (narrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[statusLine, const SizedBox(height: 8), action],
+                    );
+                  }
+                  return Row(
+                    children: <Widget>[
+                      Expanded(child: statusLine),
+                      const SizedBox(width: 10),
+                      // Large text must not push this off a small screen.
+                      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: action),
+                    ],
+                  );
+                },
               ),
-          ],
+            ],
+          ),
         ),
+      ),
       ),
     );
   }
@@ -556,17 +719,14 @@ class _KnowRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 11),
+      padding: EdgeInsets.only(bottom: last ? 0 : 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(
-              color: AppTheme.moonlight.withValues(alpha: 0.28),
-              shape: BoxShape.circle,
-            ),
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
             child: Icon(icon, size: 15, color: AppTheme.brand),
           ),
           const SizedBox(width: 10),
@@ -575,12 +735,7 @@ class _KnowRow extends StatelessWidget {
               padding: const EdgeInsets.only(top: 5),
               child: Text(
                 text,
-                style: AppTheme.ts(
-                  12,
-                  FontWeight.w500,
-                  color: AppTheme.slate600,
-                  height: 1.45,
-                ),
+                style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate700, height: 1.45),
               ),
             ),
           ),

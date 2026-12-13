@@ -15,6 +15,7 @@ import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/ward_profile.dart';
@@ -429,6 +430,43 @@ abstract class AppStore extends ChangeNotifier {
       prefs.setString(_intentKey, jsonEncode(<String, String>{'profileId': intent.profileId, 'name': intent.name}));
 
   Future<void> clearIntent() => prefs.remove(_intentKey);
+
+  // ─── Ask a scholar ────────────────────────────────────────────────────────
+  // Screens call these and show their own loading and errors. A failure
+  // throws [BackendException] with words fit for the member.
+
+  /// Answered questions asked in public, newest first.
+  Future<List<QaItem>> qaList({String? madhab, String? category, String query = ''}) async => const <QaItem>[];
+
+  /// One question: answered and public, or the member's own.
+  Future<QaItem> qaGet(String id) async =>
+      throw const BackendException('This question is not available.', code: 'not-found');
+
+  /// The member's own questions, newest first.
+  Future<List<QaItem>> qaMine() async => const <QaItem>[];
+
+  /// Sends a question for the team to check. Returns its id.
+  Future<String> qaAsk({
+    required String category,
+    required String madhab,
+    required String text,
+    required bool public,
+  }) async =>
+      throw const BackendException('Please try again.');
+
+  /// Marks an answer helpful, or takes the mark back. Returns the new count.
+  Future<int> qaHelpful(String id, {required bool on}) async => 0;
+  Future<void> qaReport(String id, String reason) async {}
+
+  static const String _qaMadhabKey = 'bk_qa_madhab';
+
+  /// The madhab the member chose last time they asked. Hanafi at first.
+  String get qaMadhab {
+    final String? saved = prefs.getString(_qaMadhabKey);
+    return qaMadhabs.contains(saved) ? saved! : 'hanafi';
+  }
+
+  Future<void> rememberQaMadhab(String madhab) => prefs.setString(_qaMadhabKey, madhab);
 
   // ─── Profile visitors ─────────────────────────────────────────────────────
   /// Who visited the member's profile, as the server allows them to see it.
