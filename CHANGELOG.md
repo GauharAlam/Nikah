@@ -8,6 +8,10 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+Nothing yet.
+
+## 1.0.0+14 · 13 December 2026
+
 **Better**
 - *Ask a scholar* has its own tab at the bottom, **Scholars**. It was a card inside Journey.
 

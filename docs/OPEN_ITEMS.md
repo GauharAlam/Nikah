@@ -9,7 +9,7 @@ Last checked: 13 December 2026.
 
 ## 1. Built, but not live yet
 
-Nothing. Everything up to build 13 was deployed on 13 December 2026: indexes, functions, all three websites and the app.
+Nothing. Everything up to build 14 was deployed on 13 December 2026: indexes, functions, all three websites and the app.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
