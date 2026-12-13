@@ -201,10 +201,6 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
             ],
             const SizedBox(height: 12),
             _ActivityEntry(newVisitors: store.newVisitorCount, onTap: () => context.go(AppRoutes.journeyActivity)),
-            if (!store.isExplorer) ...<Widget>[
-              const SizedBox(height: 10),
-              _AskScholarEntry(onTap: () => context.go(AppRoutes.qa)),
-            ],
             const SizedBox(height: 6),
             Wrap(
               children: <Widget>[
@@ -602,51 +598,6 @@ class _ActivityEntry extends StatelessWidget {
                     style: AppTheme.ts(11, FontWeight.w800, color: Colors.white),
                   ),
                 ),
-              const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AskScholarEntry extends StatelessWidget {
-  const _AskScholarEntry({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      key: const Key('journey_qa'),
-      color: AppTheme.brandSoft,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppTheme.mist),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          child: Row(
-            children: <Widget>[
-              const Icon(Icons.mosque_outlined, size: 22, color: AppTheme.night),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(tr('Ask a scholar'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.night)),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr('Questions on nikah and deen, answered with references'),
-                      style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate600, height: 1.3),
-                    ),
-                  ],
-                ),
-              ),
               const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
             ],
           ),

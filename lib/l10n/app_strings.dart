@@ -1466,7 +1466,7 @@ class AppStrings {
     'Taken down': <String>['हटाया गया', 'Hataya gaya'],
     'No questions yet': <String>['अभी कोई सवाल नहीं', 'Abhi koi sawal nahi'],
     'Ask about nikah, married life or deen. A scholar of your madhab answers with references.': <String>['निकाह, शादीशुदा ज़िंदगी या दीन के बारे में पूछें। आपके मज़हब के आलिम हवालों के साथ जवाब देते हैं।', 'Nikah, shaadi-shuda zindagi ya deen ke baare mein poochein. Aapke madhab ke Alim hawalon ke saath jawab dete hain.'],
-    'Questions on nikah and deen, answered with references': <String>['निकाह और दीन के सवाल, हवालों के साथ जवाब', 'Nikah aur deen ke sawal, hawalon ke saath jawab'],
+    'Scholars': <String>['आलिम', 'Alim'],
     'Hanafi': <String>['हनफ़ी', 'Hanafi'],
     "Shafi'i": <String>['शाफ़ई', "Shafi'i"],
     'Maliki': <String>['मालिकी', 'Maliki'],

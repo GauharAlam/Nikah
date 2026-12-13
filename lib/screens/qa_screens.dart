@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -31,15 +32,40 @@ IconData _referenceIcon(String type) => switch (type) {
       _ => Icons.gavel_rounded,
     };
 
-/// Answered questions, searchable by words, madhab and topic.
-class QaHomeScreen extends StatefulWidget {
+/// The Scholars tab. Someone looking around without a profile sees what it is
+/// and how to join; the answers are for approved members, as on the server.
+class QaHomeScreen extends StatelessWidget {
   const QaHomeScreen({super.key});
 
   @override
-  State<QaHomeScreen> createState() => _QaHomeScreenState();
+  Widget build(BuildContext context) {
+    final bool explorer = context.watchStore(const <StoreArea>{StoreArea.profile, StoreArea.session}).isExplorer;
+    if (!explorer) return const _QaAnswers();
+    return Scaffold(
+      backgroundColor: AppTheme.paper,
+      appBar: AppBar(title: Text(tr('Ask a scholar'))),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + tabBarInset(context)),
+        children: <Widget>[
+          CreateProfileBanner(
+            title: tr('Answers from verified scholars'),
+            body: tr('Ask about nikah, married life and deen. A scholar of your madhab answers with references from the Quran, Hadith and fiqh. Your name is never shown.'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _QaHomeScreenState extends State<QaHomeScreen> {
+/// Answered questions, searchable by words, madhab and topic.
+class _QaAnswers extends StatefulWidget {
+  const _QaAnswers();
+
+  @override
+  State<_QaAnswers> createState() => _QaAnswersState();
+}
+
+class _QaAnswersState extends State<_QaAnswers> {
   final TextEditingController _search = TextEditingController();
   String? _madhabFilter;
   String? _categoryFilter;

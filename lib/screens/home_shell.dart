@@ -12,7 +12,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
 
-/// The four tabs, on a floating bar: Today · Proposals · Journey · Me.
+/// The five tabs, on a floating bar: Today · Proposals · Journey · Scholars · Me.
 ///
 /// Proposals carries a badge with the proposals waiting for an answer, and
 /// Journey one with the visitors since the member last looked (Activity is
@@ -132,6 +132,8 @@ class _HomeShellState extends State<HomeShell> {
       _Tab('tab_proposals', tr('Proposals'), Icons.favorite_border_rounded, Icons.favorite_rounded, badge: pending),
       // Activity lives inside Journey, so new visitors show on its badge.
       _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded, badge: store.newVisitorCount),
+      // Ask a scholar. The short name fits a fifth of a small phone.
+      _Tab('tab_scholars', tr('Scholars'), Icons.mosque_outlined, Icons.mosque_rounded),
       _Tab('tab_me', tr('Me'), null, null, name: name),
     ];
     // Only reached when the open tab is on its first page: screens opened from

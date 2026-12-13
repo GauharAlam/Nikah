@@ -14,6 +14,7 @@ import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
 import 'package:nikah_app/services/purchase_service.dart';
+import 'package:nikah_app/screens/qa_screens.dart';
 import 'package:nikah_app/screens/account_screens.dart';
 import 'package:nikah_app/screens/activities_screen.dart';
 import 'package:nikah_app/screens/settings_screen.dart';
@@ -642,6 +643,11 @@ void main() {
       await explorer(tester);
       await showRouted(tester, const ProposalsScreen());
       expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
+      // Scholars: the server answers approved members only, so it is never asked.
+      await showRouted(tester, const QaHomeScreen());
+      expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
+      expect(find.byKey(const Key('qa_ask')), findsNothing);
+      expect(find.text('Your profile has not been approved yet.'), findsNothing);
     });
 
     testWidgets('once live, the proposal they tried to send is offered', (WidgetTester tester) async {

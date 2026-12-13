@@ -179,7 +179,7 @@ after `+` in `pubspec.yaml`. A test checks this.
 
 ## Moving around the app
 
-**Four tabs** on a frosted bar at the bottom: **Today, Proposals, Journey, Me**.
+**Five tabs** on a frosted bar at the bottom: **Today, Proposals, Journey, Scholars, Me**.
 
 - The number on Proposals is how many proposals wait for an answer.
 - The number on Journey is how many new visitors there are.

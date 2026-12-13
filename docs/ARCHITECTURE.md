@@ -125,13 +125,14 @@ since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
   and names. Both are bundled with their OFL licences.
 - **The arch.** `lib/widgets/arch.dart` draws the pointed arch of the logo. Photos, avatars
   and badges use `ArchFrame`; section breaks use `StarRule`.
-- **Four tabs** on a floating frosted bar (`lib/screens/home_shell.dart`):
+- **Five tabs** on a floating frosted bar (`lib/screens/home_shell.dart`):
 
 | Tab | Route | Screen |
 |---|---|---|
 | Today | `/home/discovery` | Daily introductions, swiped up for the next |
 | Proposals | `/home/proposals` | Proposals received and sent, contact requests. Badge: proposals waiting |
-| Journey | `/home/matches` | Each match with its journey step. Activity (`/home/matches/activity`) and Ask a scholar (`/home/matches/qa`) open from here. Badge: visitors since last look |
+| Journey | `/home/matches` | Each match with its journey step. Activity (`/home/matches/activity`) opens from here. Badge: visitors since last look |
+| Scholars | `/home/matches/qa` | Ask a scholar. The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
 | Me | `/home/profile` | Own card, membership at `/home/profile/membership`, grouped settings |
 
 `/home/premium` was a tab once. Notifications already sent still link there, so it redirects to

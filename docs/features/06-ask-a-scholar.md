@@ -27,7 +27,8 @@ saved in the database.
 
 ## For the member
 
-**Where.** Journey tab → Ask a scholar.
+**Where.** The **Scholars** tab at the bottom (build 14; in build 13 it was a card inside Journey). Someone without a
+profile sees what it is and a button to make one.
 
 **Reading**
 - A list of answered questions, newest first, with a search box.

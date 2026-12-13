@@ -172,7 +172,7 @@ A screen **never** talks to Firebase directly.
 | `edit_profile_screen` | `/profile/edit` | [2](features/02-profile-and-review.md) |
 | `verification_screen` | `/profile/verify` | [2](features/02-profile-and-review.md) |
 | `islamic_practice_screen` | `/profile/practice` | [2](features/02-profile-and-review.md) |
-| `home_shell` | The four tabs | [1](features/01-start-and-sign-in.md) |
+| `home_shell` | The five tabs | [1](features/01-start-and-sign-in.md) |
 | `discovery_screen` | `/home/discovery` | [3](features/03-finding-people.md) |
 | `search_screen`, `filters_screen` | `/search`, `/filters` | [3](features/03-finding-people.md) |
 | `match_detail_screen` | `/match/:id` | [3](features/03-finding-people.md) |

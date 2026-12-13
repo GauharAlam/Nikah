@@ -866,6 +866,7 @@ void main() {
     for (final (String tab, String path) in <(String, String)>[
       ('tab_proposals', AppRoutes.homeProposals),
       ('tab_journey', AppRoutes.homeMatches),
+      ('tab_scholars', AppRoutes.qa),
       ('tab_me', AppRoutes.homeProfile),
     ]) {
       await tester.tap(find.byKey(Key(tab)));
@@ -908,7 +909,7 @@ void main() {
     expect(tester.getRect(send).bottom, lessThanOrEqualTo(barTop));
 
     // List tabs run behind the bar, but their last item can scroll above it.
-    for (final String tab in <String>['tab_proposals', 'tab_journey', 'tab_me']) {
+    for (final String tab in <String>['tab_proposals', 'tab_journey', 'tab_scholars', 'tab_me']) {
       await tester.tap(find.byKey(Key(tab)));
       await tester.pumpAndSettle();
       final ListView list = tester.widgetList<ListView>(find.byType(ListView)).firstWhere(
@@ -920,11 +921,11 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('four tabs, and links to the old Premium and Activity tabs still land', (
+  testWidgets('five tabs, and links to the old Premium and Activity tabs still land', (
     WidgetTester tester,
   ) async {
     final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
-    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_journey', 'tab_me']) {
+    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_journey', 'tab_scholars', 'tab_me']) {
       expect(find.byKey(Key(tab)), findsOneWidget, reason: tab);
     }
     expect(find.byKey(const Key('tab_activity')), findsNothing);
@@ -985,10 +986,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.byKey(const Key('tab_journey')));
+    // A notification sent before this was a tab opens the same place.
+    router.go('/home/matches/qa/demo-qa-1');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('journey_qa')), 200);
-    await tester.tap(find.byKey(const Key('journey_qa')));
+    expect(find.byKey(const Key('qa_answer')), findsOneWidget);
+    router.go(AppRoutes.homeDiscovery);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('tab_scholars')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_answer')), findsOneWidget, reason: 'the tab keeps its place');
+    await tester.tap(find.byKey(const Key('tab_scholars')));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.qa);
     expect(find.byKey(const Key('qa_demo-qa-1')), findsOneWidget);

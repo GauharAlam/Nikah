@@ -12,10 +12,9 @@ The home for everyone the member is talking to. From top to bottom:
    has moved to the next step. Each has one button.
 2. **Counts.** Talking, Numbers shared, Need you.
 3. **Activity.** Visitors, a timeline of what happened, and alerts.
-4. **Ask a scholar.** See [06-ask-a-scholar.md](06-ask-a-scholar.md).
-5. **The matches.** Each card shows the step you are on, the step they are on, the next step, and two
+4. **The matches.** Each card shows the step you are on, the step they are on, the next step, and two
    buttons: Message and Journey.
-6. **Pending** and **Closed** lists.
+5. **Pending** and **Closed** lists.
 
 The chat icon at the top opens the plain list of conversations.
 

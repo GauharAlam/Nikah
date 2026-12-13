@@ -79,7 +79,8 @@ class AppRoutes {
   /// Activity (visitors, timeline, alerts), inside the Journey tab.
   static const String journeyActivity = '/home/matches/activity';
 
-  /// Ask a scholar, inside the Journey tab.
+  /// Ask a scholar, its own tab. It began inside Journey, and the path stays:
+  /// the server sends it in notifications, and build 13 knows no other.
   static const String qa = '/home/matches/qa';
   static const String qaAsk = '/home/matches/qa/ask';
   static const String qaMine = '/home/matches/qa/mine';
@@ -270,7 +271,7 @@ GoRouter buildRouter(AppStore store) {
         builder: (_, _) => const ReviewQueueScreen(),
       ),
 
-      // ── Main tabs shell: Today · Proposals · Journey · Me ──────────────────
+      // ── Main tabs shell: Today · Proposals · Journey · Scholars · Me ──────────────────
       StatefulShellRoute.indexedStack(
         builder: (_, _, StatefulNavigationShell shell) => HomeShell(shell: shell),
         branches: <StatefulShellBranch>[
@@ -292,17 +293,19 @@ GoRouter buildRouter(AppStore store) {
               builder: (_, _) => const MatchesHubScreen(),
               routes: <RouteBase>[
                 GoRoute(path: 'activity', builder: (_, _) => const ActivitiesScreen()),
+              ],
+            ),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(
+              path: AppRoutes.qa,
+              builder: (_, _) => const QaHomeScreen(),
+              routes: <RouteBase>[
+                GoRoute(path: 'ask', builder: (_, _) => const QaAskScreen()),
+                GoRoute(path: 'mine', builder: (_, _) => const QaMineScreen()),
                 GoRoute(
-                  path: 'qa',
-                  builder: (_, _) => const QaHomeScreen(),
-                  routes: <RouteBase>[
-                    GoRoute(path: 'ask', builder: (_, _) => const QaAskScreen()),
-                    GoRoute(path: 'mine', builder: (_, _) => const QaMineScreen()),
-                    GoRoute(
-                      path: ':id',
-                      builder: (_, GoRouterState state) => QaDetailScreen(id: state.pathParameters['id']!),
-                    ),
-                  ],
+                  path: ':id',
+                  builder: (_, GoRouterState state) => QaDetailScreen(id: state.pathParameters['id']!),
                 ),
               ],
             ),
