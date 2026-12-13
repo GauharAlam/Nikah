@@ -29,8 +29,9 @@ keep it.
      lifted. **Delete** is final and runs the same deletion as a member's own request.
    - The **Fraud & risk** page ranks members by reports, flags, blocks and holds. It points at
      someone to look at; it never decides.
-4. Reviewers and admins do not read conversations. If evidence from a conversation is needed
-   for a report, ask the reporter for screenshots. Only the owner can read one, by making a
+4. Reviewers and admins do not read conversations, and cannot see who reported, so they cannot ask
+   for screenshots. Judge from the report and the member file. If it is serious and not clear, hold
+   the profile while you check. Only the owner can read a conversation, by making a
    **legal record**, and only for a legal case or a request from the police or a court: it needs
    a case reference and a reason, and making or opening it is in the audit log. A **legal hold**
    keeps a member's conversations as legal records if an account is deleted. Before this is used,
@@ -56,5 +57,5 @@ Audit entries hold ids and action names only. Reports stay according to the rete
 
 ## Not legal advice
 
-This procedure needs review by a lawyer in each country of operation (blocker X-4), especially
+This procedure needs review by a lawyer in each country of operation (see [OPEN_ITEMS.md](OPEN_ITEMS.md)), especially
 the duties around minors and the police.

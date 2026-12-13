@@ -1,0 +1,106 @@
+# Changelog
+
+What changed in each build, newest first. The build is the number after `+` in the version.
+
+**When you make a new build:** rename *Not released yet* to the new build and date, and start a new empty one.
+
+---
+
+## Not released yet
+
+Nothing yet.
+
+## 1.0.0+13 · 13 December 2026
+
+**New**
+- **Ask a scholar.** Members ask about nikah and deen. Scholars answer with references. Four madhabs.
+- Admin website: pages for questions, the scholar's own desk, and the list of scholars.
+
+**Better**
+- The full profile page is calmer, with more space.
+- New look for the Deen & Practice page and the Verification page.
+- The landing and admin websites now have the app's green colours and logo.
+- All documents rewritten in simple English, with a guide for every feature.
+
+**Fixed**
+- The admin dashboard no longer moves sideways on a phone.
+- Settings and About show the real version. They always said 1.0.0+1.
+- Filters: the *Contact Sharing* row is gone. It did nothing.
+- Me tab: *Privacy & modesty* now says what is inside, not "Photo blur is OFF".
+- The old pages in `public/` show the real support address.
+- The web folder has our name, text and green colours.
+- Safety, before *Ask a scholar* opened: staff cannot work out who asked a question, another member cannot mark or
+  report a private answer, the limit of two questions a week holds when many are sent at once, and a deleted scholar
+  leaves no contact details.
+- A staff or scholar role can be given only to a verified email.
+- Admin → Reports no longer tells staff to ask the reporter for screenshots. They cannot see who reported.
+
+## 1.0.0+12 · 10 December 2026
+
+- Icons beside the facts on a profile, on every screen.
+
+## 1.0.0+11 · 10 December 2026
+
+- Share a profile with a link. It opens the app, and the web page shows nothing about the person.
+- A notification leaves the list one day after it was seen.
+- Activity moved inside the Journey tab. The app now has four tabs.
+
+## 1.0.0+10 · 7 December 2026
+
+- A better way to choose who is shown: fit, how active, how complete, and fairness.
+- Every member has a history, for support and safety.
+- Admin website: do one thing for many members, ban numbers and emails, force an update, pause the app, switch features on
+  and off, announcements, remove a photo or text, close a chat, see how far members get, edit products and universities,
+  legal records.
+- At most four conversations at one time.
+- Refer and earn. Profiles in sections. All towns of India. Logos of nine universities.
+- Signing in with Google or with a number now finds the same account.
+
+## 1.0.0+9 · 6 December 2026
+
+- Test builds allow screenshots. Store builds still block them.
+
+## 1.0.0+8 · 6 December 2026
+
+- **New green look.** Today shows one profile on the full screen.
+- Live sign for people who are online.
+- Welcome pages, a congratulations screen, and a phone number that is optional.
+- The form saves by itself. Photos show how far the upload is.
+- Reply ideas in chat.
+
+## 1.0.0+7 · 1 December 2026
+
+- The tab bar looks like frosted glass.
+- The app starts faster, because the server stays awake.
+- Admin website: every member in a list, page by page, and loading shapes instead of text.
+
+## 1.0.0+6 · 1 December 2026
+
+- The back button no longer closes the app from a tab.
+
+## 1.0.0+5 · 29 November 2026
+
+- Sign up in a minute, look around first, and go live at once. The team checks after.
+- Profiles with warning signs wait for a person.
+- Crash reports, and a daily backup of the database.
+
+## 1.0.0+4 · 17 November 2026
+
+- A clearer and faster admin website.
+
+## 1.0.0+3 · 15 November 2026
+
+- Our own look and five tabs, a welcome animation, and who visited your profile.
+- Partner preferences that work both ways, and a list in order of fit.
+- Premium page with a three-month plan.
+- Profile of the day, reminders, and a weekly message.
+- The admin website and the landing website, with draft legal pages.
+
+## 1.0.0+1 · October to November 2026
+
+- First version. Firebase backend, six-step profile, review by a person, proposals, chat, contact requests, Family Circle,
+  reports and blocks, privacy switches, data export, account deletion, checked purchases, meetings, and Hindi and Hinglish.
+
+---
+
+Older day-by-day notes are in [docs/history/](docs/history/).

@@ -1,0 +1,206 @@
+# Admin website guide
+
+How our team uses the admin website, page by page. Address: **https://nikah-prod-admin.web.app**
+
+To run or deploy it, see [admin/README.md](../admin/README.md). To handle a report, see also
+[SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
+
+---
+
+## How it is safe
+
+- The website has **no power of its own**. Every button calls a server function. The server checks the
+  person's role and then writes the action in the audit log.
+- Staff sign in with Google. They are signed out when the browser closes.
+- **Staff never read chats.** The only exception is a legal record, which only the owner can make.
+- Nobody can act on their own account. The only exception: the owner can review their own profile and
+  documents, and the log says so.
+
+## Who can do what
+
+| Role | Who it is | Can do |
+|---|---|---|
+| **Reviewer** | Checks profiles | Dashboard, reviews, documents, reports, hold and release, members (look), fraud list, new questions |
+| **Admin** | Runs the app | All of the above, plus suspend, delete, credits, bans, payments, team, announcements, products, settings, audit log, publishing scholars' answers |
+| **Owner** | Their email is in `ADMIN_EMAILS` | All of the above, plus scholars, legal records and legal holds |
+| **Scholar** | Answers questions | Only the scholar desk. Sees no member |
+
+**To add a reviewer or an admin:** they sign in once with Google. Then Team → type their email → choose the
+role.
+
+**To add an owner:** put the email in `functions/.env.nikah-prod` as `ADMIN_EMAILS=...` (git ignores this
+file), then deploy the functions.
+
+---
+
+## Every day
+
+### Dashboard `/`
+
+The first page. It shows:
+
+- **Needs a decision**: how many profiles, documents and reports wait. Tap one to open it.
+  A red mark means something has waited more than a day.
+- **Last 14 days**: sign-ups, approved profiles and reports, as small charts.
+- **Members**: signed up, live, approved, waiting, asked to change, rejected, suspended, and deletions that
+  are still running.
+- **How far members get**: of everyone who signed up in 7, 30 or 90 days, how many sent a profile, went
+  live, looked at others, proposed, matched and shared numbers. Use it to see where people stop. It counts from December 2026, when
+  the history started.
+- **Activity**: open matches, proposals waiting, and purchases in the last 30 days.
+
+### Profile reviews `/review`
+
+New profiles and edits that wait.
+
+1. Pick one from the list. A tag says what it is, for example *Live · not checked*.
+2. Read the profile. Automatic **checks** mark things to look at, such as a phone number in the text, or an
+   age that does not fit. They only advise.
+3. Look at the photos. Mark any photo that must be changed.
+4. Decide:
+   - **Approve**: live and checked.
+   - **Ask for changes**: hidden. Write what to fix. The member sees your message.
+   - **Reject**: hidden. Write the reason.
+
+If the member sent a newer version while you were reading, the website refuses your decision and loads the
+new one.
+
+### Documents `/documents`
+
+IDs, education and work proofs. Open the file (the link works for 5 minutes, and opening it is logged), then
+**Approve**, ask for a **New upload**, or **Reject**. An approved ID **and** education proof give the Verified badge.
+
+### Reports `/reports`
+
+What members reported. The page shows the reason and the details, and how serious it is (High, Check,
+Normal). **It never shows who reported.**
+
+| Button | What it does |
+|---|---|
+| Dismiss | The report is closed. Nothing happens to the member |
+| Uphold | The report is right. It counts in their risk score |
+| Hold profile | Hides them from everyone while you look |
+| Release hold | Shows them again |
+
+Three different people reporting someone hides the profile by itself.
+
+### Fraud & risk `/risk`
+
+Members with the most warning signs, highest first. *How the score is made* explains the points. It only says
+where to look. It never does anything to a member.
+
+### Ask a scholar `/questions`
+
+New questions, answers to read, and answers that members reported. The full flow is in
+[06-ask-a-scholar.md](features/06-ask-a-scholar.md).
+
+### Questions for you `/desk`
+
+Only for scholars. They see the open questions of their madhab, take one, and write the answer with its references.
+A scholar who is not also a reviewer sees this page and nothing else.
+
+---
+
+## Members
+
+### Members `/members`
+
+- Search by email, phone, account ID or name. A 10-digit number is taken as Indian. A name is matched from
+  its first letters.
+- Choose 25, 50 or 100 on a page.
+- **Test profiles** shows the fake profiles we made for testing.
+- Tick members, or *Select all*, to do one thing for up to 100 at once: hold, suspend, lift, delete, or give
+  credits. If one fails, the others still happen, and you see the result. To delete, you type
+  `DELETE <count>`.
+
+### A member's page `/members/:uid`
+
+| Part | What is there |
+|---|---|
+| Account | Sign-in details, joined, last sign-in |
+| Profile and photos | The live profile and the draft. Remove one photo, or clear one text (About me, work, employer, family background, location) |
+| Documents | Status and files |
+| Activity | Credits, proposals, blocks, and chats **without their words**. Close a chat for safety |
+| History | Everything that happened to this member, 50 at a time |
+| Actions (admins) | Suspend, lift, give credits (−100 to 100) or Premium (up to 366 days), delete |
+| Legal (owner) | Legal record and legal hold |
+
+When you remove a photo or text, the member is told why. When you close a chat, both are told that our team
+closed it, and not who asked.
+
+**Suspend and ban.** Suspend stops sign-in and hides the profile. It can be lifted. A box lets you also ban
+the number and email, so they cannot join again.
+
+**Delete** is final. You type the account ID. It runs the same steps as when a member deletes their own
+account.
+
+---
+
+## For admins
+
+| Page | What it is for |
+|---|---|
+| Payments `/payments` | Every purchase. Empty until Google Play is ready |
+| Team `/team` | Who works here and their role. Removing a role ends their session at once |
+| Bans `/bans` | Banned numbers and emails, shown only as a hint. Lift a ban here |
+| Announcements `/announcements` | Write to everyone, or to women or men, one city, or Premium. **Count first, then send.** Title up to 60 letters, message up to 300, at most 2 a day. Members who turned off suggestions get no push, but still see it in the app |
+| Products and universities `/catalog` | What each product gives, show or hide it, add one. A hidden product that someone already paid for is still given. Add or hide a university. A new one shows its short form until a new build brings its logo |
+| Settings `/settings` | Every limit and switch, see [SETTINGS.md](SETTINGS.md) |
+| Audit log `/audit` | Every staff action: who, what, when |
+
+**To stop the app for repairs:** Settings → Maintenance mode. Everyone sees "back shortly" until you turn it
+off. Nothing is lost.
+
+**To force an update:** Settings → Oldest app build allowed. Write the build number, for example 12. Older
+apps show an update screen. Do this only after the new version is easy to get.
+
+---
+
+## For the owner
+
+### Scholars `/scholars`
+
+Add, change, trust or switch off a scholar. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
+
+### Legal records `/legal`
+
+For a real legal case only: a police request, a court, or a lawyer's notice.
+
+1. Open the member → Legal card.
+2. Write the **case reference** (for example an FIR number) and the reason.
+3. **Make legal record** copies one whole chat, with the messages and both members' names, emails and
+   numbers. It is kept where only the server can read it, with a fingerprint that shows if anything changed.
+4. The Legal records page lists them. You can open, print or download one.
+5. **Delete the record when the case is over.**
+
+**Legal hold**: if this member, or someone they chatted with, deletes their account, those chats are first
+copied into legal records.
+
+Making, opening and deleting a record are all in the audit log.
+
+> The privacy policy must tell members that messages can be kept for legal reasons, before this is used for
+> real. See [OPEN_ITEMS.md](OPEN_ITEMS.md).
+
+---
+
+## If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| "Reviewers only" or "Admins only" | The role was just added. Sign out and in again |
+| Google sign-in is refused | The website address must be in Firebase → Authentication → Settings → Authorized domains |
+| A list does not load, and says "index" | The Firestore indexes are not deployed |
+| A button does nothing | Look for the red message at the top. The reason is there |
+| A new page says the function is not found | The functions were not deployed after the last change |
+
+## Where the code is
+
+| Part | File |
+|---|---|
+| Pages | [admin/src/pages/](../admin/src/pages/) |
+| Menu, routes, who sees which page | [App.tsx](../admin/src/App.tsx) |
+| Sign-in and role | [session.tsx](../admin/src/session.tsx) |
+| All server calls | [api.ts](../admin/src/api.ts) |
+| Colours and layout | [styles.css](../admin/src/styles.css) |
+| Automatic checks on a profile | [checks.ts](../admin/src/checks.ts) |
+| Server | [admin.ts](../functions/src/admin.ts), [review.ts](../functions/src/review.ts), [legal.ts](../functions/src/legal.ts), [qa.ts](../functions/src/qa.ts) |

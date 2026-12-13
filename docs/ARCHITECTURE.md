@@ -1,5 +1,8 @@
 # Architecture
 
+How the parts of Nikah fit together, and why. For a simple map of the files, read [CODE_MAP.md](CODE_MAP.md) first. For
+how one feature works, read [FEATURES.md](FEATURES.md).
+
 ## System
 
 ```mermaid
@@ -52,6 +55,7 @@ flowchart LR
 | Backend interface | `lib/data/backend.dart` | The contract with the server |
 | Implementation | `lib/data/firebase_backend.dart` | Firebase |
 | Models | `lib/models` | Data and serialisation |
+| Services | `lib/services` | Small helpers without state: PDF, scam warning, reply ideas, app lock, purchases |
 
 `lib/features` holds only what has been extracted. Files are not moved for their own sake.
 
@@ -60,7 +64,9 @@ flowchart LR
 `functions/src/rules.ts` holds pure decision logic with no Firebase dependency, so each rule
 has a unit test. The other modules hold Firebase code and call into it, one module per feature:
 `profiles`, `review`, `discovery`, `proposals`, `contacts`, `messaging`, `meetings`, `family`,
-`invites`, `safety`, `account`, `purchases` and `admin`. All run in `asia-south1`.
+`qa`, `invites`, `safety`, `account`, `purchases`, `suggestions`, `admin` and `legal`. Helpers without
+functions of their own are `shared`, `cards`, `chats`, `expiry` and `stores`; `warm` keeps busy functions
+awake. All run in `asia-south1`. Every function is in [SERVER_FUNCTIONS.md](SERVER_FUNCTIONS.md).
 
 ## Application start
 
@@ -92,8 +98,8 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 ## Sign-up, looking around, and review
 
 1. **Sign in** with a phone OTP (India only) or Google.
-2. **Quick start** (`/quick-start`): name, email (required), a verified mobile number (Google
-   sign-ins verify one there), who they are looking for, and who the profile is for. Saved to
+2. **Quick start** (`/quick-start`): name, email (required), a mobile number (optional, unless the
+   admin setting `requirePhone` is on), who they are looking for, and who the profile is for. Saved to
    the draft with `quickStart: true`, so the full profile form starts pre-filled.
 3. **Looking around** (`AppStore.isExplorer`): the tabs open. Today calls
    `previewIntroductions`: up to 15 profiles of the side they look for, **never with photos**,
@@ -109,35 +115,35 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 
 ## Look and navigation
 
-The app has its own identity, chosen on 2026-11-15 so it no longer resembles the reference
-app (see `docs/REFERENCE_ANALYSIS.md`, whose colours and six-tab layout it used to copy).
+The app has its own identity. It was first "Midnight & Gold" (2026-11-15), and has been **green**
+since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
 
-- **Colours: Midnight & Gold.** Tokens live in `lib/theme/app_theme.dart`: `night`, `midnight`
-  and `brand` (midnight blue), `gold`/`goldAccent` (the logo), `rose` (terracotta, for
-  proposals and hearts) and `paper` (warm background). Screens never hard-code colours.
+- **Colours.** Five colours: `#F4FFF7`, `#298F06`, `#000000`, `#CBEFA3`, `#FFFFFF`. Tokens live in
+  `lib/theme/app_theme.dart`. Some names are older than the palette: `gold` is light green, `rose` is
+  green. Screens never hard-code colours.
 - **Type.** Plus Jakarta Sans for text, DM Serif Display (`AppTheme.serif`) for page titles
   and names. Both are bundled with their OFL licences.
 - **The arch.** `lib/widgets/arch.dart` draws the pointed arch of the logo. Photos, avatars
   and badges use `ArchFrame`; section breaks use `StarRule`.
-- **Five tabs** on a floating midnight bar (`lib/screens/home_shell.dart`):
+- **Four tabs** on a floating frosted bar (`lib/screens/home_shell.dart`):
 
 | Tab | Route | Screen |
 |---|---|---|
 | Today | `/home/discovery` | Daily introductions, swiped up for the next |
 | Proposals | `/home/proposals` | Proposals received and sent, contact requests. Badge: proposals waiting |
-| Activity | `/home/activities` | Profile visitors, the timeline and alerts. Badge: visitors since last look |
-| Journey | `/home/matches` | Each match with its journey step |
+| Journey | `/home/matches` | Each match with its journey step. Activity (`/home/matches/activity`) and Ask a scholar (`/home/matches/qa`) open from here. Badge: visitors since last look |
 | Me | `/home/profile` | Own card, membership at `/home/profile/membership`, grouped settings |
 
 `/home/premium` was a tab once. Notifications already sent still link there, so it redirects to
-membership, and back returns to Me. `/home/matches/activity` redirects to the Activity tab.
+membership, and back returns to Me. Activity was a tab too: `/home/activities` redirects to
+`/home/matches/activity`.
 
 **Scheduled notifications** (`functions/src/suggestions.ts`, times in IST). Each records what it
 sent first, so a rerun sends nothing twice, and none names anyone on the lock screen.
 
 | Job | When | Who | What |
 |---|---|---|---|
-| `sendProfileOfDay` | Daily 19:00 | Live members active in 30 days | The best unseen two-way fit (score 60 or more), never repeated. Free to view, leads Today for 24 hours with a gold tag. Nothing is sent when nothing fits well |
+| `sendProfileOfDay` | Daily 19:00 | Live members active in 30 days | The best unseen two-way fit (score 60 or more), never repeated. Free to view, leads Today for 24 hours with a small tag. Nothing is sent when nothing fits well |
 | `remindPendingProposals` | Daily 11:00 | Receivers of proposals closing within two days | One reminder per proposal |
 | `sendWeeklyDigest` | Sunday 10:00 | Live members active in 30 days | One notice when members approved this week fit them both ways |
 | `nudgeUnfinishedProfiles` | Daily 12:00 | Sign-ups from two to three days ago with no submission | One "Finish your profile" nudge |
@@ -151,8 +157,8 @@ count once, and the visited member is notified at most every twelve hours. `list
 everyone the counts and a Premium member the cards. "Browse privately" (Settings) records no
 visits and hides the member's own visitors.
 
-The icon, launch screen and web icons are drawn by `tool/brand/render_brand.py`, which also writes
-the logo files of both websites. The marketing site (`landing/`) and the admin site (`admin/`) use
+The icon, launch screen and web icons are drawn by `tool/brand/render_brand.py`; with `--sites` it also
+writes the logo files of both websites. The marketing site (`landing/`) and the admin site (`admin/`) use
 the same tokens and fonts, with a dark mode for the admin site.
 
 ## Profile lifecycle
@@ -181,9 +187,9 @@ The server snapshots a submission. Approval publishes that snapshot, never the l
 |---|---|---|
 | nikah-landing.web.app | `landing/` | Marketing pages and the legal pages. Static; the deletion page calls `requestAccountDeletion` |
 | nikah-prod-admin.web.app | `admin/` | The staff website. Every action is a role-checked callable |
-| nikah-prod.web.app | `public/` | The first draft of the legal pages. Not deployed |
+| nikah-prod.web.app | `public/` | Pages for shared profile links (`/p/`) and invites (`/ref/`), the APK download, and old copies of the legal pages |
 
-All three are Firebase Hosting targets in one project, deployed by hand.
+All three are Firebase Hosting targets in one project, deployed by hand. See [WEBSITES.md](WEBSITES.md).
 
 ## Discovery
 
@@ -239,7 +245,8 @@ search index.
 ## Admin website
 
 `admin/` is a React and TypeScript site, built with Vite and hosted as the `nikah-prod-admin`
-site. Staff sign in with Google; the session ends when the browser closes.
+site. Staff sign in with Google; the session ends when the browser closes. Page by page:
+[ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 
 ```mermaid
 flowchart LR
@@ -247,13 +254,18 @@ flowchart LR
   Site -->|adminSession| Role{role claim}
   Role -->|reviewer| R[review, documents, reports, risk, members, hold]
   Role -->|admin| A[also suspend, delete, grant, team, settings, payments, audit]
+  Role -->|owner| O[also scholars, legal records and holds]
+  Role -->|scholar| S[only their own questions]
   R --> Log[(auditLogs)]
   A --> Log
+  O --> Log
+  S --> Log
 ```
 
 - **Roles** are custom claims: `reviewer`, and `admin`, which also carries `reviewer`. Owners
   listed in `ADMIN_EMAILS` (`functions/.env.nikah-prod`) become admins on their first sign-in, with a
-  verified email. Admins give and remove roles on the Team page, recorded in `staff/{uid}`.
+  verified email. Admins give and remove roles on the Team page, recorded in `staff/{uid}`. The
+  owner adds scholars, who get the `scholar` claim and a document in `scholars/{uid}`.
 - **Nobody acts on their own account**, and staff must lose their role before they can be
   suspended or deleted.
 - **Fraud and risk** (`riskScore` in `rules.ts`) scores members from upheld and open reports,
@@ -268,6 +280,24 @@ flowchart LR
   conversation for a legal case, with a case reference, a fingerprint and an audit entry. See
   `SAFETY_ESCALATION.md`.
 
+## Ask a scholar
+
+```mermaid
+stateDiagram-v2
+  [*] --> review: qaAsk
+  review --> declined: team declines, with a reason
+  review --> open: team lets it through
+  open --> published: a trusted scholar answers
+  open --> answered: a new scholar answers
+  answered --> published: admin publishes
+  answered --> open: admin sends it back
+  published --> removed: admin takes it down
+```
+
+Who asked is kept only in `qaOwners`, so a question can never be shown with a name by mistake. Clients have no
+direct access to `qa`, `qaOwners` or `scholars`. The feature is described in
+[06-ask-a-scholar.md](features/06-ask-a-scholar.md).
+
 ## Proposal to match
 
 ```mermaid
@@ -281,8 +311,20 @@ stateDiagram-v2
 ```
 
 A match exists only through `openMatch`, called from a transaction after both sides have
-acted. Every terminal state is final.
+acted. A declined proposal is final. If the proposer already has the most conversations allowed
+(`activeChatLimit`), the match starts as `waiting` and opens when they make room, or lapses after
+`chatWaitDays`. Quiet chats close after `chatIdleDays` (`functions/src/chats.ts`).
 
 ## Decisions
 
-Recorded in `IMPLEMENTATION_ROADMAP.md`.
+| Decision | Why |
+|---|---|
+| Firebase and Provider | Enough for this size, and known by the code |
+| The demo store is a separate class, only in debug builds | One real path. Fake data can never reach a release |
+| Photos are given as short links by the server | The only way to respect each member's photo privacy |
+| A shared number may open a chat | Both people have agreed |
+| A profile goes live before review (`reviewBeforeLive` off) | A new member can see people, and be seen, at once. Risky profiles still wait |
+| Four conversations for everyone, Premium too | Nikah is for serious talks. It is not sold |
+| Android first | Most members use it |
+
+Older decisions, with their reasons, are in [history/IMPLEMENTATION_ROADMAP.md](history/IMPLEMENTATION_ROADMAP.md).

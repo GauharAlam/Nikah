@@ -1,0 +1,95 @@
+# Websites
+
+We have **three** websites. All are on Firebase Hosting, and each has its own folder.
+
+| Website | Address | Folder | For |
+|---|---|---|---|
+| **Landing** | https://nikah-landing.web.app | [landing/](../landing/) | Everyone. Explains the app, and has the legal pages |
+| **Public** | https://nikah-prod.web.app | [public/](../public/) | Links shared from the app, and the APK download |
+| **Admin** | https://nikah-prod-admin.web.app | [admin/](../admin/) | Our team only. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md) |
+
+Which folder goes to which address is in `firebase.json` and `.firebaserc`.
+
+---
+
+## Landing website
+
+**What it is.** Plain HTML, CSS and a little JavaScript. No framework. It loads fast and is easy to change.
+
+| Page | Address | Content |
+|---|---|---|
+| Home | `/` | What Nikah is, with a phone that works like a small demo |
+| Inside the app | `/app` | Four screens shown while you scroll |
+| How it works | `/how-it-works` | The steps from joining to nikah |
+| Family | `/family` | How family can help |
+| Safety | `/safety` | How we protect people |
+| FAQ | `/faq` | Questions and answers |
+| Privacy Policy | `/privacy` | **Draft.** A lawyer must check it |
+| Terms | `/terms` | **Draft.** A lawyer must check it |
+| Delete account | `/delete-account` | **Really deletes an account.** Google Play requires this page |
+
+**How it is built**
+1. `src/layout.html` has the header, the "Download the app" part and the footer, written once.
+2. Each page in `src/pages/` has only its own content. Its first line is its title and description.
+3. `node landing/build.mjs` puts them together into `landing/dist/`.
+
+**To change a text:** edit the file in `landing/src/pages/`, then build. To change the header or footer,
+edit `layout.html` once and every page gets it.
+
+**To see it on your computer**
+
+```sh
+node landing/build.mjs
+npx --prefix functions firebase emulators:start --only hosting:landing --project nikah-prod
+```
+
+Open http://127.0.0.1:5002. To check all pages on desktop and phone by machine: `node landing/check.cjs`.
+
+**To publish:** `npx --prefix functions firebase deploy --only hosting:landing`. It builds again by itself, and refuses if a fake
+email address is still there.
+
+**What the pages may say:** only what the app really does. No member counts, no reviews, no "number one", and
+no claim that it is on Google Play before it is. A test checks this.
+
+More: [landing/README.md](../landing/README.md).
+
+## Public website
+
+**What it is.** Small pages that the app's links open.
+
+| Page | Address | What it does |
+|---|---|---|
+| `p.html` | `/p/<id>` | A shared profile. It shows **nothing** about the person, only *Open in Nikah* and a download button |
+| `ref.html` | `/ref/<code>` | An invite. Shows the code and how to get the app |
+| `index.html` | `/` | A short home page |
+| `privacy.html`, `terms.html`, `delete-account.html` | `/privacy` and so on | Old copies. The landing website has the real ones |
+| `download/nikah.apk` | `/download/nikah.apk` | The test app. Git ignores this file, because it is big |
+| `.well-known/assetlinks.json` | | Lets a link open the app directly. **Not filled in yet** |
+
+**Known problems**, all in [OPEN_ITEMS.md](OPEN_ITEMS.md): the legal pages exist twice, and the home page says every profile is checked *before* anyone can see it, which is not how
+it works now.
+
+**To publish:** `npx --prefix functions firebase deploy --only hosting:public`. To share a new APK, copy it to
+`public/download/nikah.apk` first.
+
+## Admin website
+
+React and TypeScript, built with Vite.
+
+```sh
+cd admin && npm install
+npm run dev:emulators   # with a local Firebase, safe to try anything
+npm run dev             # with the real data, be careful
+npm test
+npm run build
+```
+
+**To publish:** `npx --prefix functions firebase deploy --only hosting:admin`. It builds by itself first.
+
+What each page does is in [ADMIN_GUIDE.md](ADMIN_GUIDE.md). How to set it up is in
+[admin/README.md](../admin/README.md).
+
+## The same look everywhere
+
+All three use the app's green colours, fonts and logo. The logo files are made by one script, never by hand. See
+[DESIGN.md](DESIGN.md).

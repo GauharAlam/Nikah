@@ -1,0 +1,215 @@
+# Server functions
+
+Every function on our server (Firebase Cloud Functions), what it does, and who may call it. The code is in
+[functions/src/](../functions/src/), one file for each feature.
+
+**Why a server at all?** The phone can be changed by a bad person. So the phone only asks, and the server decides:
+limits, credits, Premium, who can see whom, and every staff action.
+
+## Who may call
+
+| Word | Meaning | In code |
+|---|---|---|
+| **Signed in** | Anyone who signed in, even without a profile | `uidOf` |
+| **Member** | Has an approved, live profile | `approvedUid` |
+| **Scholar** | Added by the owner, and switched on | `scholarOf` |
+| **Reviewer** | Our team. Admins and the owner can do it too | `reviewerUid` |
+| **Admin** | Our team, with more power. The owner too | `adminUid` |
+| **Owner** | Email is in `ADMIN_EMAILS` | `ownerUid` |
+| **Automatic** | Runs by itself, by time or by an event | |
+
+---
+
+## Profile · `profiles.ts`, `review.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue |
+| `submitEdits` | Member | Sends changes of a live profile for review |
+| `submitDocument` | Signed in | Saves an ID or other proof for review |
+| `listReviewQueue` | Reviewer | Profiles and edits that wait |
+| `reviewProfile` | Reviewer | Approve, ask for changes, or reject |
+| `getDocumentUrl` | Reviewer | Opens a document for 5 minutes, and logs it |
+| `reviewDocument` | Reviewer | Approve, ask for a new one, or reject |
+
+## Finding people · `discovery.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `previewIntroductions` | Signed in | Up to 15 profiles without photos, for someone looking around |
+| `fetchIntroductions` | Member | The list on Today and in Search |
+| `getProfiles` | Member | Full cards for given profiles. Counts free views |
+| `setBookmark` | Member | Save a profile, or remove it |
+| `hideProfile` | Member | "Not for me" |
+| `recordVisit` | Member | Notes that a profile was opened |
+| `listVisitors` | Member | Who visited. Names only for Premium |
+
+## Proposals, contacts and meetings · `proposals.ts`, `contacts.ts`, `meetings.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `sendProposal` | Member | Sends a proposal, with all limits |
+| `respondProposal` | Member | Accept or decline |
+| `withdrawProposal` | Member | Takes back a proposal |
+| `expireProposals` | Automatic, daily | Ends old proposals, closes quiet chats, ends matches that waited too long |
+| `requestContact` | Member | Asks for contact details. Costs 1 credit |
+| `respondContact` | Member | Accept or decline. A decline gives the credit back |
+| `expireContactRequests` | Automatic, daily | Ends old requests and gives credits back |
+| `proposeMeeting` | Member | Suggests a time |
+| `respondMeeting` | Member | Accept, decline, cancel, or suggest another time |
+
+## Messages and notifications · `messaging.ts`, `suggestions.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `registerDevice` | Signed in | Saves the phone's push token |
+| `onMessageCreated` | Automatic, on a new message | Counts unread, sends the push, watches for too many messages |
+| `onNotificationCreated` | Automatic, on a new notification | Sends the push |
+| `sendProfileOfDay` | Automatic, 7 PM daily | The best person they have not seen |
+| `remindPendingProposals` | Automatic, 11 AM daily | Proposals that close in 2 days |
+| `nudgeUnfinishedProfiles` | Automatic, 12 noon daily | "Finish your profile" |
+| `sendWeeklyDigest` | Automatic, Sunday 10 AM | New members who fit |
+
+## Family · `family.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `createFamilyInvite` | Member | Makes a code for one phone number |
+| `resendFamilyInvite`, `cancelFamilyInvite` | Signed in, own invites | New code, or cancel |
+| `joinFamily`, `rejectFamilyInvite` | Signed in, with that number | Use the code, or say no |
+| `updateGuardianPermissions` | Signed in, own circle | Changes what someone can do |
+| `removeGuardian` | The member, or that family member | Removes, or leaves |
+| `shareWithFamily` | Member | Shares a short summary of a profile |
+| `giveFamilyOpinion` | Family, with permission | Good, discuss, or no |
+| `familyOverview` | Family | What they are allowed to see, and nothing else |
+| `familyRespondProposal` | Family, with permission | Answers a proposal for the member |
+| `confirmSubject` | Signed in, with that number | The person says yes or no to a profile made for them |
+| `withdrawSubject` | That person | Takes the profile down |
+
+## Ask a scholar · `qa.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `qaAsk`, `qaMine` | Member | Ask, and see own questions |
+| `qaList`, `qaGet` | Member | Read answers |
+| `qaHelpful`, `qaReport` | Member | Mark as helpful, or report |
+| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Scholar | See, take and answer questions |
+| `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
+| `adminQaCheck` | Admin | Publish an answer or send it back |
+| `adminQaRemove`, `adminQaSeed` | Admin | Take one down, or add a common question |
+| `adminScholars`, `adminScholarSave` | Owner | The list of scholars |
+
+## Premium and invites · `purchases.ts`, `stores.ts`, `invites.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `validatePurchase` | Signed in | Asks Google if the payment is real, then gives what was bought |
+| `refreshPurchase` | Reviewer | Reads a purchase again, for support |
+| `onPlayNotification` | Automatic, from Google | Renewals and refunds |
+| `onAppStoreNotification` | Automatic, from Apple | For later. Apple payments are off |
+| `getInviteCode` | Member | The invite code and how it is going |
+
+## Safety and privacy · `safety.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `updatePrivacy` | Member | The privacy switches |
+| `updatePartnerPrefs` | Member | Who they hope to meet |
+| `touchActive` | Member | "I am using the app now" |
+| `unmatch` | Member | Ends a conversation |
+| `blockProfile`, `unblockProfile`, `listBlocks` | Signed in | Blocking |
+| `reportProfile` | Member | Reports someone |
+| `listReports` | Reviewer | Open reports, without who reported |
+| `resolveReport` | Reviewer | Dismiss or uphold |
+| `releaseHold` | Reviewer | Shows a hidden profile again |
+
+## Account · `account.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `findMyAccount` | Signed in | Looks for an older account of the same person |
+| `leaveEmptyAccount` | Signed in | Removes the new empty one |
+| `setAccountPaused` | Member | Pause or return |
+| `exportMyData` | Signed in | A copy of their own data |
+| `requestAccountDeletion` | Signed in, in the last 10 minutes | Starts the deletion |
+| `retryDeletions` | Automatic, hourly | Continues deletions that stopped |
+| `resumeDeletion` | Reviewer | Continues one now |
+
+## Admin website · `admin.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `adminSession` | Signed in | Says which role this person has |
+| `adminStats`, `adminFunnel` | Reviewer | Dashboard numbers |
+| `adminListMembers`, `adminSearchMembers` | Reviewer | Members |
+| `adminGetMember`, `adminMemberHistory` | Reviewer | One member, without messages |
+| `adminPhotoUrls`, `adminRemovePhoto` | Reviewer | See photos, remove one |
+| `adminClearField` | Reviewer | Clears one text |
+| `adminCloseChat` | Reviewer | Closes a chat without reading it |
+| `adminHoldProfile` | Reviewer | Hides a profile for a look |
+| `adminListDocuments`, `adminRiskList` | Reviewer | Documents that wait, and the fraud list |
+| `adminTestMembers` | Reviewer | The test profiles |
+| `adminGetUniversities` | Reviewer | Added and hidden universities |
+| `adminSetSuspended` | Admin | Suspend or lift |
+| `adminDeleteMember` | Admin | Deletes an account |
+| `adminGrant` | Admin | Gives credits or Premium |
+| `adminBulk` | Admin | One action for up to 100 members |
+| `adminListBans`, `adminUnban` | Admin | Bans |
+| `adminListPurchases` | Admin | Payments |
+| `adminListTeam`, `adminSetRole` | Admin | The team |
+| `adminGetConfig`, `adminUpdateLimits` | Admin | Settings |
+| `adminUpdateProducts`, `adminUpdateUniversities` | Admin | Products and universities |
+| `adminAnnounce`, `adminAnnouncements` | Admin | Announcements |
+| `adminAuditLog` | Admin | Who did what |
+
+## Legal records · `legal.ts`
+
+All of these are for the owner only, and each is written in the audit log when it changes or opens something.
+
+| Function | What it does |
+|---|---|
+| `adminLegalChats` | The chats a member had. Names only, no messages |
+| `adminLegalRecordChat` | Copies one chat for a case |
+| `adminLegalRecords`, `adminLegalRecord` | The list, and opening one |
+| `adminLegalRecordDelete` | Deletes the copy when the case is over |
+| `adminLegalHold` | Keeps a copy if an account is deleted |
+
+## Speed · `warm.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `keepWarm` | Automatic, every 5 minutes | Wakes 25 busy functions, so the app opens fast. Only on the real project. **It costs a little money** |
+
+---
+
+## Files without functions
+
+| File | What is in it |
+|---|---|
+| [rules.ts](../functions/src/rules.ts) | **All decisions**: limits, scores, who may do what, texts of the push. No database, so it is easy to test |
+| [shared.ts](../functions/src/shared.ts) | Helpers everyone uses: roles, limits, `notify`, `audit`, credits, opening a match |
+| [cards.ts](../functions/src/cards.ts) | Makes the profile card another member may see |
+| [chats.ts](../functions/src/chats.ts) | The daily cleaning of chats |
+| [expiry.ts](../functions/src/expiry.ts) | Ends old proposals |
+| [stores.ts](../functions/src/stores.ts) | Talks to Google Play and Apple |
+| [index.ts](../functions/src/index.ts) | The list of what is deployed |
+
+## Scripts
+
+Run by hand from your computer, rarely:
+
+| Script | What it does |
+|---|---|
+| `functions/scripts/init-config.ts` | Writes the first settings into a new project |
+| `functions/scripts/grant-reviewer.ts` | Makes someone a reviewer without the admin website |
+
+## To add a function
+
+1. Put the decision in `rules.ts`, with a test in `rules.test.ts`.
+2. Write the function in the file of its feature. Start with the right "who may call" check.
+3. Export it from `index.ts`, if the file is new.
+4. Add a test in `functions/test/`.
+5. Add it to this page.
+6. Deploy: `npx --prefix functions firebase deploy --only functions:theName`.
+
+Facts to know: Node 22, region `asia-south1` (Mumbai), at most 20 copies of a function at once.

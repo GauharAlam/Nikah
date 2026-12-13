@@ -1,5 +1,28 @@
 # Deployment
 
+How to put things live: the server, the websites and the app.
+
+## The short version
+
+```sh
+npx --prefix functions firebase deploy --only firestore:indexes     # 1. new indexes first, then wait until they are ready
+npx --prefix functions firebase deploy --only firestore:rules,storage
+npx --prefix functions firebase deploy --only functions             # 2. the server
+npx --prefix functions firebase deploy --only hosting:admin         # 3. the websites, one at a time
+npx --prefix functions firebase deploy --only hosting:landing
+npx --prefix functions firebase deploy --only hosting:public
+```
+
+Run these from the main folder. The Firebase tool is installed inside `functions/`, so every command
+needs `--prefix functions`. A plain `npx firebase` fails there with "could not determine executable to run".
+
+4. The app comes last, see *Test builds for invited testers* and *Android release* below.
+
+**Nothing goes live by itself.** A commit or a push changes nothing for members. What waits to be deployed is in
+[OPEN_ITEMS.md](OPEN_ITEMS.md).
+
+## Where we are
+
 The production project `nikah-prod` exists and the backend is deployed to it (2026-11-14). The
 Play Store steps have not been done. First-time Firebase setup is in `SETUP.md`. What already ran
 is marked **Done** below, so a second environment can follow the same order.
@@ -31,11 +54,10 @@ Use one Firebase project per environment, and never share data between them.
 ## Backend
 
 ```sh
-npm install -g firebase-tools
-firebase login
-firebase use <project-id>
-(cd functions && npm ci)
-firebase deploy --only firestore,storage,functions,hosting
+(cd functions && npm ci)                        # also installs the Firebase tool
+npx --prefix functions firebase login
+npx --prefix functions firebase use <project-id>
+npx --prefix functions firebase deploy --only firestore,storage,functions,hosting
 ```
 
 What happened on the first deploy, so the next one goes faster:
@@ -44,8 +66,9 @@ What happened on the first deploy, so the next one goes faster:
   three event-triggered functions (`onMessageCreated`, `onNotificationCreated`,
   `onPlayNotification`) failed the first time with an Eventarc permission error, which is normal
   on a new project. Deploying just those three again a few minutes later worked.
-- The public website (`hosting:public`) was not deployed on purpose: its policies still carry
-  draft notices and `support@example.com`.
+- The public website (`hosting:public`) was not part of the first deploy. It is live now, for shared
+  links and the APK download, but its old policy pages still carry draft notices, and
+  `support@example.com` until the next deploy of `hosting:public`.
 
 Then, in the Google Cloud console:
 
@@ -117,10 +140,10 @@ shows "Plans are not available". To switch payments on:
 6. Real-time notifications: create the Pub/Sub topic `play-notifications`, give
    `google-play-developer-notifications@system.gserviceaccount.com` the Publisher role on it, and
    enter the topic in Play Console → Monetize → Monetization setup.
-7. **`config/app` already exists in production**, so add the new plan by hand in the Firestore
-   console: `products.nikah_quarterly = { kind: "subscription" }`. The app only offers plans listed
-   there.
-8. Deploy functions (`npx firebase deploy --only functions`) so the server knows `nikah_quarterly`.
+7. Open the admin website → **Products and universities** and check that every id above is listed.
+   Until an admin saves that page, the app and the server both use the list in the code
+   (`DEFAULT_PRODUCTS`), which has all of them. After it is saved, the app offers only what is
+   listed there.
 
 ## Websites
 
@@ -130,9 +153,9 @@ Three Firebase Hosting sites, mapped in `.firebaserc`:
 |---|---|---|---|
 | `landing` | https://nikah-landing.web.app | `landing/` (built into `landing/dist`) | Live since 2026-11-15. Marketing pages, plus the **privacy policy, terms and account deletion page**, published as marked drafts |
 | `admin` | https://nikah-prod-admin.web.app | `admin/` (built into `admin/dist`) | Live since 2026-11-15. Staff only |
-| `public` | https://nikah-prod.web.app | `public/` | Not deployed. Its legal pages are superseded by `landing/` |
+| `public` | https://nikah-prod.web.app | `public/` | Live. Shared profile links (`/p/`), invites (`/ref/`) and the APK download. Its legal pages are superseded by `landing/` |
 
-Deploy one at a time, only when you mean to: `npx firebase deploy --only hosting:landing`.
+Deploy one at a time, only when you mean to: `npx --prefix functions firebase deploy --only hosting:landing`.
 
 **Legal pages now live on the landing site.** Use these addresses for Google Play (privacy policy and
 account deletion) and in release builds:
@@ -148,11 +171,11 @@ every "To be confirmed" item is filled, and the draft notices are removed. For t
 sign people in, add `nikah-landing.web.app` under Firebase Authentication → Settings → Authorized
 domains.
 
-The steps below were written for `public/` and still apply if it is ever deployed:
+To finish the old pages in `public/` (or delete them and keep only the links):
 
 1. Have a lawyer review `privacy.html` and `terms.html`, fill every `[bracketed]` item, and remove
    the `draft-notice` paragraph from each.
-2. Replace `support@example.com` everywhere with the real address.
+2. The support address is the same as on the landing website. If it changes, change it in both places.
 3. Put the Play app signing SHA-256 (Play Console → Setup → App signing) in
    `public/.well-known/assetlinks.json`.
 4. In Firebase Authentication, add the hosting domain to the authorised domains, so the deletion
@@ -162,8 +185,9 @@ The steps below were written for `public/` and still apply if it is ever deploye
 `tool/build_release.sh` refuses to build while any of the public files still has a draft notice
 or a placeholder.
 
-App Links also need an intent filter for the final domain in `AndroidManifest.xml`, with
-`android:autoVerify="true"`. It is not added yet, because the domain is not known.
+App Links: `AndroidManifest.xml` already has the intent filter for `https://nikah-prod.web.app/p/`, with
+`android:autoVerify="true"`. Only step 3 is missing, so for now a tap on a link opens the web page, and its
+button opens the app.
 
 ## Admin website
 
@@ -190,7 +214,7 @@ Until the Play Store listing exists, share builds through **Firebase App Distrib
 
 ```sh
 flutter build apk --release --dart-define=BACKEND=firebase
-npx firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+npx --prefix functions firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
   --app <Android app id from google-services.json> --testers "a@gmail.com,b@gmail.com"
 ```
 
@@ -343,5 +367,5 @@ copy it to `public/download/nikah.apk` (kept out of git) and run
 button opens the app when installed, and the download otherwise. Tapping the link itself opens the
 app directly only once `public/.well-known/assetlinks.json` holds the app's signing fingerprint.
 
-Raise the build number in `pubspec.yaml` first, so phones install it as an update. The app is still
+Raise the build number in `pubspec.yaml` and `AppConfig.build` first, so phones install it as an update. The app is still
 signed with the debug key; create a release key before publishing on Google Play.

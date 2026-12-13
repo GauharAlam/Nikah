@@ -1,0 +1,189 @@
+# 3. Finding people
+
+How a member sees others: the Today tab, search, filters, and how the app chooses who to show.
+
+---
+
+## Today
+
+**What it is.** One profile fills the screen. Swipe up for the next one, down to go back. Pull down on
+the first card to refresh.
+
+**What is on the card**
+- A large photo, with the university seal, Live, Verified, New and other small tags.
+- First name and age, work, education, city, and "Hoping to marry …".
+- A ring with the fit percent.
+- Four buttons: **Save**, **Not for me**, **Send proposal** (the heart), and **View profile**.
+
+If the member taps the heart without opening the profile first, a sheet asks if they want to look at
+the whole profile before.
+
+At the top are the greeting, search, filters, and how many proposals and free views are left.
+
+**Code.** [discovery_screen.dart](../../lib/screens/discovery_screen.dart),
+[discovery_controller.dart](../../lib/features/discovery/discovery_controller.dart).
+
+## Who is shown, and in what order
+
+The server decides this in `fetchIntroductions`
+([discovery.ts](../../functions/src/discovery.ts)). The app never chooses.
+
+**Step 1: who can appear**
+- Live profiles of the other gender, newest approval first, 60 at a time (up to 3 rounds per call).
+- Removed: blocked people (either way), existing proposals and matches, "Not for me" profiles, and
+  people not active for `staleDays` (45).
+
+**Step 2: both sides must fit.** A person is shown only if **each** fits the other's partner
+preferences: age, marital status, sect, and caste when "only this caste" is on.
+
+**Step 3: the fit score** (`matchScore`), out of 100 points of things you have in common:
+
+| Part | Points |
+|---|---|
+| Deen (sect, prayer, practices) | 25 |
+| Stage of life (readiness, marital status, children, age gap) | 20 |
+| Place (same town, state or country) | 20 |
+| Education and work | 15 |
+| Family | 10 |
+| Language | 5 |
+| The caste this member asked for | 5 |
+
+The card shows a number from 40 to 98, and it is the **lower** of the two directions, because both
+people must say yes. Looks, income and skin are never used.
+
+**Step 4: small changes to the order**
+- A little up for a new or recently active profile, and for a complete and checked one.
+- A little down for someone with many proposals waiting, so a few people are not flooded.
+- Down for someone who lets proposals expire without answering. Saying no costs nothing.
+- Never three people in a row from the same town, when someone else is close behind.
+
+**Step 5: nearly a fit.** When nobody is left, the app shows people up to 2 years outside the
+member's age range, marked "A little outside your preferences". Everything else still fits, and what
+the other person asked for always holds.
+
+More detail: the Discovery part of [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## The free view limit
+
+A free member can open `freeProfileLimit` profiles (15) in each `freeProfileWindow`
+(total for the account, by default). Seeing a profile for the first time uses one. A profile already
+seen is free. A profile with a proposal either way, or a match, is always free. Premium has no limit.
+
+When the free views end, a card offers the plans.
+
+## The full profile
+
+**What it is.** One page with sections and tabs at the top: About, Education & career, Religion &
+deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left out.
+
+- **Family, full name and employer** are shown only after a match. Before that, only the first name.
+- **Your next step** at the top shows what to do now: accept, chat, or plan a meeting.
+- **Send proposal** stays in a bar at the bottom.
+- The ⋮ menu has share with family, share link, report and block.
+- "What we checked" says exactly what the team checked, and what nobody checks.
+
+**Code.** [match_detail_screen.dart](../../lib/screens/match_detail_screen.dart),
+`getProfiles` and `redactCard`. The photo viewer is
+[photo_viewer_screen.dart](../../lib/screens/photo_viewer_screen.dart).
+
+## Partner preferences
+
+**What it is.** Who the member wants: age, marital status, sect, caste, and "only this caste".
+
+- Private. Other members never see them.
+- They work both ways (see above).
+- They take effect at once, with no review.
+- They can be set during sign-up, in Settings, or from the filters page.
+
+**Code.** [partner_preferences_screen.dart](../../lib/screens/partner_preferences_screen.dart),
+[partner_prefs.dart](../../lib/models/partner_prefs.dart), `updatePartnerPrefs` in
+[safety.ts](../../functions/src/safety.ts). A test keeps the app and server lists the same.
+
+## Filters
+
+Filters narrow the list for one search. **Free:** age, marital status, caste, sect, university.
+**Premium:** education, profession and location (the country). The server drops Premium filters for a
+free member, so the app cannot be tricked.
+
+**Code.** [filters_screen.dart](../../lib/screens/filters_screen.dart),
+[filters.dart](../../lib/models/filters.dart), `matchesFilters` in
+[rules.ts](../../functions/src/rules.ts).
+
+## Search
+
+Search by university, profession or city, on top of the filters, with two lists: **Suggestions** and
+**Nearby**.
+
+**Code.** [search_screen.dart](../../lib/screens/search_screen.dart).
+
+## Nearby
+
+**What it is.** People from the same home city.
+
+- Off until the member turns it on, and it shows only people who also turned it on.
+- It uses the home city from the profile. **Never GPS.**
+- The admin setting `featureNearby` can turn it off for everyone.
+
+## Saving a profile
+
+A private list, up to 200 profiles. Only the member sees it. Someone who is blocked, hidden or deleted
+drops out by itself.
+
+**Code.** [saved_profiles_screen.dart](../../lib/screens/saved_profiles_screen.dart),
+`setBookmark`.
+
+## Not for me
+
+Hides a profile for `hideDays` (7), and uses one of `decisionsPerDay` (10). It sends nothing to the
+other person.
+
+**Code.** `hideProfile` in [discovery.ts](../../functions/src/discovery.ts).
+
+## Profile of the day
+
+Every evening at 7 PM India time, the server picks the best fit a member has not seen yet. The fit
+must be 60 or more, or nothing is sent.
+
+- It is free to open and stays at the top of Today for 24 hours, with a small tag.
+- Only members active in the last 30 days get one.
+- The admin setting `featureProfileOfDay` turns it off.
+
+**Code.** `sendProfileOfDay` in [suggestions.ts](../../functions/src/suggestions.ts).
+
+## Live and last active
+
+**Live** (a bright dot) means the person used the app in the last 5 minutes. The app checks in when it
+opens and every 2 minutes after. Otherwise the card says "Active today" or "Active 3d ago".
+
+A member can turn this off with **Show when I am online** in Settings.
+
+**Code.** `touchActive` in [safety.ts](../../functions/src/safety.ts), `isLive` in
+[rules.ts](../../functions/src/rules.ts), the timer in
+[home_shell.dart](../../lib/screens/home_shell.dart).
+
+## Who visited you
+
+**What it is.** A list of people who opened the member's full profile. It is inside the Journey tab,
+under Activity.
+
+| | Free | Premium |
+|---|---|---|
+| How many visits | Yes | Yes |
+| When | Yes | Yes |
+| Who | Blurred | Name and profile |
+
+**Rules**
+- One person counts once every 6 hours.
+- A notification comes at most every 12 hours.
+- With **Browse privately** on, your visits are not shown to anyone, and you do not see your own
+  visitors.
+
+**Code.** `recordVisit` and `listVisitors` in [discovery.ts](../../functions/src/discovery.ts),
+[visitors_controller.dart](../../lib/features/visitors/visitors_controller.dart).
+
+## How to use Nikah (help sheet)
+
+A small sheet that explains the three choices on a profile (hide, send proposal, ask for a number)
+with the member's own limits. Open it from *Contact Details* on the Me tab.
+
+**Code.** [how_to_use_sheet.dart](../../lib/widgets/how_to_use_sheet.dart).

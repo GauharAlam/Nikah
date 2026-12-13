@@ -1,5 +1,8 @@
 # Firebase Security
 
+Who can read and change what, and what happens to the data when an account is deleted. The simple version for members is in
+[09-safety-and-privacy.md](features/09-safety-and-privacy.md).
+
 The rules are `firebase/firestore.rules` and `firebase/storage.rules`. Both deny by default.
 Rules are the security boundary; route guards exist only for navigation.
 
@@ -12,6 +15,7 @@ Rules are the security boundary; route guards exist only for navigation.
 | Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner, and staff through the admin website | Rules. Preferences are used by `fetchIntroductions` and never sent in a card |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files | Reviewers only | Five-minute signed URLs, each one logged |
+| Questions to scholars | Text and answer. Who asked is apart, in `qaOwners` | Members read published public ones and their own; scholars and staff never learn who asked | `qa…` callables. No client rule |
 | Administrative | Audit log, reports, review notes | Console or reviewer callables | No client rule |
 
 Profiles cannot be read directly, so nothing can be scraped from Firestore. Every card leaves
@@ -33,13 +37,15 @@ Creator role, or signed URLs fail. This path cannot run on the emulator.
 
 ## Roles
 
-`approved`, `reviewer` and `admin` are custom claims set only by trusted code. Nothing in a client
+`approved`, `reviewer`, `admin` and `scholar` are custom claims set only by trusted code. Nothing in a client
 can set a claim.
 
 | Role | Granted by | Can |
 |---|---|---|
 | Reviewer | An admin on the admin website's Team page, or `functions/scripts/grant-reviewer.ts` | Review profiles and documents, decide reports, hold and release, search members, see the risk list |
-| Admin | An owner on first sign-in (`ADMIN_EMAILS`, verified email only), or another admin | All of the above, plus suspend, delete, grant credits or premium, team roles, limits, payments, the audit log |
+| Admin | An owner on first sign-in (`ADMIN_EMAILS`, verified email only), or another admin | All of the above, plus suspend, delete, grant credits or premium, bans, team roles, limits, products, announcements, payments, publishing scholars' answers, the audit log |
+| Owner | Being listed in `ADMIN_EMAILS`, checked on every call | All of the above, plus scholars, legal records and holds, and reviewing their own profile |
+| Scholar | The owner, on the Scholars page | Only open questions of their madhab, and their own answers. `scholars/{uid}.active` is checked on every call |
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is
 removed, and an owner cannot be demoted from the website. Removing a role revokes the person's
@@ -47,7 +53,8 @@ sessions at once. Every staff action writes to `auditLogs`.
 
 **Reporters stay anonymous.** A report's document id is `{reporter}_{target}`, so it never leaves
 the server. Staff see `{target}.{ref}`, where `ref` is random, in lists, member files and the
-audit log. No staff tool can read private messages.
+audit log. No staff tool can read private messages, except the owner's legal record, which needs a case
+reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 
 ## Test matrix
 
@@ -63,13 +70,14 @@ audit log. No staff tool can read private messages.
 | Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
 | Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
 | Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS`. `legal`: only the owner makes, opens or deletes legal records and holds, and may review their own profile, audited |
+| Scholar | `qa`: sees only open questions of their madhab, never who asked, and never which other scholar held one. A role needs a verified email |
 | Unauthorised admin impersonation | `flow`: a member cannot approve anything. `admin`: a member cannot call any staff function |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
 | Matched and non-matched user | `rules`, `connections`, `meetings`: messages, meeting times and full details |
 
 ## Retention
 
-These are engineering defaults, and need legal review (blocker X-4).
+These are engineering defaults, and need legal review (see [OPEN_ITEMS.md](OPEN_ITEMS.md)).
 
 | Data | On account deletion |
 |---|---|
@@ -85,6 +93,8 @@ These are engineering defaults, and need legal review (blocker X-4).
 | Purchases and credit ledger | Kept for payment law, with the uid replaced by a hash |
 | Audit log | Kept, with ids only |
 | Bans (`bans`) set by staff | Kept, as a hash and a masked hint, so the person cannot join again |
+| Questions to scholars (`qa`, `qaOwners`) | The link to the member is deleted. An answered public question stays, because it never had a name. Everything else they asked is deleted |
+| Scholars (`scholars`) | Email and institution deleted, and the right to answer ends. The name stays, because published answers carry it |
 | History (`events`) | The member's own deleted; lines in others' histories naming them deleted; their id removed from others' deck lines |
 | `deletionRequests/{uid}` | Status and timestamps only |
 
@@ -108,6 +118,7 @@ words of a message, a phone number, an email or a payment detail: those stay whe
 
 Only the server writes it; the rules deny every client. Staff read one member at a time
 through `adminMemberHistory`, which hides who a member reported, as the rest of the admin site
-does. Members get their own lines in `exportMyData`, without other members' ids. Account
+does. Asking a scholar is left out on purpose: its time would match the question in the queue and
+show who asked. Members get their own lines in `exportMyData`, without other members' ids. Account
 deletion removes it, as in the retention table. It feeds the deck order and, later, learning
 which suggestions lead to a yes.

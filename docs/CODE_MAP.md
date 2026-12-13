@@ -1,0 +1,238 @@
+# Code map
+
+Where everything is, and which file to open when you want to change something.
+
+---
+
+## The big picture
+
+```mermaid
+flowchart LR
+  App[Phone app - lib/] -->|asks| Server[Server - functions/]
+  Admin[Admin website - admin/] -->|asks| Server
+  Landing[Landing website - landing/] -->|only to delete an account| Server
+  Server --> DB[(Database and files)]
+  App -->|reads what the rules allow| DB
+  Rules[firebase/ rules] -.protect.-> DB
+```
+
+## Folders in the project
+
+| Folder | What is in it | Do you change it? |
+|---|---|---|
+| [lib/](../lib/) | The app (Flutter, Dart) | **Often** |
+| [functions/](../functions/) | The server (TypeScript) | **Often** |
+| [admin/](../admin/) | The admin website (React) | **Often** |
+| [landing/](../landing/) | The landing website (HTML) | Sometimes |
+| [public/](../public/) | Pages for shared links, and the APK download | Sometimes |
+| [firebase/](../firebase/) | Security rules and database indexes | When data changes |
+| [assets/](../assets/) | Logo, fonts, sound, university logos | Sometimes |
+| [test/](../test/) | Tests of the app | With every change |
+| [integration_test/](../integration_test/) | Tests on a real or virtual phone | Sometimes |
+| [docs/](../docs/) | These documents | With every change |
+| [tool/](../tool/) | Scripts: store build, logo, screenshots, document check | Rarely |
+| [android/](../android/) | Android settings | Rarely |
+| [ios/](../ios/), [macos/](../macos/), [windows/](../windows/), [linux/](../linux/), [web/](../web/) | Other platforms. Not used now, see [PLATFORMS.md](PLATFORMS.md) | No |
+| [stitch/](../stitch/), [tools/](../tools/) | First design drafts, and a page to look at them | No |
+
+Made by the computer, never edit: `build/`, `.dart_tool/`, `node_modules/`, `functions/lib/`, `functions/lib-test/`,
+`admin/dist/`, `landing/dist/`.
+
+**Files at the top**
+
+| File | What it is |
+|---|---|
+| `pubspec.yaml` | App version and packages |
+| `firebase.json`, `.firebaserc` | Which folder goes to which website, and the local test ports |
+| `analysis_options.yaml` | Code style rules |
+| `CHANGELOG.md` | What changed in each build |
+
+---
+
+## I want to change…
+
+| I want to change… | Open |
+|---|---|
+| A limit, such as proposals a day | Admin website → Settings. No code |
+| A word or a sentence in the app | Search the English text in `lib/`, change it there and in [app_strings.dart](../lib/l10n/app_strings.dart) |
+| A Hindi or Hinglish translation | [app_strings.dart](../lib/l10n/app_strings.dart) |
+| The words of a notification | `PUSH_TEXT` in [rules.ts](../functions/src/rules.ts), and `app_strings.dart` |
+| A colour or a font | [app_theme.dart](../lib/theme/app_theme.dart), see [DESIGN.md](DESIGN.md) |
+| The logo | [render_brand.py](../tool/brand/render_brand.py) |
+| Who is shown first on Today | `matchScore`, `rankScore`, `deckRank` in [rules.ts](../functions/src/rules.ts) |
+| Choices in a list (professions, sects…) | [option_lists.dart](../lib/data/option_lists.dart) |
+| Towns and states | [india_places.dart](../lib/data/india_places.dart) |
+| Universities | Admin website → Products and universities. For a logo: [UNIVERSITY_LOGOS.md](UNIVERSITY_LOGOS.md) |
+| The twelve questions after a match | [nikah_journey.dart](../lib/models/nikah_journey.dart) |
+| The scam warning words | [scam_detector.dart](../lib/services/scam_detector.dart) |
+| The reply ideas | [reply_suggestions.dart](../lib/services/reply_suggestions.dart) |
+| The sign-up form | [onboarding_screen.dart](../lib/screens/onboarding/onboarding_screen.dart), and `draftProblems` in `rules.ts` |
+| Which page opens after sign-in | `guardRoute` in [app_router.dart](../lib/app_router.dart) |
+| What another member can see | `redactCard` in `rules.ts`, and [cards.ts](../functions/src/cards.ts) |
+| Who may read or write data directly | [firestore.rules](../firebase/firestore.rules), [storage.rules](../firebase/storage.rules) |
+| What a paid product gives | Admin website → Products and universities |
+| What is deleted with an account | `STEPS` in [account.ts](../functions/src/account.ts) |
+| A page of the admin website | [admin/src/pages/](../admin/src/pages/) |
+| A page of the landing website | [landing/src/pages/](../landing/src/pages/) |
+| The app version | `pubspec.yaml` **and** [app_config.dart](../lib/config/app_config.dart) |
+
+---
+
+## How one tap travels
+
+Example: a member taps the heart.
+
+1. **Screen** [discovery_screen.dart](../lib/screens/discovery_screen.dart) calls the store.
+2. **Store** [remote_app_store.dart](../lib/providers/remote_app_store.dart) passes it to a controller.
+3. **Controller** [connections_controller.dart](../lib/features/proposals/connections_controller.dart) shows it as sent
+   at once, and calls the backend.
+4. **Backend** [firebase_backend.dart](../lib/data/firebase_backend.dart) calls the server function `sendProposal`.
+5. **Server** [proposals.ts](../functions/src/proposals.ts) checks every limit, saves it, and notifies the other person.
+6. If the server says no, the controller puts the screen back and shows the reason.
+
+A screen **never** talks to Firebase directly.
+
+---
+
+## The app: `lib/`
+
+### Start
+
+| File | What it does |
+|---|---|
+| [main.dart](../lib/main.dart) | Starts Firebase, the store and the app |
+| [app_router.dart](../lib/app_router.dart) | Every page address, and who may open it |
+| [config/app_config.dart](../lib/config/app_config.dart) | Which backend, links, build number |
+
+### `lib/data/`: where data comes from
+
+| File | What it does |
+|---|---|
+| [backend.dart](../lib/data/backend.dart) | The list of everything the app can ask the server. A contract, without Firebase |
+| [firebase_backend.dart](../lib/data/firebase_backend.dart) | The real one, with Firebase |
+| [option_lists.dart](../lib/data/option_lists.dart) | All choices in the pickers |
+| [india_places.dart](../lib/data/india_places.dart) | States and towns of India |
+| [logo_credits.dart](../lib/data/logo_credits.dart) | Who made each university logo |
+
+### `lib/providers/`: what screens talk to
+
+| File | What it does |
+|---|---|
+| [app_store.dart](../lib/providers/app_store.dart) | The list of everything a screen can read or do |
+| [remote_app_store.dart](../lib/providers/remote_app_store.dart) | The real one |
+| [demo_app_store.dart](../lib/providers/demo_app_store.dart) | Fake data for the demo. Never in a release build |
+
+### `lib/features/`: the state of each feature
+
+| File | What it holds |
+|---|---|
+| [core/feature_controller.dart](../lib/features/core/feature_controller.dart) | The base of all controllers |
+| [session/session_controller.dart](../lib/features/session/session_controller.dart) | Who is signed in, limits, Premium |
+| [profiles/profile_controller.dart](../lib/features/profiles/profile_controller.dart) | Own profile, photos, documents |
+| [discovery/discovery_controller.dart](../lib/features/discovery/discovery_controller.dart) | The Today list, search, saved |
+| [proposals/connections_controller.dart](../lib/features/proposals/connections_controller.dart) | Proposals and contact requests |
+| [messaging/chat_controller.dart](../lib/features/messaging/chat_controller.dart) | Matches, chat and the journey |
+| [family/family_controller.dart](../lib/features/family/family_controller.dart) | Family Circle |
+| [notifications/notifications_controller.dart](../lib/features/notifications/notifications_controller.dart) | Notifications |
+| [visitors/visitors_controller.dart](../lib/features/visitors/visitors_controller.dart) | Who visited |
+| [settings/settings_controller.dart](../lib/features/settings/settings_controller.dart) | Display choices kept on the phone, such as the Arabic lines |
+
+### `lib/models/`: the shape of the data
+
+`chat_message` · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
+`notification_item` · `partner_prefs` · `profile_report` · `proposal` · `qa` (Ask a scholar) · `verification_doc` ·
+`ward_profile` (the member's own profile) · `wali` (demo only)
+
+### `lib/services/`: small helpers
+
+| File | What it does |
+|---|---|
+| [app_lock.dart](../lib/services/app_lock.dart) | Fingerprint or face lock |
+| [biodata_pdf.dart](../lib/services/biodata_pdf.dart) | The PDF |
+| [plan_options.dart](../lib/services/plan_options.dart) | Reads Premium plans from Google Play |
+| [purchase_service.dart](../lib/services/purchase_service.dart) | Buying |
+| [privacy_shield.dart](../lib/services/privacy_shield.dart) | Blocks screenshots |
+| [profile_strength.dart](../lib/services/profile_strength.dart) | The strength bar |
+| [reply_suggestions.dart](../lib/services/reply_suggestions.dart) | Reply ideas |
+| [scam_detector.dart](../lib/services/scam_detector.dart) | Scam warning |
+
+### `lib/screens/`: every page
+
+| Screen | Address in the app | Doc |
+|---|---|---|
+| `landing_front_screen` | `/landing` (`/splash`, the waiting screen, is in `app_router`) | [1](features/01-start-and-sign-in.md) |
+| `welcome_screen` | Shown once, over the landing | [1](features/01-start-and-sign-in.md) |
+| `phone_signin_screen` | `/signin`, `/profile/phone` | [1](features/01-start-and-sign-in.md) |
+| `quick_start_screen` | `/quick-start` | [1](features/01-start-and-sign-in.md) |
+| `registered_screen` | `/quick-start/done` | [1](features/01-start-and-sign-in.md) |
+| `start_profile_screen` | `/start` | [1](features/01-start-and-sign-in.md) |
+| `onboarding/onboarding_screen` | `/onboarding` | [2](features/02-profile-and-review.md) |
+| `review_status_screen` | `/review/status` | [2](features/02-profile-and-review.md) |
+| `approved_screen` | `/approved` | [2](features/02-profile-and-review.md) |
+| `edit_profile_screen` | `/profile/edit` | [2](features/02-profile-and-review.md) |
+| `verification_screen` | `/profile/verify` | [2](features/02-profile-and-review.md) |
+| `islamic_practice_screen` | `/profile/practice` | [2](features/02-profile-and-review.md) |
+| `home_shell` | The four tabs | [1](features/01-start-and-sign-in.md) |
+| `discovery_screen` | `/home/discovery` | [3](features/03-finding-people.md) |
+| `search_screen`, `filters_screen` | `/search`, `/filters` | [3](features/03-finding-people.md) |
+| `match_detail_screen` | `/match/:id` | [3](features/03-finding-people.md) |
+| `photo_viewer_screen` | `/photo/:id` | [3](features/03-finding-people.md) |
+| `saved_profiles_screen` | `/saved` | [3](features/03-finding-people.md) |
+| `partner_preferences_screen` | `/settings/partner` | [3](features/03-finding-people.md) |
+| `proposals_screen` | `/home/proposals` | [4](features/04-proposals-and-chat.md) |
+| `chat_tab_screen` | `/home/chat` | [4](features/04-proposals-and-chat.md) |
+| `chat_screen`, `chat_screen_parts` | `/chat/:id` | [4](features/04-proposals-and-chat.md) |
+| `contact_details_screen` | `/profile/contact` | [4](features/04-proposals-and-chat.md) |
+| `matches_hub_screen` | `/home/matches` | [5](features/05-journey-and-meetings.md) |
+| `activities_screen` | `/home/matches/activity` | [5](features/05-journey-and-meetings.md) |
+| `journey_screen` | `/journey/:id` | [5](features/05-journey-and-meetings.md) |
+| `schedule_meeting_screen` | `/schedule/:id` | [5](features/05-journey-and-meetings.md) |
+| `qa_screens` | `/home/matches/qa`, `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
+| `family_circle_screen` | `/family/circle`, `/family/view` | [7](features/07-family.md) |
+| `premium_screen`, `plans_screen` | `/home/profile/membership`, `/plans` | [8](features/08-premium-and-credits.md) |
+| `invite_screen` | `/invite` | [8](features/08-premium-and-credits.md) |
+| `safety_center_screen` | `/safety` | [9](features/09-safety-and-privacy.md) |
+| `notifications_screen` | `/notifications` | [10](features/10-notifications.md) |
+| `profile_screen` | `/home/profile` | [11](features/11-settings-and-account.md) |
+| `settings_screen`, `about_screen` | `/settings`, `/about` | [11](features/11-settings-and-account.md) |
+| `account_screens` | `/settings/delete`, `/settings/blocked` | [11](features/11-settings-and-account.md) |
+| `review_queue_screen` | `/admin/review`. A small review page inside the app, for reviewers | [Admin](ADMIN_GUIDE.md) |
+| `wali_hub_screen`, `wali_onboarding_screen`, `wali_sms_portal_screen` | `/wali/hub`, `/wali/onboarding`, `/wali/portal`. Demo only | [7](features/07-family.md) |
+
+Old addresses that only send you on: `/home/activities` → Activity, `/home/premium` → Membership, `/p/:id` → a shared
+profile.
+
+### `lib/widgets/`: parts used on many pages
+
+Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · `app_images` · `app_inputs` · `app_snacks` ·
+`app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset`
+
+One job each: `app_intro` (welcome animation) · `chat_limit_sheet` · `create_profile_gate` · `how_to_use_sheet` ·
+`onboarding_shell` · `partner_prefs_fields` · `photo_manager` · `picker_sheets` · `report_sheet` · `status_gate`
+(update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet`
+
+---
+
+## The server: `functions/`
+
+Every function is listed in [SERVER_FUNCTIONS.md](SERVER_FUNCTIONS.md).
+
+| Folder | What is in it |
+|---|---|
+| `functions/src/` | One file for each feature. `rules.ts` has all decisions |
+| `functions/test/` | Tests |
+| `functions/scripts/` | Two scripts you run by hand |
+
+## The admin website: `admin/`
+
+| Place | What is in it |
+|---|---|
+| `admin/src/pages/` | One file for each page. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md) |
+| `admin/src/components/` | Buttons, tables, charts, dialogs |
+| `admin/src/api.ts` | All server calls, and the shape of the answers |
+| `admin/src/*.ts` next to a `*.test.ts` | Small logic with tests: `bulk`, `checks`, `funnel`, `history`, `qa` |
+| `admin/e2e/` | A test that opens the whole website in Chrome |
+
+## The database
+
+Every collection is in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). The rules are in `firebase/firestore.rules`.

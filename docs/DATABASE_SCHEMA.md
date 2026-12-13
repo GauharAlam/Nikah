@@ -1,8 +1,16 @@
 # Database Schema
 
-The data dictionary for Firestore and Storage. **Writer** says who can change a document;
-"server" means Cloud Functions only. Every collection keeps `createdAt` where a document is
-created once, and `updatedAt` where it changes.
+Every collection in our database (Firestore) and every folder for files (Storage).
+
+How to read the tables:
+
+- **Reader** is who can read it directly. **Writer** is who can change it.
+- **Server** means only our Cloud Functions. No phone and no website can touch it.
+- **Owner** means the member the document belongs to.
+- **Retention** means when it is deleted.
+- `{uid}` is a member's account ID. `{pair}` is the two account IDs of a match, joined.
+
+The rules that enforce this are in [firestore.rules](../firebase/firestore.rules).
 
 ## Relationships
 
@@ -40,16 +48,21 @@ erDiagram
 | `config/universities` | `added` (`name`, `code`, `group`) and `hidden` names: the team's changes to the app's university list | anyone | admins through functions | n/a |
 | `announcements/{id}` | One sent announcement: `title`, `body`, `audience`, `deepLink`, `by`, `day`, `sent`, `at` | admins through functions | server | per policy |
 | `legalRecords/{id}` | A legal record: `kind` ('chat'), `chatId`, `users`, `names`, `messages` (count), `reason`, `caseRef`, `by` (owner uid, or 'legal_hold'), `at`, `path` (the copy in Storage under `legal/`, canonical JSON), `fingerprint` (SHA-256 of that file) | owner through functions | server | until the owner deletes it; outlives the accounts |
+| `qa/{id}` | A question to a scholar: `category`, `madhab` (hanafi, shafii, maliki, hanbali), `text`, `public`, `status` (review, open, answered, published, declined, removed), `askedAt`, `assignedTo`/`assignedAt` (the scholar writing it), `answer` (`body`, `references` of `type`/`source`/`detail`, `scholar` uid, `name`, `title`, `madhab`, `at`), `draft` and `returnNote` (an answer sent back), `declineReason`, `listed` (published and public), `publishedAt`, `helpful`, `reports`, `seeded`. Never who asked. Subcollection `reports/{hash of the reporter's uid}` | members through `qaList`/`qaGet`; scholars and staff through functions | server | an answered public question stays after its asker leaves; the rest goes with the account |
+| `qaOwners/{id}` | Who asked question `id`: `uid`, `at`. Read only by the server, so a question can be shown to its asker and nobody else learns who asked | server | server | deleted with the account |
+| `scholars/{uid}` | A scholar the owner verified: `email`, `name`, `title`, `madhab`, `institution` (owner's records only), `paid`, `trusted` (answers publish without a check), `active`, `answered`. The `scholar` claim lets them sign in to the admin website, where they see only their queue | owner through functions | owner through functions | email and institution deleted with the account, the name stays with the answers |
 | `bans/{hash}` | A banned phone number or email: `kind`, `hint` (a masked form), `reason`, `by`, `member` (a hash of the uid), `at`. The id is a SHA-256 of the normalised value. Checked by `submitProfile` | admins through functions | server | until lifted; outlives the account |
 | `events/{id}` | A member's history: `uid`, `type`, `other?`, `at` and a few details. Never message words, numbers or payment details. See `FIREBASE_SECURITY.md` | staff through functions | server | until account deletion |
 | `drafts/{uid}` | Member's working profile | owner, reviewer | owner | deleted with account |
 | `submissions/{uid}` | Reviewed snapshot with `version` | reviewer through functions | server | deleted with account |
 | `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below), `legalHold` (set by the owner) | owner | server | deleted with account |
-| `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | files deleted on approval plus policy period |
-| `accounts/{uid}/consents/{category}` | Policy version, timestamps, purpose | owner | server | kept per legal policy |
+| `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | deleted with account |
+| `accounts/{uid}/consents/{category}` | Policy version, timestamps, purpose | owner | server | deleted with account |
 | `accounts/{uid}/notifications/{id}` | In-app notifications. Opening the list marks them seen: `read`, `readAt`, and `expireAt` a day later | owner | server; owner sets only `read`, `readAt`, `expireAt` | a day after it is seen (TTL on `expireAt`); with the account |
-| `accounts/{uid}/devices/{token}` | Push tokens | owner | owner | deleted with account |
-| `accounts/{uid}/blocks/{other}` | Blocks made | server | server | deleted with account, or kept hashed per policy |
+| `accounts/{uid}/devices/{token}` | Push tokens | owner | server, through `registerDevice`; the owner may delete one | deleted with account |
+| `accounts/{uid}/settings/notifications` | Which pushes the member wants, and `lang` | owner | owner | deleted with account |
+| `accounts/{uid}/qaHelpful/{qa}` | That the member marked an answer helpful, so they count once: `at` | server | server | deleted with account |
+| `accounts/{uid}/blocks/{other}` | Blocks made | server | server | deleted with either account |
 | `accounts/{uid}/hidden/{other}` | "Don't show" | server | server | deleted with account |
 | `accounts/{uid}/viewed/{other}` | Free view record | server | server | deleted with account |
 | `accounts/{uid}/potd/{other}` | Past profiles of the day (`target`, `day`, `at`), so none is picked twice | nobody (server only) | server | deleted with either account |
@@ -139,6 +152,12 @@ All composite indexes are in `firebase/firestore.indexes.json`. A change to a qu
 
 ## Migrations
 
-No production data exists yet, so no data migration has been needed. Client draft fields
-are additive and read with defaults. `WardProfile.fromDraft` maps the old step numbers to
-the six-step flow.
+The real project `nikah-prod` has had real and test members since November 2026, so old data must keep working:
+
+- **Only add fields. Never rename or remove one** while old apps are still in use.
+- Read a new field with a default, because old documents do not have it.
+- `WardProfile.fromDraft` still understands drafts from the first seven-step form.
+
+No big data migration has been needed so far.
+
+`emulatorStore` is used only by the tests, as a fake Google Play. It is not in the real project.

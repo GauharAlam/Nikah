@@ -1,0 +1,85 @@
+# 10. Notifications
+
+What messages the app sends, when, and how to change them.
+
+---
+
+## Two places
+
+| | Where | What it says |
+|---|---|---|
+| **Push** | On the phone, even when the app is closed | General words only. Never a name, never the words of a message |
+| **List** | Inside the app, the bell icon | A little more, with a tap to open the right page |
+
+**Rules**
+- Turning a category off stops the push. The list inside the app still has it.
+- A notification leaves the list one day after it was seen. The database then deletes it by itself.
+- Both use the member's language (English, Hindi or Hinglish).
+- A tap can only open pages on a fixed list, so a bad link can never open something else.
+
+## Categories
+
+A member can turn each one off in Settings:
+
+| Category | What it covers |
+|---|---|
+| Proposals | New proposal, an answer, a reminder |
+| Matches | New match, chat opened or closed, meetings |
+| Messages | New message |
+| Contacts | Contact request and its answer |
+| Family | Family Circle |
+| Visitors | Someone opened your profile |
+| Suggestions | Profile of the day, weekly news, announcements from our team |
+
+Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar,
+and the reminder to finish a profile.
+
+## When the app sends by itself
+
+All times are India time.
+
+| Job | When | What | Only if |
+|---|---|---|---|
+| `remindPendingProposals` | 11 AM daily | "A proposal is waiting for your answer" | It closes within 2 days |
+| `nudgeUnfinishedProfiles` | 12 noon daily | "Finish your profile" | The person started but did not finish |
+| `sendProfileOfDay` | 7 PM daily | "Your profile of the day is ready" | There is a fit of 60 or more |
+| `sendWeeklyDigest` | Sunday 10 AM | "New members match your preferences" | Someone new fits |
+
+The profile of the day and the weekly one have switches in the admin Settings (`featureProfileOfDay`,
+`featureWeeklyDigest`).
+
+Other jobs that send a notice: proposals and contact requests that expire, and quiet chats that close. All
+jobs are listed in [SERVER_FUNCTIONS.md](../SERVER_FUNCTIONS.md).
+
+## Announcements from our team
+
+An admin can write to all members, or to some by gender, city or plan. The website shows how many people will
+get it before it is sent. At most 2 a day. See [ADMIN_GUIDE.md](../ADMIN_GUIDE.md).
+
+## How it works
+
+1. A server function calls `notify(...)`. This writes one document in `accounts/{uid}/notifications`.
+2. `onNotificationCreated` sees the new document, checks the category, and sends the push.
+3. Chat messages do not make a document. `onMessageCreated` sends the push directly, and the number shows on
+   the chat.
+
+The app asks for permission to send notifications only after sign-in. Each phone's token belongs to whoever is
+signed in on it now, so the last person never gets the next person's news.
+
+**Code**
+
+| Part | File |
+|---|---|
+| The list screen | [notifications_screen.dart](../../lib/screens/notifications_screen.dart) |
+| App state | [notifications_controller.dart](../../lib/features/notifications/notifications_controller.dart) |
+| Which pages a tap may open | `safeDeepLink` in [app_router.dart](../../lib/app_router.dart) |
+| Sending the push | [messaging.ts](../../functions/src/messaging.ts) |
+| Words and translations | `PUSH_TEXT` in [rules.ts](../../functions/src/rules.ts), and the same words in [app_strings.dart](../../lib/l10n/app_strings.dart) |
+| Daily jobs | [suggestions.ts](../../functions/src/suggestions.ts) |
+
+## To add a new notification
+
+1. Call `notify(tx, uid, 'type', 'Title', 'Body', '/page')` on the server.
+2. If the type is new, add it to `NOTIFICATION_CATEGORIES` in `rules.ts`.
+3. Add the title and body to `PUSH_TEXT`, with the Hindi and Hinglish words, and to `app_strings.dart`.
+4. If the page is new, add it to `safeDeepLink`.

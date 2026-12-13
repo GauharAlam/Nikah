@@ -1,7 +1,7 @@
 # Family Access Model
 
 Family participation is optional. The owner of a profile decides who joins and what they can
-do, and can remove anyone at any time.
+do, and can remove anyone at any time. The simple version is in [07-family.md](features/07-family.md).
 
 ## People
 
@@ -22,9 +22,9 @@ Only permissions with a real, server-enforced feature exist. Each is checked on 
 | `view_proposals` | See pending proposals, as summaries | `familyOverview` |
 | `manage_proposals` | Accept or decline a proposal for the owner. The owner is notified and the action is recorded | `familyRespondProposal` |
 
-The brief's other examples (`edit_profile`, `send_proposals`, `view_matches`,
-`manage_introductions`, `view_family_information`, `receive_notifications`) are not offered,
-because no feature enforces them yet. A permission that does nothing would mislead the owner.
+Nothing else can be granted: not editing the profile, sending proposals, seeing matches or family
+details, or getting notifications. No feature enforces those yet, and a permission that does nothing
+would mislead the owner.
 
 ## What a guardian can never do
 
@@ -87,4 +87,4 @@ and ids, never phone numbers. It is deleted with the account.
 ## Legal note
 
 This model follows the brief's product rules. It has not been reviewed by a lawyer, and
-guardianship rules differ between countries (blocker X-4).
+guardianship rules differ between countries. See [OPEN_ITEMS.md](OPEN_ITEMS.md).

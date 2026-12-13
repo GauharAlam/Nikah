@@ -1,0 +1,168 @@
+# 4. Proposals and chat
+
+How two people go from a first proposal to a conversation.
+
+```mermaid
+flowchart TD
+  A[A sends a proposal] --> B{What does B do?}
+  B -->|accepts| M[Match]
+  B -->|declines| X[Final. A cannot ask again]
+  B -->|no answer in 30 days| Y[Expired]
+  A -->|changes their mind| Z[Withdrawn]
+  C[B also sends one to A] --> M
+  M --> R{Does A have room for a chat?}
+  R -->|yes| O[Chat opens]
+  R -->|no, 4 chats already| W[Waits up to 7 days for room]
+  W -->|A makes room| O
+  W -->|no room in time| L[Match lapses]
+  O -->|either person| E[Conversation ends, with a kind note]
+  O -->|no message for 30 days| E
+```
+
+---
+
+## Proposals
+
+**What it is.** One person asks another if they are open to nikah. Nothing personal is shared yet.
+
+**Rules**
+
+| Rule | Default | Setting |
+|---|---|---|
+| Proposals a day (free members) | 5 | `proposalsPerDay` |
+| Proposals waiting at one time (free members) | 15 | `pendingLimit` |
+| Days before a proposal expires | 30 | `proposalExpiryDays` |
+
+- Only to a live profile of the other gender, and never to someone blocked.
+- Sending the same proposal twice does nothing the second time.
+- **A decline is final.** The same person cannot send another one.
+- If both people send one, they match at once.
+- Only the sender can withdraw. Only the receiver can accept or decline.
+- Premium has no daily or waiting limit. Two small products raise them for free members.
+- A person with no room for a new chat must make room before sending or accepting.
+
+- The person who was declined is told "One of your proposals was answered", never why.
+
+**The Proposals tab** has two lists, Received and Sent. The top shows how many proposals are left today
+and how many contact credits the member has. Contact requests are answered here too.
+
+**Code**
+
+| Part | File |
+|---|---|
+| Server | [proposals.ts](../../functions/src/proposals.ts) |
+| Allowed changes | `canTransition`, `actorAllowed` in [rules.ts](../../functions/src/rules.ts) |
+| Screen | [proposals_screen.dart](../../lib/screens/proposals_screen.dart) |
+| App state | [connections_controller.dart](../../lib/features/proposals/connections_controller.dart), [proposal.dart](../../lib/models/proposal.dart) |
+
+## Match
+
+A match opens when a proposal is accepted, when both sent one, or when contact details are shared and
+both have room. It opens a chat, shares the full name, employer and family details with each other,
+and starts the nikah journey.
+
+## The limit of 4 conversations
+
+**Why.** So people talk seriously to a few, not lightly to many.
+
+- The limit is `activeChatLimit` (4). **Premium does not change it.**
+- If the person who proposed is full when the other accepts, the match waits `chatWaitDays` (7) for
+  them to make room. If they do not, it lapses and both are told.
+- A chat with no message for `chatIdleDays` (30) closes by itself. If the two shared numbers, it stays
+  open, because they probably moved to the phone.
+- When a chat closes, the oldest waiting match opens by itself.
+
+When someone is full, a sheet shows who they are talking to, who is waiting for room, and a button to
+end one conversation.
+
+**Code.** `openMatch`, `chatSlots` and `openWaitingChats` in [shared.ts](../../functions/src/shared.ts),
+`tidyChats` in [chats.ts](../../functions/src/chats.ts) (runs once a day),
+[chat_limit_sheet.dart](../../lib/widgets/chat_limit_sheet.dart).
+
+## Ending a conversation
+
+Either person can end it at any time. It cannot be undone. The other sees a short, kind note ("closed
+with respect") and **never** the reason. After that nobody can write.
+
+The closed chat says why it closed: you ended it, they ended it, it was quiet too long, it could not
+start in time, or our team closed it.
+
+**Code.** `unmatch` in [safety.ts](../../functions/src/safety.ts), the closing texts (`ChatEnd`) in
+[chat_screen.dart](../../lib/screens/chat_screen.dart).
+
+## Chat
+
+**What it is.** Text messages between two matched people.
+
+- Up to 2,000 letters. A message cannot be edited or deleted.
+- The last message shows "Seen" when the other person has read it.
+- A message that was not sent shows "Not sent. Tap to retry".
+- The notification says only "You have a new message", never the words or the sender.
+- **Our staff never read chats.** They can see that a chat exists and how many messages it has, not the
+  words. The only exception is a locked legal record made by the owner, see
+  [ADMIN_GUIDE.md](../ADMIN_GUIDE.md).
+- More than 300 messages a day from one account creates a report for the team.
+
+**How it works.** The app writes the message straight to Firestore. The security rules allow it only
+for the two people in an open match. Then `onMessageCreated` updates the unread number and sends the
+notification.
+
+**Code.** [chat_screen.dart](../../lib/screens/chat_screen.dart),
+[chat_screen_parts.dart](../../lib/screens/chat_screen_parts.dart),
+[chat_controller.dart](../../lib/features/messaging/chat_controller.dart),
+[messaging.ts](../../functions/src/messaging.ts).
+
+## Reply ideas
+
+Up to 4 short replies above the keyboard. Tapping one puts it in the box; **nothing is sent by
+itself**.
+
+They are made **on the phone** by fixed rules, from the words in the other person's last message. No AI
+and no server sees the chat. After 10 messages, the ideas start to bring in the families. Every idea
+is written by us and has a Hindi and a Hinglish version.
+
+**Code.** [reply_suggestions.dart](../../lib/services/reply_suggestions.dart).
+
+## Scam warning
+
+A red banner in the chat when the other person writes about:
+
+- money, UPI or bank details
+- investment or crypto
+- pressure, or asking for an OTP
+
+It looks at the other person's messages among the last 30, on the phone, and nothing is sent anywhere.
+It only warns; it never blocks a message. The report button is at the top of the chat.
+
+**Code.** [scam_detector.dart](../../lib/services/scam_detector.dart).
+
+## Contact request
+
+**What it is.** A way to ask for someone's phone number and email.
+
+**How it works**
+1. The asker spends **1 credit**. Monthly credits are used first, then bought credits.
+2. The other person sees the request in the Proposals tab and in the notification list.
+3. If they accept, **both** get each other's number and email. A chat opens too if both have room.
+4. If they decline, or do not answer in `contactExpiryDays` (14), the credit comes back.
+
+**Rules**
+- Members pay only for a yes.
+- A decline is final.
+- A member can turn off contact requests in Settings.
+- If the answer is yes but the person has no number, only the email is shared.
+- Asking again while a request waits costs nothing.
+- A block closes the request and gives the credit back.
+- Shared details are kept in their own record, `contactShares`. When the conversation ends, the record is deleted.
+
+**Code.** [contacts.ts](../../functions/src/contacts.ts),
+[contact_details_screen.dart](../../lib/screens/contact_details_screen.dart).
+
+## How to change something here
+
+| To change | Do this |
+|---|---|
+| A limit or a number of days | Admin website → Settings. No new build |
+| The kind note | `unmatch` in `safety.ts`, and the same words for the push in `localizePush` (`rules.ts`) |
+| The reply ideas or scam words | The two service files above. A new build is needed |
+| Who may write a message | [firestore.rules](../../firebase/firestore.rules), then test and deploy |

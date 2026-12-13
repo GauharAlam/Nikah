@@ -1,0 +1,98 @@
+# 11. Settings and account
+
+The **Me** tab, the settings page, and leaving Nikah.
+
+---
+
+## The Me tab
+
+From top to bottom: the member's card with photo and profile strength, membership, then groups of rows.
+
+| Row | Opens |
+|---|---|
+| Edit Biodata | The full form ([02](02-profile-and-review.md)) |
+| Deen and values | Prayer, Quran, lifestyle |
+| Partner preferences | Who they hope to meet ([03](03-finding-people.md)) |
+| Verification | Documents and the badge |
+| Contact details | Their number, how it is shared, and the "How to use Nikah" help |
+| Biodata PDF | A page to send to families |
+| Family Circle | [07](07-family.md) |
+| Refer and earn | [08](08-premium-and-credits.md) |
+| Safety Centre, Privacy, Saved profiles, Notifications | [09](09-safety-and-privacy.md), [03](03-finding-people.md), [10](10-notifications.md) |
+| About & Help | Questions and answers, email support, privacy policy, terms, who made the university logos |
+| Sign out | Goes back to the sign-in screen |
+
+**Code.** [profile_screen.dart](../../lib/screens/profile_screen.dart),
+[about_screen.dart](../../lib/screens/about_screen.dart).
+
+## Settings & Privacy
+
+From top to bottom:
+
+| Group | What is there |
+|---|---|
+| Matching | Partner preferences |
+| Notifications | One switch for each category ([10](10-notifications.md)) |
+| Privacy & modesty | Arabic lines, and all the switches in [09-safety-and-privacy.md](09-safety-and-privacy.md) |
+| Account | Language, Safety Centre, Edit Biodata, About, blocked members, download my data, Delete Account |
+
+**Code.** [settings_screen.dart](../../lib/screens/settings_screen.dart).
+
+The last line shows the version, such as "v1.0.0+12". It comes from `AppConfig.version`, and a test checks that it
+matches `pubspec.yaml`. The About page shows the same.
+
+## Adding or changing a phone number
+
+A member who joined with Google can add a number from the first step of the profile form. It is checked with
+an SMS code before it is saved. After that, both Google and the number open the same account. Without a
+number, only the email is shared when they accept a contact request.
+
+**Code.** [phone_signin_screen.dart](../../lib/screens/phone_signin_screen.dart), route `/profile/phone`.
+
+## Download my data
+
+Makes a file (JSON) with everything we hold about the member, and opens the phone's share menu. 3 times a day
+at most.
+
+It has: the account, the profile, what they agreed to, document status (not the files), proposals, saved
+profiles, their own messages, their questions to scholars, and their history. **Other members are never
+named** in it.
+
+**Code.** `exportMyData` in [account.ts](../../functions/src/account.ts).
+
+## Delete account
+
+**In the app:** Settings → Delete Account. **On the web:** the delete page of our website, for people who no
+longer have the app.
+
+**How it works**
+1. The person must have signed in within the last 10 minutes. If not, the app asks them to sign in again.
+2. They are signed out, and their profile is hidden at once.
+3. The server deletes in small steps, and remembers each finished step: profile hidden → proposals, contacts
+   → chats → family → visits and lists → reports → questions → history → payments → profile → photos and
+   documents → sign-in.
+4. If a step fails, `retryDeletions` runs every hour and continues from where it stopped.
+
+**What is kept, and why**
+
+| Kept | Why |
+|---|---|
+| Payment records, with a code instead of the name | The law needs them |
+| Reports other members made about them | Safety |
+| Answered public questions to scholars | They never had a name |
+| A chat under a legal hold | Only when the owner put the account under one |
+
+Instead of deleting, a member can pause the profile.
+
+**Code.** [account_screens.dart](../../lib/screens/account_screens.dart), `STEPS` and `processDeletion` in
+[account.ts](../../functions/src/account.ts), the web page
+[delete-account.html](../../landing/src/pages/delete-account.html).
+
+> **If you add a new collection with personal data, add it to `STEPS` and to `exportMyData`.** This is easy to
+> forget and important.
+
+## What is saved on the phone
+
+Only small things: the language, if the welcome pages were seen, the last filters, the pledge, the app lock
+switch, a shared link that waits, and the last madhab chosen. All keys start with `bk_`. Everything else is
+on the server.
