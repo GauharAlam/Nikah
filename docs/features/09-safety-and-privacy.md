@@ -29,6 +29,7 @@ Blocking works both ways and at once. The two never see each other again, anywhe
 - Open proposals and contact requests between them are closed, and the credit comes back.
 - The match closes.
 - The other person is not told.
+- Someone without an approved profile can block only people they have a match, a proposal or a contact request with.
 - It can be undone in Settings → Blocked members, but a closed match stays closed.
 
 **Code.** `blockProfile` and `unblockProfile` in `safety.ts`,

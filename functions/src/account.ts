@@ -4,10 +4,10 @@ import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { dropGuardian } from './family';
-import { heldAmong, recordChat } from './legal';
+import { heldAmong, moveOldLegalHolds, recordChat } from './legal';
 import { forgetAsker, forgetScholar, questionsOf } from './qa';
 import * as R from './rules';
-import { accountRef, approvedUid, audit, db, logEvent, rateLimit, reviewerUid, uidOf } from './shared';
+import { accountRef, approvedUid, audit, db, logEvent, mustStand, rateLimit, reviewerUid, uidOf } from './shared';
 
 /** Deletes everything a query matches, a page at a time. */
 async function deleteAll(query: Query): Promise<void> {
@@ -104,6 +104,7 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
   profile: async (uid) => {
     await Promise.all([
       db.doc(`profiles/${uid}`).delete(), db.doc(`drafts/${uid}`).delete(), db.doc(`submissions/${uid}`).delete(),
+      db.doc(`legalHolds/${uid}`).delete(),
     ]);
     await db.recursiveDelete(accountRef(uid));
   },
@@ -169,6 +170,8 @@ function ignoreMissingUser(e: { code?: string }): void {
 export const retryDeletions = onSchedule('every 1 hours', async () => {
   const stuck = await db.collection('deletionRequests').where('status', '==', 'pending').limit(50).get();
   for (const doc of stuck.docs) await processDeletion(doc.id).catch(() => undefined);
+  // Last, so a problem here never stops a deletion.
+  await moveOldLegalHolds();
 });
 
 /** Reviewer tool for a job that needs attention now. */
@@ -247,14 +250,15 @@ export const leaveEmptyAccount = onCall(async (req) => {
 export const setAccountPaused = onCall(async (req) => {
   const uid = approvedUid(req);
   const paused = req.data?.paused === true;
-  if ((await accountRef(uid).get()).data()?.suspended === true) {
-    throw new HttpsError('permission-denied', 'This account is suspended.');
-  }
-  const batch = db.batch();
-  batch.update(db.doc(`profiles/${uid}`), { live: !paused, paused, lastActiveAt: FieldValue.serverTimestamp() });
-  batch.set(accountRef(uid), { paused }, { merge: true });
-  logEvent(batch, uid, paused ? 'account_paused' : 'account_resumed');
-  await batch.commit();
+  await db.runTransaction(async (tx) => {
+    const account = (await tx.get(accountRef(uid))).data();
+    if (account?.suspended === true) throw new HttpsError('permission-denied', 'This account is suspended.');
+    // Resuming must not bring back a profile the team has hidden.
+    mustStand(account);
+    tx.update(db.doc(`profiles/${uid}`), { live: !paused, paused, lastActiveAt: FieldValue.serverTimestamp() });
+    tx.set(accountRef(uid), { paused }, { merge: true });
+    logEvent(tx, uid, paused ? 'account_paused' : 'account_resumed');
+  });
   return { paused };
 });
 
@@ -271,7 +275,9 @@ export const exportMyData = onCall(async (req) => {
   ]);
   const messages = await Promise.all(matches.docs.map((m) => m.ref.collection('messages')
     .where('sender', '==', uid).orderBy('sentAt', 'desc').limit(1000).get()));
-  const { reviewedBy, ...ownAccount } = account.data() ?? {};
+  // Notes the team keeps for itself stay out: who decided, and how many members reported.
+  const { reviewedBy, suspendedBy, suspendedReason, legalHold, testData, ...ownAccount } = account.data() ?? {};
+  const { reportCount, held, ...ownProfile } = profile.data() ?? {};
   const [bookmarks, events, questions] = await Promise.all([
     accountRef(uid).collection('bookmarks').limit(200).get(),
     db.collection('events').where('uid', '==', uid).orderBy('at', 'desc').limit(2000).get(),
@@ -280,7 +286,7 @@ export const exportMyData = onCall(async (req) => {
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
     exportedAt: new Date().toISOString(), account: ownAccount, draft: draft.data() ?? null,
-    profile: profile.data() ?? null,
+    profile: profile.exists ? ownProfile : null,
     consents: consents.docs.map((d) => d.data()),
     documents: documents.docs.map((d) => ({ type: d.id, status: d.data().status })),
     proposals: [...sent.docs, ...received.docs].map((d) => ({

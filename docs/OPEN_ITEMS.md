@@ -3,7 +3,7 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 13 December 2026.
+Last checked: 14 December 2026.
 
 ---
 
@@ -69,7 +69,10 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 |---|---|
 | 2-step verification for every staff Google account | The admin website has no other second lock |
 | App Check is off | It blocks fake apps from calling our server. Turn it on after the Play release |
-| A suspended member can stay signed in for up to one hour | Their token lives that long |
+| A suspended or held member can still write in chats they have open, for up to one hour | Their token lives that long. The list, profiles, proposals and contact requests stop at once |
+| No limit on how many photos or documents one person can upload | Storage rules cannot count files. Each is under 10 MB, but a script could fill the storage and cost money. App Check and a budget alert are the answer |
+| The email a member types is not checked | Someone could type another person's. It is shared only by a member without a number, after both agree. Either send a link to check it, or always share the Google address |
+| Check that **Anonymous** is off in Firebase Console → Authentication → Sign-in method | With it on, anyone could make accounts without a number or a Google account. Email and password is off, checked 14 December |
 | Photos and documents have no backup | Only the database has a daily backup |
 | Add both website addresses to Firebase's authorized domains, if not done | Google sign-in on the website is refused without it |
 

@@ -4,7 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { moveProposal } from './proposals';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, audit, blockedEitherWay, db, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
+  accountRef, activeUid, approvedUid, audit, blockedEitherWay, db, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
 } from './shared';
 
 // A family member sees only what the owner grants, one permission at a time.
@@ -186,12 +186,14 @@ export const removeGuardian = onCall(async (req) => {
   const guardian = idArg(req.data?.guardian, 'guardian');
   const member = req.data?.member === undefined ? uid : idArg(req.data.member, 'member');
   if (uid !== member && uid !== guardian) throw new HttpsError('permission-denied', 'Not allowed.');
+  // Already gone, or never there: nothing to change on anyone's account.
+  if (!(await membershipRef(member, guardian).get()).exists) return { ok: true };
   await dropGuardian(member, guardian, uid);
   return { ok: true };
 });
 
 export const shareWithFamily = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const id = idArg(req.data?.profile, 'profile');
   const [snap, blocked, viewed] = await Promise.all([
     db.doc(`profiles/${id}`).get(), blockedEitherWay(uid, id),

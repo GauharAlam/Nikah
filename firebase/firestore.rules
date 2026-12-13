@@ -6,16 +6,38 @@ service cloud.firestore {
     function isApproved() { return signedIn() && request.auth.token.approved == true; }
     function isReviewer() { return signedIn() && request.auth.token.reviewer == true; }
 
+    // The same fields are in `DRAFT_TEXT` and `DRAFT_LISTS` in functions/src/rules.ts. A test keeps them equal.
     function under(d, field, max) {
-      return !(field in d) || (d[field] is string && d[field].size() <= max);
+      let v = d.get(field, '');
+      return v is string && v.size() <= max;
+    }
+    function few(d, field, max) {
+      let v = d.get(field, []);
+      return v is list && v.size() <= max;
+    }
+    // The short texts of a draft, checked in one go: adding anything that is not a
+    // text to a text is an error, and an error refuses the write. One check each
+    // would pass the 1000 expressions a request may use, and then nobody could save.
+    // The server checks each one again, with its own limit, when a profile is sent.
+    function shortTexts(d) {
+      return ('' + d.get('managedBy', '') + d.get('gender', '') + d.get('maritalStatus', '') + d.get('marriageReadiness', '')
+        + d.get('homeCity', '') + d.get('homeState', '') + d.get('homeCountry', '') + d.get('workCity', '')
+        + d.get('caste', '') + d.get('height', '') + d.get('phoneCode', '') + d.get('phoneNumber', '') + d.get('phone', '')
+        + d.get('qualification', '') + d.get('profession', '') + d.get('incomeRange', '') + d.get('sect', '')
+        + d.get('children', '') + d.get('photoPrivacy', '') + d.get('inviteCode', '') + d.get('prayer', '')
+        + d.get('prayerFrequency', '') + d.get('quranComfort', '') + d.get('preferredLanguage', '') + d.get('familyType', '')
+        + d.get('siblings', '') + d.get('graduationYear', '') + d.get('educationStatus', '') + d.get('employmentStatus', '')
+        + d.get('subjectName', '') + d.get('subjectPhone', '') + d.get('relationship', '')).size() <= 3000;
     }
 
     // Partner preferences. Null clears one. The server checks them again.
     function prefAge(d, field) {
-      return !(field in d) || d[field] == null || (d[field] is int && d[field] >= 18 && d[field] <= 70);
+      let v = d.get(field, null);
+      return v == null || (v is int && v >= 18 && v <= 70);
     }
     function prefList(d, field) {
-      return !(field in d) || d[field] == null || (d[field] is list && d[field].size() <= 10);
+      let v = d.get(field, null);
+      return v == null || (v is list && v.size() <= 10);
     }
 
     // An allow-list, so a member can never write a field the server reads as
@@ -38,8 +60,9 @@ service cloud.firestore {
         && (!('quickStart' in d) || d.quickStart is bool) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
         && under(d, 'familyBackground', 1000) && under(d, 'familyValues', 500)
         && under(d, 'careerDescription', 1000) && under(d, 'familyLocation', 120)
-        && (!('photos' in d) || (d.photos is list && d.photos.size() <= 6))
-        && (!('almaMaters' in d) || (d.almaMaters is list && d.almaMaters.size() <= 5))
+        && few(d, 'photos', 6) && few(d, 'almaMaters', 5)
+        && few(d, 'practices', 40) && few(d, 'extraPractices', 40) && few(d, 'halalLifestyle', 40)
+        && shortTexts(d)
         && under(d, 'partnerCaste', 40)
         && prefAge(d, 'partnerMinAge') && prefAge(d, 'partnerMaxAge')
         && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects')
@@ -118,8 +141,9 @@ service cloud.firestore {
 
     // Published cards are served by getProfiles / fetchIntroductions, which
     // apply block and gender rules. No direct reads, so nothing can be scraped.
+    // Not even your own: it also holds how many members reported it.
     match /profiles/{uid} {
-      allow read: if isUser(uid);
+      allow read: if false;
       allow write: if false;
     }
 
@@ -150,6 +174,8 @@ service cloud.firestore {
       allow update: if signedIn() && request.auth.uid in resource.data.users && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt', 'unread'])
           && request.resource.data.readAt.diff(resource.data.readAt).affectedKeys().hasOnly([request.auth.uid])
+          // The other member's app reads this as a time. Anything else would break their chat list.
+          && (request.resource.data.readAt == resource.data.readAt || request.resource.data.readAt[request.auth.uid] is timestamp)
           && request.resource.data.unread.diff(resource.data.unread).affectedKeys().hasOnly([request.auth.uid])
           && (request.resource.data.unread == resource.data.unread || request.resource.data.unread[request.auth.uid] == 0))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['journey'])
@@ -160,12 +186,21 @@ service cloud.firestore {
 
       // Important Questions: you see the other answers only after giving yours.
       match /answers/{uid} {
+        // One entry per question in lib/models/nikah_journey.dart. The app lets people type 500 letters.
+        function answer(a, id) { return !(id in a) || (a[id] is string && a[id].size() <= 1000); }
+        function validAnswers(a) {
+          return a.keys().hasOnly(['deen1', 'deen2', 'char1', 'money1', 'money2', 'mahr1', 'mahr2', 'kids1', 'fam1', 'fam2', 'work1', 'health1'])
+            && answer(a, 'deen1') && answer(a, 'deen2') && answer(a, 'char1') && answer(a, 'money1')
+            && answer(a, 'money2') && answer(a, 'mahr1') && answer(a, 'mahr2') && answer(a, 'kids1')
+            && answer(a, 'fam1') && answer(a, 'fam2') && answer(a, 'work1') && answer(a, 'health1');
+        }
         allow read: if participant() && (request.auth.uid == uid
           || exists(/databases/$(database)/documents/matches/$(pair)/answers/$(request.auth.uid)));
         allow create, update: if participant() && open() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['answers', 'updatedAt'])
           && request.resource.data.answers is map
-          && request.resource.data.answers.size() <= 40;
+          && validAnswers(request.resource.data.answers)
+          && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
         allow delete: if false;
       }
 

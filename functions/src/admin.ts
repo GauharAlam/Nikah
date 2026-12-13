@@ -10,6 +10,7 @@ import { getAuth, UserRecord } from 'firebase-admin/auth';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { startDeletion } from './account';
+import { legalHoldOf } from './legal';
 import { publicReportId } from './safety';
 import * as R from './rules';
 import { getStorage } from 'firebase-admin/storage';
@@ -253,7 +254,7 @@ export const adminGetMember = onCall(async (req) => {
   const created = user ? Date.parse(user.metadata.creationTime) : null;
   const a = account.data() ?? {};
   const p = profile.data() ?? {};
-  const signals = await signalsFor(uid, created, lim);
+  const [signals, legalHold] = await Promise.all([signalsFor(uid, created, lim), legalHoldOf(uid)]);
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v ?? null, (_, x) => {
     if (x && typeof x === 'object' && typeof x._seconds === 'number') return x._seconds * 1000;
     return x instanceof Timestamp ? x.toMillis() : x;
@@ -272,7 +273,7 @@ export const adminGetMember = onCall(async (req) => {
       rejectionReason: a.rejectionReason ?? null, submittedAt: millis(a.submittedAt), approvedAt: millis(a.approvedAt),
       premiumUntil: millis(a.premiumUntil), plan: a.plan ?? null,
       purchasedCredits: a.purchasedCredits ?? 0, creditsSpentThisMonth: R.countFor(a.creditMonth, a.creditsSpent, R.monthKey(new Date())),
-      invitedCount: a.invitedCount ?? 0, legalHold: a.legalHold ? true : false,
+      invitedCount: a.invitedCount ?? 0, legalHold: legalHold !== undefined,
     },
     // The stored card holds date of birth and partner preferences. Staff see them; members never do.
     profile: profile.exists ? plain({ ...p, photoPaths: undefined, photoCount: (p.photoPaths ?? []).length }) : null,
@@ -350,7 +351,7 @@ export const adminPhotoUrls = onCall(async (req) => {
   const uid = idArg(req.data?.uid, 'uid');
   const [profile, draft] = await Promise.all([db.doc(`profiles/${uid}`).get(), db.doc(`drafts/${uid}`).get()]);
   const published: string[] = profile.data()?.photoPaths ?? [];
-  const pending: string[] = (draft.data()?.photos ?? []).filter((p: string) => p.startsWith(`photos/${uid}/`));
+  const pending = R.ownPhotos(draft.data(), uid);
   const sign = (paths: string[]) => Promise.all(paths.map((p) => readUrl(p, 15).catch(() => '')));
   const [pubUrls, draftUrls] = await Promise.all([sign(published), sign(pending)]);
   const pair = (paths: string[], urls: string[]) => paths.map((path, i) => ({ path, url: urls[i] })).filter((x) => x.url);
@@ -481,8 +482,7 @@ async function suspendMember(actor: string, uid: string, suspend: boolean, reaso
     batch.set(accountRef(uid), {
       suspended: FieldValue.delete(), suspendedReason: FieldValue.delete(), suspendedBy: FieldValue.delete(), suspendedAt: FieldValue.delete(),
     }, { merge: true });
-    const restore = a.stage === 'approved' && a.held !== true && a.paused !== true;
-    if (profile.exists) batch.update(profile.ref, { live: restore });
+    if (profile.exists) batch.update(profile.ref, { live: R.showsProfile({ ...a, stage: a.stage ?? 'draft', suspended: false }) });
   }
   audit(batch, actor, suspend ? 'member_suspended' : 'member_unsuspended', uid, reason);
   await batch.commit();

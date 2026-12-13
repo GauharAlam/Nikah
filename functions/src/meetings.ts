@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { approvedUid, db, idArg, logPair, notify } from './shared';
+import { activeUid, approvedUid, db, idArg, logPair, notify } from './shared';
 
 // A meeting is an agreed time and nothing more. The app hosts no call and
 // shares no address; the two members settle those in their conversation.
@@ -34,7 +34,7 @@ function propose(
 }
 
 export const proposeMeeting = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const other = idArg(req.data?.other, 'other');
   const proposal = slot(req.data);
   return db.runTransaction(async (tx) => {

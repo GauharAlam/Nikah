@@ -143,7 +143,7 @@ It only warns; it never blocks a message. The report button is at the top of the
 **How it works**
 1. The asker spends **1 credit**. Monthly credits are used first, then bought credits.
 2. The other person sees the request in the Proposals tab and in the notification list.
-3. If they accept, **both** get each other's number and email. A chat opens too if both have room.
+3. If they accept, **both** get each other's number, or the email of someone who has no number. A chat opens too if both have room.
 4. If they decline, or do not answer in `contactExpiryDays` (14), the credit comes back.
 
 **Rules**

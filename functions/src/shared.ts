@@ -29,6 +29,21 @@ export function approvedUid(req: CallableRequest): string {
   return uid;
 }
 
+/**
+ * Stops a member whose approval was taken back, though their sign-in still says
+ * approved for up to an hour. [account] is their `accounts/{uid}` data.
+ */
+export function mustStand(account: R.Standing | undefined): void {
+  if (!R.inGoodStanding(account)) throw new HttpsError('permission-denied', 'Your profile is being reviewed.');
+}
+
+/** [approvedUid], checked against the account as well. For anything that shows or reaches other members. */
+export async function activeUid(req: CallableRequest): Promise<string> {
+  const uid = approvedUid(req);
+  mustStand((await accountRef(uid).get()).data());
+  return uid;
+}
+
 export function reviewerUid(req: CallableRequest): string {
   const uid = uidOf(req);
   if (req.auth?.token.reviewer !== true) throw new HttpsError('permission-denied', 'Reviewers only.');

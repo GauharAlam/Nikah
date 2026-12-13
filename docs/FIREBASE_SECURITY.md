@@ -18,8 +18,29 @@ Rules are the security boundary; route guards exist only for navigation.
 | Questions to scholars | Text and answer. Who asked is apart, in `qaOwners` | Members read published public ones and their own; scholars and staff never learn who asked | `qa…` callables. No client rule |
 | Administrative | Audit log, reports, review notes | Console or reviewer callables | No client rule |
 
-Profiles cannot be read directly, so nothing can be scraped from Firestore. Every card leaves
+Profiles cannot be read directly, not even your own, so nothing can be scraped from Firestore. Every card leaves
 the server through `toPublicCard`, and a test lists the fields that must not appear.
+
+## Values a script could send
+
+The app writes only tidy values. A script can write anything the rules allow, so:
+
+- `validDraft` in the rules checks that each field of a draft is the right kind, and not too long. `draftProblems` on the
+  server checks again, also inside lists, when a profile is sent. A test keeps the two in step.
+- **The rules may use 1000 expressions for one request.** A full draft uses most of them, so the short texts are checked
+  together in `shortTexts`. Adding many checks there would stop every member from saving. The `security` test saves a
+  draft with every field, and fails if that happens.
+- The list on Today leaves out a profile it cannot read, and shows the rest.
+
+## When an approval is taken back
+
+A sign-in token says `approved` for up to an hour after the team holds, rejects or suspends someone. So what shows or
+reaches other members uses `activeUid`, which also reads the account: the Today list, opening profiles, visitors,
+proposals, contact requests, meetings, sending edits and sharing with family. Open chats read only the token, so those
+can work until it expires.
+
+Whether a profile is shown is decided in one place, `showsProfile`: approved, not held, not suspended, not paused.
+Approving an edit, lifting a suspension and releasing a hold all ask it.
 
 ## Photos
 

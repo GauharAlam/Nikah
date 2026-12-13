@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { issueSubjectCode } from './family';
 import { goLiveBeforeReview, holdForReview } from './review';
 import * as R from './rules';
-import { accountRef, approvedUid, checkUpload, db, isBanned, limits, logEvent, rateLimit, stringArg, uidOf } from './shared';
+import { accountRef, activeUid, checkUpload, db, isBanned, limits, logEvent, rateLimit, stringArg, uidOf } from './shared';
 
 async function policyVersion(): Promise<string> {
   return (await db.doc('config/app').get()).data()?.policyVersion ?? R.POLICY_VERSION;
@@ -40,11 +40,14 @@ export const submitProfile = onCall(async (req) => {
   }
   let needsSubjectCode: string | undefined;
   let submitted: Record<string, any> | undefined;
+  let takenDown = false;
   const result = await db.runTransaction(async (tx) => {
     const [draftSnap, accSnap] = await Promise.all([tx.get(db.doc(`drafts/${uid}`)), tx.get(accountRef(uid))]);
     const draft = draftSnap.data() as R.Draft | undefined;
     const acc = accSnap.data() ?? {};
     const stage: string = acc.stage ?? 'draft';
+    // Their sign-in can outlive a suspension by up to an hour.
+    if (acc.suspended === true) throw new HttpsError('permission-denied', 'This account is suspended.');
     needsSubjectCode = draft?.managedBy === 'family' && acc.subjectConfirmed !== true ? draft.subjectPhone : undefined;
     if (stage === 'submitted') return { stage, version: acc.submissionVersion as number };
     if (!R.canSubmit(stage)) throw new HttpsError('failed-precondition', 'Your profile is already approved.');
@@ -62,12 +65,14 @@ export const submitProfile = onCall(async (req) => {
     }, { merge: true });
     recordConsents(tx, uid, draft, version);
     submitted = draft as Record<string, any>;
+    takenDown = R.needsReviewFirst(stage) || acc.held === true;
     return { stage: 'submitted', version: next };
   });
   // Live at once, reviewed after, unless the setting asks for review first or
   // the person the profile is about has not confirmed it yet.
-  // Warning signs keep a profile hidden until a person has checked it.
-  const hold = submitted ? R.holdReasons(submitted) : [];
+  // Warning signs keep a profile hidden until a person has checked it. So does
+  // having been taken down before: the team decides whether it is right now.
+  const hold = submitted ? [...(takenDown ? ['Sent again after it was taken down'] : []), ...R.holdReasons(submitted)] : [];
   if (result.stage === 'submitted' && hold.length > 0 && !lim.reviewBeforeLive) {
     await holdForReview(uid, hold);
   }
@@ -91,7 +96,7 @@ export const submitProfile = onCall(async (req) => {
 
 /** An approved member's changes stay private until a reviewer publishes them. */
 export const submitEdits = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const lim = await limits();
   await db.runTransaction(async (tx) => {
     const [draftSnap, accSnap] = await Promise.all([tx.get(db.doc(`drafts/${uid}`)), tx.get(accountRef(uid))]);
@@ -115,6 +120,7 @@ export const submitEdits = onCall(async (req) => {
 
 export const submitDocument = onCall(async (req) => {
   const uid = uidOf(req);
+  await rateLimit(uid, 'document', 20, 86400000);
   const type = stringArg(req.data?.type, 'type');
   if (!R.DOC_TYPES.includes(type)) throw new HttpsError('invalid-argument', 'Unknown document type.');
   const paths = req.data?.paths;

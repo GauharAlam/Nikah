@@ -76,10 +76,26 @@ export const unmatch = onCall(async (req) => {
   return { ok: true };
 });
 
+/** Whether these two have a match, a proposal or a contact request, in either direction. */
+async function connected(uid: string, other: string): Promise<boolean> {
+  const there = R.proposalId(uid, other);
+  const back = R.proposalId(other, uid);
+  const links = await db.getAll(...[
+    `matches/${R.pairId(uid, other)}`, `proposals/${there}`, `proposals/${back}`, `contactRequests/${there}`, `contactRequests/${back}`,
+  ].map((p) => db.doc(p)));
+  return links.some((l) => l.exists);
+}
+
 export const blockProfile = onCall(async (req) => {
   const uid = uidOf(req);
   const target = idArg(req.data?.target, 'target');
   if (target === uid) throw new HttpsError('invalid-argument', 'You cannot block yourself.');
+  await rateLimit(uid, 'block', 100, 86400000);
+  // Someone without an approved profile may block only people they already have a connection with, such as a
+  // member on hold ending a chat. Otherwise the blocked list would tell anyone a member's first name.
+  if (req.auth?.token.approved !== true && !(await connected(uid, target))) {
+    throw new HttpsError('not-found', 'This profile is unavailable.');
+  }
   await blockRef(uid, target).set({ target, createdAt: FieldValue.serverTimestamp() });
   // Only in the history of the one who blocked.
   await logEvent(null, uid, 'blocked', target);
@@ -245,16 +261,20 @@ export const releaseHold = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
   if (uid === reviewer) throw new HttpsError('permission-denied', 'You cannot release your own hold.');
+  const account = (await accountRef(uid).get()).data() ?? {};
   // A suspended member stays hidden. Lifting the suspension restores them.
-  if ((await accountRef(uid).get()).data()?.suspended === true) {
+  if (account.suspended === true) {
     throw new HttpsError('failed-precondition', 'This member is suspended. An admin must lift the suspension.');
   }
+  // Only the hold goes. A profile the team rejected, or its owner paused, stays hidden.
+  const released: R.Standing = { ...account, held: false };
+  const live = R.showsProfile(released);
   const batch = db.batch();
-  batch.update(db.doc(`profiles/${uid}`), { live: true, held: FieldValue.delete(), reportCount: 0 });
+  batch.update(db.doc(`profiles/${uid}`), { live, held: FieldValue.delete(), reportCount: 0 });
   batch.set(accountRef(uid), { held: FieldValue.delete() }, { merge: true });
   audit(batch, reviewer, 'hold_released', uid);
-  notify(batch, uid, 'review', 'Your profile is live again', 'Our review is finished.', '/home/discovery');
+  if (live) notify(batch, uid, 'review', 'Your profile is live again', 'Our review is finished.', '/home/discovery');
   await batch.commit();
-  await setApproved(uid, true);
+  await setApproved(uid, R.inGoodStanding(released));
   return { ok: true };
 });

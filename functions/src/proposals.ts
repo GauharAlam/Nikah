@@ -5,12 +5,12 @@ import { expiredProposalIds } from './expiry';
 import * as R from './rules';
 import { tidyChats } from './chats';
 import {
-  accountRef, approvedUid, blockedEitherWay, chatLimitError, chatSlots, countAttention, db, idArg, isPremium, limits,
+  accountRef, activeUid, approvedUid, blockedEitherWay, chatLimitError, chatSlots, countAttention, db, idArg, isPremium, limits,
   logEvent, logPair, notify, openMatch,
 } from './shared';
 
 export const sendProposal = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const to = idArg(req.data?.to, 'to');
   if (to === uid) throw new HttpsError('invalid-argument', 'You cannot propose to yourself.');
   const lim = await limits();
@@ -99,7 +99,7 @@ export async function moveProposal(ref: FirebaseFirestore.DocumentReference, act
 }
 
 export const respondProposal = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const from = idArg(req.data?.from, 'from');
   await moveProposal(db.doc(`proposals/${R.proposalId(from, uid)}`), uid, req.data?.accept === true ? 'accepted' : 'declined');
   return { ok: true };

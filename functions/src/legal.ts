@@ -77,10 +77,32 @@ export async function recordChat(chat: DocumentReference, by: string, reason: st
   return { id: ref.id, fingerprint, messages: messages.size };
 }
 
+// A legal hold has its own collection, which no member can read. Their own
+// account is open to them, and being told of a police case could warn them.
+const holdRef = (uid: string) => db.doc(`legalHolds/${uid}`);
+
+/** The legal hold on [uid], if any. Holds made before December 2026 may still be on the account. */
+export async function legalHoldOf(uid: string): Promise<{ caseRef?: string; reason?: string; at?: unknown } | undefined> {
+  const [hold, account] = await Promise.all([holdRef(uid).get(), accountRef(uid).get()]);
+  return hold.data() ?? account.data()?.legalHold;
+}
+
+/** Moves holds still kept on the account to where members cannot read them. Safe to run again. */
+export async function moveOldLegalHolds(): Promise<number> {
+  const old = await db.collection('accounts').where('legalHold.at', '>', Timestamp.fromMillis(0)).limit(200).get();
+  for (const a of old.docs) {
+    const batch = db.batch();
+    batch.set(holdRef(a.id), a.data().legalHold);
+    batch.update(a.ref, { legalHold: FieldValue.delete() });
+    await batch.commit();
+  }
+  return old.size;
+}
+
 /** Members whose conversations must be copied before anything erases them. */
 export async function heldAmong(uids: string[]): Promise<Map<string, string>> {
-  const snaps = await Promise.all([...new Set(uids)].map((u) => accountRef(u).get()));
-  return new Map(snaps.filter((s) => s.data()?.legalHold).map((s) => [s.id, String(s.data()!.legalHold.caseRef ?? '')]));
+  const holds = await Promise.all([...new Set(uids)].map(async (u) => [u, await legalHoldOf(u)] as const));
+  return new Map(holds.flatMap(([u, h]) => (h ? [[u, String(h.caseRef ?? '')] as const] : [])));
 }
 
 const caseArgs = (data: Record<string, unknown> | undefined) => ({
@@ -101,7 +123,7 @@ export const adminLegalChats = onCall(async (req) => {
       createdAt: millis(m.data().createdAt), lastMessageAt: millis(m.data().lastMessageAt),
     };
   }));
-  const hold = (await accountRef(uid).get()).data()?.legalHold;
+  const hold = await legalHoldOf(uid);
   return {
     chats: chats.sort((a, b) => (b.lastMessageAt ?? b.createdAt ?? 0) - (a.lastMessageAt ?? a.createdAt ?? 0)),
     hold: hold ? { caseRef: hold.caseRef, reason: hold.reason, at: millis(hold.at) } : null,
@@ -170,11 +192,13 @@ export const adminLegalHold = onCall(async (req) => {
   const ref = accountRef(uid);
   const account = await ref.get();
   if (!account.exists) throw new HttpsError('not-found', 'No such member.');
-  const was = account.data()?.legalHold;
+  const was = await legalHoldOf(uid);
   if (!on && !was) throw new HttpsError('failed-precondition', 'There is no legal hold on this member.');
   const batch = db.batch();
-  batch.set(ref, { legalHold: on ? { caseRef, reason, by: owner, at: FieldValue.serverTimestamp() } : FieldValue.delete() }, { merge: true });
-  audit(batch, owner, on ? 'legal_hold_on' : 'legal_hold_off', uid, on ? `${caseRef}: ${reason}`.slice(0, 300) : `${was.caseRef}: ${reason}`.slice(0, 300));
+  if (on) batch.set(holdRef(uid), { caseRef, reason, by: owner, at: FieldValue.serverTimestamp() });
+  else batch.delete(holdRef(uid));
+  if (account.data()?.legalHold) batch.update(ref, { legalHold: FieldValue.delete() });
+  audit(batch, owner, on ? 'legal_hold_on' : 'legal_hold_off', uid, on ? `${caseRef}: ${reason}`.slice(0, 300) : `${was?.caseRef}: ${reason}`.slice(0, 300));
   await batch.commit();
   return { ok: true };
 });

@@ -54,6 +54,7 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `admin-powers` | Many members at once, bans, switches, maintenance |
 | `admin-tools` | Announcements, closing a chat, removing a photo, products, universities |
 | `legal` | Legal records and holds |
+| `security` | Every hole found in the security check of December 2026, so none comes back |
 
 ## What the app tests cover
 

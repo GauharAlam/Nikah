@@ -47,6 +47,7 @@ erDiagram
 | `config/status` | `minAppBuild`, `maintenance`: copied from `config/app` when an admin changes them, so the app can read them before sign-in | anyone | server | n/a |
 | `config/universities` | `added` (`name`, `code`, `group`) and `hidden` names: the team's changes to the app's university list | anyone | admins through functions | n/a |
 | `announcements/{id}` | One sent announcement: `title`, `body`, `audience`, `deepLink`, `by`, `day`, `sent`, `at` | admins through functions | server | per policy |
+| `legalHolds/{uid}` | A legal hold on a member: `caseRef`, `reason`, `by`, `at`. Apart from the account, so the member cannot see it | owner through functions | server, through `adminLegalHold` | when lifted, or with the account |
 | `legalRecords/{id}` | A legal record: `kind` ('chat'), `chatId`, `users`, `names`, `messages` (count), `reason`, `caseRef`, `by` (owner uid, or 'legal_hold'), `at`, `path` (the copy in Storage under `legal/`, canonical JSON), `fingerprint` (SHA-256 of that file) | owner through functions | server | until the owner deletes it; outlives the accounts |
 | `qa/{id}` | A question to a scholar: `category`, `madhab` (hanafi, shafii, maliki, hanbali), `text`, `public`, `status` (review, open, answered, published, declined, removed), `askedAt`, `assignedTo`/`assignedAt` (the scholar writing it), `answer` (`body`, `references` of `type`/`source`/`detail`, `scholar` uid, `name`, `title`, `madhab`, `at`), `draft` and `returnNote` (an answer sent back), `declineReason`, `listed` (published and public), `publishedAt`, `helpful`, `reports`, `seeded`. Never who asked. Subcollection `reports/{hash of the reporter's uid}` | members through `qaList`/`qaGet`; scholars and staff through functions | server | an answered public question stays after its asker leaves; the rest goes with the account |
 | `qaOwners/{id}` | Who asked question `id`: `uid`, `at`. Read only by the server, so a question can be shown to its asker and nobody else learns who asked | server | server | deleted with the account |
@@ -55,7 +56,7 @@ erDiagram
 | `events/{id}` | A member's history: `uid`, `type`, `other?`, `at` and a few details. Never message words, numbers or payment details. See `FIREBASE_SECURITY.md` | staff through functions | server | until account deletion |
 | `drafts/{uid}` | Member's working profile | owner, reviewer | owner | deleted with account |
 | `submissions/{uid}` | Reviewed snapshot with `version` | reviewer through functions | server | deleted with account |
-| `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below), `legalHold` (set by the owner) | owner | server | deleted with account |
+| `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below). **The member can read all of it**, so nothing they must not know belongs here | owner | server | deleted with account |
 | `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | deleted with account |
 | `accounts/{uid}/consents/{category}` | Policy version, timestamps, purpose | owner | server | deleted with account |
 | `accounts/{uid}/notifications/{id}` | In-app notifications. Opening the list marks them seen: `read`, `readAt`, and `expireAt` a day later | owner | server; owner sets only `read`, `readAt`, `expireAt` | a day after it is seen (TTL on `expireAt`); with the account |
@@ -68,7 +69,7 @@ erDiagram
 | `accounts/{uid}/potd/{other}` | Past profiles of the day (`target`, `day`, `at`), so none is picked twice | nobody (server only) | server | deleted with either account |
 | `accounts/{uid}/visitors/{viewer}` | Who opened this member's full profile: `viewer`, `at`, `firstAt`, `count`. Read only through `listVisitors`, which gives free members times and Premium members cards | nobody (server only) | server, through `recordVisit` | deleted with either account; not written while the viewer browses privately |
 | `accounts/{uid}/bookmarks/{other}` | Saved profile, id only, at most 200 | owner | server | deleted with either account, or by a block |
-| `profiles/{uid}` | Published card | owner, served through functions | server | deleted with account |
+| `profiles/{uid}` | Published card, with `reportCount` | nobody directly, served through functions | server | deleted with account |
 | `proposals/{from}_{to}` | Proposal state machine | the two people | server | deleted with account |
 | `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |

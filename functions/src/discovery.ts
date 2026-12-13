@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import { rankOf, seenOf, toPublicCard, withPhotos } from './cards';
 import {
-  accountRef, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, logEvent, notify, rateLimit, uidOf,
+  accountRef, activeUid, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, logEvent, mustStand, notify, rateLimit, uidOf,
 } from './shared';
 
 /** Profiles read per window, and windows read per call when one has nobody to show. */
@@ -38,6 +38,7 @@ export const fetchIntroductions = onCall(async (req) => {
     accountRef(uid).collection('viewed').get(),
     accountRef(uid).get(),
   ]);
+  mustStand(accSnap.data());
   const viewed = new Set(viewedSnap.docs.map((d) => d.id));
   // The free limit plus any views bought in this window.
   let viewLimit = R.profileViewAllowance(lim, accSnap.data() ?? {}, viewKey);
@@ -70,25 +71,33 @@ export const fetchIntroductions = onCall(async (req) => {
       .where('live', '==', true).orderBy('approvedAt', 'desc')
       .startAfter(Timestamp.fromMillis(at)).limit(WINDOW).get();
     const ranked: { rank: number; approvedAt: number; city: string; card: { id: string; photos?: string[] } }[] = [];
-    for (const doc of scanned.docs) {
+    const consider = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const d = doc.data();
-      if (doc.id === uid) continue;
+      if (doc.id === uid) return;
       const visible = R.visibleInDiscovery({
         blocked: blocked.has(doc.id), hasProposal: proposed.has(doc.id), matched: matched.has(doc.id),
         hiddenUntil: hiddenUntil.get(doc.id),
         lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: lim.staleDays,
       }, now.getTime());
-      if (!visible) continue;
-      if (nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== myCity)) continue;
+      if (!visible) return;
+      if (nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== myCity)) return;
       const theirs = { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) };
-      if (loose ? !R.nearlyCompatible(mine, theirs) : !R.mutuallyCompatible(mine, theirs)) continue;
+      if (loose ? !R.nearlyCompatible(mine, theirs) : !R.mutuallyCompatible(mine, theirs)) return;
       const card = { ...toPublicCard(doc.id, d, now, false, me), ...(loose ? { nearFit: true } : {}) };
-      if (!R.matchesFilters(card as unknown as R.Card, filters)) continue;
+      if (!R.matchesFilters(card as unknown as R.Card, filters)) return;
       const approvedAt = (d.approvedAt as Timestamp).toMillis();
       ranked.push({
         rank: rankOf(card.matchPercent ?? 0, d, now) - (loose ? 10 : 0),
         approvedAt, city: R.cityOf(d.location), card: card as { id: string; photos?: string[] },
       });
+    };
+    for (const doc of scanned.docs) {
+      // One profile that cannot be read is left out. It never takes the whole list down.
+      try {
+        consider(doc);
+      } catch (e) {
+        console.error('profile skipped', doc.id, e);
+      }
     }
     // A fixed order, so the same window always pages the same way; and never
     // three in a row from the same town.
@@ -199,7 +208,7 @@ export const setBookmark = onCall(async (req) => {
 });
 
 export const getProfiles = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const ids: unknown = req.data?.ids;
   if (!Array.isArray(ids) || ids.length > 30) throw new HttpsError('invalid-argument', 'Too many profiles.');
   const now = new Date();
@@ -295,7 +304,7 @@ export const recordVisit = onCall(async (req) => {
  * sees nothing, as nobody sees their visits either.
  */
 export const listVisitors = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const since = typeof req.data?.since === 'number' ? req.data.since : 0;
   const acc = (await accountRef(uid).get()).data() ?? {};
   if (acc.browsePrivately === true) return { private: true, premium: false, week: 0, total: 0, fresh: 0, visitors: [] };

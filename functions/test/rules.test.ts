@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as r from '../src/rules';
 
 const all: r.ProposalStatus[] = ['pending', 'accepted', 'declined', 'withdrawn', 'expired'];
@@ -744,7 +745,7 @@ test('every function kept awake exists and refuses a call without sign-in first'
     const at = source.indexOf(`export const ${name} = onCall(`);
     assert.ok(at >= 0, `${name} is a callable function`);
     const firstLine = source.slice(at, at + 200).split('\n')[1] ?? '';
-    assert.match(firstLine, /(uidOf|approvedUid|reviewerUid)\(req\)/, `${name} checks sign-in first`);
+    assert.match(firstLine, /(uidOf|approvedUid|activeUid|reviewerUid)\(req\)/, `${name} checks sign-in first`);
   }
 });
 
@@ -892,4 +893,62 @@ test('a question to a scholar carries no phone number or link, and an answer nee
   assert.ok(r.qaMatches('Is the WALI needed for an adult?', 'adult wali'));
   assert.equal(r.qaMatches('Is the wali needed?', 'mahr wali'), false);
   assert.equal(r.NOTIFICATION_CATEGORIES.qa, 'account');
+});
+
+test('the rules and the server know the same draft fields', () => {
+  const rules = readFileSync('../firebase/firestore.rules', 'utf8');
+  const allowed = /hasOnly\(\[([\s\S]*?)\]\)/.exec(rules)![1].match(/'(\w+)'/g)!.map((k) => k.slice(1, -1));
+  const short = /function shortTexts[\s\S]*?<= 3000/.exec(rules)![0];
+  for (const [key, max] of Object.entries(r.DRAFT_TEXT)) {
+    assert.ok(allowed.includes(key), `${key} may be saved`);
+    if (max === 200) assert.ok(short.includes(`d.get('${key}', '')`), `${key} is checked by the rules`);
+    else assert.ok(rules.includes(`under(d, '${key}', ${max})`), `${key} has the same limit`);
+  }
+  for (const [key, max] of Object.entries(r.DRAFT_LISTS)) assert.ok(rules.includes(`few(d, '${key}', ${max})`), key);
+});
+
+test('a draft with the wrong kind of value has problems, and is never read further', () => {
+  const now = new Date('2026-12-14');
+  const draft = (extra: object) => ({
+    fullName: 'Sara Khan', gender: 'female', maritalStatus: 'Never married', marriageReadiness: 'Ready now', homeCity: 'Delhi',
+    height: `5'4"`, almaMaters: ['AMU'], qualification: 'MBA', qualificationGraduate: true, profession: 'Doctor',
+    dateOfBirth: Date.UTC(1998, 0, 1), photos: ['p'], intentConfirmed: true, dataConsent: true, ...extra,
+  }) as r.Draft;
+  const problems = (extra: object) => r.draftProblems(draft(extra), r.DEFAULT_LIMITS, now);
+  assert.deepEqual(problems({}), []);
+  assert.deepEqual(problems({ caste: null, practices: [] }), [], 'an empty part is not a wrong one');
+  for (const bad of [{ profession: 5 }, { almaMaters: [1] }, { photos: 'p' }, { aboutMe: 'x'.repeat(1501) }, { practices: {} }]) {
+    assert.equal(problems(bad).length, 1, JSON.stringify(bad).slice(0, 40));
+  }
+  assert.deepEqual(problems({ dateOfBirth: NaN }), ['Date of birth is required']);
+  assert.deepEqual(problems({ dateOfBirth: 9e15 }), ['Date of birth is required']);
+  assert.deepEqual(problems({ dateOfBirth: Date.UTC(1800, 0, 1) }), ['Check your date of birth']);
+  assert.deepEqual(r.ownPhotos({ photos: [1, 'photos/a/1.jpg', 'photos/b/1.jpg', 'photos/a/../b/1.jpg'] }, 'a'), ['photos/a/1.jpg']);
+});
+
+test('who is shown, and whose approval still stands', () => {
+  assert.equal(r.inGoodStanding({ stage: 'approved' }), true);
+  assert.equal(r.inGoodStanding(undefined), true);
+  for (const a of [{ held: true }, { suspended: true }, { stage: 'rejected' }, { stage: 'submitted' }, { stage: 'deleting' }]) {
+    assert.equal(r.inGoodStanding({ stage: 'approved', ...a }), false, JSON.stringify(a));
+  }
+  assert.equal(r.showsProfile({ stage: 'approved', paused: true }), false);
+  assert.equal(r.inGoodStanding({ stage: 'approved', paused: true }), true);
+  assert.equal(r.isVerified(['name-proof']), false);
+  assert.equal(r.isVerified(['education-proof', 'name-proof']), true);
+});
+
+test('numbers and handles are found in every field, and the app\'s own lists raise nothing', () => {
+  const held = (extra: object) => r.holdReasons({ fullName: 'Sara Khan', ...extra });
+  assert.equal(held({ profession: 'Call 98765 43210' }).length, 1);
+  assert.equal(held({ almaMaters: ['AMU', 'telegram sara'] }).length, 1);
+  assert.equal(held({ fullName: 'Sara 9876543210' }).length, 1);
+  assert.deepEqual(held({ aboutMe: 'B.Com from AMU, 2018 - 2022' }), [], 'a degree and two years');
+  assert.deepEqual(held({ profession: 'Forex trading' }), [], 'an honest profession');
+  // Every choice the app offers, in every field, so no honest member is held back by a list.
+  const texts = ['../lib/data/option_lists.dart', '../lib/data/india_places.dart']
+    .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]));
+  assert.ok(texts.length > 1000);
+  const flagged = texts.filter((t) => held({ profession: t, almaMaters: [t] }).length > 0);
+  assert.deepEqual(flagged, []);
 });

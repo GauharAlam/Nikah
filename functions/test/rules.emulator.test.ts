@@ -150,9 +150,9 @@ test('a member moves only their own journey step, to a known step', async () => 
 test('answers stay hidden until you give yours', async () => {
   const a = member('a');
   const b = member('b');
-  await assertSucceeds(setDoc(doc(a, 'matches/a_b/answers/a'), { answers: { q1: 'Yes' } }));
+  await assertSucceeds(setDoc(doc(a, 'matches/a_b/answers/a'), { answers: { deen1: 'Yes' } }));
   await assertFails(getDoc(doc(b, 'matches/a_b/answers/a')));
-  await assertSucceeds(setDoc(doc(b, 'matches/a_b/answers/b'), { answers: { q1: 'No' } }));
+  await assertSucceeds(setDoc(doc(b, 'matches/a_b/answers/b'), { answers: { deen1: 'No' } }));
   await assertSucceeds(getDoc(doc(b, 'matches/a_b/answers/a')));
   await assertFails(setDoc(doc(a, 'matches/a_b/answers/b'), { answers: {} }));
   await assertFails(getDoc(doc(member('z'), 'matches/a_b/answers/a')));

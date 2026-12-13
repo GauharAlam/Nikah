@@ -239,6 +239,26 @@ export function localizePush(text: string, lang: unknown): string {
 export const canSubmit = (stage: string): boolean =>
   ['draft', 'rejected', 'changes_requested'].includes(stage);
 
+/** Taken down by the team before, so the next one waits for the team instead of going live at once. */
+export const needsReviewFirst = (stage: string): boolean => ['rejected', 'changes_requested'].includes(stage);
+
+/** What `accounts/{uid}` says about whether a member may be seen and may act. */
+export interface Standing { stage?: string; held?: boolean; suspended?: boolean; paused?: boolean }
+
+/**
+ * Whether an approval still stands. A sign-in token keeps saying "approved" for
+ * up to an hour after the team took it back; the account does not.
+ */
+export const inGoodStanding = (a: Standing | undefined): boolean =>
+  a?.suspended !== true && a?.held !== true && (a?.stage === undefined || a.stage === 'approved');
+
+/** Whether an approved profile is shown to others: never while held or suspended, nor while its owner paused it. */
+export const showsProfile = (a: Standing | undefined): boolean => inGoodStanding(a) && a?.paused !== true;
+
+/** The Verified badge needs both of these checked by the team. */
+export const isVerified = (approvedDocs: unknown): boolean =>
+  Array.isArray(approvedDocs) && approvedDocs.includes('name-proof') && approvedDocs.includes('education-proof');
+
 export type ReviewDecision = 'approve' | 'changes' | 'reject';
 export const isReviewDecision = (v: unknown): v is ReviewDecision =>
   v === 'approve' || v === 'changes' || v === 'reject';
@@ -687,9 +707,56 @@ export interface Draft {
   managedBy?: string; intentConfirmed?: boolean; dataConsent?: boolean; candidateConsent?: boolean;
 }
 
+const SHORT_TEXT = 200;
+/** Every text a draft may hold, and its longest length. `firebase/firestore.rules` has the same numbers. */
+export const DRAFT_TEXT: Record<string, number> = {
+  fullName: 80, email: 120, company: 80, aboutMe: 1500, careerDescription: 1000,
+  familyBackground: 1000, familyValues: 500, familyLocation: 120, partnerCaste: 40,
+  ...Object.fromEntries([
+    'managedBy', 'gender', 'maritalStatus', 'marriageReadiness', 'homeCity', 'homeState', 'homeCountry', 'workCity',
+    'caste', 'height', 'phoneCode', 'phoneNumber', 'phone', 'qualification', 'profession', 'incomeRange', 'sect',
+    'children', 'photoPrivacy', 'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'preferredLanguage',
+    'familyType', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus', 'subjectName', 'subjectPhone',
+    'relationship',
+  ].map((k) => [k, SHORT_TEXT])),
+};
+/** Every list of texts a draft may hold, and the most entries in it. The same numbers are in the rules. */
+export const DRAFT_LISTS: Record<string, number> = {
+  almaMaters: 5, photos: 6, practices: 40, extraPractices: 40, halalLifestyle: 40,
+};
+export const MAX_AGE = 100;
+
+/**
+ * Parts of a draft that are not the kind of value they should be. The app never
+ * writes these, but a script could, and one such profile would break every list
+ * it appears in.
+ */
+export function draftShapeProblems(d: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const [key, max] of Object.entries(DRAFT_TEXT)) {
+    const v = d[key];
+    if (v !== undefined && v !== null && (typeof v !== 'string' || v.length > max)) out.push(`${key} is not valid`);
+  }
+  for (const [key, max] of Object.entries(DRAFT_LISTS)) {
+    const v = d[key];
+    if (v === undefined || v === null) continue;
+    if (!Array.isArray(v) || v.length > max || !v.every((x) => typeof x === 'string' && x.length <= 300)) {
+      out.push(`${key} is not valid`);
+    }
+  }
+  return out;
+}
+
+/** The photos in [draft] that really are this member's own uploads. */
+export const ownPhotos = (draft: Record<string, unknown> | undefined, uid: string): string[] =>
+  (Array.isArray(draft?.photos) ? draft.photos : [])
+    .filter((p): p is string => typeof p === 'string' && p.startsWith(`photos/${uid}/`) && !p.includes('..'));
+
 /** Returns the problems that stop this draft being submitted. */
 export function draftProblems(d: Draft, limits: Limits, now: Date): string[] {
-  const out: string[] = [];
+  const out: string[] = draftShapeProblems(d as Record<string, unknown>);
+  // Nothing below may read a value of the wrong kind.
+  if (out.length > 0) return out;
   const need = (v: unknown, name: string) => {
     if (v === undefined || v === null || v === '') out.push(`${name} is required`);
   };
@@ -702,10 +769,11 @@ export function draftProblems(d: Draft, limits: Limits, now: Date): string[] {
   need(d.qualification, 'Education');
   need(d.profession, 'Profession');
   if (!d.almaMaters || d.almaMaters.length === 0) out.push('Alma mater is required');
-  if (typeof d.dateOfBirth !== 'number') out.push('Date of birth is required');
-  else if (ageOn(d.dateOfBirth, now) < Math.max(18, limits.minAge)) {
-    out.push(`You must be at least ${Math.max(18, limits.minAge)}`);
-  }
+  // A date that is not a real one has no age, and would pass a plain "younger than" check.
+  const age = typeof d.dateOfBirth === 'number' ? ageOn(d.dateOfBirth, now) : NaN;
+  if (Number.isNaN(age)) out.push('Date of birth is required');
+  else if (age < Math.max(18, limits.minAge)) out.push(`You must be at least ${Math.max(18, limits.minAge)}`);
+  else if (age > MAX_AGE) out.push('Check your date of birth');
   if (limits.firstMarriageOnly && d.maritalStatus !== undefined && d.maritalStatus !== 'Never married') {
     out.push('This community is for first-time marriages');
   }
@@ -1335,16 +1403,33 @@ const HOLD_PHONE = /(\+?\d[\d\s-]{8,}\d)/;
 const HOLD_CONTACT = /(https?:\/\/|www\.|\b[a-z0-9.-]+\.(com|in|net|org|me|io)\b|@[a-z0-9_.]{3,}|\b(insta(gram)?|telegram|whats\s?app|wa\.me|t\.me|snap(chat)?|facebook|fb\.com)\b)/i;
 const HOLD_MONEY = /\b(invest(ment|ing)?|crypto|bitcoin|btc|usdt|forex|trading|loan|profit|returns?|gift\s?card|western\s?union|paytm|upi|bank\s?transfer|send\s?money)\b/i;
 
+/** Where people write in their own words. */
+const HOLD_LONG_TEXT = ['aboutMe', 'careerDescription', 'familyBackground', 'familyValues', 'company', 'familyLocation'];
+/** Everything else members can read. The app offers lists for most of these, but a script could write anything. */
+const HOLD_SHORT_TEXT = [
+  'fullName', 'profession', 'homeCity', 'homeState', 'homeCountry', 'workCity', 'caste', 'sect', 'height', 'siblings', 'children',
+  'qualification', 'maritalStatus', 'marriageReadiness', 'preferredLanguage', 'familyType', 'educationStatus',
+  'employmentStatus', 'graduationYear', 'prayer',
+];
+
+/** Nine digits or more in a row, spaces and dashes aside. "2018 - 2022" is two years, not a number to call. */
+const hasPhone = (text: string): boolean =>
+  (text.match(new RegExp(HOLD_PHONE, 'g')) ?? []).some((m) => m.replace(/\D/g, '').length >= 9);
+/** B.Com and M.Com are degrees, not websites. */
+const hasContact = (text: string): boolean => HOLD_CONTACT.test(text.replace(/\b[bm]\.\s?com\b/gi, ''));
+
 /** Why [draft] should wait for a reviewer before anyone sees it. Empty when it may go live. */
 export function holdReasons(draft: Record<string, unknown>): string[] {
-  const text = ['aboutMe', 'careerDescription', 'familyBackground', 'familyValues', 'company', 'familyLocation']
-    .map((k) => (typeof draft[k] === 'string' ? (draft[k] as string) : ''))
-    .join('\n');
+  const texts = (keys: string[]) => keys.flatMap((k) => (Array.isArray(draft[k]) ? draft[k] as unknown[] : [draft[k]]))
+    .filter((v): v is string => typeof v === 'string');
+  const long = texts(HOLD_LONG_TEXT);
+  const all = [...long, ...texts(HOLD_SHORT_TEXT), ...texts(['almaMaters', 'practices'])];
   const name = typeof draft.fullName === 'string' ? draft.fullName.trim() : '';
   const reasons: string[] = [];
-  if (HOLD_PHONE.test(text)) reasons.push('A phone number in their text');
-  if (HOLD_CONTACT.test(text)) reasons.push('Links, emails or social handles in their text');
-  if (HOLD_MONEY.test(text)) reasons.push('Money, loans or investing in their text');
+  if (all.some(hasPhone)) reasons.push('A phone number in their text');
+  if (all.some(hasContact)) reasons.push('Links, emails or social handles in their text');
+  // A profession may honestly be "Trading" or "Loan officer", so only their own words count here.
+  if (long.some((t) => HOLD_MONEY.test(t))) reasons.push('Money, loans or investing in their text');
   if (!name) reasons.push('No name');
   return reasons;
 }

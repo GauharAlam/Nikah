@@ -83,7 +83,8 @@ test('a legal hold keeps the conversations when the member, or the other person,
   await chat('lh3', 'lh4', ['Unrelated']);
   const { call } = await owner();
   await call('adminLegalHold', { uid: 'lh1', on: true, reason: 'Harassment complaint', caseRef: 'Case 7' });
-  assert.ok((await db.doc('accounts/lh1').get()).data()?.legalHold);
+  assert.equal((await db.doc('legalHolds/lh1').get()).data()?.caseRef, 'Case 7');
+  assert.equal((await db.doc('accounts/lh1').get()).data()?.legalHold, undefined, 'the member can read their account');
 
   // The other person leaves: the shared conversation is copied before it goes.
   await call('adminDeleteMember', { uid: 'lh2', confirm: 'lh2', reason: 'Asked to leave' });
@@ -97,7 +98,7 @@ test('a legal hold keeps the conversations when the member, or the other person,
   assert.equal((await db.collection('legalRecords').where('chatId', '==', pairId('lh3', 'lh4')).get()).size, 0, 'no hold, nothing kept');
 
   await call('adminLegalHold', { uid: 'lh1', on: false, reason: 'Complaint withdrawn' });
-  assert.equal((await db.doc('accounts/lh1').get()).data()?.legalHold, undefined);
+  assert.equal((await db.doc('legalHolds/lh1').get()).exists, false);
 });
 
 test('the owner may review their own profile, and the audit says so; other staff may not', async () => {

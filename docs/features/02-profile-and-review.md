@@ -40,8 +40,8 @@ flowchart TD
 - For the city, the member can tap *use my current location*. The phone finds the town once, and only the
   town is saved, never the exact place.
 - The server checks everything again on submit (`draftProblems` in
-  [rules.ts](../../functions/src/rules.ts)): age 18 or more, a photo, the needed fields, and both
-  promises.
+  [rules.ts](../../functions/src/rules.ts)): age 18 to 100, a photo, the needed fields, both
+  promises, and that every field is the right kind and not too long.
 - Only graduates and degree students can join, while `graduatesOnly` is on.
 - A member can submit at most 10 times a day.
 
@@ -95,6 +95,7 @@ working.
 - Documents are never shown to members. Only staff see them, through a link that works for 5
   minutes, and every look is written in the audit log.
 - An approved document cannot be replaced.
+- The badge stays when an edit is approved.
 - The badge means "we looked at the documents". It is not a background check, and the app says so.
 
 **What the page shows.** A progress ring (it counts the two documents the badge needs), a card per document
@@ -114,8 +115,9 @@ with its status and an Upload or View button, and the tips for a good photo.
    notification.
 
 **It does not go live at once when**
-- the text has a phone number, a link or social handle, or money talk, or there is no name
+- any field has a phone number, a link or a social handle, or the long texts have money talk, or there is no name
   (`holdReasons`)
+- our team took it down before: rejected it, or asked for changes
 - the profile was made by family and the person has not agreed yet
 - the admin setting **Review before profiles go live** is on
 

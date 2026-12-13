@@ -10,6 +10,30 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 Nothing yet.
 
+## Server update · 14 December 2026
+
+A security check of the whole app. Only the server and the database rules changed, so the app stays build 14.
+
+**Safety**
+- One profile with the wrong kind of value can no longer stop the Today list for everyone, or the team's review list.
+- A profile the team took down waits for the team when it is sent again. Before, it went live at once.
+- A held, rejected or suspended profile does not come back by pausing and resuming, by an approved edit, or by
+  releasing a hold. Pausing also stays, if an edit is approved meanwhile.
+- A member taken down cannot use the list, open profiles or send requests with an old sign-in.
+- A legal hold moved to its own place, where the member cannot read it. Nor can they read how many members reported
+  them.
+- A match partner can no longer break the other person's chat list, or fill the shared answers with other things.
+- A phone number, link or handle is looked for in every field members can read, not only in the long texts.
+- Every text in a profile has a longest length, and a date of birth must be a real one.
+- Someone without a profile can block only people they are connected with.
+- When a number is shared, the email is no longer sent with it.
+- At most 20 documents can be sent for checking in a day.
+
+**Fixed**
+- The Verified badge stays after an edit is approved, and counts documents checked before the profile was live.
+- An approved edit no longer makes an old profile "New" again.
+- A degree such as B.Com, or years such as 2018 - 2022, no longer hold a profile back.
+
 ## 1.0.0+14 · 13 December 2026
 
 **Better**

@@ -17,7 +17,7 @@ function prefsFrom(d: Record<string, any>): Record<string, unknown> {
 }
 
 /** What members may see of a reviewed draft. Partner preferences stay private. */
-function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
+function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[], approvedDocs: string[], live: boolean) {
   const location = [d.homeCity, d.homeState].filter(Boolean).join(', ');
   const universities: string[] = d.almaMaters ?? [];
   return {
@@ -25,7 +25,8 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
     profession: d.profession, employer: d.company ?? '', education: d.qualification,
     university: universities.join(', '), location, country: d.homeCountry ?? '', caste: d.caste ?? '',
     maritalStatus: d.maritalStatus, marriageReadiness: d.marriageReadiness, height: d.height,
-    aboutMe: d.aboutMe ?? '', selfManaged: d.managedBy !== 'family', verified: false, live: true,
+    aboutMe: d.aboutMe ?? '', selfManaged: d.managedBy !== 'family', verified: R.isVerified(approvedDocs), live,
+    ...(approvedDocs.length > 0 ? { verifiedDocs: approvedDocs } : {}),
     sect: d.sect ?? '', prayer: d.prayer ?? '', practices: d.practices ?? [], children: d.children ?? '',
     languages: d.preferredLanguage ?? '', graduationYear: d.graduationYear ?? '', educationStatus: d.educationStatus ?? '',
     employmentStatus: d.employmentStatus ?? '', workCity: d.workCity ?? '', careerDescription: d.careerDescription ?? '',
@@ -36,8 +37,16 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
     photoPrivacy: d.photoPrivacy === 'matches' ? 'matches' : 'everyone',
     showCaste: d.showCaste !== false, allowFamilyShare: d.allowFamilyShare !== false,
     showOnline: d.showOnline !== false,
-    approvedAt: FieldValue.serverTimestamp(), lastActiveAt: FieldValue.serverTimestamp(),
   };
+}
+
+/** Set when a profile first goes live, not on later changes, so an edit does not make it "new" again. */
+const justLive = () => ({ approvedAt: FieldValue.serverTimestamp(), lastActiveAt: FieldValue.serverTimestamp() });
+
+/** The documents of [uid] that passed review, such as `name-proof`. */
+async function approvedDocsOf(uid: string): Promise<string[]> {
+  const docs = await accountRef(uid).collection('documents').where('status', '==', 'approved').get();
+  return docs.docs.map((d) => d.id).sort();
 }
 
 /**
@@ -46,14 +55,13 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[]) {
  * marks it checked, and asking for changes or rejecting takes it down.
  */
 export async function goLiveBeforeReview(uid: string, draft: Record<string, any>, version: number): Promise<void> {
-  const paths: string[] = draft.photos ?? [];
-  if (!paths.every((p) => p.startsWith(`photos/${uid}/`) && !p.includes('..'))) {
-    throw new HttpsError('failed-precondition', 'Photos must belong to this member.');
-  }
-  const published = await publishPhotos(uid, paths, version);
+  const paths = photosOf(uid, draft);
+  const [published, approvedDocs] = await Promise.all([publishPhotos(uid, paths, version), approvedDocsOf(uid)]);
   const staff = await db.collection('staff').where('role', 'in', ['admin', 'reviewer']).get();
+  // Suspended or held while the photos were copied: it waits in the queue instead.
+  if (!R.inGoodStanding({ ...(await accountRef(uid).get()).data(), stage: 'approved' })) throw new Error('not in good standing');
   const batch = db.batch();
-  batch.set(db.doc(`profiles/${uid}`), { ...cardFrom(uid, draft, published), ...prefsFrom(draft), held: FieldValue.delete() }, { merge: true });
+  batch.set(db.doc(`profiles/${uid}`), { ...cardFrom(uid, draft, published, approvedDocs, true), ...justLive(), ...prefsFrom(draft) }, { merge: true });
   batch.set(accountRef(uid), {
     stage: 'approved', approvedAt: FieldValue.serverTimestamp(), reviewPending: true,
     rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
@@ -68,6 +76,13 @@ export async function goLiveBeforeReview(uid: string, draft: Record<string, any>
   await removeOldPublished(uid, published);
   const user = await getAuth().getUser(uid);
   await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved: true });
+}
+
+/** The draft's photos, refused if any is not this member's own upload. */
+function photosOf(uid: string, draft: Record<string, any>): string[] {
+  const own = R.ownPhotos(draft, uid);
+  if (own.length !== (draft.photos ?? []).length) throw new HttpsError('failed-precondition', 'Photos must belong to this member.');
+  return own;
 }
 
 /** A submission with warning signs: hidden until checked, and the team told why. */
@@ -92,7 +107,7 @@ export const listReviewQueue = onCall(async (req) => {
   const items = await Promise.all(queued.map(async (s) => {
     const draft = s.data().draft ?? {};
     const docs = await accountRef(s.id).collection('documents').get();
-    const paths: string[] = (draft.photos ?? []).filter((p: string) => p.startsWith(`photos/${s.id}/`));
+    const paths = R.ownPhotos(draft, s.id);
     const photoUrls = await Promise.all(paths.map((p) => readUrl(p, 15).catch(() => '')));
     return {
       uid: s.id, draft, version: s.data().version, isEdit: s.data().kind === 'edit', live: s.data().live === true,
@@ -167,6 +182,8 @@ export const reviewProfile = onCall(async (req) => {
   // Already live before review: approving only marks it checked.
   const wasLive = sub.live === true;
   const lim = await limits();
+  let approved = false;
+  let shown = false;
 
   const batch = db.batch();
   audit(batch, reviewer, `profile_${decision}`, uid, self ? `${sub.version} (owner, own profile)` : String(sub.version));
@@ -181,23 +198,25 @@ export const reviewProfile = onCall(async (req) => {
   if (approve) {
     const problems = R.draftProblems(draft as R.Draft, lim, new Date());
     if (problems.length > 0) throw new HttpsError('failed-precondition', problems[0], { problems });
-    const paths: string[] = draft.photos ?? [];
-    if (!paths.every((p) => p.startsWith(`photos/${uid}/`) && !p.includes('..'))) {
-      throw new HttpsError('failed-precondition', 'Photos must belong to this member.');
-    }
+    const paths = photosOf(uid, draft);
     if (draft.managedBy === 'family' && account.subjectConfirmed !== true) {
       throw new HttpsError('failed-precondition', 'The person has not confirmed this profile from their own phone.');
     }
-    const published = await publishPhotos(uid, paths, sub.version);
+    const [published, approvedDocs] = await Promise.all([publishPhotos(uid, paths, sub.version), approvedDocsOf(uid)]);
+    // Approving what someone wrote never lifts a hold, a suspension or their own
+    // pause. Read again here, since copying the photos took a moment.
+    const now = { ...(await accountRef(uid).get()).data(), stage: 'approved' } as R.Standing;
+    approved = R.inGoodStanding(now);
+    shown = R.showsProfile(now);
     batch.set(db.doc(`profiles/${uid}`), {
-      ...cardFrom(uid, draft, published), ...(isEdit ? {} : prefsFrom(draft)), held: FieldValue.delete(),
+      ...cardFrom(uid, draft, published, approvedDocs, shown), ...(isEdit ? {} : prefsFrom(draft)), ...(isEdit || wasLive ? {} : justLive()),
     }, { merge: true });
     batch.set(accountRef(uid), {
       stage: 'approved', ...(wasLive ? {} : { approvedAt: FieldValue.serverTimestamp() }), reviewedBy: reviewer,
       editsPending: false, reviewPending: FieldValue.delete(),
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
     }, { merge: true });
-    if (wasLive) {
+    if (wasLive || !shown) {
       notify(batch, uid, 'review', 'Your profile was checked', 'Our team checked your profile. Thank you.', '/home/discovery');
     } else {
       notify(batch, uid, 'review', isEdit ? 'Your changes are live' : 'Your profile is approved',
@@ -216,7 +235,7 @@ export const reviewProfile = onCall(async (req) => {
   }
   // The claim opens member-only rules, so it follows the committed decision.
   const user = await getAuth().getUser(uid);
-  await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved: approve });
+  await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved });
   if (approve && !isEdit) await rewardInviter(uid, draft.inviteCode);
   return { ok: true };
 });
@@ -281,9 +300,8 @@ export const reviewDocument = onCall(async (req) => {
   });
 
   const docs = await ref.parent.get();
-  const approved = new Set(docs.docs.filter((d) => d.data().status === 'approved').map((d) => d.id));
-  const verified = approved.has('name-proof') && approved.has('education-proof');
+  const approved = docs.docs.filter((d) => d.data().status === 'approved').map((d) => d.id).sort();
   const profile = db.doc(`profiles/${uid}`);
-  if ((await profile.get()).exists) await profile.update({ verified, verifiedDocs: [...approved].sort() });
+  if ((await profile.get()).exists) await profile.update({ verified: R.isVerified(approved), verifiedDocs: approved });
   return { ok: true };
 });

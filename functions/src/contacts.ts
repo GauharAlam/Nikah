@@ -3,12 +3,12 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, blockedEitherWay, chatSlots, db, idArg, limits, logEvent, logPair, notify, openMatch, refundCredit,
+  accountRef, activeUid, blockedEitherWay, chatSlots, db, idArg, limits, logEvent, logPair, notify, openMatch, refundCredit,
   spendCredit,
 } from './shared';
 
 export const requestContact = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const to = idArg(req.data?.to, 'to');
   const lim = await limits();
   const month = R.monthKey(new Date());
@@ -38,7 +38,7 @@ export const requestContact = onCall(async (req) => {
 });
 
 export const respondContact = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const from = idArg(req.data?.from, 'from');
   const accept = req.data?.accept === true;
   const ref = db.doc(`contactRequests/${R.proposalId(from, uid)}`);
@@ -61,7 +61,8 @@ export const respondContact = onCall(async (req) => {
     }
     tx.set(db.doc(`contactShares/${R.pairId(from, uid)}`), {
       users: [from, uid].sort(), phones: { [from]: a.data()?.phone ?? '', [uid]: b.data()?.phone ?? '' },
-      emails: { [from]: a.data()?.email ?? '', [uid]: b.data()?.email ?? '' },
+      // The app promises the email only when there is no number, so only then is it here to be read.
+      emails: { [from]: a.data()?.phone ? '' : a.data()?.email ?? '', [uid]: b.data()?.phone ? '' : b.data()?.email ?? '' },
       createdAt: FieldValue.serverTimestamp(),
     });
     if (!match.exists && room) openMatch(tx, from, uid);

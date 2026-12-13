@@ -11,7 +11,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | Word | Meaning | In code |
 |---|---|---|
 | **Signed in** | Anyone who signed in, even without a profile | `uidOf` |
-| **Member** | Has an approved, live profile | `approvedUid` |
+| **Member** | Has an approved, live profile | `approvedUid`, or `activeUid` where other members are shown or reached |
 | **Scholar** | Added by the owner, and switched on | `scholarOf` |
 | **Reviewer** | Our team. Admins and the owner can do it too | `reviewerUid` |
 | **Admin** | Our team, with more power. The owner too | `adminUid` |
@@ -24,9 +24,9 @@ limits, credits, Premium, who can see whom, and every staff action.
 
 | Function | Who | What it does |
 |---|---|---|
-| `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue |
+| `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue. After being taken down, always in the queue |
 | `submitEdits` | Member | Sends changes of a live profile for review |
-| `submitDocument` | Signed in | Saves an ID or other proof for review |
+| `submitDocument` | Signed in | Saves an ID or other proof for review. 20 a day |
 | `listReviewQueue` | Reviewer | Profiles and edits that wait |
 | `reviewProfile` | Reviewer | Approve, ask for changes, or reject |
 | `getDocumentUrl` | Reviewer | Opens a document for 5 minutes, and logs it |
@@ -121,7 +121,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `reportProfile` | Member | Reports someone |
 | `listReports` | Reviewer | Open reports, without who reported |
 | `resolveReport` | Reviewer | Dismiss or uphold |
-| `releaseHold` | Reviewer | Shows a hidden profile again |
+| `releaseHold` | Reviewer | Shows a hidden profile again, unless it was rejected or paused |
 
 ## Account · `account.ts`
 
@@ -132,7 +132,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `setAccountPaused` | Member | Pause or return |
 | `exportMyData` | Signed in | A copy of their own data |
 | `requestAccountDeletion` | Signed in, in the last 10 minutes | Starts the deletion |
-| `retryDeletions` | Automatic, hourly | Continues deletions that stopped |
+| `retryDeletions` | Automatic, hourly | Continues deletions that stopped, and moves old legal holds off the account |
 | `resumeDeletion` | Reviewer | Continues one now |
 
 ## Admin website · `admin.ts`
