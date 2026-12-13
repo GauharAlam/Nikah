@@ -1,11 +1,11 @@
 {
-    "name": "nikah_app",
-    "short_name": "nikah_app",
+    "name": "Nikah",
+    "short_name": "Nikah",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#111833",
-    "theme_color": "#1C2554",
-    "description": "A new Flutter project.",
+    "background_color": "#F4FFF7",
+    "theme_color": "#298F06",
+    "description": "A private place for educated Muslims to find a spouse.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

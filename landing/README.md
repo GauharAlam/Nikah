@@ -1,8 +1,9 @@
 # Nikah landing page
 
-The marketing site for the app: six pages in plain HTML, CSS and a little JavaScript, with no
-framework. It is separate from `public/`, which holds the privacy policy, terms and account
-deletion page.
+The marketing site for the app: nine pages in plain HTML, CSS and a little JavaScript, with no
+framework. Six explain the app and three are legal pages. It is separate from `public/`, which serves
+shared links and the APK. The simple overview of all our websites is in
+[docs/WEBSITES.md](../docs/WEBSITES.md).
 
 ## Structure
 
@@ -32,7 +33,7 @@ link in the header and footer of `src/layout.html`.
 
 ## Brand
 
-Midnight & Gold, the same identity as the app. Every colour in `styles.css` is a token from
+The green palette, the same identity as the app. Every colour in `styles.css` is a token from
 `lib/theme/app_theme.dart`, under the same name (`--brand` is `AppTheme.brand`, `--rose` is
 `AppTheme.rose`, and so on). The hero uses `AppTheme.brandWash`. Text is Plus Jakarta Sans and
 headings are DM Serif Display, the same files the app bundles (`fonts/OFL.txt` and
@@ -43,14 +44,14 @@ The phone mock-ups show the app's Today screen: a light card with the photo in t
 "Not for me" and "Send proposal". Keep them in step with `lib/screens/discovery_screen.dart`.
 
 `img/nikah-icon.svg`, `img/nikah-mark-gold.svg` and `img/share.png` are written by
-`python3 tool/brand/render_brand.py`, along with the app icons and `admin/public/logo.png`, so
+`python3 tool/brand/render_brand.py --sites`, along with the app icons and `admin/public/logo.png`, so
 the logo is the same everywhere. Do not edit them by hand.
 
 ## Preview
 
 ```sh
 node landing/build.mjs
-npx firebase emulators:start --only hosting:landing --project nikah-prod
+npx --prefix functions firebase emulators:start --only hosting:landing --project nikah-prod
 ```
 
 Then open http://127.0.0.1:5002. The hosting emulator serves the clean addresses (`/app`, `/faq`)
@@ -82,7 +83,7 @@ The footer links to this site's own `/privacy`, `/terms` and `/delete-account`.
 The site `nikah-landing` already exists. To publish a change:
 
 ```sh
-npx firebase deploy --only hosting:landing
+npx --prefix functions firebase deploy --only hosting:landing
 ```
 
 It goes to https://nikah-landing.web.app. A custom domain is added in the Firebase console under
