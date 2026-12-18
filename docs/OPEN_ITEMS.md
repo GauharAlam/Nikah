@@ -3,15 +3,19 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 18 December 2026.
+Last checked: 19 December 2026.
 
 ---
 
 ## 1. Built, but not live yet
 
-Nothing. Build 15 was released on 18 December 2026: database and storage rules, functions (with the new
-`walletHistory` and `savePersonality`), the admin website, and the app to the *Early users* testers and the public download link. Current Premium
-members were copied onto their profiles the same day. The landing website had no changes.
+**Build 16, the app only.** On 19 December 2026 the server side of build 16 went live: Firestore rules, all
+functions (with the new `familyChats`, `familyMessages`, `familySendMessage`, `chatFamily` and
+`countIntroductions`) and the admin website. The build 16 APK is made but not shared yet: not with the *Early users*
+testers, and not on the public download link. Build 15 keeps working with the new server, with one gap: only
+build 16 can turn on chat access for family, but if the other person in that chat is still on build 15, they see the
+family member's messages and the access lines as plain messages from their match. Once build 16 is shared, raise the
+minimum build to 16 (admin website → Settings) so everyone moves to it.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
@@ -19,10 +23,7 @@ pages show errors.
 **To do now:** the *Community* tab is open, but has no scholar and no answers until you add them. Add at least one
 scholar (admin website → Scholars), and a few common questions (Ask a scholar → Add a common question).
 
-**Not released yet (wali in chats, new profile fields, Filters count):** before the next build goes out, deploy the
-functions (`familyChats`, `familyMessages`, `familySendMessage`, `chatFamily`, `countIntroductions`, and the changed
-`onMessageCreated`, `fetchIntroductions` and profile review), the Firestore rules and the admin website. Without the
-rules, saving a profile with the new fields is refused. The privacy policy also
+**Wali in chats:** the privacy policy
 needs a line, checked by a lawyer: a family member can read and write in a chat when the member allows it, and
 both people are told.
 
