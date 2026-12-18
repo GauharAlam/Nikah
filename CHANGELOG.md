@@ -10,6 +10,36 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 Nothing yet.
 
+## 1.0.0+15 · 18 December 2026
+
+**New**
+- **School of thought** (Hanafi, Shafi'i, Maliki, Hanbali, Salafi, None). Required on the profile, shown on it, and in
+  the biodata PDF.
+- **Mask my profile** (Settings): others see a blurred photo until you match. The blur is made on the server.
+- **Credit wallet** (Me → Credit wallet): credits left this month and bought, and the history of every credit.
+  Premium members get 60 contact credits a month instead of 30.
+- **Personality quiz** (Me → Personality quiz): eight questions, four results. The result shows on the profile and in
+  chat, with how well two people fit.
+- A gold **Premium** mark that everyone sees, on the Today card, the full profile and the Me card.
+
+**Better**
+- The **Scholars** tab is now **Community**, with a new look: big tiles (Questions, Ask anonymously, Experts, My
+  questions, Saved), trending topics, madhab pills, answers shown as cards with a thumbs-up, references and Save, and a
+  pencil button to ask. Answers can be saved on the phone.
+- The green pill in the tab bar glides to the tab you tap, see-through on the way, instead of jumping.
+- A new chat look: green bubbles grouped by person, day labels, ticks, a welcome card, and gentle animation. Reply
+  ideas are never cut off.
+- Making a profile: *Your future partner* has its own page (step 3 of 7).
+- Your round photo on the Me card and on the Me tab.
+- The notification bell is at the top right of Today. Activity no longer has a second list of notifications.
+- "Ask for their number" shows only after a proposal is accepted.
+- A withdrawn proposal no longer hides the profile; the ✕ hides it.
+
+**Fixed**
+- Notifications opened twice, or a push for the page already open, no longer pile up pages that Back must close.
+- Applying filters no longer makes the page load again and again.
+- Pages that were in two places (in Me and in Settings) are now in one.
+
 ## Server update · 14 December 2026
 
 A security check of the whole app. Only the server and the database rules changed, so the app stays build 14.
