@@ -59,7 +59,8 @@ class ConnectionsController extends FeatureController {
   /// The same sum as `availableContactCredits` in `functions/src/rules.ts`:
   /// what is left of this month's allowance, plus the unspent wallet.
   int get contactCredits {
-    final int monthly = _session.limits.monthlyContactCredits - _session.account.monthlyCreditsUsed;
+    final int monthly =
+        _session.limits.monthlyAllowance(premium: _session.isPremium) - _session.account.monthlyCreditsUsed;
     final int wallet = _session.account.purchasedCredits;
     return (monthly < 0 ? 0 : monthly) + (wallet < 0 ? 0 : wallet);
   }

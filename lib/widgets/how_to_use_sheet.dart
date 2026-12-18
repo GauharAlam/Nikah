@@ -93,7 +93,7 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
             action(Icons.favorite_rounded, AppTheme.brand,
                 tr('**Shares your interest** to start a chat.'), tr('Sends a notification.')),
             action(Icons.call_rounded, AppTheme.goldAccent,
-                tr('**Requests their contact number** to connect.'), tr('Sends a notification.')),
+                tr('**Requests their contact number** to connect.'), tr('Once they accept your proposal. Sends a notification.')),
             const SizedBox(height: 6),
             stat(store.decisionsPerDay, tr('Decisions you can take')),
             stat(store.pendingLimit, tr('Profiles in waiting you can have')),

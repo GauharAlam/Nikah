@@ -102,6 +102,9 @@ class WardProfile {
   final List<String> photos;
   final int onboardingStep;
   final String sect;
+
+  /// School of thought, from [OptionLists.madhabs]. Required when sending; "None" is an answer.
+  final String madhab;
   final String children;
   final String photoPrivacy;
   final bool showCaste;
@@ -169,6 +172,7 @@ class WardProfile {
     this.photos = const <String>[],
     this.onboardingStep = 1,
     this.sect = '',
+    this.madhab = '',
     this.children = '',
     this.photoPrivacy = 'everyone',
     this.showCaste = true,
@@ -233,6 +237,7 @@ class WardProfile {
     List<String>? photos,
     int? onboardingStep,
     String? sect,
+    String? madhab,
     String? children,
     String? photoPrivacy,
     bool? showCaste,
@@ -296,6 +301,7 @@ class WardProfile {
       photos: photos ?? this.photos,
       onboardingStep: onboardingStep ?? this.onboardingStep,
       sect: sect ?? this.sect,
+      madhab: madhab ?? this.madhab,
       children: children ?? this.children,
       photoPrivacy: photoPrivacy ?? this.photoPrivacy,
       showCaste: showCaste ?? this.showCaste,
@@ -376,6 +382,7 @@ class WardProfile {
     'photos': photos,
     'onboardingStep': onboardingStep,
     'sect': sect,
+    'madhab': madhab,
     'children': children,
     'photoPrivacy': photoPrivacy,
     'showCaste': showCaste,
@@ -450,6 +457,7 @@ class WardProfile {
     photos: (json['photos'] as List?)?.cast<String>() ?? const <String>[],
     onboardingStep: json['onboardingStep'] as int? ?? 1,
     sect: json['sect'] as String? ?? '',
+    madhab: json['madhab'] as String? ?? '',
     children: json['children'] as String? ?? '',
     photoPrivacy: json['photoPrivacy'] as String? ?? 'everyone',
     showCaste: json['showCaste'] as bool? ?? true,
@@ -508,9 +516,10 @@ class WardProfile {
         'photos': photos,
         'aboutMe': aboutMe,
         'step': onboardingStep,
-        'stepVersion': 2,
+        'stepVersion': 3,
         'subjectPhone': subjectPhone,
         'sect': sect,
+        'madhab': madhab,
         'children': children,
         'photoPrivacy': photoPrivacy,
         'showCaste': showCaste,
@@ -540,16 +549,23 @@ class WardProfile {
         'halalLifestyle': halalLifestyle,
       };
 
-  /// Drafts saved under the old seven-step flow resume at the matching step.
+  /// Drafts saved under an older numbering resume at the matching step.
+  /// Version 3 gave "Your future partner" its own page, step 3.
   static int migrateStep(int? step, int? version) {
     if (step == null) return 1;
-    if (version == 2) return step;
-    return switch (step) {
-      <= 4 => 1,
-      5 => 3,
-      6 => 4,
-      _ => 5,
-    };
+    if (version == 3) return step;
+    // Version 2: 1 basics, 2 personal and family, 3 education, 4 photos,
+    // 5 verification, 6 review.
+    final int v2 = version == 2
+        ? step
+        : switch (step) {
+            // The first, seven-step flow.
+            <= 4 => 1,
+            5 => 3,
+            6 => 4,
+            _ => 5,
+          };
+    return v2 <= 2 ? v2 : v2 + 1;
   }
 
   static WardProfile fromDraft(Map<String, dynamic> d) => WardProfile(
@@ -581,6 +597,7 @@ class WardProfile {
         aboutMe: d['aboutMe'] as String? ?? '',
         onboardingStep: migrateStep(d['step'] as int?, d['stepVersion'] as int?),
         sect: d['sect'] as String? ?? '',
+        madhab: d['madhab'] as String? ?? '',
         children: d['children'] as String? ?? '',
         photoPrivacy: d['photoPrivacy'] as String? ?? 'everyone',
         showCaste: d['showCaste'] as bool? ?? true,

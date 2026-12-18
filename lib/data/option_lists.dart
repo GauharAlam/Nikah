@@ -51,6 +51,16 @@ class OptionLists {
     'Prefer not to say',
   ];
 
+  /// Schools of thought. Must stay in step with `MADHABS` in `functions/src/rules.ts`.
+  static const List<String> madhabs = <String>[
+    'Hanafi',
+    "Shafi'i",
+    'Maliki',
+    'Hanbali',
+    'Salafi',
+    'None',
+  ];
+
   static const List<String> children = <String>[
     'No children',
     'Yes, living with me',

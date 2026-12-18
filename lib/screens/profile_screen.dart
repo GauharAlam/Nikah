@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_router.dart';
@@ -17,6 +16,8 @@ import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/arch.dart';
 import '../widgets/create_profile_gate.dart';
+import '../widgets/own_avatar.dart';
+import '../widgets/premium_badge.dart';
 import '../widgets/tab_bar_inset.dart';
 
 /// Me tab: the member's own card, membership, and everything about their
@@ -42,17 +43,6 @@ class ProfileScreen extends StatelessWidget {
               children: <Widget>[
                 Expanded(child: Text(tr('Me'), style: AppTheme.serif(32, color: AppTheme.night, height: 1.15))),
                 IconButton(
-                  key: const Key('me_notifications'),
-                  tooltip: tr('Notifications'),
-                  onPressed: () => context.push(AppRoutes.notifications),
-                  icon: Badge(
-                    isLabelVisible: store.unreadNotificationCount > 0,
-                    label: Text('${store.unreadNotificationCount}'),
-                    backgroundColor: AppTheme.rose,
-                    child: const Icon(Icons.notifications_none_rounded, color: AppTheme.night),
-                  ),
-                ),
-                IconButton(
                   key: const Key('me_settings'),
                   tooltip: tr('Settings'),
                   onPressed: () => context.push(AppRoutes.settings),
@@ -66,6 +56,7 @@ class ProfileScreen extends StatelessWidget {
               city: profile.city,
               age: profile.age,
               verified: store.isVerifiedMember,
+              premium: store.isPremium,
               photo: profile.photos.isEmpty ? null : profile.photos.first,
               onEdit: () => store.isExplorer ? context.go(AppRoutes.startProfile) : context.push(AppRoutes.editProfile),
             ),
@@ -85,6 +76,16 @@ class ProfileScreen extends StatelessWidget {
               credits: store.contactCredits,
               onTap: () => context.push(AppRoutes.membership),
             ),
+            const SizedBox(height: 10),
+            _Group(children: <Widget>[
+              _Row(
+                key: const Key('open_wallet'),
+                icon: Icons.account_balance_wallet_outlined,
+                title: tr('Credit wallet'),
+                subtitle: trArgs('{count} credits · history and top-ups', <String, Object>{'count': store.contactCredits}),
+                onTap: () => context.push(AppRoutes.wallet),
+              ),
+            ]),
             const SizedBox(height: 22),
             _GroupTitle(tr('Your profile')),
             _Group(children: <Widget>[
@@ -99,6 +100,15 @@ class ProfileScreen extends StatelessWidget {
                 title: tr('Deen and values'),
                 subtitle: tr('Prayer, Quran and lifestyle'),
                 onTap: () => context.push(AppRoutes.practice),
+              ),
+              _Row(
+                key: const Key('open_personality'),
+                icon: store.personality?.type.icon ?? Icons.psychology_outlined,
+                title: tr('Personality quiz'),
+                subtitle: store.personality == null
+                    ? tr('8 quick questions · shown in your chats')
+                    : trArgs('You are a {type}', <String, Object>{'type': store.personality!.type.label}),
+                onTap: () => context.push(AppRoutes.personality),
               ),
               _Row(
                 icon: Icons.favorite_border_rounded,
@@ -163,12 +173,6 @@ class ProfileScreen extends StatelessWidget {
                 subtitle: tr('Scams to watch for and how to report'),
                 onTap: () => context.push(AppRoutes.safety),
               ),
-              _Row(
-                icon: Icons.lock_outline_rounded,
-                title: tr('Privacy & modesty'),
-                subtitle: tr('Photos, contact requests and app lock'),
-                onTap: () => context.push(AppRoutes.settings),
-              ),
               if (!store.isExplorer)
               _Row(
                 key: const Key('open_saved_profiles'),
@@ -176,14 +180,6 @@ class ProfileScreen extends StatelessWidget {
                 title: tr('Saved profiles'),
                 subtitle: tr('Only you can see this list'),
                 onTap: () => context.push(AppRoutes.savedProfiles),
-              ),
-              _Row(
-                icon: Icons.notifications_none_rounded,
-                title: tr('Notifications'),
-                subtitle: store.unreadNotificationCount > 0
-                    ? trArgs('{count} unread updates', <String, Object>{'count': store.unreadNotificationCount})
-                    : tr('All caught up, alhamdulillah'),
-                onTap: () => context.push(AppRoutes.notifications),
               ),
             ]),
             const SizedBox(height: 20),
@@ -317,14 +313,15 @@ class _StrengthCard extends StatelessWidget {
   }
 }
 
-/// The member's own card: photo in the arch, name, place and whether the
+/// The member's own card: round photo, name, place, Premium and whether the
 /// team has checked them.
-class _OwnCard extends StatefulWidget {
+class _OwnCard extends StatelessWidget {
   const _OwnCard({
     required this.name,
     required this.city,
     required this.age,
     required this.verified,
+    required this.premium,
     required this.photo,
     required this.onEdit,
   });
@@ -333,37 +330,15 @@ class _OwnCard extends StatefulWidget {
   final String city;
   final int? age;
   final bool verified;
+  final bool premium;
   final String? photo;
   final VoidCallback onEdit;
 
   @override
-  State<_OwnCard> createState() => _OwnCardState();
-}
-
-class _OwnCardState extends State<_OwnCard> {
-  String _url = '';
-
-  @override
-  void initState() {
-    super.initState();
-    final String? stored = widget.photo;
-    if (stored != null) _load(stored);
-  }
-
-  Future<void> _load(String stored) async {
-    try {
-      final String url = await context.read<AppStore>().photoSource(stored);
-      if (mounted && url.startsWith('http')) setState(() => _url = url);
-    } on Object {
-      // The initial stands in.
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final String place = <String>[
-      if (widget.city.isNotEmpty) widget.city,
-      if (widget.age != null) trArgs('{age} years', <String, Object>{'age': widget.age!}),
+      if (city.isNotEmpty) city,
+      if (age != null) trArgs('{age} years', <String, Object>{'age': age!}),
     ].join(' · ');
     return Container(
       key: const Key('me_card'),
@@ -375,23 +350,13 @@ class _OwnCardState extends State<_OwnCard> {
       ),
       child: Row(
         children: <Widget>[
-          SizedBox(
-            width: 84,
-            height: 104,
-            child: ArchFrame(
-              bottomRadius: 14,
-              borderColor: AppTheme.goldAccent,
-              child: _url.isEmpty
-                  ? Container(
-                      color: AppTheme.midnight,
-                      alignment: const Alignment(0, 0.35),
-                      child: Text(
-                        widget.name.characters.first.toUpperCase(),
-                        style: AppTheme.serif(40, color: AppTheme.gold),
-                      ),
-                    )
-                  : Image.network(_url, fit: BoxFit.cover),
-            ),
+          OwnAvatar(
+            key: const Key('me_avatar'),
+            name: name,
+            photo: photo,
+            size: 88,
+            ringColor: AppTheme.goldAccent,
+            ringWidth: 2.5,
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -399,11 +364,15 @@ class _OwnCardState extends State<_OwnCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  widget.name,
+                  name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.serif(24, color: AppTheme.night, height: 1.1),
                 ),
+                if (premium) ...<Widget>[
+                  const SizedBox(height: 6),
+                  const PremiumBadge(key: Key('me_premium')),
+                ],
                 const SizedBox(height: 4),
                 Text(
                   place.isEmpty ? tr('Set your city') : place,
@@ -413,16 +382,16 @@ class _OwnCardState extends State<_OwnCard> {
                 Row(
                   children: <Widget>[
                     Icon(
-                      widget.verified ? Icons.verified_rounded : Icons.hourglass_empty_rounded,
+                      verified ? Icons.verified_rounded : Icons.hourglass_empty_rounded,
                       size: 15,
-                      color: widget.verified ? AppTheme.success : AppTheme.goldDeep,
+                      color: verified ? AppTheme.success : AppTheme.goldDeep,
                     ),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        widget.verified ? tr('Checked by our team') : tr('Verification pending'),
+                        verified ? tr('Checked by our team') : tr('Verification pending'),
                         style: AppTheme.ts(12, FontWeight.w700,
-                            color: widget.verified ? AppTheme.success : AppTheme.goldDeep),
+                            color: verified ? AppTheme.success : AppTheme.goldDeep),
                       ),
                     ),
                   ],
@@ -432,7 +401,7 @@ class _OwnCardState extends State<_OwnCard> {
           ),
           IconButton(
             tooltip: tr('Edit Biodata'),
-            onPressed: widget.onEdit,
+            onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined, color: AppTheme.slate500, size: 20),
           ),
         ],

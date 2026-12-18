@@ -120,7 +120,8 @@ void _followUniversities(FirebaseBackend backend) {
 Future<void> _routePushTaps(GoRouter router) async {
   void open(RemoteMessage message) {
     final String? link = safeDeepLink(message.data['deepLink']);
-    if (link != null) unawaited(router.push(link));
+    // Never a second copy of a page that is already open.
+    if (link != null) AppNav.openLink(router, link);
   }
 
   final RemoteMessage? initial = await FirebaseMessaging.instance.getInitialMessage();

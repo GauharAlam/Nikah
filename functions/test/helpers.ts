@@ -40,7 +40,7 @@ export const validDraft = (extra: object = {}) => ({
   fullName: 'Sara Khan', gender: 'female', maritalStatus: 'Never married', marriageReadiness: 'Ready now',
   homeCity: 'Delhi', height: `5'4"`, almaMaters: ['AMU'], qualification: 'MBA', qualificationGraduate: true,
   profession: 'Doctor', dateOfBirth: Date.UTC(1998, 0, 1), photos: ['p'], intentConfirmed: true, dataConsent: true,
-  ...extra,
+  madhab: 'Hanafi', ...extra,
 });
 
 export const profile = (id: string, gender: string, extra: object = {}) => ({

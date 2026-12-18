@@ -6,24 +6,35 @@ The **Me** tab, the settings page, and leaving Nikah.
 
 ## The Me tab
 
-From top to bottom: the member's card with photo and profile strength, membership, then groups of rows.
+At the top right is the gear for Settings & Privacy. Then, from top to bottom: the member's card with
+their **round photo** (initials until they have one), name, city, a gold **Premium** mark for Premium
+members, and whether the team checked them; profile strength; membership; then groups of rows. The Me
+tab in the bottom bar shows the same round photo.
 
 | Row | Opens |
 |---|---|
+| Credit wallet | Credits left, the history of every credit, and Buy more ([08](08-premium-and-credits.md#credit-wallet)) |
 | Edit Biodata | The full form ([02](02-profile-and-review.md)) |
 | Deen and values | Prayer, Quran, lifestyle |
+| Personality quiz | The quiz, or the member's result ([02](02-profile-and-review.md#personality-quiz)) |
 | Partner preferences | Who they hope to meet ([03](03-finding-people.md)) |
 | Verification | Documents and the badge |
 | Contact details | Their number, how it is shared, and the "How to use Nikah" help |
 | Biodata PDF | A page to send to families |
 | Family Circle | [07](07-family.md) |
 | Refer and earn | [08](08-premium-and-credits.md) |
-| Safety Centre, Privacy, Saved profiles, Notifications | [09](09-safety-and-privacy.md), [03](03-finding-people.md), [10](10-notifications.md) |
+| Safety Centre, Saved profiles | [09](09-safety-and-privacy.md), [03](03-finding-people.md) |
 | About & Help | Questions and answers, email support, privacy policy, terms, who made the university logos |
 | Sign out | Goes back to the sign-in screen |
 
+**One way into each page.** Notifications open only from the bell at the top right of Today
+([10](10-notifications.md)). Privacy switches open only from the gear. Edit Biodata, Partner preferences,
+Safety Centre and About are only on the Me tab, not again in Settings.
+
 **Code.** [profile_screen.dart](../../lib/screens/profile_screen.dart),
-[about_screen.dart](../../lib/screens/about_screen.dart).
+[about_screen.dart](../../lib/screens/about_screen.dart), the round photo is
+[own_avatar.dart](../../lib/widgets/own_avatar.dart) and the Premium mark
+[premium_badge.dart](../../lib/widgets/premium_badge.dart).
 
 ## Settings & Privacy
 
@@ -31,10 +42,9 @@ From top to bottom:
 
 | Group | What is there |
 |---|---|
-| Matching | Partner preferences |
 | Notifications | One switch for each category ([10](10-notifications.md)) |
 | Privacy & modesty | Arabic lines, and all the switches in [09-safety-and-privacy.md](09-safety-and-privacy.md) |
-| Account | Language, Safety Centre, Edit Biodata, About, blocked members, download my data, Delete Account |
+| Account | Language, blocked members, download my data, Delete Account |
 
 **Code.** [settings_screen.dart](../../lib/screens/settings_screen.dart).
 

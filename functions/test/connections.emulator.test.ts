@@ -15,10 +15,17 @@ async function pair(a: string, b: string) {
   return [await user(a, { approved: true }), await user(b, { approved: true })];
 }
 
+/** Two approved members whose proposal was accepted, so they may ask for numbers. */
+async function matched(a: string, b: string) {
+  const users = await pair(a, b);
+  await db.doc(`matches/${[a, b].sort().join('_')}`).set({ users: [a, b].sort(), status: 'active' });
+  return users;
+}
+
 before(() => { db = admin().db; });
 
 test('a member without a number shares their email when they accept', async () => {
-  const [a, b] = await pair('ce1', 'ce2');
+  const [a, b] = await matched('ce1', 'ce2');
   await db.doc('accounts/ce2').set({ stage: 'approved', email: 'sara@example.com' });
   await a('requestContact', { to: 'ce2' });
   await b('respondContact', { from: 'ce1', accept: true });
@@ -28,8 +35,28 @@ test('a member without a number shares their email when they accept', async () =
   assert.equal(share?.phones?.ce1, '+911');
 });
 
+test('a number can be asked for only once a proposal was accepted', async () => {
+  const [a, b] = await pair('pn1', 'pn2');
+  assert.equal(await code(a('requestContact', { to: 'pn2' })), 'functions/failed-precondition', 'no proposal yet');
+  await a('sendProposal', { to: 'pn2' });
+  assert.equal(await code(a('requestContact', { to: 'pn2' })), 'functions/failed-precondition', 'proposal still waiting');
+  assert.equal((await db.doc('contactRequests/pn1_pn2').get()).exists, false, 'nothing is charged or sent');
+  await b('respondProposal', { from: 'pn1', accept: true });
+  assert.equal(await code(a('requestContact', { to: 'pn2' })), 'ok', 'accepted: now they may ask');
+});
+
+test('numbers are not shared once the match has ended', async () => {
+  const [a, b] = await matched('pn3', 'pn4');
+  await a('requestContact', { to: 'pn4' });
+  await db.doc('matches/pn3_pn4').update({ status: 'closed' });
+  assert.equal(await code(b('respondContact', { from: 'pn3', accept: true })), 'functions/failed-precondition');
+  assert.equal((await db.doc('contactShares/pn3_pn4').get()).exists, false);
+  assert.equal(await code(b('respondContact', { from: 'pn3', accept: false })), 'ok', 'declining still works');
+  assert.equal(await code(a('requestContact', { to: 'pn4' })), 'functions/failed-precondition', 'no new request after it ended');
+});
+
 test('SEC-05: blocking the requester stops a pending contact request', async () => {
-  const [a, b] = await pair('c1', 'c2');
+  const [a, b] = await matched('c1', 'c2');
   await a('requestContact', { to: 'c2' });
   const spent = (await db.doc('accounts/c1').get()).data()?.creditsSpent;
   await b('blockProfile', { target: 'c1' });
@@ -39,16 +66,16 @@ test('SEC-05: blocking the requester stops a pending contact request', async () 
 });
 
 test('SEC-05: a block made by the requester also stops the exchange', async () => {
-  const [a, b] = await pair('c3', 'c4');
+  const [a, b] = await matched('c3', 'c4');
   await a('requestContact', { to: 'c4' });
   await a('blockProfile', { target: 'c4' });
   assert.equal(await code(b('respondContact', { from: 'c3', accept: true })), 'functions/failed-precondition');
   assert.equal((await db.doc('contactShares/c3_c4').get()).exists, false);
-  assert.equal((await db.doc('matches/c3_c4').get()).exists, false);
+  assert.equal((await db.doc('matches/c3_c4').get()).data()?.status, 'blocked', 'the block ends the match');
 });
 
 test('SEC-05: a block landing between request and answer is checked in the transaction', async () => {
-  const [a, b] = await pair('c5', 'c6');
+  const [a, b] = await matched('c5', 'c6');
   await a('requestContact', { to: 'c6' });
   await db.doc('accounts/c6/blocks/c5').set({ target: 'c5' });
   assert.equal(await code(b('respondContact', { from: 'c5', accept: true })), 'functions/not-found');
@@ -111,12 +138,12 @@ test('SEC-21: expiry never overrides an answered proposal', async () => {
 });
 
 test('SEC-25: a declined contact request stays declined, with no second charge', async () => {
-  const [a, b] = await pair('r1', 'r2');
-  await a('requestContact', { to: 'r2' });
-  await b('respondContact', { from: 'r1', accept: false });
-  const spent = (await db.doc('accounts/r1').get()).data()?.creditsSpent;
-  assert.equal(await code(a('requestContact', { to: 'r2' })), 'functions/failed-precondition');
-  assert.equal((await db.doc('accounts/r1').get()).data()?.creditsSpent, spent);
+  const [a, b] = await matched('rd1', 'rd2');
+  await a('requestContact', { to: 'rd2' });
+  await b('respondContact', { from: 'rd1', accept: false });
+  const spent = (await db.doc('accounts/rd1').get()).data()?.creditsSpent;
+  assert.equal(await code(a('requestContact', { to: 'rd2' })), 'functions/failed-precondition');
+  assert.equal((await db.doc('accounts/rd1').get()).data()?.creditsSpent, spent);
 });
 
 test('search finds by text and country, and a bad page size is refused', async () => {
@@ -156,6 +183,22 @@ test('a decline tells the sender without saying who else was involved', async ()
   await b('respondProposal', { from: 'p1', accept: false });
   const n = await db.collection('accounts/p1/notifications').where('type', '==', 'proposal').get();
   assert.ok(n.docs.some((d) => d.data().title === 'Proposal update'));
+});
+
+test('a withdrawn proposal puts both back in each other\'s deck, until one says "Not for me"', async () => {
+  const [a, b] = await pair('w1', 'w2');
+  const inDeck = async (who: typeof a, id: string) => (await who('fetchIntroductions')).profiles.some((p: any) => p.id === id);
+  await a('sendProposal', { to: 'w2' });
+  assert.equal(await inDeck(a, 'w2'), false, 'a waiting proposal hides her from him');
+  assert.equal(await inDeck(b, 'w1'), false, 'and him from her');
+
+  await a('withdrawProposal', { to: 'w2' });
+  assert.equal(await inDeck(a, 'w2'), true, 'withdrawing brings her back');
+  assert.equal(await inDeck(b, 'w1'), true, 'and him for her');
+
+  await a('hideProfile', { target: 'w2' });
+  assert.equal(await inDeck(a, 'w2'), false, '"Not for me" is what hides her');
+  assert.equal(await code(a('sendProposal', { to: 'w2' })), 'ok', 'he may still propose again');
 });
 
 test('a saved profile is private, and only an available profile can be saved', async () => {

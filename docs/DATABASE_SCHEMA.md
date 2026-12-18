@@ -71,7 +71,7 @@ erDiagram
 | `accounts/{uid}/bookmarks/{other}` | Saved profile, id only, at most 200 | owner | server | deleted with either account, or by a block |
 | `profiles/{uid}` | Published card, with `reportCount` | nobody directly, served through functions | server | deleted with account |
 | `proposals/{from}_{to}` | Proposal state machine | the two people | server | deleted with account |
-| `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took | the two people | server | deleted with account |
+| `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took. `refunded` and `refundedAt` once the credit came back | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |
 | `matches/{pair}` | Match with counters | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/messages/{id}` | Messages | the pair while active | sender, server | see `FIREBASE_SECURITY.md` |
@@ -103,7 +103,15 @@ erDiagram
 | `suspended`, `suspendedReason`, `suspendedBy`, `suspendedAt` | An admin stopped the member signing in. Lifting it deletes all four |
 
 `creditLedger` entries from the admin website have the reason `admin_grant`, with `by` and
-`reason`.
+`reason`. An approved invite writes `invite_reward` (with `friend`) for the inviter and
+`invite_welcome` (with `inviter`) for the friend.
+
+### Personality quiz
+
+`accounts/{uid}.personality` is `type` (`organiser`, `spirited`, `planner` or `dreamer`), `e` and `p`
+(scores from -8 to 8), `at`, and `answers` (the 8 choices). Only the member and the server read the
+answers. `profiles/{uid}.personality` holds only `type`, `e` and `p`, and goes on the card others
+receive. Written by `savePersonality`, and copied to the profile again at every approval.
 
 ### Partner preferences on `profiles/{uid}` and `drafts/{uid}`
 
@@ -122,7 +130,8 @@ stripped from every card another member receives.
 | `bonusPendingLimit`, `bonusPendingUntil` | Extra waiting proposals, until that time |
 | `bonusViewKey`, `bonusProfileViews` | Extra free profile views, in that view window |
 
-A credit is taken from the allowance first, then the wallet. A refund returns it to the bucket
+A credit is taken from the allowance first, then the wallet. The allowance is
+`monthlyContactCredits`, or `premiumMonthlyContactCredits` while Premium. A refund returns it to the bucket
 recorded on the request. Every wallet and boost movement is in `creditLedger`.
 
 `accounts/{uid}/settings/notifications` also holds `lang` (`en`, `hi` or `hinglish`), the
@@ -134,6 +143,7 @@ language pushes are written in.
 |---|---|---|
 | `photos/{uid}/{file}` | owner | owner, create and delete, JPEG, PNG or WebP, under 10 MB |
 | `published/{uid}/{photoId}` | server, viewers through signed URLs | server |
+| `published/{uid}/{photoId}-blur.jpg` | the blurred copy of a masked photo, shown until a match | server |
 | `verification/{uid}/{type}/{file}` | server, reviewers through signed URLs | owner, create only, image or PDF, under 10 MB |
 
 ## Denormalisation
@@ -144,6 +154,9 @@ language pushes are written in.
 | `profiles.verified`, `verifiedDocs` | documents | `reviewDocument` |
 | `profiles.reportCount`, `held` | reports | `reportProfile`, `resolveReport` |
 | `profiles.partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`, `partnerCasteStrict` | draft, at first approval | `updatePartnerPrefs` writes the profile and the draft together. Never in a card |
+| `profiles.premiumUntil` | `accounts.premiumUntil` | Every grant and refund (`validatePurchase`, store notifications, admin grant) writes both. The card shows only `premium: true/false`, never the date |
+| `profiles.blurPaths` | `profiles.photoPaths`, when the profile is masked | `reviewProfile`, `submitProfile` (go live) and `updatePrivacy` make the blurred copies. Never in a card |
+| `profiles.madhab` | draft, at each approval | `reviewProfile` and go live copy it like every other field |
 | `family/.../shortlist` | profiles, frozen at share time | removed on account deletion |
 
 ## Indexes

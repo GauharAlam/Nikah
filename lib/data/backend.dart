@@ -4,9 +4,11 @@ import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/verification_doc.dart';
+import '../models/wallet.dart';
 
 /// Review progress of a member's profile. Owned by the server.
 enum ReviewStage {
@@ -74,6 +76,7 @@ class AccountState {
     this.subjectConfirmed = false,
     this.paused = false,
     this.browsePrivately = false,
+    this.personality,
   });
 
   final ReviewStage stage;
@@ -114,6 +117,9 @@ class AccountState {
   /// The member's own visits are not recorded, and they do not see their visitors.
   final bool browsePrivately;
 
+  /// The member's personality quiz result, once they have taken it.
+  final Personality? personality;
+
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
 }
@@ -125,6 +131,7 @@ class AppLimits {
     this.decisionsPerDay = 10,
     this.pendingLimit = 15,
     this.monthlyContactCredits = 30,
+    this.premiumMonthlyContactCredits = 60,
     this.requireIdProof = true,
     this.requirePhone = false,
     this.graduatesOnly = true,
@@ -146,7 +153,15 @@ class AppLimits {
   final int decisionsPerDay;
   final int pendingLimit;
   final int monthlyContactCredits;
+
+  /// The monthly allowance while Premium. Never below [monthlyContactCredits].
+  final int premiumMonthlyContactCredits;
   final bool requireIdProof;
+
+  /// This month's contact credits for a free or a Premium member.
+  int monthlyAllowance({required bool premium}) => premium && premiumMonthlyContactCredits > monthlyContactCredits
+      ? premiumMonthlyContactCredits
+      : monthlyContactCredits;
 
   /// A verified mobile number is needed to submit. Off while SMS codes are paused.
   final bool requirePhone;
@@ -707,6 +722,13 @@ abstract class Backend {
     required String token,
   });
   Stream<List<PurchaseRecord>> watchPurchases(String uid);
+
+  /// The member's credit balances and every credit bought, used or given back.
+  Future<WalletSummary> walletHistory();
+
+  /// Scores the personality quiz on the server. [answers] holds one choice,
+  /// 0 to 3, for each of [personalityQuestions].
+  Future<Personality> savePersonality(List<int> answers);
 
   // Review tools, reviewer accounts only
   Future<List<Map<String, dynamic>>> listReviewQueue();

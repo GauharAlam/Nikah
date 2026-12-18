@@ -21,23 +21,24 @@ async function inBatches<T>(items: T[], run: (item: T) => Promise<void>): Promis
   }
 }
 
-/** Everyone the member must never be suggested: blocks either way, proposals, matches, hidden. */
+/** Everyone the member must never be suggested: blocks either way, proposals (not withdrawn ones), matches, hidden. */
 async function excludedFor(uid: string, now: number): Promise<Set<string>> {
   const [blocksOut, blocksIn, hidden, sent, received, matches] = await Promise.all([
     accountRef(uid).collection('blocks').get(),
     db.collectionGroup('blocks').where('target', '==', uid).get(),
     accountRef(uid).collection('hidden').get(),
-    db.collection('proposals').where('from', '==', uid).select('to').limit(2000).get(),
-    db.collection('proposals').where('to', '==', uid).select('from').limit(2000).get(),
+    db.collection('proposals').where('from', '==', uid).select('to', 'status').limit(2000).get(),
+    db.collection('proposals').where('to', '==', uid).select('from', 'status').limit(2000).get(),
     db.collection('matches').where('users', 'array-contains', uid).select('users').limit(2000).get(),
   ]);
+  const live = (d: FirebaseFirestore.QueryDocumentSnapshot) => R.proposalHidesFromDiscovery(d.data().status);
   return new Set<string>([
     uid,
     ...blocksOut.docs.map((d) => d.id),
     ...blocksIn.docs.map((d) => d.ref.parent.parent!.id),
     ...hidden.docs.filter((d) => (d.data().until as Timestamp).toMillis() > now).map((d) => d.id),
-    ...sent.docs.map((d) => d.data().to as string),
-    ...received.docs.map((d) => d.data().from as string),
+    ...sent.docs.filter(live).map((d) => d.data().to as string),
+    ...received.docs.filter(live).map((d) => d.data().from as string),
     ...matches.docs.flatMap((d) => d.data().users as string[]),
   ]);
 }

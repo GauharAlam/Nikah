@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
   accountRef, approvedUid, audit, blockRef, closeMatch, countAttention, db, idArg, limits, logEvent, notify, rateLimit, refundCredit,
@@ -20,9 +21,16 @@ export const updatePrivacy = onCall(async (req) => {
   // Browsing privately belongs to the account: it is never part of the public card.
   const browse = typeof req.data?.browsePrivately === 'boolean' ? req.data.browsePrivately as boolean : undefined;
   if (Object.keys(update).length === 0 && browse === undefined) throw new HttpsError('invalid-argument', 'Nothing to change.');
+  // Masking shows blurred copies to anyone not matched, so they are made now. Without them the photos stay hidden.
+  const profileUpdate: Record<string, unknown> = { ...update };
+  if (update.photoPrivacy === 'matches') {
+    const paths: string[] = (await db.doc(`profiles/${uid}`).get()).data()?.photoPaths ?? [];
+    const blur = await tryBlurCopies(uid, paths);
+    profileUpdate.blurPaths = blur.length > 0 ? blur : FieldValue.delete();
+  }
   await Promise.all([
     ...(Object.keys(update).length > 0
-      ? [db.doc(`profiles/${uid}`).update(update), db.doc(`drafts/${uid}`).set(update, { merge: true })]
+      ? [db.doc(`profiles/${uid}`).update(profileUpdate), db.doc(`drafts/${uid}`).set(update, { merge: true })]
       : []),
     ...(browse === undefined ? [] : [accountRef(uid).set({ browsePrivately: browse }, { merge: true })]),
   ]);

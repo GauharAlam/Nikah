@@ -25,6 +25,7 @@ class BiodataPdf {
       ('Profession', p.profession),
       ('Company', p.company),
       ('Sect', p.sect == 'Prefer not to say' ? '' : p.sect),
+      ('School of thought', p.madhab),
       ('Caste', p.showCaste && p.caste != 'Prefer not to say' ? p.caste : ''),
       ('Marriage plans', p.marriageReadiness),
       if (includePhone) ('Contact', p.e164Phone),

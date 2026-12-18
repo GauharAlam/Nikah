@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'match_profile.dart';
 
 /// Discovery / search filters persisted by [AppStore].
@@ -45,6 +47,10 @@ class MatchFilters {
     this.practiceTags = const <String>[],
     this.nikahTimeline = 'Any timeline',
   });
+
+  /// Whether [other] asks for exactly the same profiles.
+  bool sameAs(MatchFilters other) =>
+      query == other.query && jsonEncode(toJson()) == jsonEncode(other.toJson());
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'minAge': minAge,

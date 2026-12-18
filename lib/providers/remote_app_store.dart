@@ -21,10 +21,12 @@ import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
+import '../models/wallet.dart';
 import '../models/ward_profile.dart';
 import 'app_store.dart';
 
@@ -261,7 +263,11 @@ class RemoteAppStore extends AppStore {
   @override
   int get dailyProposalLimit => connections.dailyProposalLimit;
   @override
-  int get monthlyCredits => session.limits.monthlyContactCredits;
+  int get monthlyCredits => session.limits.monthlyAllowance(premium: session.isPremium);
+  @override
+  int get freeMonthlyCredits => session.limits.monthlyContactCredits;
+  @override
+  int get premiumMonthlyCredits => session.limits.monthlyAllowance(premium: true);
   @override
   int get decisionsPerDay => session.limits.decisionsPerDay;
   @override
@@ -656,6 +662,12 @@ class RemoteAppStore extends AppStore {
   Map<String, String> get boostProductKinds => session.limits.boostKinds;
   @override
   int get purchasedCredits => session.account.purchasedCredits < 0 ? 0 : session.account.purchasedCredits;
+  @override
+  Future<WalletSummary> walletHistory() => _backend.walletHistory();
+  @override
+  Personality? get personality => session.account.personality;
+  @override
+  Future<Personality> savePersonality(List<int> answers) => _backend.savePersonality(answers);
   @override
   bool get pendingLimitReached => connections.pendingLimitReached;
   @override

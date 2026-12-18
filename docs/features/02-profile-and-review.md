@@ -4,7 +4,7 @@ How a member makes a profile, how it goes live, and how our team checks it.
 
 ```mermaid
 flowchart TD
-  A[Member fills the 6 steps] --> B[Submit]
+  A[Member fills the 7 steps] --> B[Submit]
   B --> C{Made by family?}
   C -->|yes| D[Waits: the person must agree from their own phone]
   C -->|no| E{Warning signs?}
@@ -22,21 +22,25 @@ flowchart TD
 
 ---
 
-## The six profile steps
+## The seven profile steps
 
 | Step | What it asks |
 |---|---|
 | 1. Basic information | Who the profile is for, name, gender, date of birth, marital status, marriage readiness, home city, language, phone number (optional) |
-| 2. Personal and family | Height, about you, caste (optional), sect (optional), who you are looking for, family details |
-| 3. Education and profession | University, degree, graduation year, profession, income range, company |
-| 4. Add your photos | At least one photo. The first is the main photo |
-| 5. Verification | Documents (see below) |
-| 6. Review and submit | Check everything, invite code, and two promises to tick |
+| 2. Personal and family | Height, about you, caste (optional), sect (optional), school of thought (required), family details. Only about the member |
+| 3. Your future partner | Who they hope to marry: age, marital status, sect, caste. A page of its own, so nobody mixes it up with their own details. All optional; changed later from the Me tab |
+| 4. Education and profession | University, degree, graduation year, profession, income range, company |
+| 5. Add your photos | At least one photo. The first is the main photo |
+| 6. Verification | Documents (see below) |
+| 7. Review and submit | Check everything, invite code, and two promises to tick. Each part has Edit to go back to its page |
 
 **Rules**
 - It saves by itself after every change, and when the app goes to the background. Leaving never
   loses anything.
 - Back goes to the previous step. On step 1 it saves and leaves.
+- A member who was part-way through when the partner page was added carries on at the same page
+  they were on (`stepVersion` 3 in the draft; `migrateStep` in
+  [ward_profile.dart](../../lib/models/ward_profile.dart) moves older step numbers along).
 - For the city, the member can tap *use my current location*. The phone finds the town once, and only the
   town is saved, never the exact place.
 - The server checks everything again on submit (`draftProblems` in
@@ -58,7 +62,18 @@ flowchart TD
   silent stays silent.
 - The member's own files are in `photos/{uid}/`. Only they can read them. When a profile goes live,
   the server copies the photos to `published/{uid}/`, and members get links that work for 60 minutes.
-- **Photo privacy:** everyone, or only people you have matched with.
+- **Mask my profile:** when on, others see a soft, blurred copy of each photo until you match. Your
+  name and details still show. The server makes the blurred copies (`published/{uid}/{photoId}-blur.jpg`)
+  when the profile goes live, when an edit is approved, and at once when the switch is turned on. The
+  clear photos are never sent before a match. If a blurred copy cannot be made, no photo is shown at all.
+  The card and the profile page say "Photo masked".
+
+## School of thought
+
+Every member picks one: Hanafi, Shafi'i, Maliki, Hanbali, Salafi, or None. It is required for a new
+profile (step 2) and for every edit, so members who joined before it existed are asked the next time
+they edit. The server checks it too (`madhabProblem` in [rules.ts](../../functions/src/rules.ts)). It is
+shown on the full profile under Religion and in the biodata PDF. It never hides anyone from anyone.
 
 **Code.** [photo_manager.dart](../../lib/widgets/photo_manager.dart),
 [upload_progress.dart](../../lib/widgets/upload_progress.dart), `publishPhotos` in
@@ -176,6 +191,38 @@ the app uses it.
 | Sect | 5 |
 
 **Code.** [profile_strength.dart](../../lib/services/profile_strength.dart).
+
+## Personality quiz
+
+**What it is.** Eight quick questions, taken once from Me → Personality quiz. The result is one of
+four types, shown on the profile and in chat so two people can see how they fit.
+
+| Type | In short |
+|---|---|
+| Warm Organiser | Sociable and steady |
+| Lively Spirit | Sociable and spontaneous |
+| Calm Planner | Thoughtful and steady |
+| Gentle Dreamer | Thoughtful and free-spirited |
+
+**How it works**
+- Each question has four answers. Four questions measure energy (outgoing or reflective), four measure
+  planning (planner or free-spirited). Each answer scores 2, 1, -1 or -2.
+- The server scores the answers (`savePersonality`), never the phone. The answers stay private on the
+  account; only the type and the two scores go on the profile card.
+- Taking it again replaces the result. 20 tries a day.
+- **Fit** is worked out on the phone from the two results, from 50% to 99%. A shared way of planning
+  life counts for more than a shared energy. It is a fun guide to start a conversation, not a verdict,
+  and nothing else (who is shown, the order of profiles) uses it.
+
+**Where it shows**
+- On the full profile, at the top of About: their type, a short description and, if the viewer took
+  the quiz too, the fit as a ring with two short notes. If not, a link to take the quiz.
+- In chat: see [Chat](04-proposals-and-chat.md#chat).
+
+**Code.** [personality_quiz_screen.dart](../../lib/screens/personality_quiz_screen.dart),
+[personality.dart](../../lib/models/personality.dart),
+[personality_fit.dart](../../lib/widgets/personality_fit.dart), `savePersonality` in
+[profiles.ts](../../functions/src/profiles.ts), `scorePersonality` in [rules.ts](../../functions/src/rules.ts).
 
 ## University badge
 

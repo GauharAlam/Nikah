@@ -130,13 +130,15 @@ test('notification preferences stop the push, not the record', async () => {
   assert.ok((await db.doc('accounts/nt2/devices/device-1').get()).exists);
 });
 
-/** Two approved members who may contact each other. [from] has used this month's allowance. */
+/** Two matched members who may contact each other. [from] has used this month's allowance. */
 async function contactPair(from: string, to: string, account: object = {}) {
   const month = new Date().toISOString().slice(0, 7);
   await db.doc(`profiles/${from}`).set(profile(from, 'male'));
   await db.doc(`profiles/${to}`).set(profile(to, 'female'));
   await db.doc(`accounts/${from}`).set({ stage: 'approved', phone: '+911', creditMonth: month, creditsSpent: 30, ...account });
   await db.doc(`accounts/${to}`).set({ stage: 'approved', phone: '+912' });
+  // A number can be asked for only once a proposal was accepted.
+  await db.doc(`matches/${[from, to].sort().join('_')}`).set({ users: [from, to].sort(), status: 'active' });
   return [await user(from, { approved: true }), await user(to, { approved: true })];
 }
 const account = async (uid: string) => (await db.doc(`accounts/${uid}`).get()).data() ?? {};
@@ -250,3 +252,41 @@ test('bought profile views are served by discovery', async () => {
   assert.equal(after.profiles.length, 2, 'exactly the views that were bought');
   assert.equal(after.limitReached, true);
 });
+
+test('a Premium member gets the larger monthly allowance', async () => {
+  // 30 used this month: a free member would be out of monthly credits.
+  const [a] = await contactPair('pw1', 'pw2', { premiumUntil: new Date(Date.now() + 30 * day) });
+  assert.equal(await code(a('requestContact', { to: 'pw2' })), 'ok');
+  const acc = await account('pw1');
+  assert.equal(acc.creditsSpent, 31, 'taken from the Premium allowance, not the wallet');
+  assert.equal((await db.doc('contactRequests/pw1_pw2').get()).data()?.creditSource, 'monthly');
+});
+
+test('the wallet shows the balance and every credit spent and returned', async () => {
+  const [a, b] = await contactPair('pw3', 'pw4', { creditsSpent: 2 });
+  await store('twallet', { productId: 'nikah_credits_small' });
+  await buy(a, 'twallet', 'nikah_credits_small');
+  await a('requestContact', { to: 'pw4' });
+  await b('respondContact', { from: 'pw3', accept: false });
+  assert.equal((await db.doc('contactRequests/pw3_pw4').get()).data()?.refunded, true, 'the request remembers the credit came back');
+  const w: any = (await a('walletHistory', {}));
+  assert.equal(w.premium, false);
+  assert.equal(w.allowance, 30);
+  assert.equal(w.premiumAllowance, 60);
+  assert.equal(w.monthlyUsed, 2);
+  assert.equal(w.wallet, 5);
+  assert.deepEqual(w.entries.map((e: any) => [e.kind, e.delta, e.bucket]), [
+    ['contact_refund', 1, 'monthly'],
+    ['contact_request', -1, 'monthly'],
+    ['bought', 5, 'wallet'],
+  ]);
+  assert.equal(w.entries[1].otherId, 'pw4');
+});
+
+test('the wallet is private to its owner', async () => {
+  const [a] = await contactPair('pw5', 'pw6');
+  await db.collection('creditLedger').add({ uid: 'pw6', delta: 9, reason: 'admin_grant', createdAt: new Date() });
+  const w: any = await a('walletHistory', {});
+  assert.deepEqual(w.entries, [], 'nothing of another member');
+});
+

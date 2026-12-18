@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
+import { blurPathOf, blurred } from '../src/photos';
 import * as r from '../src/rules';
 
 const all: r.ProposalStatus[] = ['pending', 'accepted', 'declined', 'withdrawn', 'expired'];
@@ -85,6 +87,20 @@ test('blocked, matched, proposed and hidden profiles leave discovery', () => {
   assert.equal(r.visibleInDiscovery({ ...base, hiddenUntil: t - 1 }, t), true);
 });
 
+test('numbers can be asked for only while matched after an accepted proposal', () => {
+  assert.equal(r.matchAllowsContact('active'), true);
+  for (const status of ['waiting', 'closed', 'lapsed', 'blocked', undefined]) {
+    assert.equal(r.matchAllowsContact(status), false, String(status));
+  }
+});
+
+test('only a withdrawn proposal lets the two people see each other again', () => {
+  assert.equal(r.proposalHidesFromDiscovery('withdrawn'), false);
+  for (const status of ['pending', 'accepted', 'declined', 'expired', undefined]) {
+    assert.equal(r.proposalHidesFromDiscovery(status), true, String(status));
+  }
+});
+
 test('intent and consent are required, and family profiles need the person\'s agreement', () => {
   const p = (d: Partial<r.Draft>) => r.draftProblems({ ...good, ...d }, r.DEFAULT_LIMITS, now);
   assert.ok(p({ intentConfirmed: false }).some((x) => x.includes('marriage')));
@@ -103,11 +119,58 @@ test('caste is optional, and the graduate rule is a setting', () => {
 test('private photos reach only a match, and hidden caste reaches nobody', () => {
   const c = { photos: ['a'], caste: 'Syed', photoPrivacy: 'matches', showCaste: false };
   assert.deepEqual(r.redactCard(c, false).photos, []);
-  assert.equal(r.redactCard(c, false).photosHidden, true);
+  assert.equal(r.redactCard(c, false).photosHidden, true, 'masked, but no blurred copy yet: no photo at all');
+  assert.equal(r.redactCard(c, false).photosMasked, false);
   assert.deepEqual(r.redactCard(c, true).photos, ['a']);
   assert.equal(r.redactCard(c, true).caste, '');
   assert.equal('photoPrivacy' in r.redactCard(c, true), false);
   assert.deepEqual(r.redactCard({ photos: ['a'], photoPrivacy: 'everyone' }, false).photos, ['a']);
+});
+
+test('a masked profile shows blurred copies until a match, never the clear photos', () => {
+  const c = { photos: ['a', 'b'], blurPaths: ['a-blur', 'b-blur'], photoPrivacy: 'matches' };
+  const stranger = r.redactCard(c, false);
+  assert.deepEqual(stranger.photos, ['a-blur', 'b-blur']);
+  assert.equal(stranger.photosMasked, true);
+  assert.equal(stranger.photosHidden, false);
+  assert.equal('blurPaths' in stranger, false, 'where the copies are stays on the server');
+  const match = r.redactCard(c, true);
+  assert.deepEqual(match.photos, ['a', 'b']);
+  assert.equal(match.photosMasked, false);
+  // Copies for older photos only: hidden, rather than a mix.
+  assert.deepEqual(r.redactCard({ ...c, blurPaths: ['a-blur'] }, false).photos, []);
+  // Not masked: the clear photos, for everyone.
+  assert.deepEqual(r.redactCard({ ...c, photoPrivacy: 'everyone' }, false).photos, ['a', 'b']);
+});
+
+test('the blurred copy is small, soft and next to the photo', async () => {
+  assert.equal(blurPathOf('published/u1/3-0.jpg'), 'published/u1/3-0-blur.jpg');
+  // A sharp black and white chequerboard: a blur must leave no hard edge.
+  const size = 400;
+  const pixels = Buffer.alloc(size * size * 3);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    pixels.fill(((x >> 3) + (y >> 3)) % 2 === 0 ? 0 : 255, (y * size + x) * 3, (y * size + x) * 3 + 3);
+  }
+  const photo = await sharp(pixels, { raw: { width: size, height: size, channels: 3 } }).jpeg().toBuffer();
+  const out = await blurred(photo);
+  const meta = await sharp(out).metadata();
+  assert.equal(meta.format, 'jpeg');
+  assert.equal(meta.width, 480);
+  const { data } = await sharp(out).greyscale().raw().toBuffer({ resolveWithObject: true });
+  let low = 255;
+  let high = 0;
+  for (const v of data) { low = Math.min(low, v); high = Math.max(high, v); }
+  assert.ok(high - low < 40, `no black or white edge survives (${low} to ${high})`);
+});
+
+test('every member gives a school of thought, from the list', () => {
+  assert.deepEqual(r.MADHABS, ['Hanafi', "Shafi'i", 'Maliki', 'Hanbali', 'Salafi', 'None']);
+  for (const m of r.MADHABS) assert.equal(r.madhabProblem({ madhab: m }), null, m);
+  assert.equal(r.madhabProblem({}), 'School of thought is required');
+  assert.equal(r.madhabProblem({ madhab: '' }), 'School of thought is required');
+  assert.equal(r.madhabProblem({ madhab: 'Sufi' }), 'Choose a school of thought from the list');
+  assert.equal(r.DRAFT_TEXT.madhab, 200, 'saved like the other short answers');
+  assert.ok(r.holdReasons({ fullName: 'Sara', madhab: 'call 98765 43210' }).includes('A phone number in their text'));
 });
 
 test('the monthly allowance renews, and bought credits are counted once', () => {
@@ -117,6 +180,66 @@ test('the monthly allowance renews, and bought credits are counted once', () => 
   // A new month restores the allowance only. The wallet is whatever was left.
   assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 30, purchasedCredits: 0 }, lim, '2026-12'), 30);
   assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 40, purchasedCredits: -5 }, lim, '2026-11'), 0);
+});
+
+test('Premium members get their own, larger monthly allowance', () => {
+  const lim = { ...r.DEFAULT_LIMITS, monthlyContactCredits: 30, premiumMonthlyContactCredits: 60 };
+  assert.equal(r.DEFAULT_LIMITS.premiumMonthlyContactCredits, 60);
+  assert.equal(r.monthlyAllowance(lim, false), 30);
+  assert.equal(r.monthlyAllowance(lim, true), 60);
+  assert.equal(r.availableContactCredits({ creditMonth: '2026-11', creditsSpent: 30 }, lim, '2026-11', true), 30);
+  assert.deepEqual(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 30 }, lim, '2026-11', true),
+    { source: 'monthly', update: { creditMonth: '2026-11', creditsSpent: 31 } });
+  assert.equal(r.spendContactCredit({ creditMonth: '2026-11', creditsSpent: 30 }, lim, '2026-11', false), null);
+  // A Premium setting set lower by mistake never gives Premium less than free.
+  assert.equal(r.monthlyAllowance({ ...lim, premiumMonthlyContactCredits: 10 }, true), 30);
+  assert.deepEqual(r.LIMIT_RULES.premiumMonthlyContactCredits, { kind: 'int', min: 0, max: 1000 });
+});
+
+test('the wallet history shows each credit once, newest first', () => {
+  const entries = r.walletEntries(
+    [
+      { at: 10, delta: 5, reason: 'purchase', kind: 'credits' },
+      { at: 20, delta: 5, reason: 'purchase', kind: 'dailyIntroBoost' },
+      { at: 30, delta: -1, reason: 'contact_request' },
+      { at: 40, delta: 2, reason: 'invite_reward' },
+      { at: 50, delta: 3, reason: 'admin_grant' },
+      { at: 60, delta: -5, reason: 'refund', kind: 'credits' },
+    ],
+    [
+      { at: 30, to: 'sara', status: 'declined', creditSource: 'purchased', respondedAt: 35 },
+      { at: 70, to: 'hiba', status: 'pending', creditSource: 'monthly' },
+      { at: 80, to: 'amna', status: 'expired', creditSource: 'monthly', refunded: true, refundedAt: 90 },
+      { at: 85, to: 'zara', status: 'expired', creditSource: 'monthly' },
+    ],
+  );
+  assert.deepEqual(entries.map((e) => [e.at, e.kind, e.delta, e.bucket]), [
+    [90, 'contact_refund', 1, 'monthly'],
+    [85, 'contact_request', -1, 'monthly'],
+    [80, 'contact_request', -1, 'monthly'],
+    [70, 'contact_request', -1, 'monthly'],
+    [60, 'store_refund', -5, 'wallet'],
+    [50, 'team_gift', 3, 'wallet'],
+    [40, 'invite_reward', 2, 'wallet'],
+    [35, 'contact_refund', 1, 'wallet'],
+    [30, 'contact_request', -1, 'wallet'],
+    [10, 'bought', 5, 'wallet'],
+  ], 'boosts and the ledger copy of a request are left out; an unmarked monthly refund is not guessed');
+  assert.equal(entries.find((e) => e.at === 70)?.otherId, 'hiba');
+  assert.equal(r.walletEntries([], Array.from({ length: 80 }, (_, i) => ({ at: i, to: 'x', status: 'pending' }))).length, 60);
+});
+
+test('the personality quiz scores two scales into one of four types', () => {
+  assert.equal(r.PERSONALITY_SCALES.length, 8);
+  assert.deepEqual(r.scorePersonality([0, 0, 0, 0, 0, 0, 0, 0]).result, { type: 'organiser', e: 8, p: 8 });
+  assert.deepEqual(r.scorePersonality([0, 3, 0, 3, 0, 3, 0, 3]).result, { type: 'spirited', e: 8, p: -8 });
+  assert.deepEqual(r.scorePersonality([3, 0, 3, 0, 3, 0, 3, 0]).result, { type: 'planner', e: -8, p: 8 });
+  assert.deepEqual(r.scorePersonality([3, 3, 3, 3, 3, 3, 3, 3]).result, { type: 'dreamer', e: -8, p: -8 });
+  assert.deepEqual(r.scorePersonality([1, 2, 2, 1, 1, 2, 2, 1]).result, { type: 'organiser', e: 0, p: 0 }, 'even counts as the first side');
+  assert.ok(r.scorePersonality([0, 0, 0]).problem);
+  assert.ok(r.scorePersonality([0, 0, 0, 0, 0, 0, 0, 4]).problem);
+  assert.ok(r.scorePersonality([0, 0, 0, 0, 0, 0, 0, 1.5]).problem);
+  assert.ok(r.scorePersonality('all').problem);
 });
 
 test('a credit is taken from the allowance first, then the wallet', () => {
@@ -376,6 +499,8 @@ test('photos reach a viewer only as their privacy allows', () => {
   assert.deepEqual(r.visiblePhotos(['a'], 'everyone', false), ['a']);
   assert.deepEqual(r.visiblePhotos(['a'], 'matches', false), []);
   assert.deepEqual(r.visiblePhotos(['a'], 'matches', true), ['a']);
+  assert.deepEqual(r.visiblePhotos(['a'], 'matches', false, ['a-blur']), ['a-blur']);
+  assert.deepEqual(r.visiblePhotos(['a'], 'matches', true, ['a-blur']), ['a']);
   assert.deepEqual(r.visiblePhotos(undefined, 'everyone', true), []);
 });
 

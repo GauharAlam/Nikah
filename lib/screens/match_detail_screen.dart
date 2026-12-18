@@ -23,6 +23,8 @@ import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
 import '../widgets/chat_limit_sheet.dart';
+import '../widgets/personality_fit.dart';
+import '../widgets/premium_badge.dart';
 import '../widgets/upsell_sheet.dart';
 import '../widgets/report_sheet.dart';
 
@@ -413,11 +415,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   _ContactCard(match: match),
                   const SizedBox(height: 18),
                 ],
-                if (match.photosHidden) ...<Widget>[
+                if (match.photosHidden || match.photosMasked) ...<Widget>[
                   InfoBanner(
-                    icon: Icons.visibility_off_outlined,
+                    key: const Key('detail_masked_note'),
+                    icon: Icons.blur_on_rounded,
                     variant: InfoVariant.info,
-                    text: tr('This member shares photos after you match.'),
+                    text: match.photosMasked
+                        ? tr('This member masks their photos. They become clear after you match.')
+                        : tr('This member shares photos after you match.'),
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -495,6 +500,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         title: tr('About'),
         icon: Icons.person_outline_rounded,
         children: <Widget>[
+          if (match.personality != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: PersonalityFitCard(
+                theirs: match.personality!,
+                mine: store.personality,
+                name: match.firstName,
+                onTakeQuiz: () => context.push(AppRoutes.personality),
+              ),
+            ),
           if (match.aboutMe.isNotEmpty) _Paragraph(match.aboutMe),
           ..._facts(<(IconData, String, String)>[
             (Icons.cake_outlined, tr('Age'), match.age > 0 ? trArgs('{age} years', <String, Object>{'age': match.age}) : ''),
@@ -538,6 +553,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         children: <Widget>[
           ..._facts(<(IconData, String, String)>[
             (Icons.mosque_outlined, tr('Sect'), v(match.sect)),
+            (Icons.menu_book_outlined, tr('School of thought'), v(match.madhab)),
             (Icons.schedule_rounded, tr('Prayer'), v(match.prayer)),
             (Icons.groups_outlined, tr('Caste'), v(match.caste)),
           ]),
@@ -724,6 +740,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (match.isPremium) ...<Widget>[
+                const SizedBox(width: 8),
+                const PremiumBadge(key: Key('detail_premium')),
+              ],
               const SizedBox(width: 10),
               Material(
                 color: Colors.white,
@@ -968,26 +988,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             icon: Icons.favorite_rounded,
           ),
         ),
-        const SizedBox(height: 10),
-        PositiveOutlinedButton(
-          key: const Key('detail_request_contact'),
-          label: tr('Ask for their number · 1 credit'),
-          icon: Icons.phone_in_talk_outlined,
-          gold: true,
-          onPressed: () => _requestContact(match),
-        ),
       ];
     }
-    // The proposal itself sits in the bar at the bottom of the screen.
+    // The proposal itself sits in the bar at the bottom of the screen. A number
+    // can be asked for only once a proposal is accepted.
     return <Widget>[
-      PositiveOutlinedButton(
-        key: const Key('detail_request_contact'),
-        label: tr('Ask for their number · 1 credit'),
-        icon: Icons.phone_in_talk_outlined,
-        gold: true,
-        onPressed: () => _requestContact(match),
-      ),
-      const SizedBox(height: 10),
       SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(

@@ -70,7 +70,7 @@ All in Settings & Privacy:
 
 | Switch | What it does |
 |---|---|
-| Show my photos only after we match | Others see the details but not the face |
+| Mask my profile | Others see a blurred photo until you match. The details still show |
 | Pause my profile | Hides the member from everyone and keeps everything |
 | Allow contact requests | Off means nobody can ask for the number |
 | App lock | Asks for the phone's own fingerprint, face or passcode when the app opens |

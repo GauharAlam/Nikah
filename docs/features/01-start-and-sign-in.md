@@ -179,8 +179,12 @@ after `+` in `pubspec.yaml`. A test checks this.
 
 ## Moving around the app
 
-**Five tabs** on a frosted bar at the bottom: **Today, Proposals, Journey, Scholars, Me**.
+**Five tabs** on a frosted bar at the bottom: **Today, Proposals, Journey, Community, Me**.
 
+- A green pill sits behind the open tab. Tapping another tab makes it **glide** there (for example right to left,
+  from Me to Today) instead of jumping. On the way it stretches a little and turns see-through, like glass; it is
+  solid green again when it lands. The tab it lands on grows slightly and its label turns bold. Phones set to
+  reduce motion get no glide. Only the bar moves; the page changes at once.
 - The number on Proposals is how many proposals wait for an answer.
 - The number on Journey is how many new visitors there are.
 - Back on any tab goes to Today. Back on Today asks "Press back again to exit", so the app never

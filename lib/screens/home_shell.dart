@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,8 +12,9 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/own_avatar.dart';
 
-/// The five tabs, on a floating bar: Today · Proposals · Journey · Scholars · Me.
+/// The five tabs, on a floating bar: Today · Proposals · Journey · Community · Me.
 ///
 /// Proposals carries a badge with the proposals waiting for an answer, and
 /// Journey one with the visitors since the member last looked (Activity is
@@ -132,9 +134,9 @@ class _HomeShellState extends State<HomeShell> {
       _Tab('tab_proposals', tr('Proposals'), Icons.favorite_border_rounded, Icons.favorite_rounded, badge: pending),
       // Activity lives inside Journey, so new visitors show on its badge.
       _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded, badge: store.newVisitorCount),
-      // Ask a scholar. The short name fits a fifth of a small phone.
-      _Tab('tab_scholars', tr('Scholars'), Icons.mosque_outlined, Icons.mosque_rounded),
-      _Tab('tab_me', tr('Me'), null, null, name: name),
+      // Questions answered by verified scholars.
+      _Tab('tab_community', tr('Community'), Icons.groups_outlined, Icons.groups_rounded),
+      _Tab('tab_me', tr('Me'), null, null, name: name, photo: store.profile?.photos.firstOrNull),
     ];
     // Only reached when the open tab is on its first page: screens opened from
     // a tab are popped by their own navigator first.
@@ -183,17 +185,10 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                       border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
                     ),
-                    child: Row(
-                      children: <Widget>[
-                        for (int i = 0; i < tabs.length; i++)
-                          Expanded(
-                            child: _TabButton(
-                              tab: tabs[i],
-                              active: i == shell.currentIndex,
-                              onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                            ),
-                          ),
-                      ],
+                    child: _SlidingTabs(
+                      tabs: tabs,
+                      index: shell.currentIndex,
+                      onTap: (int i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
                     ),
                   ),
                 ),
@@ -207,7 +202,7 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _Tab {
-  const _Tab(this.key, this.label, this.icon, this.activeIcon, {this.badge = 0, this.name});
+  const _Tab(this.key, this.label, this.icon, this.activeIcon, {this.badge = 0, this.name, this.photo});
 
   final String key;
   final String label;
@@ -215,8 +210,128 @@ class _Tab {
   final IconData? activeIcon;
   final int badge;
 
-  /// For the Me tab: the member's initials stand in for an icon.
+  /// For the Me tab: the member's round photo, or their initials, stand in
+  /// for an icon.
   final String? name;
+  final String? photo;
+}
+
+/// The tabs, with one green pill behind the open tab. On a tap the pill
+/// glides to the new tab instead of jumping: it stretches a little and turns
+/// see-through on the way, like glass, and is solid again when it lands.
+class _SlidingTabs extends StatefulWidget {
+  const _SlidingTabs({required this.tabs, required this.index, required this.onTap});
+
+  final List<_Tab> tabs;
+  final int index;
+  final ValueChanged<int> onTap;
+
+  @override
+  State<_SlidingTabs> createState() => _SlidingTabsState();
+}
+
+class _SlidingTabsState extends State<_SlidingTabs> with SingleTickerProviderStateMixin {
+  static const Duration _glide = Duration(milliseconds: 460);
+
+  late final AnimationController _move = AnimationController(vsync: this, duration: _glide, value: 1);
+  late double _from = widget.index.toDouble();
+  late double _to = widget.index.toDouble();
+
+  /// Where the pill is now, in tabs from the left.
+  double get _at => lerpDouble(_from, _to, Curves.easeInOutCubic.transform(_move.value))!;
+
+  @override
+  void didUpdateWidget(_SlidingTabs old) {
+    super.didUpdateWidget(old);
+    if (widget.index == old.index) return;
+    // Starts from wherever it is, even halfway through another glide.
+    _from = _at;
+    _to = widget.index.toDouble();
+    final bool still = MediaQuery.of(context).disableAnimations;
+    // A longer trip takes a little longer, so the speed feels the same.
+    final double tabs = (_to - _from).abs();
+    _move.duration = still ? Duration.zero : _glide * (0.75 + 0.12 * tabs);
+    _move.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        final double slot = box.maxWidth / widget.tabs.length;
+        return Stack(
+          children: <Widget>[
+            AnimatedBuilder(
+              animation: _move,
+              builder: (BuildContext context, _) {
+                // 0 at rest, 1 halfway through the glide.
+                final double flight = math.sin(math.pi * _move.value);
+                return Positioned(
+                  left: _at * slot,
+                  top: 0,
+                  bottom: 0,
+                  width: slot,
+                  child: IgnorePointer(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Container(
+                          key: const Key('tab_pill'),
+                          width: 44 + 14 * flight,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: AppTheme.goldAccent.withValues(alpha: 1 - 0.6 * flight),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.7 * flight), width: 1.2),
+                            boxShadow: <BoxShadow>[
+                              BoxShadow(
+                                color: AppTheme.goldAccent.withValues(alpha: 0.35 * (1 - flight)),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        // Keeps the pill level with the icons at any text size.
+                        Opacity(
+                          opacity: 0,
+                          child: Text(
+                            widget.tabs[widget.index].label,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: AppTheme.ts(10.5, FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            Row(
+              children: <Widget>[
+                for (int i = 0; i < widget.tabs.length; i++)
+                  Expanded(
+                    child: _TabButton(
+                      tab: widget.tabs[i],
+                      active: i == widget.index,
+                      onTap: () => widget.onTap(i),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _TabButton extends StatelessWidget {
@@ -230,11 +345,18 @@ class _TabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color tint = active ? AppTheme.goldAccent : AppTheme.slate600;
     Widget icon = tab.name != null
-        ? _Initials(name: tab.name!, active: active)
-        : Icon(
-            active ? tab.activeIcon : tab.icon,
-            size: 22,
-            color: active ? AppTheme.night : tint,
+        ? OwnAvatar(
+            key: const Key('tab_me_avatar'),
+            name: tab.name!,
+            photo: tab.photo,
+            size: 26,
+            ringColor: active ? AppTheme.night : AppTheme.moonlight.withValues(alpha: 0.5),
+            ringWidth: 1.4,
+          )
+        : TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: active ? AppTheme.night : tint),
+            duration: const Duration(milliseconds: 320),
+            builder: (_, Color? color, _) => Icon(active ? tab.activeIcon : tab.icon, size: 22, color: color),
           );
     if (tab.badge > 0) {
       icon = Badge(
@@ -256,65 +378,30 @@ class _TabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              width: active ? 44 : 34,
-              height: 30,
-              decoration: BoxDecoration(
-                color: active ? AppTheme.goldAccent : Colors.transparent,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              alignment: Alignment.center,
-              child: icon,
+            // The green pill behind the open tab is drawn by _SlidingTabs.
+            AnimatedScale(
+              scale: active ? 1.08 : 1,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutBack,
+              child: SizedBox(width: 44, height: 30, child: Center(child: icon)),
             ),
             const SizedBox(height: 3),
-            Text(
-              tab.label,
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 320),
               style: AppTheme.ts(
                 10.5,
                 active ? FontWeight.w800 : FontWeight.w600,
                 color: active ? AppTheme.night : AppTheme.slate600,
               ),
+              child: Text(
+                tab.label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The member's initials, in place of an icon on the Me tab.
-class _Initials extends StatelessWidget {
-  const _Initials({required this.name, required this.active});
-
-  final String name;
-  final bool active;
-
-  String get _initials {
-    final List<String> parts = name.trim().split(RegExp(r'\s+')).where((String p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return 'A';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(
-        color: active ? AppTheme.night : AppTheme.midnight,
-        shape: BoxShape.circle,
-        border: Border.all(color: active ? AppTheme.night : AppTheme.moonlight.withValues(alpha: 0.5), width: 1.4),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        _initials,
-        style: AppTheme.ts(9, FontWeight.w800, color: active ? AppTheme.gold : AppTheme.moonlight),
       ),
     );
   }

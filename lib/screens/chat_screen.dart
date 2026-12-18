@@ -18,6 +18,9 @@ import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/chat_limit_sheet.dart';
+import '../models/personality.dart';
+import '../widgets/personality_fit.dart';
+import '../widgets/premium_badge.dart';
 import '../widgets/report_sheet.dart';
 
 part 'chat_screen_parts.dart';
@@ -42,7 +45,14 @@ class _ChatScreenState extends State<ChatScreen> {
   final FocusNode _focusNode = FocusNode();
 
   int _seenCount = 0;
+
+  /// The quiz invitation was closed for this visit.
+  bool _quizPromptClosed = false;
   late final AppStore _store = context.read<AppStore>();
+
+  /// Messages from before this moment are already on screen when it opens,
+  /// so only newer ones slide in.
+  final DateTime _openedAt = DateTime.now().subtract(const Duration(seconds: 2));
 
   @override
   void initState() {
@@ -79,7 +89,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _seenCount = messages.length;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _jumpToBottomNow();
+      _glideToBottom();
       context.read<AppStore>().markThreadRead(widget.matchId);
     });
   }
@@ -89,6 +99,45 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) return;
       _jumpToBottomNow();
     });
+  }
+
+  /// A short glide to the newest message, or a jump when motion is reduced.
+  void _glideToBottom() {
+    if (!_scrollController.hasClients) return;
+    if (MediaQuery.of(context).disableAnimations) return _jumpToBottomNow();
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// Whether two messages sit together in one group of bubbles.
+  static bool _together(ChatMessage a, ChatMessage b) =>
+      a.sender == b.sender &&
+      _sameDay(a.createdAt, b.createdAt) &&
+      b.createdAt.difference(a.createdAt).inMinutes.abs() < 5;
+
+  static bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Widget _messageAt(AppStore store, List<ChatMessage> messages, int i) {
+    final ChatMessage message = messages[i];
+    final ChatMessage? before = i > 0 ? messages[i - 1] : null;
+    final ChatMessage? after = i + 1 < messages.length ? messages[i + 1] : null;
+    final bool newDay = before == null || !_sameDay(before.createdAt, message.createdAt);
+    final Widget bubble = _MessageBubble(
+      message: message,
+      showSeen: store.isSeen(widget.matchId, message),
+      onRetry: () => store.retryMessage(widget.matchId, message.id),
+      firstInGroup: before == null || newDay || !_together(before, message),
+      lastInGroup: after == null || !_together(message, after),
+      animate: message.createdAt.isAfter(_openedAt),
+    );
+    if (!newDay) return bubble;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[_DayChip(day: message.createdAt), bubble],
+    );
   }
 
   void _jumpToBottomNow() {
@@ -149,45 +198,18 @@ class _ChatScreenState extends State<ChatScreen> {
     _listenForNewMessages(messages);
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: 8,
-        title: Row(
-          children: <Widget>[
-            AppAvatar(
-              url: match.imageUrl,
-              radius: 16,
-              initials: match.firstName.isEmpty
-                  ? '?'
-                  : match.firstName.substring(0, 1).toUpperCase(),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          match.firstName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.ts(
-                            15.5,
-                            FontWeight.w800,
-                            color: AppTheme.slate900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+        titleSpacing: 0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: AppTheme.slate200.withValues(alpha: 0.7))),
+        title: _ChatTitle(
+          match: match,
+          onTap: () => context.push(AppRoutes.matchDetail(widget.matchId)),
         ),
         actions: <Widget>[
           IconButton(
@@ -218,26 +240,36 @@ class _ChatScreenState extends State<ChatScreen> {
               _ChaperoneHeader(
                 text: 'Supervised by ${store.guardian.name} & ${match.waliName}',
               ),
+            if (open && !_quizPromptClosed)
+              _PersonalityStrip(
+                mine: store.personality,
+                theirs: match.personality,
+                name: match.firstName,
+                onTakeQuiz: () => context.push(AppRoutes.personality),
+                onClose: () => setState(() => _quizPromptClosed = true),
+              ),
             Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                itemCount: messages.length + (canLoadOlder ? 1 : 0),
-                itemBuilder: (BuildContext context, int index) {
-                  if (canLoadOlder && index == 0) {
-                    return TextButton(
-                      key: const Key('load_older'),
-                      onPressed: store.loadOlderMessages,
-                      child: Text(tr('Load earlier messages')),
-                    );
-                  }
-                  final ChatMessage message = messages[index - (canLoadOlder ? 1 : 0)];
-                  return _MessageBubble(
-                    message: message,
-                    showSeen: store.isSeen(widget.matchId, message),
-                    onRetry: () => store.retryMessage(widget.matchId, message.id),
-                  );
-                },
+              child: _ChatBackdrop(
+                child: messages.isEmpty && open
+                    ? _ChatWelcome(match: match)
+                    : ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+                        itemCount: messages.length + (canLoadOlder ? 1 : 0),
+                        itemBuilder: (BuildContext context, int index) {
+                          if (canLoadOlder && index == 0) {
+                            return Center(
+                              child: TextButton.icon(
+                                key: const Key('load_older'),
+                                onPressed: store.loadOlderMessages,
+                                icon: const Icon(Icons.history_rounded, size: 16),
+                                label: Text(tr('Load earlier messages')),
+                              ),
+                            );
+                          }
+                          return _messageAt(store, messages, index - (canLoadOlder ? 1 : 0));
+                        },
+                      ),
               ),
             ),
             if (ScamDetector.threadIsRisky(messages))
@@ -253,25 +285,15 @@ class _ChatScreenState extends State<ChatScreen> {
                 onSend: _sendMessage,
               ),
             ] else
-              Padding(
-                key: const Key('chat_closed'),
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      _closedText(store, match),
-                      textAlign: TextAlign.center,
-                      style: AppTheme.bodySmall,
-                    ),
-                    if (store.waitingForMyRoom.any((MatchProfile p) => p.id == match.id))
-                      TextButton(
+              _ChatClosedCard(
+                text: _closedText(store, match),
+                action: store.waitingForMyRoom.any((MatchProfile p) => p.id == match.id)
+                    ? TextButton(
                         key: const Key('chat_make_room'),
                         onPressed: () => showChatLimitSheet(context),
                         child: Text(tr('Make room')),
-                      ),
-                  ],
-                ),
+                      )
+                    : null,
               ),
           ],
         ),

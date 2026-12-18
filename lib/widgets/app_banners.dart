@@ -140,35 +140,6 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
-/// Notification icon shown in AppBars with unread dot.
-class NotificationBell extends StatelessWidget {
-  const NotificationBell({super.key, required this.unread, this.onTap});
-
-  final int unread;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tr('Notifications'),
-      onPressed: onTap,
-      icon: Badge(
-        isLabelVisible: unread > 0,
-        label: Text('$unread'),
-        backgroundColor: AppTheme.danger,
-        textColor: Colors.white,
-        textStyle: const TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          fontFamily: AppTheme.fontFamily,
-        ),
-        offset: const Offset(3, -3),
-        child: const Icon(Icons.notifications_none_rounded, size: 24),
-      ),
-    );
-  }
-}
-
 /// Icon used by notification cards, colour-coded by [NotificationType].
 IconData notificationIcon(NotificationType type) => switch (type) {
   NotificationType.match => Icons.person_search_outlined,

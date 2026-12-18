@@ -265,6 +265,7 @@ test('an email is shared only when there is no number', async () => {
   const b = await approved('sc22b', 'female');
   await db.doc('accounts/sc22a').set({ phone: '+919800000001', email: 'a@example.com' }, { merge: true });
   await db.doc('accounts/sc22b').set({ email: 'b@example.com' }, { merge: true });
+  await db.doc('matches/sc22a_sc22b').set({ users: ['sc22a', 'sc22b'], status: 'active' });
   await a('requestContact', { to: 'sc22b' });
   await b('respondContact', { from: 'sc22a', accept: true });
   const shared = (await db.doc('contactShares/sc22a_sc22b').get()).data();

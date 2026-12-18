@@ -90,6 +90,8 @@ test('grants add credits and premium, and never take a balance below zero', asyn
   let acc = (await db.doc('accounts/grant1').get()).data()!;
   assert.equal(acc.purchasedCredits, 5);
   assert.ok((acc.premiumUntil as Timestamp).toMillis() > Date.now() + 29 * 86400000);
+  const card = (await db.doc('profiles/grant1').get()).data();
+  assert.equal((card?.premiumUntil as Timestamp).toMillis(), (acc.premiumUntil as Timestamp).toMillis(), 'the badge follows the grant');
   await a('adminGrant', { uid: 'grant1', credits: -50, reason: 'Correction' });
   acc = (await db.doc('accounts/grant1').get()).data()!;
   assert.equal(acc.purchasedCredits, 0);

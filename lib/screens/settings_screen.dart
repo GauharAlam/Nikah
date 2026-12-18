@@ -11,7 +11,6 @@ import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
-import '../models/partner_prefs.dart';
 import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../services/app_lock.dart';
@@ -22,7 +21,6 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/app_switch.dart';
-import '../widgets/partner_prefs_fields.dart';
 import '../widgets/picker_sheets.dart';
 
 /// Settings & privacy hub: notifications, modesty toggles, guardian
@@ -55,16 +53,8 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
         children: <Widget>[
-          const SectionLabel('Matching'),
-          const SizedBox(height: 10),
-          SettingsTile(
-            key: const Key('settings_partner_prefs'),
-            icon: Icons.favorite_border_rounded,
-            title: tr('Partner preferences'),
-            subtitle: partnerPrefsSummary(store.profile?.partnerPrefs ?? const PartnerPrefs()),
-            onTap: () => context.push(AppRoutes.partnerPreferences),
-          ),
-          const SizedBox(height: 22),
+          // Partner preferences, Edit Biodata, Safety Centre and About live
+          // on the Me tab only, so each page has one way in.
           const SectionLabel('Notifications'),
           const SizedBox(height: 10),
           AppCard(
@@ -100,9 +90,9 @@ class SettingsScreen extends StatelessWidget {
                 const Divider(height: 20),
                 SwitchTile(
                   key: const Key('photos_after_match_setting'),
-                  icon: Icons.visibility_off_outlined,
-                  title: tr('Show my photos only after we match'),
-                  subtitle: tr('Others see your details, but not your face'),
+                  icon: Icons.blur_on_rounded,
+                  title: tr('Mask my profile'),
+                  subtitle: tr('Others see a blurred photo until you match'),
                   value: store.profile?.photoPrivacy == 'matches',
                   onChanged: (bool v) =>
                       store.updatePrivacy(photoPrivacy: v ? 'matches' : 'everyone'),
@@ -228,27 +218,6 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => pickLanguage(context),
           ),
           const SizedBox(height: 10),
-          SettingsTile(
-            icon: Icons.shield_outlined,
-            title: tr('Safety Centre'),
-            subtitle: tr('Scams to watch for and how to report'),
-            onTap: () => context.push(AppRoutes.safety),
-          ),
-          const SizedBox(height: 10),
-          SettingsTile(
-            icon: Icons.edit_outlined,
-            title: tr('Edit Biodata'),
-            subtitle: tr('Update your visible profile'),
-            onTap: () => context.push(AppRoutes.editProfile),
-          ),
-          const SizedBox(height: 10),
-          SettingsTile(
-            icon: Icons.info_outline_rounded,
-            title: tr('About Nikah'),
-            subtitle: tr('FAQs, guidelines & support'),
-            onTap: () => context.push(AppRoutes.about),
-          ),
-          const SizedBox(height: 26),
           SettingsTile(
             key: const Key('blocked_members'),
             icon: Icons.block_rounded,

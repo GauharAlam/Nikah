@@ -17,13 +17,14 @@ class OnboardingShell extends StatelessWidget {
     this.backTooltip,
   });
 
-  static const int totalSteps = 6;
+  static const int totalSteps = 7;
   static const List<String> _cheers = <String>[
     'Great start',
     'Keep going',
     'Looking good',
     'Halfway there',
     'Almost there',
+    'Nearly done',
     'Last step',
   ];
 

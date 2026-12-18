@@ -52,7 +52,9 @@ export const submitProfile = onCall(async (req) => {
     if (stage === 'submitted') return { stage, version: acc.submissionVersion as number };
     if (!R.canSubmit(stage)) throw new HttpsError('failed-precondition', 'Your profile is already approved.');
     if (!draft) throw new HttpsError('failed-precondition', 'Complete your profile first.');
-    const problems = R.draftProblems(draft, lim, new Date());
+    // School of thought is asked of everyone who sends, new or editing.
+    const madhab = R.madhabProblem(draft);
+    const problems = [...R.draftProblems(draft, lim, new Date()), ...(madhab ? [madhab] : [])];
     if (problems.length > 0) throw new HttpsError('failed-precondition', problems[0], { problems });
     const next = (acc.submissionVersion ?? 0) + 1;
     tx.set(db.doc(`submissions/${uid}`), { kind: 'new', version: next, draft, createdAt: FieldValue.serverTimestamp() });
@@ -102,7 +104,9 @@ export const submitEdits = onCall(async (req) => {
     const [draftSnap, accSnap] = await Promise.all([tx.get(db.doc(`drafts/${uid}`)), tx.get(accountRef(uid))]);
     const draft = draftSnap.data() as R.Draft | undefined;
     if (!draft) throw new HttpsError('failed-precondition', 'Nothing to submit.');
-    const problems = R.draftProblems(draft, lim, new Date());
+    // School of thought is asked of everyone who sends, new or editing.
+    const madhab = R.madhabProblem(draft);
+    const problems = [...R.draftProblems(draft, lim, new Date()), ...(madhab ? [madhab] : [])];
     if (problems.length > 0) throw new HttpsError('failed-precondition', problems[0], { problems });
     const next = (accSnap.data()?.submissionVersion ?? 0) + 1;
     // A profile still waiting for its first check stays a first check, with these edits in it.
@@ -140,4 +144,26 @@ export const submitDocument = onCall(async (req) => {
     status: 'pending', paths, submittedAt: FieldValue.serverTimestamp(), rejectionReason: FieldValue.delete(),
   }, { merge: true });
   return { status: 'pending' };
+});
+
+/**
+ * The personality quiz. Only the answer numbers are sent; the server scores
+ * them, so the result on a profile is always one the quiz can give. It needs
+ * no review: it changes no facts, only a short description of temperament.
+ * Kept on the account (with the answers, private) and on the profile (the
+ * result, which other members see).
+ */
+export const savePersonality = onCall(async (req) => {
+  const uid = await activeUid(req);
+  const { result, problem } = R.scorePersonality(req.data?.answers);
+  if (!result) throw new HttpsError('invalid-argument', problem ?? 'Answer all the questions.');
+  await rateLimit(uid, 'personality', 20, 24 * 3600 * 1000);
+  const personality = { ...result, at: FieldValue.serverTimestamp() };
+  const profile = db.doc(`profiles/${uid}`);
+  const batch = db.batch();
+  batch.set(accountRef(uid), { personality: { ...personality, answers: req.data.answers } }, { merge: true });
+  if ((await profile.get()).exists) batch.update(profile, { personality: result });
+  logEvent(batch, uid, 'personality_saved', undefined, { type: result.type });
+  await batch.commit();
+  return result;
 });

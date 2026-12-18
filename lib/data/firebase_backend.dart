@@ -15,9 +15,11 @@ import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/verification_doc.dart';
+import '../models/wallet.dart';
 import '../widgets/status_gate.dart';
 import 'backend.dart';
 
@@ -297,6 +299,7 @@ class FirebaseBackend implements Backend {
           subjectConfirmed: d['subjectConfirmed'] as bool? ?? false,
           paused: d['paused'] as bool? ?? false,
           browsePrivately: d['browsePrivately'] as bool? ?? false,
+          personality: Personality.fromMap(d['personality']),
         );
       });
 
@@ -320,6 +323,7 @@ class FirebaseBackend implements Backend {
           decisionsPerDay: l['decisionsPerDay'] as int? ?? 10,
           pendingLimit: l['pendingLimit'] as int? ?? 15,
           monthlyContactCredits: l['monthlyContactCredits'] as int? ?? 30,
+          premiumMonthlyContactCredits: l['premiumMonthlyContactCredits'] as int? ?? 60,
           requireIdProof: l['requireIdProof'] as bool? ?? true,
           requirePhone: l['requirePhone'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
@@ -1232,6 +1236,17 @@ class FirebaseBackend implements Backend {
                   : DateTime.fromMillisecondsSinceEpoch((d['expiresAt'] as num).toInt()),
             );
           }).toList());
+
+  @override
+  Future<WalletSummary> walletHistory() async => WalletSummary.fromMap(await _call('walletHistory'));
+
+  @override
+  Future<Personality> savePersonality(List<int> answers) async {
+    final Personality? result =
+        Personality.fromMap(await _call('savePersonality', <String, dynamic>{'answers': answers}));
+    if (result == null) throw StateError('The quiz result could not be read.');
+    return result;
+  }
 
   // ─── Review tools ──────────────────────────────────────────────────────────
 

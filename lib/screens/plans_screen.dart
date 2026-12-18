@@ -269,14 +269,15 @@ class _WhatOpens extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
-    final String credits = trArgs('{count}/month', <String, Object>{'count': store.monthlyCredits});
+    final String freeCredits = trArgs('{count}/month', <String, Object>{'count': store.freeMonthlyCredits});
+    final String premiumCredits = trArgs('{count}/month', <String, Object>{'count': store.premiumMonthlyCredits});
     final List<(IconData, String, String, String)> rows = <(IconData, String, String, String)>[
       (Icons.person_search_outlined, tr('Profiles you can open'), '${store.freeProfileAllowance}', tr('All')),
       (Icons.favorite_border_rounded, tr('Proposals a day'), '${store.dailyProposalLimit}', tr('Unlimited')),
       (Icons.hourglass_empty_rounded, tr('Proposals waiting at once'), '${store.pendingLimit}', tr('Unlimited')),
       (Icons.tune_rounded, tr('Education, work and city filters'), tr('No'), tr('Yes')),
       (Icons.visibility_outlined, tr('Who visited your profile'), tr('Count'), tr('Names')),
-      (Icons.phone_in_talk_outlined, tr('Contact credits'), credits, credits),
+      (Icons.phone_in_talk_outlined, tr('Contact credits'), freeCredits, premiumCredits),
     ];
     return Container(
       key: const Key('paywall_compare'),

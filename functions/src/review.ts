@@ -2,9 +2,10 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
-  accountRef, audit, checkUpload, db, idArg, isOwnerRequest, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg,
+  accountRef, audit, checkUpload, db, idArg, isOwnerRequest, ledger, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg,
 } from './shared';
 
 /**
@@ -16,8 +17,17 @@ function prefsFrom(d: Record<string, any>): Record<string, unknown> {
   return Object.fromEntries(R.PARTNER_PREF_KEYS.map((k) => [k, prefs[k] ?? FieldValue.delete()]));
 }
 
+/** The quiz result from the account, for the profile. Never the answers. */
+function personalityOf(account: Record<string, any> | undefined): Record<string, unknown> {
+  const x = account?.personality;
+  if (!x || typeof x.type !== 'string') return {};
+  return { personality: { type: x.type, e: x.e, p: x.p } };
+}
+
 /** What members may see of a reviewed draft. Partner preferences stay private. */
-function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[], approvedDocs: string[], live: boolean) {
+function cardFrom(
+  uid: string, d: Record<string, any>, photoPaths: string[], approvedDocs: string[], live: boolean, blurPaths: string[],
+) {
   const location = [d.homeCity, d.homeState].filter(Boolean).join(', ');
   const universities: string[] = d.almaMaters ?? [];
   return {
@@ -27,7 +37,7 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[], app
     maritalStatus: d.maritalStatus, marriageReadiness: d.marriageReadiness, height: d.height,
     aboutMe: d.aboutMe ?? '', selfManaged: d.managedBy !== 'family', verified: R.isVerified(approvedDocs), live,
     ...(approvedDocs.length > 0 ? { verifiedDocs: approvedDocs } : {}),
-    sect: d.sect ?? '', prayer: d.prayer ?? '', practices: d.practices ?? [], children: d.children ?? '',
+    sect: d.sect ?? '', madhab: d.madhab ?? '', prayer: d.prayer ?? '', practices: d.practices ?? [], children: d.children ?? '',
     languages: d.preferredLanguage ?? '', graduationYear: d.graduationYear ?? '', educationStatus: d.educationStatus ?? '',
     employmentStatus: d.employmentStatus ?? '', workCity: d.workCity ?? '', careerDescription: d.careerDescription ?? '',
     family: {
@@ -35,10 +45,19 @@ function cardFrom(uid: string, d: Record<string, any>, photoPaths: string[], app
       location: d.familyLocation ?? '', siblings: d.siblings ?? '',
     },
     photoPrivacy: d.photoPrivacy === 'matches' ? 'matches' : 'everyone',
+    // Blurred copies, shown instead of the photos while the profile is masked.
+    blurPaths: blurPaths.length > 0 ? blurPaths : FieldValue.delete(),
     showCaste: d.showCaste !== false, allowFamilyShare: d.allowFamilyShare !== false,
     showOnline: d.showOnline !== false,
   };
 }
+
+/** A Premium end date bought before the profile was live, so its card shows the badge too. */
+const premiumOf = (account: Record<string, any> | undefined) => (account?.premiumUntil ? { premiumUntil: account.premiumUntil } : {});
+
+/** Blurred copies of [published], made only while the draft asks to mask the profile. */
+const blurFor = (uid: string, draft: Record<string, any>, published: string[]) =>
+  (draft.photoPrivacy === 'matches' ? tryBlurCopies(uid, published) : Promise.resolve([] as string[]));
 
 /** Set when a profile first goes live, not on later changes, so an edit does not make it "new" again. */
 const justLive = () => ({ approvedAt: FieldValue.serverTimestamp(), lastActiveAt: FieldValue.serverTimestamp() });
@@ -57,11 +76,16 @@ async function approvedDocsOf(uid: string): Promise<string[]> {
 export async function goLiveBeforeReview(uid: string, draft: Record<string, any>, version: number): Promise<void> {
   const paths = photosOf(uid, draft);
   const [published, approvedDocs] = await Promise.all([publishPhotos(uid, paths, version), approvedDocsOf(uid)]);
+  const blur = await blurFor(uid, draft, published);
   const staff = await db.collection('staff').where('role', 'in', ['admin', 'reviewer']).get();
   // Suspended or held while the photos were copied: it waits in the queue instead.
-  if (!R.inGoodStanding({ ...(await accountRef(uid).get()).data(), stage: 'approved' })) throw new Error('not in good standing');
+  const account = (await accountRef(uid).get()).data();
+  if (!R.inGoodStanding({ ...account, stage: 'approved' })) throw new Error('not in good standing');
   const batch = db.batch();
-  batch.set(db.doc(`profiles/${uid}`), { ...cardFrom(uid, draft, published, approvedDocs, true), ...justLive(), ...prefsFrom(draft) }, { merge: true });
+  batch.set(db.doc(`profiles/${uid}`), {
+    ...cardFrom(uid, draft, published, approvedDocs, true, blur), ...justLive(), ...prefsFrom(draft), ...premiumOf(account),
+    ...personalityOf(account),
+  }, { merge: true });
   batch.set(accountRef(uid), {
     stage: 'approved', approvedAt: FieldValue.serverTimestamp(), reviewPending: true,
     rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
@@ -73,7 +97,7 @@ export async function goLiveBeforeReview(uid: string, draft: Record<string, any>
     if (s.id !== uid) notify(batch, s.id, 'review', 'New profile to check', 'A new member is live. Check them on the admin site.', '/notifications');
   }
   await batch.commit();
-  await removeOldPublished(uid, published);
+  await removeOldPublished(uid, [...published, ...blur]);
   const user = await getAuth().getUser(uid);
   await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved: true });
 }
@@ -203,13 +227,16 @@ export const reviewProfile = onCall(async (req) => {
       throw new HttpsError('failed-precondition', 'The person has not confirmed this profile from their own phone.');
     }
     const [published, approvedDocs] = await Promise.all([publishPhotos(uid, paths, sub.version), approvedDocsOf(uid)]);
+    const blur = await blurFor(uid, draft, published);
     // Approving what someone wrote never lifts a hold, a suspension or their own
     // pause. Read again here, since copying the photos took a moment.
-    const now = { ...(await accountRef(uid).get()).data(), stage: 'approved' } as R.Standing;
+    const fresh = (await accountRef(uid).get()).data();
+    const now = { ...fresh, stage: 'approved' } as R.Standing;
     approved = R.inGoodStanding(now);
     shown = R.showsProfile(now);
     batch.set(db.doc(`profiles/${uid}`), {
-      ...cardFrom(uid, draft, published, approvedDocs, shown), ...(isEdit ? {} : prefsFrom(draft)), ...(isEdit || wasLive ? {} : justLive()),
+      ...cardFrom(uid, draft, published, approvedDocs, shown, blur), ...(isEdit ? {} : prefsFrom(draft)),
+      ...(isEdit || wasLive ? {} : justLive()), ...premiumOf(fresh), ...personalityOf(fresh),
     }, { merge: true });
     batch.set(accountRef(uid), {
       stage: 'approved', ...(wasLive ? {} : { approvedAt: FieldValue.serverTimestamp() }), reviewedBy: reviewer,
@@ -223,7 +250,7 @@ export const reviewProfile = onCall(async (req) => {
         isEdit ? 'Your profile was updated.' : 'Your profile is now live.', '/home/discovery');
     }
     await batch.commit();
-    await removeOldPublished(uid, published);
+    await removeOldPublished(uid, [...published, ...blur]);
   } else {
     const stage = decision === 'changes' ? 'changes_requested' : 'rejected';
     batch.set(accountRef(uid), {
@@ -263,11 +290,13 @@ async function rewardInviter(uid: string, rawCode: unknown): Promise<void> {
       invitedCount: FieldValue.increment(1), inviteCredits: FieldValue.increment(reward),
       purchasedCredits: FieldValue.increment(reward),
     }, { merge: true });
+    if (reward > 0) ledger(tx, inviter, reward, 'invite_reward', { friend: uid });
     if (reward > 0) notify(tx, inviter, 'contact', 'You earned contact credits', 'Someone you invited was approved.', '/invite');
     logEvent(tx, inviter, 'invite_rewarded', uid, { credits: reward });
     logEvent(tx, uid, 'joined_by_invite', inviter, { credits: welcome });
     if (welcome > 0) {
       tx.set(accountRef(uid), { purchasedCredits: FieldValue.increment(welcome), inviteWelcome: welcome }, { merge: true });
+      ledger(tx, uid, welcome, 'invite_welcome', { inviter });
       notify(tx, uid, 'contact', 'You got free contact credits', 'A gift for joining with a friend\'s invite.', '/invite');
     }
   });

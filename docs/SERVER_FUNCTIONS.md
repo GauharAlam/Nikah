@@ -24,13 +24,14 @@ limits, credits, Premium, who can see whom, and every staff action.
 
 | Function | Who | What it does |
 |---|---|---|
-| `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue. After being taken down, always in the queue |
-| `submitEdits` | Member | Sends changes of a live profile for review |
+| `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue. After being taken down, always in the queue. A school of thought from the list is required |
+| `submitEdits` | Member | Sends changes of a live profile for review. Also needs a school of thought, so older members add one on their next edit |
 | `submitDocument` | Signed in | Saves an ID or other proof for review. 20 a day |
 | `listReviewQueue` | Reviewer | Profiles and edits that wait |
 | `reviewProfile` | Reviewer | Approve, ask for changes, or reject |
 | `getDocumentUrl` | Reviewer | Opens a document for 5 minutes, and logs it |
 | `reviewDocument` | Reviewer | Approve, ask for a new one, or reject |
+| `savePersonality` | Member | Scores the 8 quiz answers and saves the result. The answers stay private; only the result goes on the profile card. 20 a day |
 
 ## Finding people · `discovery.ts`
 
@@ -52,7 +53,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `respondProposal` | Member | Accept or decline |
 | `withdrawProposal` | Member | Takes back a proposal |
 | `expireProposals` | Automatic, daily | Ends old proposals, closes quiet chats, ends matches that waited too long |
-| `requestContact` | Member | Asks for contact details. Costs 1 credit |
+| `requestContact` | Member | Asks for contact details, only with an open chat after an accepted proposal. Costs 1 credit |
 | `respondContact` | Member | Accept or decline. A decline gives the credit back |
 | `expireContactRequests` | Automatic, daily | Ends old requests and gives credits back |
 | `proposeMeeting` | Member | Suggests a time |
@@ -104,6 +105,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | Function | Who | What it does |
 |---|---|---|
 | `validatePurchase` | Signed in | Asks Google if the payment is real, then gives what was bought |
+| `walletHistory` | Signed in | Credit balances (this month and bought), the member's monthly allowance (bigger while Premium), and every credit bought, used or given back |
 | `refreshPurchase` | Reviewer | Reads a purchase again, for support |
 | `onPlayNotification` | Automatic, from Google | Renewals and refunds |
 | `onAppStoreNotification` | Automatic, from Apple | For later. Apple payments are off |
@@ -113,7 +115,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 
 | Function | Who | What it does |
 |---|---|---|
-| `updatePrivacy` | Member | The privacy switches |
+| `updatePrivacy` | Member | The privacy switches. Turning on "Mask my profile" makes the blurred photo copies at once |
 | `updatePartnerPrefs` | Member | Who they hope to meet |
 | `touchActive` | Member | "I am using the app now" |
 | `unmatch` | Member | Ends a conversation |
@@ -188,7 +190,8 @@ All of these are for the owner only, and each is written in the audit log when i
 |---|---|
 | [rules.ts](../functions/src/rules.ts) | **All decisions**: limits, scores, who may do what, texts of the push. No database, so it is easy to test |
 | [shared.ts](../functions/src/shared.ts) | Helpers everyone uses: roles, limits, `notify`, `audit`, credits, opening a match |
-| [cards.ts](../functions/src/cards.ts) | Makes the profile card another member may see |
+| [cards.ts](../functions/src/cards.ts) | Makes the profile card another member may see. Says `premium: true` for a Premium member, never the end date |
+| [photos.ts](../functions/src/photos.ts) | Makes the small, soft, blurred copy of each photo of a masked profile, next to the photo in storage |
 | [chats.ts](../functions/src/chats.ts) | The daily cleaning of chats |
 | [expiry.ts](../functions/src/expiry.ts) | Ends old proposals |
 | [stores.ts](../functions/src/stores.ts) | Talks to Google Play and Apple |

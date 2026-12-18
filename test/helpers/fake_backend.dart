@@ -7,9 +7,11 @@ import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
 import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
+import 'package:nikah_app/models/personality.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/qa.dart';
 import 'package:nikah_app/models/verification_doc.dart';
+import 'package:nikah_app/models/wallet.dart';
 
 MatchProfile card(String id) => MatchProfile.fromCard(<String, dynamic>{
       'id': id,
@@ -45,6 +47,9 @@ class FakeBackend implements Backend {
 
   /// Holds the next page back until completed.
   Completer<void>? gate;
+
+  /// The filters of every deck request, in order.
+  final List<MatchFilters> fetchedWith = <MatchFilters>[];
   Object? failNext;
   Object? failDraft;
 
@@ -136,6 +141,7 @@ class FakeBackend implements Backend {
   Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false}) async {
     lastQuery = filters.query;
     lastNearby = nearby;
+    fetchedWith.add(filters);
     await _record('fetchIntroductions:$cursor');
     final Completer<void>? held = gate;
     gate = null;
@@ -375,6 +381,23 @@ class FakeBackend implements Backend {
   final StreamController<Map<String, bool>> notificationPrefs = StreamController<Map<String, bool>>.broadcast();
   @override
   Stream<List<PurchaseRecord>> watchPurchases(String uid) => purchaseRecords.stream;
+
+  /// What `walletHistory` returns.
+  WalletSummary wallet = const WalletSummary();
+  @override
+  Future<WalletSummary> walletHistory() async {
+    await _record('walletHistory');
+    return wallet;
+  }
+
+  /// The answers of the last quiz saved.
+  List<int>? personalityAnswers;
+  @override
+  Future<Personality> savePersonality(List<int> answers) async {
+    await _record('savePersonality');
+    personalityAnswers = answers;
+    return Personality.score(answers);
+  }
   @override
   Stream<Map<String, bool>> watchNotificationPrefs(String uid) => notificationPrefs.stream;
   @override

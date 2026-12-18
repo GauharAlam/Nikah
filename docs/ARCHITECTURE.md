@@ -132,7 +132,7 @@ since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
 | Today | `/home/discovery` | Daily introductions, swiped up for the next |
 | Proposals | `/home/proposals` | Proposals received and sent, contact requests. Badge: proposals waiting |
 | Journey | `/home/matches` | Each match with its journey step. Activity (`/home/matches/activity`) opens from here. Badge: visitors since last look |
-| Scholars | `/home/matches/qa` | Ask a scholar. The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
+| Community | `/home/matches/qa` | Ask a scholar (called Scholars in build 14). The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
 | Me | `/home/profile` | Own card, membership at `/home/profile/membership`, grouped settings |
 
 `/home/premium` was a tab once. Notifications already sent still link there, so it redirects to
@@ -199,8 +199,9 @@ result as a vertical, reel-style feed (`lib/screens/discovery_screen.dart`): one
 screen, swiped up for the next and down to go back, pulled down on the first card to refresh.
 
 1. **Window.** It reads 60 live profiles of the opposite gender, newest approval first.
-2. **Hard rules.** It drops blocks in either direction, existing proposals and matches, hidden
-   and inactive profiles, and in nearby mode anyone outside the member's city.
+2. **Hard rules.** It drops blocks in either direction, proposals either way (except withdrawn
+   ones, `proposalHidesFromDiscovery`), matches, hidden and inactive profiles, and in nearby mode
+   anyone outside the member's city.
 3. **Both sides' preferences.** It keeps a profile only if each person fits the other's partner
    preferences (`mutuallyCompatible` in `rules.ts`): age range, marital statuses and sects, and
    caste when it is strict. An unset preference means any. A sect or marital-status preference

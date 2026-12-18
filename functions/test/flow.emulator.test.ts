@@ -110,6 +110,7 @@ test('contact needs the recipient, and a repeat request is not charged twice', a
   const h = await user('h', { approved: true });
   await db.doc('accounts/h').set({ phone: '+911111111111' });
   await db.doc('accounts/k').set({ phone: '+912222222222' });
+  await db.doc('matches/h_k').set({ users: ['h', 'k'], status: 'active' });
   await k('requestContact', { to: 'h' });
   await k('requestContact', { to: 'h' });
   assert.equal((await db.doc('accounts/k').get()).data()?.creditsSpent, 1);
@@ -131,6 +132,7 @@ test('a declined contact request gives the credit back', async () => {
   const g = await user('g', { approved: true });
   const month = new Date().toISOString().slice(0, 7);
   await db.doc('accounts/k').set({ creditMonth: month, creditsSpent: 4 }, { merge: true });
+  await db.doc('matches/g_k').set({ users: ['g', 'k'], status: 'active' });
   await k('requestContact', { to: 'g' });
   assert.equal((await db.doc('accounts/k').get()).data()?.creditsSpent, 5);
   await g('respondContact', { from: 'k', accept: false });

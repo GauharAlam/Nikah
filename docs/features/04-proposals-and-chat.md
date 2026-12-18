@@ -38,6 +38,8 @@ flowchart TD
 - **A decline is final.** The same person cannot send another one.
 - If both people send one, they match at once.
 - Only the sender can withdraw. Only the receiver can accept or decline.
+- After a withdrawal, both people show in each other's Today again, and the sender may propose
+  again. Only **Not for me** hides a profile.
 - Premium has no daily or waiting limit. Two small products raise them for free members.
 - A person with no room for a new chat must make room before sending or accepting.
 
@@ -95,8 +97,30 @@ start in time, or our team closed it.
 **What it is.** Text messages between two matched people.
 
 - Up to 2,000 letters. A message cannot be edited or deleted.
-- The last message shows "Seen" when the other person has read it.
-- A message that was not sent shows "Not sent. Tap to retry".
+- Your messages show one tick when sent and two light-green ticks ("Seen") once the other person has
+  read them.
+- A message that was not sent turns red and shows "Not sent" with a "Tap to retry" button.
+
+**How it looks.**
+- At the top: their photo in a green ring, their name, a gold crown if they are Premium, and a line
+  under the name. That line says "Active now" (with a softly pulsing dot) or "Active today" only when
+  the server says so; otherwise "Your match on Nikah". We never make up an online status. Tapping
+  the name opens their profile.
+- Behind the messages: a soft green wash with a faint pattern of eight-point stars.
+- Your messages are green bubbles, theirs are white. Messages one after another from the same person,
+  within 5 minutes, sit close together, and only the last has a tail.
+- "Today", "Yesterday" or the date sits between days.
+- New messages slide and fade in; older ones are simply there when the chat opens. The send button
+  grows and turns green once there is text, and the box lights up green while you type. Phones set
+  to reduce motion get no animation.
+- Before the first message, a card says "Say salam to {name}".
+- **Personality.** If the other person took the personality quiz, their type follows the line under
+  their name. Under the header, when both took it, a strip says "86% personality fit · Sara is a
+  Lively Spirit"; tapping it shows both types and two short notes. If you have not taken it, the strip
+  invites you to (it can be closed for that visit). If only they have not, nothing shows. See
+  [Personality quiz](02-profile-and-review.md#personality-quiz).
+- The reply-idea row sizes itself to the text, so the words are never cut off, even with large
+  text turned on in the phone settings.
 - The notification says only "You have a new message", never the words or the sender.
 - **Our staff never read chats.** They can see that a chat exists and how many messages it has, not the
   words. The only exception is a locked legal record made by the owner, see
@@ -138,7 +162,8 @@ It only warns; it never blocks a message. The report button is at the top of the
 
 ## Contact request
 
-**What it is.** A way to ask for someone's phone number and email.
+**What it is.** A way to ask for someone's phone number and email, **only after a proposal is
+accepted** and the chat is open. The button "Ask for their number" shows only then.
 
 **How it works**
 1. The asker spends **1 credit**. Monthly credits are used first, then bought credits.
@@ -147,6 +172,10 @@ It only warns; it never blocks a message. The report button is at the top of the
 4. If they decline, or do not answer in `contactExpiryDays` (14), the credit comes back.
 
 **Rules**
+- Proposal first. Without an accepted proposal and an open chat, the server refuses the request.
+  This includes a chat still waiting for a free place, so numbers never get round the chat limit.
+- Numbers are shared only while the chat is open. If it ended before the answer, accepting is refused;
+  declining still works, and the credit comes back when the request ends.
 - Members pay only for a yes.
 - A decline is final.
 - A member can turn off contact requests in Settings.

@@ -32,8 +32,8 @@ export const fetchIntroductions = onCall(async (req) => {
     accountRef(uid).collection('blocks').get(),
     db.collectionGroup('blocks').where('target', '==', uid).get(),
     accountRef(uid).collection('hidden').get(),
-    db.collection('proposals').where('from', '==', uid).select('to').limit(2000).get(),
-    db.collection('proposals').where('to', '==', uid).select('from').limit(2000).get(),
+    db.collection('proposals').where('from', '==', uid).select('to', 'status').limit(2000).get(),
+    db.collection('proposals').where('to', '==', uid).select('from', 'status').limit(2000).get(),
     db.collection('matches').where('users', 'array-contains', uid).select('users').limit(2000).get(),
     accountRef(uid).collection('viewed').get(),
     accountRef(uid).get(),
@@ -46,7 +46,11 @@ export const fetchIntroductions = onCall(async (req) => {
     viewLimit, R.countFor(accSnap.data()?.viewKey, accSnap.data()?.viewCount, viewKey),
   );
   const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
-  const proposed = new Set([...sent.docs.map((d) => d.data().to), ...received.docs.map((d) => d.data().from)]);
+  // A withdrawn proposal puts both people back in each other's deck.
+  const live = (d: FirebaseFirestore.QueryDocumentSnapshot) => R.proposalHidesFromDiscovery(d.data().status);
+  const proposed = new Set([
+    ...sent.docs.filter(live).map((d) => d.data().to), ...received.docs.filter(live).map((d) => d.data().from),
+  ]);
   const matched = new Set(matches.docs.flatMap((d) => d.data().users as string[]));
   const hiddenUntil = new Map(hidden.docs.map((d) => [d.id, (d.data().until as Timestamp).toMillis()]));
 

@@ -9,13 +9,17 @@ What messages the app sends, when, and how to change them.
 | | Where | What it says |
 |---|---|---|
 | **Push** | On the phone, even when the app is closed | General words only. Never a name, never the words of a message |
-| **List** | Inside the app, the bell icon | A little more, with a tap to open the right page |
+| **List** | Inside the app, the bell at the top right of the Today tab, with the unread count | A little more, with a tap to open the right page |
 
 **Rules**
 - Turning a category off stops the push. The list inside the app still has it.
 - A notification leaves the list one day after it was seen. The database then deletes it by itself.
 - Both use the member's language (English, Hindi or Hinglish).
 - A tap can only open pages on a fixed list, so a bad link can never open something else.
+- A page opens only once. Tapping the bell several times, tapping a notification twice, or a push for
+  the page that is already open never stacks copies, so one Back always returns to where you were
+  (`AppNav` in [app_router.dart](../../lib/app_router.dart)). A notification for a main tab switches to
+  that tab instead of opening on top.
 
 ## Categories
 

@@ -242,11 +242,23 @@ class _CreditsCard extends StatelessWidget {
             style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const Key('membership_buy_credits'),
-            onPressed: () => context.push(AppRoutes.plans),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(tr('Buy more')),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: <Widget>[
+              FilledButton.tonalIcon(
+                key: const Key('membership_wallet'),
+                onPressed: () => context.push(AppRoutes.wallet),
+                icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                label: Text(tr('Open wallet')),
+              ),
+              OutlinedButton.icon(
+                key: const Key('membership_buy_credits'),
+                onPressed: () => context.push(AppRoutes.plans),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(tr('Buy more')),
+              ),
+            ],
           ),
         ],
       ),

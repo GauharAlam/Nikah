@@ -125,9 +125,21 @@ void main() {
     await tap(tester, find.byKey(const Key('who_self')));
     await tap(tester, find.byKey(const Key('pick_height')));
     await sheetTap(tester, find.text('5\'4"'));
+    // The school of thought is required.
+    await tap(tester, next);
+    expect(find.text('Select your school of thought.'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('pick_madhab')));
+    await sheetTap(tester, find.text('Hanafi'));
+    expect(find.byKey(const Key('partner_age')), findsNothing, reason: 'the partner has a page of its own');
     await tap(tester, next);
 
-    // 3 — education: non-graduates cannot continue.
+    // 3 — your future partner, on its own page. All of it is optional.
+    expect(find.text('Your future partner'), findsWidgets);
+    expect(find.byKey(const Key('partner_step_note')), findsOneWidget);
+    expect(find.byKey(const Key('pick_height')), findsNothing, reason: 'nothing about yourself here');
+    await tap(tester, next);
+
+    // 4 — education: non-graduates cannot continue.
     await tap(tester, find.byKey(const Key('pick_alma')));
     await tap(tester, find.text('Aligarh Muslim University'));
     await tap(tester, find.byKey(const Key('alma_done')));
@@ -141,16 +153,23 @@ void main() {
     await sheetTap(tester, find.text('Doctor'));
     await tap(tester, next);
 
-    // 4 — photos
+    // 5 — photos
     await tap(tester, next);
     expect(store.profile!.photos, <String>[photo]);
     await tap(tester, next);
 
-    // 5 — verification
+    // 6 — verification
     expect(find.byKey(const Key('step_doc_name-proof')), findsOneWidget);
     await tap(tester, next);
 
-    // 6 — review
+    // 7 — review
+    expect(find.text('Review and submit'), findsOneWidget);
+    // The partner page can be reopened from the review, and leads back here.
+    await tap(tester, find.byKey(const Key('edit_step_3')));
+    expect(find.byKey(const Key('partner_step_note')), findsOneWidget);
+    for (int i = 0; i < 4; i++) {
+      await tap(tester, next);
+    }
     expect(find.text('Review and submit'), findsOneWidget);
     expect(store.isLoggedIn, isFalse, reason: 'intent and consent are required');
     await tap(tester, find.byKey(const Key('confirm_intent')));
@@ -221,7 +240,7 @@ void main() {
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
         'bk_profile': WardProfile.encode(
-          const WardProfile(onboardingStep: 4, displayName: 'Sara', quickStart: true),
+          const WardProfile(onboardingStep: 5, displayName: 'Sara', quickStart: true),
         ),
       },
     );
@@ -459,7 +478,7 @@ void main() {
     expect(find.descendant(of: section('family'), matching: find.byKey(const Key('family_after_match'))), findsOneWidget);
     // Nothing to answer yet, so the next step waits after the reading.
     expect(
-      tester.getRect(find.byKey(const Key('detail_request_contact'))).top,
+      tester.getRect(find.byKey(const Key('detail_incompatible'))).top,
       greaterThan(tester.getRect(section('trust')).top),
     );
 
@@ -710,7 +729,9 @@ void main() {
       tester,
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
-        'bk_profile': WardProfile.encode(const WardProfile(onboardingStep: 2, height: '5\'4"', quickStart: true)),
+        'bk_profile': WardProfile.encode(
+          const WardProfile(onboardingStep: 2, height: '5\'4"', madhab: 'Hanafi', quickStart: true),
+        ),
       },
     );
     router.go(AppRoutes.onboarding);
@@ -723,7 +744,7 @@ void main() {
     expect(find.byKey(const Key('onboarding_error')), findsOneWidget, reason: 'their phone is required');
     await tester.enterText(find.byKey(const Key('subject_phone')), '+919876543210');
     await tap(tester, find.byKey(const Key('onboarding_next')));
-    expect(find.text('Education & profession'), findsOneWidget);
+    expect(find.byKey(const Key('partner_step_note')), findsOneWidget, reason: 'on to the partner page');
     await drain(tester);
   });
 
@@ -797,7 +818,7 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('opening Alerts in Activity counts them as seen', (WidgetTester tester) async {
+  testWidgets('Activity has no second list of notifications, and leaves them unread', (WidgetTester tester) async {
     final (AppStore store, GoRouter router) =
         await pumpApp(tester, prefs: activePrefs);
     final int unread = store.unreadNotificationCount;
@@ -805,10 +826,11 @@ void main() {
 
     router.go(AppRoutes.journeyActivity);
     await tester.pumpAndSettle();
-    expect(find.text('Alerts ($unread)'), findsOneWidget);
-    await tap(tester, find.byKey(const Key('activity_tab_alerts')));
-    expect(store.unreadNotificationCount, 0);
-    expect(find.text('Alerts'), findsOneWidget);
+    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    expect(find.byKey(const Key('activity_tab_timeline')), findsOneWidget);
+    expect(find.byKey(const Key('activity_tab_alerts')), findsNothing, reason: 'the bell on Today is the one place');
+    expect(find.textContaining('Alerts'), findsNothing);
+    expect(store.unreadNotificationCount, unread, reason: 'still waiting behind the bell');
     await drain(tester);
   });
 
@@ -830,6 +852,65 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.notifications);
+    await drain(tester);
+  });
+
+  testWidgets('tapping the bell many times opens one page, and one Back returns to Today', (
+    WidgetTester tester,
+  ) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    router.go(AppRoutes.homeDiscovery);
+    await tester.pumpAndSettle();
+    // Three taps landing before the page has covered the bell, as a quick
+    // finger does on a phone.
+    final VoidCallback tapBell = tester
+        .widget<InkWell>(find.descendant(of: find.byKey(const Key('today_notifications')), matching: find.byType(InkWell)))
+        .onTap!;
+    tapBell();
+    tapBell();
+    await tester.pump(const Duration(milliseconds: 50));
+    tapBell();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.notifications);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeDiscovery, reason: 'only one copy was opened');
+    await drain(tester);
+  });
+
+  testWidgets('a notification tapped twice opens its page once', (WidgetTester tester) async {
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    (store as DemoAppStore).submitVerificationDoc('name-proof');
+    router.go(AppRoutes.notifications);
+    await tester.pumpAndSettle();
+    final VoidCallback tapItem = tester
+        .widget<InkWell>(find.ancestor(of: find.text('Document under review').first, matching: find.byType(InkWell)).first)
+        .onTap!;
+    tapItem();
+    await tester.pump(const Duration(milliseconds: 50));
+    tapItem();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.verifyProfile);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.notifications, reason: 'one Back, straight to the list');
+    await drain(tester);
+  });
+
+  testWidgets('a push for the page already open does not open it again', (WidgetTester tester) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    router.go(AppRoutes.homeDiscovery);
+    await tester.pumpAndSettle();
+    AppNav.openLink(router, AppRoutes.notifications);
+    await tester.pumpAndSettle();
+    AppNav.openLink(router, AppRoutes.notifications);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.notifications);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeDiscovery);
     await drain(tester);
   });
 
@@ -866,7 +947,7 @@ void main() {
     for (final (String tab, String path) in <(String, String)>[
       ('tab_proposals', AppRoutes.homeProposals),
       ('tab_journey', AppRoutes.homeMatches),
-      ('tab_scholars', AppRoutes.qa),
+      ('tab_community', AppRoutes.qa),
       ('tab_me', AppRoutes.homeProfile),
     ]) {
       await tester.tap(find.byKey(Key(tab)));
@@ -890,6 +971,32 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('the green pill glides to the tapped tab, see-through on the way', (WidgetTester tester) async {
+    await pumpApp(tester, prefs: activePrefs);
+    Rect pill() => tester.getRect(find.byKey(const Key('tab_pill')));
+    double alpha() => (tester.widget<Container>(find.byKey(const Key('tab_pill'))).decoration! as BoxDecoration).color!.a;
+    double centreOf(String tab) => tester.getCenter(find.byKey(Key(tab))).dx;
+
+    expect(pill().center.dx, moreOrLessEquals(centreOf('tab_today'), epsilon: 1));
+    await tester.tap(find.byKey(const Key('tab_me')));
+    await tester.pumpAndSettle();
+    expect(pill().center.dx, moreOrLessEquals(centreOf('tab_me'), epsilon: 1));
+    expect(alpha(), moreOrLessEquals(1), reason: 'solid once it lands');
+
+    // Back to the leftmost tab: it travels right to left, not a jump.
+    await tester.tap(find.byKey(const Key('tab_today')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    final double midway = pill().center.dx;
+    expect(midway, lessThan(centreOf('tab_me') - 20));
+    expect(midway, greaterThan(centreOf('tab_today') + 20));
+    expect(alpha(), lessThan(0.8), reason: 'see-through while it moves');
+    await tester.pumpAndSettle();
+    expect(pill().center.dx, moreOrLessEquals(centreOf('tab_today'), epsilon: 1));
+    expect(alpha(), moreOrLessEquals(1));
+    await drain(tester);
+  });
+
   testWidgets('the tab bar is frosted glass, and no page ends up stuck under it', (
     WidgetTester tester,
   ) async {
@@ -909,7 +1016,7 @@ void main() {
     expect(tester.getRect(send).bottom, lessThanOrEqualTo(barTop));
 
     // List tabs run behind the bar, but their last item can scroll above it.
-    for (final String tab in <String>['tab_proposals', 'tab_journey', 'tab_scholars', 'tab_me']) {
+    for (final String tab in <String>['tab_proposals', 'tab_journey', 'tab_community', 'tab_me']) {
       await tester.tap(find.byKey(Key(tab)));
       await tester.pumpAndSettle();
       final ListView list = tester.widgetList<ListView>(find.byType(ListView)).firstWhere(
@@ -925,7 +1032,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
-    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_journey', 'tab_scholars', 'tab_me']) {
+    for (final String tab in <String>['tab_today', 'tab_proposals', 'tab_journey', 'tab_community', 'tab_me']) {
       expect(find.byKey(Key(tab)), findsOneWidget, reason: tab);
     }
     expect(find.byKey(const Key('tab_activity')), findsNothing);
@@ -993,10 +1100,10 @@ void main() {
     router.go(AppRoutes.homeDiscovery);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('tab_scholars')));
+    await tester.tap(find.byKey(const Key('tab_community')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('qa_answer')), findsOneWidget, reason: 'the tab keeps its place');
-    await tester.tap(find.byKey(const Key('tab_scholars')));
+    await tester.tap(find.byKey(const Key('tab_community')));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.qa);
     expect(find.byKey(const Key('qa_demo-qa-1')), findsOneWidget);

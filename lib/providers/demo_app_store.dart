@@ -12,6 +12,7 @@ import '../models/nikah_journey.dart';
 import '../models/match_profile.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/profile_report.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
@@ -291,6 +292,23 @@ class DemoAppStore extends AppStore {
     required String platform,
     required String token,
   }) async {}
+
+  // ─── Personality quiz ─────────────────────────────────────────────────────
+  static const String _kPersonality = 'bk_personality';
+
+  @override
+  Personality? get personality {
+    final String? raw = prefs.getString(_kPersonality);
+    return raw == null ? null : Personality.fromMap(jsonDecode(raw));
+  }
+
+  @override
+  Future<Personality> savePersonality(List<int> answers) async {
+    final Personality result = Personality.score(answers);
+    await prefs.setString(_kPersonality, jsonEncode(result.toMap()));
+    notifyListeners();
+    return result;
+  }
 
   // ─── Privacy ──────────────────────────────────────────────────────────────
   @override

@@ -3,8 +3,8 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as R from './rules';
 import {
-  accountRef, activeUid, blockedEitherWay, chatSlots, db, idArg, limits, logEvent, logPair, notify, openMatch, refundCredit,
-  spendCredit,
+  accountRef, activeUid, blockedEitherWay, db, idArg, limits, logEvent, logPair, notify, refundCredit,
+  premiumNow, spendCredit,
 } from './shared';
 
 export const requestContact = onCall(async (req) => {
@@ -15,8 +15,9 @@ export const requestContact = onCall(async (req) => {
   return db.runTransaction(async (tx) => {
     if (await blockedEitherWay(uid, to, tx)) throw new HttpsError('not-found', 'This profile is unavailable.');
     const ref = db.doc(`contactRequests/${R.proposalId(uid, to)}`);
-    const [existing, acc, self, target] = await Promise.all([
+    const [existing, acc, self, target, match] = await Promise.all([
       tx.get(ref), tx.get(accountRef(uid)), tx.get(db.doc(`profiles/${uid}`)), tx.get(db.doc(`profiles/${to}`)),
+      tx.get(db.doc(`matches/${R.pairId(uid, to)}`)),
     ]);
     if (target.data()?.live !== true || !R.gendersCompatible(self.data()?.gender, target.data()?.gender)) {
       throw new HttpsError('not-found', 'This profile is unavailable.');
@@ -24,11 +25,15 @@ export const requestContact = onCall(async (req) => {
     if (target.data()?.allowContactRequests === false) {
       throw new HttpsError('failed-precondition', 'This member is not accepting contact requests.');
     }
+    // Proposal first: a number can be asked for only once a proposal was accepted.
+    if (!R.matchAllowsContact(match.data()?.status)) {
+      throw new HttpsError('failed-precondition', 'You can ask for a number once your proposal is accepted.');
+    }
     const status = existing.data()?.status;
     if (status === 'pending' || status === 'accepted') return { status }; // No second charge.
     // A decline is respected, as it is for a proposal.
     if (status === 'declined') throw new HttpsError('failed-precondition', 'This member declined your request.');
-    const creditSource = spendCredit(tx, uid, acc.data() ?? {}, lim, month, ref.id);
+    const creditSource = spendCredit(tx, uid, acc.data() ?? {}, lim, month, ref.id, premiumNow(acc.data()));
     tx.set(ref, { from: uid, to, status: 'pending', month, creditSource, createdAt: FieldValue.serverTimestamp() });
     notify(tx, to, 'contact', 'Contact request', 'Someone asked to share contact details.', '/home/proposals');
     logEvent(tx, uid, 'contact_requested', to, { creditSource });
@@ -48,10 +53,11 @@ export const respondContact = onCall(async (req) => {
     if (accept && await blockedEitherWay(from, uid, tx)) throw new HttpsError('not-found', 'This profile is unavailable.');
     const matchRef = db.doc(`matches/${R.pairId(from, uid)}`);
     const [a, b, match] = await Promise.all([tx.get(accountRef(from)), tx.get(accountRef(uid)), tx.get(matchRef)]);
-    // Sharing numbers opens a chat too, but only when both have room for one.
-    const lim = await limits();
-    const [fromSlots, mySlots] = match.exists ? [[], []] : await Promise.all([chatSlots(from, tx), chatSlots(uid, tx)]);
-    const room = R.chatSlotsUsed(fromSlots, from) < lim.activeChatLimit && R.chatSlotsUsed(mySlots, uid) < lim.activeChatLimit;
+    // Numbers are shared only while the two are matched: not after the conversation ended,
+    // nor for a request sent before a proposal had to come first. Declining still works.
+    if (accept && !R.matchAllowsContact(match.data()?.status)) {
+      throw new HttpsError('failed-precondition', 'Numbers can be shared only while you are matched.');
+    }
     tx.update(ref, { status: accept ? 'accepted' : 'declined', respondedAt: FieldValue.serverTimestamp() });
     if (!accept) {
       // Members pay only for a yes.
@@ -65,7 +71,6 @@ export const respondContact = onCall(async (req) => {
       emails: { [from]: a.data()?.phone ? '' : a.data()?.email ?? '', [uid]: b.data()?.phone ? '' : b.data()?.email ?? '' },
       createdAt: FieldValue.serverTimestamp(),
     });
-    if (!match.exists && room) openMatch(tx, from, uid);
     notify(tx, from, 'contact', 'Contact shared', 'Your request was accepted.', `/match/${uid}`);
     // That numbers were shared, never the numbers: they stay in contactShares.
     logPair(tx, from, uid, 'contact_shared', { by: uid });

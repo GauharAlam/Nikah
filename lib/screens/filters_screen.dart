@@ -176,7 +176,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
               title: Text(tr('Partner preferences'),
                   style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
               subtitle: Text(
-                partnerPrefsSummary(context.watch<AppStore>().profile?.partnerPrefs ?? const PartnerPrefs()),
+                // Only this line follows the store, so the page redraws when the
+                // summary changes, not on every update elsewhere in the app.
+                context.select<AppStore, String>(
+                  (AppStore s) => partnerPrefsSummary(s.profile?.partnerPrefs ?? const PartnerPrefs()),
+                ),
                 style: AppTheme.bodySmall,
               ),
               trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
@@ -374,12 +378,15 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 label: tr('Apply'),
                 onPressed: () {
                   final AppStore store = context.read<AppStore>();
-                  store.setFilters(_draft);
-                  showAppSnack(
-                    context,
-                    'Filters applied — deck refreshed in sha Allah.',
-                    icon: Icons.filter_alt_rounded,
-                  );
+                  // Unchanged filters close the page without reloading Today.
+                  if (!_draft.sameAs(store.filters)) {
+                    store.setFilters(_draft);
+                    showAppSnack(
+                      context,
+                      tr('Filters applied — deck refreshed in sha Allah.'),
+                      icon: Icons.filter_alt_rounded,
+                    );
+                  }
                   if (context.canPop()) {
                     context.pop();
                   } else {

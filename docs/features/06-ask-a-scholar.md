@@ -27,14 +27,30 @@ saved in the database.
 
 ## For the member
 
-**Where.** The **Scholars** tab at the bottom (build 14; in build 13 it was a card inside Journey). Someone without a
-profile sees what it is and a button to make one.
+**Where.** The **Community** tab at the bottom. It was called Scholars in build 14, and was a card inside Journey in
+build 13. Someone without a profile sees what it is and a button to make one.
 
-**Reading**
-- A list of answered questions, newest first, with a search box.
-- Filters by madhab and by topic.
-- Each answer shows the scholar's title, name and madhab, and the references.
+**How the tab looks**
+- A big **Community** title with a faint mosque behind it, and a search button at the top right.
+- Five tiles in a row: **Questions** (the list, chosen at the start), **Ask anonymously** (the ask page),
+  **Experts** (the scholars who answered, with how many answers each; tapping one shows only their answers),
+  **My questions**, and **Saved**.
+- **Trending topics**: the six topics as `#` chips. Tapping one shows only that topic; tapping it again clears it.
+  *See all* shows every topic at once.
+- A row of pills to show **All** madhabs or just one.
+- Each answer is a card like a post: the scholar's letter in a circle, their title and name with a green tick,
+  "Hanafi scholar · 3h ago", the question, its topic and madhab, a **thumbs-up** with the helpful count (tap to mark
+  it helpful), how many references the answer has, and **Save**. The ⋮ menu has Save and Report.
+- A round green pencil button at the bottom right opens the ask page.
+
+**Saved** answers are kept only on the phone (`bk_qa_saved` in the phone's storage), not on the server. A new phone
+starts with none.
+
+**Reading one answer**
+- The scholar's title, name and madhab, and the references.
 - A **Helpful** button (one per member) and a **Report** button.
+
+There are no member posts, stories or polls. Only scholars answer, and the team checks every question first.
 
 **Asking**
 1. Choose a topic: before nikah, nikah, married life, family, divorce, or basics.

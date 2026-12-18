@@ -23,22 +23,13 @@ class ChatTabScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
-      StoreArea.chat, StoreArea.discovery, StoreArea.inbox,
+      StoreArea.chat, StoreArea.discovery,
     });
     final List<String> threadIds = store.chatThreadIds;
 
     return Scaffold(
       backgroundColor: AppTheme.paper,
-      appBar: AppBar(
-        title: Text(tr('Messages')),
-        actions: <Widget>[
-          NotificationBell(
-            unread: store.unreadNotificationCount,
-            onTap: () => context.push(AppRoutes.notifications),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
+      appBar: AppBar(title: Text(tr('Messages'))),
       body: threadIds.isEmpty
           ? EmptyState(
               icon: Icons.forum_outlined,

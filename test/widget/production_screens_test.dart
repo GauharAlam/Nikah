@@ -9,6 +9,7 @@ import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
+import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
@@ -27,6 +28,7 @@ import 'package:nikah_app/screens/match_detail_screen.dart';
 import 'package:nikah_app/screens/partner_preferences_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
 import 'package:nikah_app/screens/plans_screen.dart';
+import 'package:nikah_app/screens/profile_screen.dart';
 import 'package:nikah_app/screens/quick_start_screen.dart';
 import 'package:nikah_app/screens/premium_screen.dart';
 import 'package:nikah_app/screens/proposals_screen.dart';
@@ -157,6 +159,7 @@ void main() {
       'almaMaters': <String>['Aligarh Muslim University'],
       'qualification': 'B.Tech / BE',
       'profession': 'Software Engineer / Developer',
+      'madhab': 'Hanafi',
       'photos': <String>['photos/me/1.jpg', 'photos/me/2.jpg'],
       'stepVersion': 2,
     };
@@ -195,6 +198,29 @@ void main() {
       expect(backend.savedDraft!['almaMaters'], <String>['Aligarh Muslim University']);
       expect(backend.savedDraft!['photos'], <String>['photos/me/1.jpg', 'photos/me/2.jpg']);
       expect(find.textContaining('Sent for review'), findsOneWidget);
+    });
+
+    testWidgets('a member from before the school of thought is asked for it on their next edit',
+        (WidgetTester tester) async {
+      await signIn(tester, draft: Map<String, dynamic>.of(approvedDraft)..remove('madhab'));
+      await showRouted(tester, const EditProfileScreen());
+
+      await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please fill in School of thought.'), findsOneWidget);
+      expect(backend.calls, isNot(contains('submitEdits')));
+
+      await tester.scrollUntilVisible(find.byKey(const Key('pick_madhab')), 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('pick_madhab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salafi').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+      expect(backend.savedDraft!['madhab'], 'Salafi');
+      expect(backend.calls, contains('submitEdits'));
     });
 
     testWidgets('a refused edit says why and claims nothing', (WidgetTester tester) async {
@@ -349,6 +375,11 @@ void main() {
 
     testWidgets('running out of contact credits offers options, and sends nothing', (WidgetTester tester) async {
       await signIn(tester, account: const AccountState(stage: ReviewStage.approved, monthlyCreditsUsed: 30));
+      // A number can be asked for only once a proposal is accepted and the chat is open.
+      await tester.runAsync(() async {
+        backend.matches.add(const <MatchThread>[MatchThread(pairId: 'me_p', otherId: 'p', isOpen: true)]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
       await show(tester, const MatchDetailScreen(matchId: 'p'));
       // Mid-screen, clear of the section tabs pinned at the top.
       await Scrollable.ensureVisible(tester.element(find.byKey(const Key('detail_request_contact'))), alignment: 0.5);
@@ -357,6 +388,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('upsell_contactCredits')), findsOneWidget);
       expect(backend.calls.where((String c) => c.startsWith('requestContact')), isEmpty);
+    });
+
+    testWidgets('a number cannot be asked for before a proposal is accepted', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_request_contact')), findsNothing, reason: 'no proposal yet');
+      expect(find.byKey(const Key('detail_incompatible')), findsOneWidget);
     });
 
     testWidgets('a used-up daily limit offers options; a bought boost lifts it', (WidgetTester tester) async {
@@ -643,7 +681,7 @@ void main() {
       await explorer(tester);
       await showRouted(tester, const ProposalsScreen());
       expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
-      // Scholars: the server answers approved members only, so it is never asked.
+      // Community: the server answers approved members only, so it is never asked.
       await showRouted(tester, const QaHomeScreen());
       expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
       expect(find.byKey(const Key('qa_ask')), findsNothing);
@@ -659,6 +697,122 @@ void main() {
       await tester.tap(find.byKey(const Key('remembered_send')));
       await tester.pumpAndSettle();
       expect(store.pendingIntent, isNull, reason: 'offered once');
+    });
+  });
+
+  group('how a profile looks', () {
+    useFakeImageTransport();
+
+    MatchProfile marked(String id) => MatchProfile.fromCard(<String, dynamic>{
+          'id': id,
+          'name': 'Member $id',
+          'age': 27,
+          'photos': <String>['https://example.com/$id-blur.jpg'],
+          'photosMasked': true,
+          'premium': true,
+          'madhab': 'Hanafi',
+        });
+
+    testWidgets('Today marks a Premium member and a masked photo, and the bell sits top right',
+        (WidgetTester tester) async {
+      await signIn(tester);
+      backend.pages = <IntroductionPage>[IntroductionPage(<MatchProfile>[marked('p'), card('q')], null)];
+      await tester.runAsync(() async {
+        backend.notifications.add(<NotificationItem>[
+          NotificationItem(id: 'n1', type: NotificationType.intro, title: 'A proposal', body: 'Hi', createdAt: DateTime.now()),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final GoRouter router = GoRouter(
+        initialLocation: '/x',
+        routes: <RouteBase>[
+          GoRoute(path: '/x', builder: (_, _) => const DiscoveryScreen()),
+          GoRoute(path: AppRoutes.notifications, builder: (_, _) => const Scaffold(body: Text('notifications page'))),
+        ],
+      );
+      await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
+        value: store,
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('premium_tag_p')), findsOneWidget);
+      expect(find.byKey(const Key('masked_tag_p')), findsOneWidget);
+
+      final Finder bell = find.byKey(const Key('today_notifications'));
+      expect(bell, findsOneWidget);
+      expect(find.descendant(of: bell, matching: find.text('1')), findsOneWidget, reason: 'the unread count');
+      final double right = tester.getTopRight(bell).dx;
+      for (final String other in <String>['discovery_open_search', 'discovery_open_filters', 'today_membership']) {
+        expect(tester.getTopRight(find.byKey(Key(other))).dx, lessThan(right), reason: '$other sits left of the bell');
+      }
+      await tester.tap(bell);
+      await tester.pumpAndSettle();
+      expect(find.text('notifications page'), findsOneWidget);
+    });
+
+    testWidgets('a full profile shows Premium, the school of thought and why the photo is blurred',
+        (WidgetTester tester) async {
+      await signIn(tester);
+      backend.fullProfiles['p'] = marked('p');
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_premium')), findsOneWidget);
+      expect(find.byKey(const Key('detail_masked_note')), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Hanafi'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('School of thought'), findsWidgets);
+    });
+
+    testWidgets('a plain profile carries neither mark', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_premium')), findsNothing);
+      expect(find.byKey(const Key('detail_masked_note')), findsNothing);
+    });
+
+    testWidgets('Me shows a round photo and Premium, with no second way to notifications or settings',
+        (WidgetTester tester) async {
+      await signIn(
+        tester,
+        account: AccountState(stage: ReviewStage.approved, premiumUntil: DateTime.now().add(const Duration(days: 30))),
+        draft: <String, dynamic>{'fullName': 'Ayesha Khan', 'gender': 'female'},
+      );
+      await showRouted(tester, const ProfileScreen());
+      expect(find.byKey(const Key('me_avatar')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('me_avatar')), matching: find.byType(ClipOval)), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('me_avatar')), matching: find.text('A')), findsOneWidget,
+          reason: 'the initial stands in without a photo');
+      expect(find.byKey(const Key('me_premium')), findsOneWidget);
+      expect(find.byKey(const Key('me_settings')), findsOneWidget);
+      expect(find.byKey(const Key('me_notifications')), findsNothing, reason: 'the bell lives on Today');
+      for (final String gone in <String>['Notifications', 'Privacy & modesty']) {
+        await tester.scrollUntilVisible(find.text('Sign out'), 300, scrollable: find.byType(Scrollable).first);
+        expect(find.text(gone), findsNothing);
+      }
+    });
+
+    testWidgets('a free member has no Premium badge on Me', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{'fullName': 'Ayesha Khan', 'gender': 'female'});
+      await showRouted(tester, const ProfileScreen());
+      expect(find.byKey(const Key('me_premium')), findsNothing);
+    });
+
+    testWidgets('Settings lists each page once, and the mask switch reaches the server', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const SettingsScreen());
+      await tester.scrollUntilVisible(find.byKey(const Key('export_data')), 300, scrollable: find.byType(Scrollable).first);
+      for (final String gone in <String>['Partner preferences', 'Safety Centre', 'Edit Biodata', 'About Nikah']) {
+        expect(find.text(gone), findsNothing, reason: '$gone is on the Me tab');
+      }
+      final Finder mask = find.byKey(const Key('photos_after_match_setting'));
+      await tester.ensureVisible(mask);
+      await tester.pumpAndSettle();
+      expect(find.text('Mask my profile'), findsOneWidget);
+      await tester.tap(find.descendant(of: mask, matching: find.byType(Switch)));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('privacy:matches'));
     });
   });
 
@@ -899,6 +1053,50 @@ void main() {
       await openChat(tester);
       expect(find.textContaining('Online'), findsNothing);
       expect(store.messages('a'), isA<List<ChatMessage>>());
+    });
+
+    testWidgets('reply ideas are never cut off, even with large text', (WidgetTester tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openChat(tester);
+      final Rect row = tester.getRect(find.byKey(const Key('reply_ideas')));
+      final Finder words = find.descendant(
+        of: find.byKey(const Key('reply_ideas')),
+        matching: find.text('Assalamu alaikum, how are you?'),
+      );
+      final Rect text = tester.getRect(words);
+      expect(text.top, greaterThanOrEqualTo(row.top));
+      expect(text.bottom, lessThanOrEqualTo(row.bottom), reason: 'the whole line shows');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a new conversation opens with a salam card', (WidgetTester tester) async {
+      await openChat(tester);
+      expect(find.byKey(const Key('chat_welcome')), findsOneWidget);
+    });
+
+    testWidgets('messages are grouped under the day they were sent', (WidgetTester tester) async {
+      await openChat(tester);
+      final DateTime now = DateTime.now();
+      await tester.runAsync(() async {
+        backend.messages.add(<ChatMessage>[
+          ChatMessage(id: 'm1', text: 'Salam', time: '10:00', createdAt: now.subtract(const Duration(days: 1)), sender: MessageSender.match),
+          ChatMessage(id: 'm2', text: 'Wa alaikum assalam', time: '10:01', createdAt: now.subtract(const Duration(minutes: 2)), sender: MessageSender.user),
+          ChatMessage(id: 'm3', text: 'How are you?', time: '10:02', createdAt: now.subtract(const Duration(minutes: 1)), sender: MessageSender.user),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_welcome')), findsNothing);
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      for (final String id in <String>['m1', 'm2', 'm3']) {
+        expect(find.byKey(Key('chat_bubble_$id')), findsOneWidget);
+      }
+      // Two in a row from the same person sit close together.
+      final double gap = tester.getTopLeft(find.byKey(const Key('chat_bubble_m3'))).dy -
+          tester.getBottomLeft(find.byKey(const Key('chat_bubble_m2'))).dy;
+      expect(gap, lessThan(6));
     });
   });
 

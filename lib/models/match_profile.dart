@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'personality.dart';
+
 /// A suitor / spouse candidate profile shown across discovery, matches,
 /// chat and the full biodata sheet.
 class MatchProfile {
@@ -52,6 +54,18 @@ class MatchProfile {
 
   /// Photos held back until a match. Set by the server.
   final bool photosHidden;
+
+  /// The member masks their profile: [photos] are blurred copies until a match.
+  final bool photosMasked;
+
+  /// A Premium member right now. Shown as a badge.
+  final bool isPremium;
+
+  /// School of thought, such as Hanafi. Empty for profiles from before it was asked.
+  final String madhab;
+
+  /// Their personality quiz result, if they took it.
+  final Personality? personality;
 
   /// Documents a reviewer approved.
   final List<String> verifiedDocs;
@@ -119,6 +133,10 @@ class MatchProfile {
     this.photos = const <String>[],
     this.isVerified = false,
     this.photosHidden = false,
+    this.photosMasked = false,
+    this.isPremium = false,
+    this.madhab = '',
+    this.personality,
     this.verifiedDocs = const <String>[],
     this.activeDaysAgo,
     this.activeNow = false,
@@ -179,6 +197,10 @@ class MatchProfile {
       marriageQuote: c['aboutMe'] as String? ?? '',
       aboutMe: c['aboutMe'] as String? ?? '',
       photosHidden: c['photosHidden'] as bool? ?? false,
+      photosMasked: c['photosMasked'] == true,
+      isPremium: c['premium'] == true,
+      madhab: c['madhab'] as String? ?? '',
+      personality: Personality.fromMap(c['personality']),
       verifiedDocs: (c['verifiedDocs'] as List?)?.cast<String>() ?? const <String>[],
       activeDaysAgo: (c['activeDaysAgo'] as num?)?.toInt(),
       activeNow: c['activeNow'] == true,
@@ -232,6 +254,10 @@ class MatchProfile {
     'faithTags': faithTags,
     'marriageQuote': marriageQuote,
     'sect': sect,
+    'madhab': madhab,
+    'personality': ?personality?.toMap(),
+    'isPremium': isPremium,
+    'photosMasked': photosMasked,
     'height': height,
     'education': education,
     'relocation': relocation,
@@ -280,6 +306,10 @@ class MatchProfile {
     faithTags: (json['faithTags'] as List?)?.cast<String>() ?? const [],
     marriageQuote: json['marriageQuote'] as String? ?? '',
     sect: json['sect'] as String? ?? '',
+    madhab: json['madhab'] as String? ?? '',
+    personality: Personality.fromMap(json['personality']),
+    isPremium: json['isPremium'] as bool? ?? false,
+    photosMasked: json['photosMasked'] as bool? ?? false,
     height: json['height'] as String? ?? '',
     education: json['education'] as String? ?? '',
     relocation: json['relocation'] as String? ?? '',

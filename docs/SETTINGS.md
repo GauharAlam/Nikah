@@ -45,7 +45,8 @@ Off hides it in the app, and the server refuses it too.
 | `proposalsPerDay` | 5 | 1 to 100 | Proposals in a day |
 | `decisionsPerDay` | 10 | 1 to 500 | "Not for me" in a day. This one is for everyone |
 | `pendingLimit` | 15 | 1 to 200 | Proposals that can wait for an answer at once |
-| `monthlyContactCredits` | 30 | 0 to 500 | Contact credits each month. For everyone |
+| `monthlyContactCredits` | 30 | 0 to 500 | Contact credits each month for a free member |
+| `premiumMonthlyContactCredits` | 60 | 0 to 1000 | Contact credits each month for a Premium member, in place of the free amount. Never less than the free amount |
 
 ## Conversations (Premium too)
 

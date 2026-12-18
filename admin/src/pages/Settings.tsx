@@ -38,7 +38,8 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
       ['proposalsPerDay', 'Proposals per day', 'Free members. Boosts add to this.'],
       ['decisionsPerDay', '"Don\'t show" per day', ''],
       ['pendingLimit', 'Waiting proposals', 'Sent proposals still unanswered.'],
-      ['monthlyContactCredits', 'Free contact requests per month', ''],
+      ['monthlyContactCredits', 'Contact credits per month (free)', 'Each credit asks one person for their number.'],
+      ['premiumMonthlyContactCredits', 'Contact credits per month (Premium)', 'In place of the free amount, while Premium is running.'],
     ],
   },
   {

@@ -155,8 +155,12 @@ test('blocks can be listed and lifted without reopening anything', async () => {
 test('a member can turn off contact requests', async () => {
   await db.doc('profiles/nc1').set(profile('nc1', 'male'));
   await db.doc('profiles/nc2').set(profile('nc2', 'female', { allowContactRequests: false }));
+  // Matched, so the setting is the only thing in the way.
+  await db.doc('matches/nc1_nc2').set({ users: ['nc1', 'nc2'], status: 'active' });
   const a = await user('nc1', { approved: true });
-  assert.equal(await code(a('requestContact', { to: 'nc2' })), 'functions/failed-precondition');
+  const err = await a('requestContact', { to: 'nc2' }).then(() => null, (e: any) => e);
+  assert.equal(err?.code, 'functions/failed-precondition');
+  assert.match(err?.message ?? '', /not accepting contact requests/);
 });
 
 test('signing in with Google by mistake finds the account made with the mobile number', async () => {

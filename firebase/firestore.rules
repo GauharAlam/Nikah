@@ -27,7 +27,7 @@ service cloud.firestore {
         + d.get('children', '') + d.get('photoPrivacy', '') + d.get('inviteCode', '') + d.get('prayer', '')
         + d.get('prayerFrequency', '') + d.get('quranComfort', '') + d.get('preferredLanguage', '') + d.get('familyType', '')
         + d.get('siblings', '') + d.get('graduationYear', '') + d.get('educationStatus', '') + d.get('employmentStatus', '')
-        + d.get('subjectName', '') + d.get('subjectPhone', '') + d.get('relationship', '')).size() <= 3000;
+        + d.get('subjectName', '') + d.get('subjectPhone', '') + d.get('relationship', '') + d.get('madhab', '')).size() <= 3000;
     }
 
     // Partner preferences. Null clears one. The server checks them again.
@@ -54,7 +54,7 @@ service cloud.firestore {
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',
           'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests',
           'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict',
-          'email', 'quickStart'
+          'email', 'quickStart', 'madhab'
         ])
         && under(d, 'fullName', 80) && under(d, 'email', 120)
         && (!('quickStart' in d) || d.quickStart is bool) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)

@@ -14,10 +14,12 @@ import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
+import '../models/wallet.dart';
 import '../models/ward_profile.dart';
 
 export '../features/session/session_controller.dart' show AuthStage;
@@ -172,7 +174,12 @@ abstract class AppStore extends ChangeNotifier {
 
   // ─── Limits ───────────────────────────────────────────────────────────────
   int get dailyProposalLimit;
+  /// This member's contact credits each month: the Premium allowance while Premium.
   int get monthlyCredits;
+
+  /// What a free and a Premium member get each month, for the plans table.
+  int get freeMonthlyCredits => monthlyCredits;
+  int get premiumMonthlyCredits => monthlyCredits;
   int get decisionsPerDay;
   int get pendingLimit;
   bool get requireIdProof;
@@ -386,6 +393,28 @@ abstract class AppStore extends ChangeNotifier {
 
   /// Bought and earned contact credits still unspent, within [contactCredits].
   int get purchasedCredits => 0;
+
+  /// Balances and the history of every credit. Without a server, only the
+  /// balances this device knows.
+  Future<WalletSummary> walletHistory() async {
+    final int wallet = purchasedCredits;
+    final int monthlyLeft = (contactCredits - wallet).clamp(0, monthlyCredits);
+    return WalletSummary(
+      premium: isPremium,
+      allowance: monthlyCredits,
+      freeAllowance: freeMonthlyCredits,
+      premiumAllowance: premiumMonthlyCredits,
+      monthlyUsed: monthlyCredits - monthlyLeft,
+      wallet: wallet,
+    );
+  }
+
+  // ─── Personality quiz ─────────────────────────────────────────────────────
+  /// The member's own quiz result, once taken.
+  Personality? get personality => null;
+
+  /// Saves the quiz answers and returns the result. Taking it again replaces it.
+  Future<Personality> savePersonality(List<int> answers);
 
   /// A free member has as many unanswered proposals as they may have.
   bool get pendingLimitReached => false;

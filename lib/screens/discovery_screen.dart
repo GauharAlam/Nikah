@@ -241,6 +241,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
               firstName: firstName,
               activeFilters: store.filters.activeCount,
               premium: store.isPremium,
+              unread: store.unreadNotificationCount,
               gate: explorer ? _gate : null,
             ),
             if (explorer)
@@ -372,19 +373,23 @@ return RefreshIndicator(
   }
 }
 
-/// Greeting, the serif page title, and round buttons for search, updates,
-/// filters and, for free members, membership.
+/// Greeting, the serif page title, and round buttons for membership (free
+/// members), search, filters and notifications.
 class _TodayHeader extends StatelessWidget {
   const _TodayHeader({
     required this.firstName,
     required this.activeFilters,
     required this.premium,
+    required this.unread,
     this.gate,
   });
 
   final String firstName;
   final int activeFilters;
   final bool premium;
+
+  /// Notifications not read yet, shown on the bell.
+  final int unread;
 
   /// Set while looking around before a profile: these buttons ask for one.
   final void Function(String reason)? gate;
@@ -451,6 +456,14 @@ class _TodayHeader extends StatelessWidget {
             onTap: () => gate != null
                 ? gate!(tr('Make your profile to choose who you are introduced to.'))
                 : context.push(AppRoutes.filters),
+          ),
+          // Top right, the one place in the app for notifications.
+          _RoundButton(
+            key: const Key('today_notifications'),
+            tooltip: tr('Notifications'),
+            icon: Icons.notifications_none_rounded,
+            badge: unread,
+            onTap: () => AppNav.pushOnce(GoRouter.of(context), AppRoutes.notifications),
           ),
         ],
       ),
@@ -788,6 +801,19 @@ class _IntroCard extends StatelessWidget {
                               icon: Icons.star_rounded,
                               label: 'Profile of the day',
                               gold: true,
+                            ),
+                          if (profile.isPremium)
+                            _PhotoTag(
+                              key: Key('premium_tag_${profile.id}'),
+                              icon: Icons.workspace_premium_rounded,
+                              label: 'Premium',
+                              gold: true,
+                            ),
+                          if (profile.photosMasked)
+                            _GlassPill(
+                              key: Key('masked_tag_${profile.id}'),
+                              icon: Icons.blur_on_rounded,
+                              label: tr('Photo masked'),
                             ),
                           if (profile.isWaliVerified) _GlassPill(icon: Icons.shield_outlined, label: tr('Wali verified')),
                           if (profile.isNew && !profile.isProfileOfDay)

@@ -247,4 +247,64 @@ void main() {
     expect(backend.calls.where((String c) => c.startsWith('propose:')), isEmpty);
   });
 
+  group('filters', () {
+    int fetches() => backend.calls.where((String c) => c.startsWith('fetchIntroductions')).length;
+
+    testWidgets('applying the same filters again does not reload the deck', (WidgetTester tester) async {
+      await open(tester, <IntroductionPage>[page(<String>['a', 'b'])]);
+      final int before = fetches();
+      store.setFilters(store.filters.copyWith());
+      await tester.pumpAndSettle();
+      expect(fetches(), before);
+      expect(deckCard('a'), findsOneWidget, reason: 'the cards stay');
+    });
+
+    testWidgets('new filters reload the deck once', (WidgetTester tester) async {
+      await open(tester, <IntroductionPage>[page(<String>['a', 'b'])]);
+      final int before = fetches();
+      backend.pages = <IntroductionPage>[page(<String>['w'])];
+      store.setFilters(store.filters.copyWith(waliVerifiedOnly: true));
+      await tester.pumpAndSettle();
+      expect(fetches(), before + 1);
+      expect(store.discoveredProfiles.map((MatchProfile p) => p.id), <String>['w']);
+    });
+
+    testWidgets('filters applied while the deck is still loading never show the old results',
+        (WidgetTester tester) async {
+      await open(tester, <IntroductionPage>[page(<String>['a'])]);
+      // A slow load for the old filters is still on its way…
+      final Completer<void> slow = Completer<void>();
+      backend.gate = slow;
+      unawaited(store.refreshIntroductions());
+      await tester.pump();
+      // …when new filters are applied. Their page comes back first.
+      backend.pages = <IntroductionPage>[page(<String>['new']), page(<String>['old'])];
+      store.setFilters(store.filters.copyWith(waliVerifiedOnly: true));
+      await tester.pumpAndSettle();
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(backend.fetchedWith.last.waliVerifiedOnly, isTrue, reason: 'the new filters were asked for');
+      expect(store.discoveredProfiles.map((MatchProfile p) => p.id), <String>['new']);
+      expect(deckCard('old'), findsNothing, reason: 'the late page for the old filters is dropped');
+      expect(store.isLoadingIntroductions, isFalse);
+    });
+  });
+
+  testWidgets('a profile the server does not return is not asked for on every redraw', (WidgetTester tester) async {
+    await open(tester, <IntroductionPage>[page(<String>['a'])]);
+    backend.hiddenProfiles.add('gone');
+    await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
+      value: store,
+      child: Builder(
+        builder: (BuildContext context) => Text(
+          context.watch<AppStore>().profileById('gone').name,
+          textDirection: TextDirection.ltr,
+        ),
+      ),
+    ));
+    for (int i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(backend.calls.where((String c) => c == 'getProfiles').length, 1);
+  });
 }

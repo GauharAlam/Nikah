@@ -18,7 +18,7 @@ export function toPublicCard(
   const {
     dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused, showOnline,
     partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects,
-    pendingIn, answeredIn, expiredIn, ...rest
+    pendingIn, answeredIn, expiredIn, premiumUntil, ...rest
   } = d;
   const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
   const age = R.ageOn(dateOfBirth, now);
@@ -29,6 +29,8 @@ export function toPublicCard(
     activeNow: R.isLive(active, now.getTime(), showOnline),
     isNew: (approvedAt as Timestamp | undefined)?.toMillis() !== undefined &&
       now.getTime() - (approvedAt as Timestamp).toMillis() < 7 * 86400000,
+    // Whether they are a Premium member now. The end date stays private.
+    premium: ((premiumUntil as Timestamp | undefined)?.toMillis() ?? 0) > now.getTime(),
   };
 }
 

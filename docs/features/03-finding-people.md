@@ -10,7 +10,8 @@ How a member sees others: the Today tab, search, filters, and how the app choose
 the first card to refresh.
 
 **What is on the card**
-- A large photo, with the university seal, Live, Verified, New and other small tags.
+- A large photo, with the university seal, Live, Verified, New and other small tags. A gold **Premium**
+  tag shows a Premium member, and **Photo masked** shows the photo is blurred until a match.
 - First name and age, work, education, city, and "Hoping to marry …".
 - A ring with the fit percent.
 - Four buttons: **Save**, **Not for me**, **Send proposal** (the heart), and **View profile**.
@@ -18,7 +19,8 @@ the first card to refresh.
 If the member taps the heart without opening the profile first, a sheet asks if they want to look at
 the whole profile before.
 
-At the top are the greeting, search, filters, and how many proposals and free views are left.
+At the top are the greeting, Premium (for free members), search, filters and, at the top right, the
+**notification bell** with the unread count. This bell is the one way into notifications.
 
 **Code.** [discovery_screen.dart](../../lib/screens/discovery_screen.dart),
 [discovery_controller.dart](../../lib/features/discovery/discovery_controller.dart).
@@ -30,8 +32,10 @@ The server decides this in `fetchIntroductions`
 
 **Step 1: who can appear**
 - Live profiles of the other gender, newest approval first, 60 at a time (up to 3 rounds per call).
-- Removed: blocked people (either way), existing proposals and matches, "Not for me" profiles, and
+- Removed: blocked people (either way), proposals either way, matches, "Not for me" profiles, and
   people not active for `staleDays` (45).
+- A **withdrawn** proposal does not remove anyone. Both people see each other again, until one of
+  them taps **Not for me**. Waiting, accepted, declined and expired proposals still remove them.
 
 **Step 2: both sides must fit.** A person is shown only if **each** fits the other's partner
 preferences: age, marital status, sect, and caste when "only this caste" is on.
@@ -77,6 +81,9 @@ When the free views end, a card offers the plans.
 deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left out.
 
 - **Family, full name and employer** are shown only after a match. Before that, only the first name.
+- A gold **Premium** mark next to the name shows a Premium member. Everyone sees it. The end date is never shown.
+- **School of thought** is under Religion & deen.
+- A masked profile shows blurred photos and a note that they become clear after a match.
 - **Your next step** at the top shows what to do now: accept, chat, or plan a meeting.
 - **Send proposal** stays in a bar at the bottom.
 - The ⋮ menu has share with family, share link, report and block.
@@ -93,7 +100,7 @@ deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left
 - Private. Other members never see them.
 - They work both ways (see above).
 - They take effect at once, with no review.
-- They can be set during sign-up, in Settings, or from the filters page.
+- They can be set on the "Your future partner" page during sign-up (step 3), from the Me tab, or from the filters page.
 
 **Code.** [partner_preferences_screen.dart](../../lib/screens/partner_preferences_screen.dart),
 [partner_prefs.dart](../../lib/models/partner_prefs.dart), `updatePartnerPrefs` in
@@ -104,6 +111,16 @@ deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left
 Filters narrow the list for one search. **Free:** age, marital status, caste, sect, university.
 **Premium:** education, profession and location (the country). The server drops Premium filters for a
 free member, so the app cannot be tricked.
+
+**Applying them.**
+- Apply with changed filters reloads Today once. Apply with nothing changed just closes the page.
+- If Today was still loading when new filters were applied, that late page is thrown away, so the
+  deck never shows results for the old filters.
+- The filters page redraws only when what it shows changes, not on every update elsewhere in the app.
+
+**Profiles that are no longer there.** When the server does not return a profile (deleted, paused,
+blocked or held), the app remembers that for 10 minutes and does not ask again meanwhile. Before, it
+asked again on every redraw, which made screens redraw without end.
 
 **Code.** [filters_screen.dart](../../lib/screens/filters_screen.dart),
 [filters.dart](../../lib/models/filters.dart), `matchesFilters` in
@@ -183,7 +200,7 @@ under Activity.
 
 ## How to use Nikah (help sheet)
 
-A small sheet that explains the three choices on a profile (hide, send proposal, ask for a number)
-with the member's own limits. Open it from *Contact Details* on the Me tab.
+A small sheet that explains the three choices on a profile (hide, send proposal, ask for a number
+once a proposal is accepted) with the member's own limits. Open it from *Contact Details* on the Me tab.
 
 **Code.** [how_to_use_sheet.dart](../../lib/widgets/how_to_use_sheet.dart).

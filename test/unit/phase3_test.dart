@@ -12,14 +12,25 @@ void main() {
   group('onboarding steps', () {
     test('a draft from the seven-step flow resumes at the matching step', () {
       expect(<int>[1, 2, 3, 4].map((int s) => WardProfile.migrateStep(s, null)), everyElement(1));
-      expect(WardProfile.migrateStep(5, null), 3);
-      expect(WardProfile.migrateStep(6, null), 4);
-      expect(WardProfile.migrateStep(7, null), 5);
+      expect(WardProfile.migrateStep(5, null), 4, reason: 'education');
+      expect(WardProfile.migrateStep(6, null), 5, reason: 'photos');
+      expect(WardProfile.migrateStep(7, null), 6, reason: 'verification');
+    });
+
+    test('a draft from the six-step flow skips past the new partner page', () {
+      expect(WardProfile.migrateStep(1, 2), 1);
+      expect(WardProfile.migrateStep(2, 2), 2);
+      expect(WardProfile.migrateStep(3, 2), 4, reason: 'education');
+      expect(WardProfile.migrateStep(4, 2), 5, reason: 'photos');
+      expect(WardProfile.migrateStep(5, 2), 6, reason: 'verification');
+      expect(WardProfile.migrateStep(6, 2), 7, reason: 'review');
     });
 
     test('a current draft keeps its step', () {
-      expect(WardProfile.migrateStep(6, 2), 6);
+      expect(WardProfile.migrateStep(3, 3), 3);
+      expect(WardProfile.migrateStep(7, 3), 7);
       expect(WardProfile.migrateStep(null, null), 1);
+      expect(const WardProfile(onboardingStep: 3).toDraft(qualificationGraduate: true)['stepVersion'], 3);
     });
   });
 

@@ -140,8 +140,9 @@ A screen **never** talks to Firebase directly.
 ### `lib/models/`: the shape of the data
 
 `chat_message` · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
-`notification_item` · `partner_prefs` · `profile_report` · `proposal` · `qa` (Ask a scholar) · `verification_doc` ·
-`ward_profile` (the member's own profile) · `wali` (demo only)
+`notification_item` · `partner_prefs` · `personality` (the quiz: questions, the four results, and the fit between two
+people) · `profile_report` · `proposal` · `qa` (Ask a scholar) · `verification_doc` · `wallet` (credit balances and
+history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 
 ### `lib/services/`: small helpers
 
@@ -187,10 +188,12 @@ A screen **never** talks to Firebase directly.
 | `activities_screen` | `/home/matches/activity` | [5](features/05-journey-and-meetings.md) |
 | `journey_screen` | `/journey/:id` | [5](features/05-journey-and-meetings.md) |
 | `schedule_meeting_screen` | `/schedule/:id` | [5](features/05-journey-and-meetings.md) |
-| `qa_screens` | `/home/matches/qa`, `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
+| `qa_screens` (the Community tab) | `/home/matches/qa`, `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
 | `family_circle_screen` | `/family/circle`, `/family/view` | [7](features/07-family.md) |
 | `premium_screen`, `plans_screen` | `/home/profile/membership`, `/plans` | [8](features/08-premium-and-credits.md) |
+| `wallet_screen` | `/home/profile/wallet` | [8](features/08-premium-and-credits.md) |
 | `invite_screen` | `/invite` | [8](features/08-premium-and-credits.md) |
+| `personality_quiz_screen` | `/personality` | [2](features/02-profile-and-review.md) |
 | `safety_center_screen` | `/safety` | [9](features/09-safety-and-privacy.md) |
 | `notifications_screen` | `/notifications` | [10](features/10-notifications.md) |
 | `profile_screen` | `/home/profile` | [11](features/11-settings-and-account.md) |
@@ -208,7 +211,9 @@ Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · 
 `app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset`
 
 One job each: `app_intro` (welcome animation) · `chat_limit_sheet` · `create_profile_gate` · `how_to_use_sheet` ·
-`onboarding_shell` · `partner_prefs_fields` · `photo_manager` · `picker_sheets` · `report_sheet` · `status_gate`
+`onboarding_shell` · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
+`personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
+Premium mark) · `report_sheet` · `status_gate`
 (update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet`
 
 ---

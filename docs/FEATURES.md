@@ -61,7 +61,7 @@ it.
 | Chat | Text, seen, retry | ✅ |
 | Reply ideas | Short replies made on the phone | ✅ |
 | Scam warning | A red sign when someone asks for money | ✅ |
-| Contact request | Ask for a number. Pay only for a yes | ✅ |
+| Contact request | Ask for a number once a proposal is accepted. Pay only for a yes | ✅ |
 
 ## Journey and meetings · [read more](features/05-journey-and-meetings.md)
 

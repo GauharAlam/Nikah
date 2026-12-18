@@ -15,8 +15,8 @@ import { publicReportId } from './safety';
 import * as R from './rules';
 import { getStorage } from 'firebase-admin/storage';
 import {
-  accountRef, audit, banIdentities, closeMatch, db, idArg, isOwnerRequest, ledger, limits, notify, readUrl, reviewerUid, stringArg,
-  uidOf,
+  accountRef, audit, banIdentities, closeMatch, db, idArg, isOwnerRequest, ledger, limits, mirrorPremium, notify, readUrl, reviewerUid,
+  stringArg, uidOf,
 } from './shared';
 
 const DAY = 86400000;
@@ -542,7 +542,7 @@ async function grantMember(actor: string, uid: string, rawCredits: unknown, rawD
   if (!Number.isInteger(premiumDays) || premiumDays < 0 || premiumDays > 366) throw new HttpsError('invalid-argument', 'Premium days must be from 0 to 366.');
   if (credits === 0 && premiumDays === 0) throw new HttpsError('invalid-argument', 'Nothing to grant.');
   await db.runTransaction(async (tx) => {
-    const acc = await tx.get(accountRef(uid));
+    const [acc, profile] = await Promise.all([tx.get(accountRef(uid)), tx.get(db.doc(`profiles/${uid}`))]);
     if (!acc.exists) throw new HttpsError('not-found', 'This member has no account record yet.');
     const a = acc.data() ?? {};
     const update: Record<string, unknown> = {};
@@ -558,6 +558,7 @@ async function grantMember(actor: string, uid: string, rawCredits: unknown, rawD
       update.plan = a.plan ?? 'granted';
     }
     tx.set(accountRef(uid), update, { merge: true });
+    if (update.premiumUntil) mirrorPremium(tx, profile, update.premiumUntil as Timestamp);
     audit(tx, actor, 'member_granted', uid, `credits ${credits}, premium days ${premiumDays}: ${reason}`);
     if (credits > 0 || premiumDays > 0) {
       notify(tx, uid, 'subscription', 'A gift from the team', 'Something was added to your account.', '/home/premium');

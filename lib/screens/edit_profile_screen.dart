@@ -181,6 +181,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       tr('Alma mater'): _d.almaMaters.join(),
       tr('Education'): _d.qualification,
       tr('Profession'): _d.profession,
+      tr('School of thought'): _d.madhab,
     };
     for (final MapEntry<String, String> field in required.entries) {
       if (field.value.isEmpty) {
@@ -359,6 +360,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         hint: tr('Select sect'),
         onTap: () => _choose('Sect', OptionLists.sects,
             (String v) => _set(_d.copyWith(sect: v))),
+      ),
+      _label(tr('School of thought'), required: true),
+      PickerField(
+        key: const Key('pick_madhab'),
+        icon: Icons.menu_book_outlined,
+        value: _d.madhab,
+        hint: tr('Select school of thought'),
+        onTap: () => _choose(tr('School of thought'), OptionLists.madhabs,
+            (String v) => _set(_d.copyWith(madhab: v))),
       ),
       _label(tr('About you')),
       _text('about_me', _about, tr('A few lines in your own words'), lines: 4, max: 1000),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../models/notification_item.dart';
 import '../providers/app_store.dart';
@@ -60,13 +61,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     store.markNotificationRead(item.id);
                     final String? link = item.deepLink;
                     if (link != null && link.startsWith('/')) {
-                      // A main tab is switched to. Any other page opens on top
-                      // of this list, so back returns here, not out of the app.
-                      if (link.startsWith('/home/')) {
-                        context.go(link);
-                      } else {
-                        context.push(link);
-                      }
+                      // A main tab is switched to. Any other page opens once on
+                      // top of this list, so one Back returns here.
+                      AppNav.openLink(GoRouter.of(context), link);
                     }
                   },
                 );

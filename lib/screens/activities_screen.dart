@@ -1,5 +1,5 @@
-// Activity tab: who visited your profile, the timeline of everything that
-// happened on the account, and alerts.
+// Activity tab: who visited your profile, and the timeline of everything that
+// happened on the account. Notifications have one home: the bell on Today.
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -11,11 +11,9 @@ import '../app_router.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
-import '../models/notification_item.dart';
 import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_banners.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/arch.dart';
@@ -24,7 +22,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
 import '../widgets/icon_facts.dart';
 
-enum _ActivityTab { visitors, timeline, notifications }
+enum _ActivityTab { visitors, timeline }
 
 /// Activity tab of the home shell.
 class ActivitiesScreen extends StatefulWidget {
@@ -37,27 +35,12 @@ class ActivitiesScreen extends StatefulWidget {
 class _ActivitiesScreenState extends State<ActivitiesScreen> {
   _ActivityTab _tab = _ActivityTab.visitors;
 
-  /// Alerts that were unread when the member opened them: they keep their dot
-  /// while the screen is open, though they now count as seen.
-  Set<String> _freshAlerts = <String>{};
-
-  void _open(_ActivityTab tab) {
-    if (tab == _ActivityTab.notifications && _tab != tab) {
-      final AppStore store = context.read<AppStore>();
-      _freshAlerts = <String>{
-        ..._freshAlerts,
-        for (final NotificationItem n in store.notifications) if (!n.isRead) n.id,
-      };
-      store.markAllNotificationsRead();
-    }
-    setState(() => _tab = tab);
-  }
+  void _open(_ActivityTab tab) => setState(() => _tab = tab);
 
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
     final List<ActivityLogEntry> log = store.activityLog;
-    final List<NotificationItem> notifications = store.notifications;
 
     Widget pill(_ActivityTab tab, String label, Key key) {
       final bool on = _tab == tab;
@@ -106,12 +89,6 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                   pill(_ActivityTab.visitors, tr('Visitors'), const Key('activity_tab_visitors')),
                   pill(_ActivityTab.timeline, trArgs('Timeline ({count})', <String, Object>{'count': log.length}),
                       const Key('activity_tab_timeline')),
-                  pill(
-                      _ActivityTab.notifications,
-                      store.unreadNotificationCount > 0
-                          ? trArgs('Alerts ({count})', <String, Object>{'count': store.unreadNotificationCount})
-                          : tr('Alerts'),
-                      const Key('activity_tab_alerts')),
                 ],
               ),
             ),
@@ -131,13 +108,6 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, int index) => _TimelineTile(entry: log[index]),
                       ),
-                _ActivityTab.notifications => ListView.separated(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + tabBarInset(context)),
-                    itemCount: notifications.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, int index) =>
-                        _AlertTile(item: notifications[index], fresh: _freshAlerts.contains(notifications[index].id)),
-                  ),
               },
             ),
           ],
@@ -581,84 +551,6 @@ class _TimelineTile extends StatelessWidget {
                 Text(
                   entry.detail,
                   style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AlertTile extends StatelessWidget {
-  const _AlertTile({required this.item, required this.fresh});
-
-  final NotificationItem item;
-
-  /// Unread when Alerts was opened.
-  final bool fresh;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: notificationColor(item.type),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              notificationIcon(item.type),
-              size: 18,
-              color: notificationForegroundColor(item.type),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        tr(item.title),
-                        style: AppTheme.ts(
-                          13.5,
-                          !fresh ? FontWeight.w700 : FontWeight.w800,
-                          color: AppTheme.slate900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (fresh)
-                      Container(
-                        width: 8,
-                        height: 8,
-                        margin: const EdgeInsets.only(top: 4),
-                        decoration: const BoxDecoration(
-                          color: AppTheme.brand,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  tr(item.body),
-                  style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  _relative(item.createdAt),
-                  style: AppTheme.ts(10.5, FontWeight.w600, color: AppTheme.slate400),
                 ),
               ],
             ),

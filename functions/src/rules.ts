@@ -10,6 +10,8 @@ export interface Limits {
   decisionsPerDay: number;
   pendingLimit: number;
   monthlyContactCredits: number;
+  /** Contact credits each month for a Premium member, in place of [monthlyContactCredits]. */
+  premiumMonthlyContactCredits: number;
   hideDays: number;
   proposalExpiryDays: number;
   minPhotos: number;
@@ -56,6 +58,7 @@ export const DEFAULT_LIMITS: Limits = {
   decisionsPerDay: 10,
   pendingLimit: 15,
   monthlyContactCredits: 30,
+  premiumMonthlyContactCredits: 60,
   hideDays: 7,
   proposalExpiryDays: 30,
   minPhotos: 1,
@@ -705,6 +708,20 @@ export interface Draft {
   almaMaters?: string[]; qualification?: string; qualificationGraduate?: boolean;
   profession?: string; photos?: string[]; subjectPhone?: string;
   managedBy?: string; intentConfirmed?: boolean; dataConsent?: boolean; candidateConsent?: boolean;
+  madhab?: string;
+}
+
+/** Schools of thought a member can choose. "None" is a real answer, so every profile has one. */
+export const MADHABS = ['Hanafi', "Shafi'i", 'Maliki', 'Hanbali', 'Salafi', 'None'];
+
+/**
+ * What stops a draft being sent because of its school of thought. Checked when
+ * a member sends their profile or an edit, not when a reviewer approves, so a
+ * profile sent before the question existed can still be approved.
+ */
+export function madhabProblem(d: { madhab?: unknown }): string | null {
+  if (d.madhab === undefined || d.madhab === null || d.madhab === '') return 'School of thought is required';
+  return MADHABS.includes(d.madhab as string) ? null : 'Choose a school of thought from the list';
 }
 
 const SHORT_TEXT = 200;
@@ -717,7 +734,7 @@ export const DRAFT_TEXT: Record<string, number> = {
     'caste', 'height', 'phoneCode', 'phoneNumber', 'phone', 'qualification', 'profession', 'incomeRange', 'sect',
     'children', 'photoPrivacy', 'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'preferredLanguage',
     'familyType', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus', 'subjectName', 'subjectPhone',
-    'relationship',
+    'relationship', 'madhab',
   ].map((k) => [k, SHORT_TEXT])),
 };
 /** Every list of texts a draft may hold, and the most entries in it. The same numbers are in the rules. */
@@ -924,6 +941,24 @@ export interface Hidden {
   lastActiveAt?: number; staleDays?: number;
 }
 
+/**
+ * Whether two people may ask for and share numbers: only once a proposal was
+ * accepted and their chat is open. Not while it waits for a free chat place,
+ * so numbers never get round the limit on open conversations.
+ */
+export function matchAllowsContact(matchStatus: unknown): boolean {
+  return matchStatus === 'active';
+}
+
+/**
+ * Whether a proposal in this state keeps the two people out of each other's
+ * deck. A withdrawn one does not: the sender changed their mind, and only
+ * "Not for me" hides a profile. Waiting, accepted, declined and expired ones do.
+ */
+export function proposalHidesFromDiscovery(status: unknown): boolean {
+  return status !== 'withdrawn';
+}
+
 export function visibleInDiscovery(h: Hidden, nowMillis: number): boolean {
   if (h.blocked || h.hasProposal || h.matched) return false;
   if (h.lastActiveAt !== undefined && h.staleDays !== undefined &&
@@ -937,22 +972,32 @@ export const REPORT_DECISIONS: Record<string, string> = { dismiss: 'dismissed', 
 
 export type PhotoPrivacy = 'everyone' | 'matches';
 
-/** What a viewer may see of a stored card. Applied before any card leaves the server. */
-/** Which stored photos a viewer may receive links for. */
-export function visiblePhotos(paths: string[] | undefined, privacy: unknown, viewerMatched: boolean): string[] {
-  return privacy === 'matches' && !viewerMatched ? [] : paths ?? [];
+/**
+ * Which stored photos a viewer may receive links for. A masked profile
+ * ("matches") shows its blurred copies until a match, or none if they are not
+ * made yet. The clear photos never reach someone who is not matched.
+ */
+export function visiblePhotos(
+  paths: string[] | undefined, privacy: unknown, viewerMatched: boolean, blurPaths?: string[],
+): string[] {
+  if (privacy !== 'matches' || viewerMatched) return paths ?? [];
+  return blurPaths?.length === (paths ?? []).length ? blurPaths : [];
 }
 
+/** What a viewer may see of a stored card. Applied before any card leaves the server. */
 export function redactCard<T extends {
   photos?: string[]; caste?: string; photoPrivacy?: string; showCaste?: boolean; photoPaths?: string[];
-  family?: Record<string, unknown>; name?: string; employer?: string;
+  family?: Record<string, unknown>; name?: string; employer?: string; blurPaths?: string[];
 }>(
   card: T, viewerMatched: boolean,
-): T & { photosHidden: boolean } {
-  const hide = card.photoPrivacy === 'matches' && !viewerMatched;
-  const { photoPrivacy, showCaste, photoPaths, family, employer, ...rest } = card;
+): T & { photosHidden: boolean; photosMasked: boolean } {
+  const masked = card.photoPrivacy === 'matches' && !viewerMatched;
+  const photos = visiblePhotos(card.photos, card.photoPrivacy, viewerMatched, card.blurPaths);
+  const { photoPrivacy, showCaste, photoPaths, family, employer, blurPaths, ...rest } = card;
   return {
-    ...(rest as T), photos: visiblePhotos(card.photos, card.photoPrivacy, viewerMatched), photosHidden: hide,
+    ...(rest as T), photos,
+    // Masked: blurred photos when they are ready, otherwise none at all.
+    photosMasked: masked && photos.length > 0, photosHidden: masked && photos.length === 0,
     caste: showCaste === false ? '' : card.caste ?? '',
     // Full name, employer and family details are for matched members only.
     name: viewerMatched ? card.name : String(card.name ?? '').split(' ')[0],
@@ -968,13 +1013,18 @@ export interface CreditAccount { creditMonth?: string; creditsSpent?: number; pu
 const monthlyUsed = (a: CreditAccount, month: string): number => countFor(a.creditMonth, a.creditsSpent, month);
 const wallet = (a: CreditAccount): number => Math.max(0, a.purchasedCredits ?? 0);
 
+/** This month's allowance: Premium members get their own, larger one. */
+export function monthlyAllowance(limits: Limits, premium: boolean): number {
+  return premium ? Math.max(limits.premiumMonthlyContactCredits, limits.monthlyContactCredits) : limits.monthlyContactCredits;
+}
+
 /**
  * Contact credits a member can spend now. The monthly allowance renews each
  * month and never carries over; bought and earned credits are a wallet that is
  * used up and never expires. The client shows the same sum.
  */
-export function availableContactCredits(a: CreditAccount, limits: Limits, month: string): number {
-  return Math.max(0, limits.monthlyContactCredits - monthlyUsed(a, month)) + wallet(a);
+export function availableContactCredits(a: CreditAccount, limits: Limits, month: string, premium = false): number {
+  return Math.max(0, monthlyAllowance(limits, premium) - monthlyUsed(a, month)) + wallet(a);
 }
 
 /**
@@ -983,10 +1033,10 @@ export function availableContactCredits(a: CreditAccount, limits: Limits, month:
  * when nothing is left.
  */
 export function spendContactCredit(
-  a: CreditAccount, limits: Limits, month: string,
+  a: CreditAccount, limits: Limits, month: string, premium = false,
 ): { source: CreditSource; update: CreditAccount } | null {
   const used = monthlyUsed(a, month);
-  if (used < limits.monthlyContactCredits) {
+  if (used < monthlyAllowance(limits, premium)) {
     return { source: 'monthly', update: { creditMonth: month, creditsSpent: used + 1 } };
   }
   if (wallet(a) > 0) return { source: 'purchased', update: { purchasedCredits: wallet(a) - 1 } };
@@ -1006,6 +1056,92 @@ export function refundContactCredit(
   if (source === 'purchased') return { purchasedCredits: (a.purchasedCredits ?? 0) + 1 };
   if (requestMonth === undefined || a.creditMonth !== requestMonth) return null;
   return { creditsSpent: Math.max(0, (a.creditsSpent ?? 0) - 1) };
+}
+
+// ─── Personality quiz ─────────────────────────────────────────────────────────
+
+/**
+ * Eight questions, each on one of two scales: `e` (outgoing or reflective) and
+ * `p` (planner or free-spirited). The four answers of every question score
+ * +2, +1, -1, -2 on its scale, so each scale runs from -8 to 8. The words of
+ * the questions live in the app; only the answer numbers reach the server.
+ */
+export const PERSONALITY_SCALES: ReadonlyArray<'e' | 'p'> = ['e', 'p', 'e', 'p', 'e', 'p', 'e', 'p'];
+const ANSWER_SCORES = [2, 1, -1, -2];
+
+export type PersonalityType = 'organiser' | 'spirited' | 'planner' | 'dreamer';
+
+export interface Personality { type: PersonalityType; e: number; p: number }
+
+/** The type for a pair of scale scores. Zero counts as the first side. */
+export function personalityType(e: number, p: number): PersonalityType {
+  if (e >= 0) return p >= 0 ? 'organiser' : 'spirited';
+  return p >= 0 ? 'planner' : 'dreamer';
+}
+
+/** Scores a full set of answers, or says what is wrong with it. */
+export function scorePersonality(answers: unknown): { result?: Personality; problem?: string } {
+  if (!Array.isArray(answers) || answers.length !== PERSONALITY_SCALES.length) {
+    return { problem: `Answer all ${PERSONALITY_SCALES.length} questions.` };
+  }
+  let e = 0;
+  let p = 0;
+  for (let i = 0; i < answers.length; i++) {
+    const a = answers[i];
+    if (!Number.isInteger(a) || a < 0 || a >= ANSWER_SCORES.length) return { problem: 'Choose one answer for each question.' };
+    if (PERSONALITY_SCALES[i] === 'e') e += ANSWER_SCORES[a]; else p += ANSWER_SCORES[a];
+  }
+  return { result: { type: personalityType(e, p), e, p } };
+}
+
+/** One line in a member's credit history. `bucket` says which balance moved. */
+export interface WalletEntry {
+  at: number;
+  delta: number;
+  kind: 'bought' | 'store_refund' | 'team_gift' | 'invite_reward' | 'invite_welcome' | 'contact_request' | 'contact_refund';
+  bucket: 'monthly' | 'wallet';
+  otherId?: string;
+}
+
+/** A `creditLedger` row, with its time in milliseconds. */
+export interface LedgerRow { at: number; delta: number; reason: string; kind?: string }
+
+/** A contact request the member sent, with its times in milliseconds. */
+export interface RequestRow {
+  at: number; to: string; status: string; creditSource?: CreditSource; refunded?: boolean; refundedAt?: number; respondedAt?: number;
+}
+
+const LEDGER_KINDS: Record<string, WalletEntry['kind']> = {
+  admin_grant: 'team_gift', invite_reward: 'invite_reward', invite_welcome: 'invite_welcome',
+};
+
+/**
+ * The member's credit history, newest first. Wallet rows come from the
+ * ledger. Spending and refunds come from the contact requests themselves,
+ * because monthly credits are never in the ledger; the ledger's own
+ * `contact_*` rows are skipped so nothing shows twice. Boosts are not credits.
+ */
+export function walletEntries(ledger: LedgerRow[], requests: RequestRow[], max = 60): WalletEntry[] {
+  const out: WalletEntry[] = [];
+  for (const l of ledger) {
+    if (l.reason === 'purchase' || l.reason === 'refund') {
+      if (l.kind !== 'credits' || l.delta === 0) continue;
+      out.push({ at: l.at, delta: l.delta, kind: l.reason === 'purchase' ? 'bought' : 'store_refund', bucket: 'wallet' });
+      continue;
+    }
+    const kind = LEDGER_KINDS[l.reason];
+    if (kind && l.delta !== 0) out.push({ at: l.at, delta: l.delta, kind, bucket: 'wallet' });
+  }
+  for (const r of requests) {
+    const bucket = r.creditSource === 'purchased' ? 'wallet' : 'monthly';
+    out.push({ at: r.at, delta: -1, kind: 'contact_request', bucket, otherId: r.to });
+    // Older requests were not marked: a wallet credit always came back.
+    const back = r.refunded ?? (bucket === 'wallet' && ['declined', 'expired', 'closed'].includes(r.status));
+    if (back) {
+      out.push({ at: r.refundedAt ?? r.respondedAt ?? r.at, delta: 1, kind: 'contact_refund', bucket, otherId: r.to });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, max);
 }
 
 export function shouldHold(distinctReporters: number, limits: Limits): boolean {
@@ -1141,6 +1277,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   decisionsPerDay: { kind: 'int', min: 1, max: 500 },
   pendingLimit: { kind: 'int', min: 1, max: 200 },
   monthlyContactCredits: { kind: 'int', min: 0, max: 500 },
+  premiumMonthlyContactCredits: { kind: 'int', min: 0, max: 1000 },
   hideDays: { kind: 'int', min: 1, max: 365 },
   proposalExpiryDays: { kind: 'int', min: 1, max: 365 },
   minPhotos: { kind: 'int', min: 0, max: 6 },
@@ -1409,7 +1546,7 @@ const HOLD_LONG_TEXT = ['aboutMe', 'careerDescription', 'familyBackground', 'fam
 const HOLD_SHORT_TEXT = [
   'fullName', 'profession', 'homeCity', 'homeState', 'homeCountry', 'workCity', 'caste', 'sect', 'height', 'siblings', 'children',
   'qualification', 'maritalStatus', 'marriageReadiness', 'preferredLanguage', 'familyType', 'educationStatus',
-  'employmentStatus', 'graduationYear', 'prayer',
+  'employmentStatus', 'graduationYear', 'prayer', 'madhab',
 ];
 
 /** Nine digits or more in a row, spaces and dashes aside. "2018 - 2022" is two years, not a number to call. */

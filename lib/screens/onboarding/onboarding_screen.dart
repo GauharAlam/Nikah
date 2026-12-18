@@ -169,7 +169,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           return tr('Enter their phone number, starting with the country code.');
         }
         if (d.height.isEmpty) return tr('Select your height.');
+        if (d.madhab.isEmpty) return tr('Select your school of thought.');
       case 3:
+        // Your future partner: everything on it is optional.
+        break;
+      case 4:
         if (d.almaMaters.isEmpty) return tr('Select your alma mater.');
         if (d.qualification.isEmpty) return tr('Select your qualification.');
         if (store.graduatesOnly && OptionLists.qualifications[d.qualification] == false) {
@@ -177,15 +181,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         }
         if (d.profession.isEmpty) return tr('Select your profession.');
         if (!d.workSameAsHome && d.workCity.isEmpty) return tr('Choose your current city.');
-      case 4:
-        if (d.photos.isEmpty) return tr('Add at least one photo.');
       case 5:
+        if (d.photos.isEmpty) return tr('Add at least one photo.');
+      case 6:
         final VerificationDoc id = store.verificationDocs
             .firstWhere((VerificationDoc x) => x.id == 'name-proof');
         if (store.requireIdProof && id.status.needsUpload) {
           return tr('Upload your ID to continue.');
         }
-      case 6:
+      case 7:
         if (!d.intentConfirmed) return tr('Confirm that you are here for marriage.');
         if (!d.dataConsent) return tr('Agree to how your details are used.');
     }
@@ -667,12 +671,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           onTap: () => _choose('Sect', OptionLists.sects,
               (String v) => _set(_d.copyWith(sect: v))),
         ),
-        const SizedBox(height: 18),
-        Text(tr('Who you are looking for'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
-        Text(tr('Optional. You can change this any time in Settings.'), style: AppTheme.bodySmall),
-        PartnerPrefsFields(
-          value: _d.partnerPrefs,
-          onChanged: (PartnerPrefs v) => _set(_d.copyWith(partnerPrefs: v)),
+        _label(tr('School of thought'), required: true),
+        _picker(
+          key: const Key('pick_madhab'),
+          icon: Icons.menu_book_outlined,
+          value: _d.madhab,
+          hint: tr('Select school of thought'),
+          onTap: () => _choose(tr('School of thought'), OptionLists.madhabs,
+              (String v) => _set(_d.copyWith(madhab: v))),
         ),
         const SizedBox(height: 18),
         Text(tr('Your family'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
@@ -846,8 +852,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: SwitchListTile(
             key: const Key('photos_after_match'),
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-            title: Text(tr('Photo privacy'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.slate900)),
-            subtitle: Text(tr('Show my photos only after we match'), style: AppTheme.bodySmall),
+            title: Text(tr('Mask my profile'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.slate900)),
+            subtitle: Text(tr('Others see a blurred photo until you match'), style: AppTheme.bodySmall),
             value: _d.photoPrivacy == 'matches',
             onChanged: (bool v) =>
                 _set(_d.copyWith(photoPrivacy: v ? 'matches' : 'everyone')),
@@ -903,6 +909,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(
           tr('A badge means our team reviewed the evidence you sent. It is not a background check or a guarantee.'),
           style: AppTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  /// Step 3: who they hope to marry, on a page of its own.
+  Widget _partnerStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Container(
+          key: const Key('partner_step_note'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.goldAccent.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.favorite_border_rounded, size: 20, color: AppTheme.goldDeep),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('This page is about the person you hope to marry, not about you. All of it is optional, and you can change it any time from the Me tab.'),
+                  style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.slate700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        PartnerPrefsFields(
+          value: _d.partnerPrefs,
+          onChanged: (PartnerPrefs v) => _set(_d.copyWith(partnerPrefs: v)),
         ),
       ],
     );
@@ -965,12 +1006,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           row(Icons.home_outlined, tr('Family type'), _d.familyType),
           row(Icons.home_work_outlined, tr('Family location'), _d.familyLocation),
         ]),
-        section(tr('Education & profession'), 3, <Widget>[
+        section(tr('Your future partner'), 3, <Widget>[
+          row(Icons.favorite_border_rounded, tr('Looking for'), partnerPrefsSummary(_d.partnerPrefs)),
+        ]),
+        section(tr('Education & profession'), 4, <Widget>[
           row(Icons.account_balance_outlined, tr('Alma mater'), _d.almaMaters.join(', ')),
           row(Icons.school_outlined, tr('Education'), _d.qualification),
           row(Icons.work_outline_rounded, tr('Profession'), <String>[_d.profession, _d.company].where((String s) => s.isNotEmpty).join(', ')),
         ]),
-        section(tr('Photos'), 4, <Widget>[
+        section(tr('Photos'), 5, <Widget>[
           row(Icons.photo_library_outlined, tr('Photos'), '${_d.photos.length}'),
           row(
             Icons.visibility_outlined,
@@ -1029,12 +1073,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final (String title, String? subtitle, Widget body) = switch (_step) {
       1 => (tr('Basic information'), null, _basicsStep()),
       2 => (tr('Personal and family'), null, _personalFamilyStep()),
-      3 => (tr('Education & profession'), null, _educationStep()),
-      4 => (tr('Add your photos'), tr('Add at least one clear photo of yourself. The first is your main photo.'), _photoStep()),
-      5 => (tr('Verification'), null, _verificationStep()),
+      3 => (tr('Your future partner'), tr('Who you are looking for'), _partnerStep()),
+      4 => (tr('Education & profession'), null, _educationStep()),
+      5 => (tr('Add your photos'), tr('Add at least one clear photo of yourself. The first is your main photo.'), _photoStep()),
+      6 => (tr('Verification'), null, _verificationStep()),
       _ => (tr('Review and submit'), 'Our team checks every profile.', _reviewStep()),
     };
-    final bool needsPhotos = _step == 4 && _d.photos.isEmpty;
+    final bool needsPhotos = _step == 5 && _d.photos.isEmpty;
     // Back goes to the previous step; on the first step it saves and leaves.
     return PopScope(
       canPop: false,

@@ -27,7 +27,7 @@ const GROUPS: { title: string; fields: [string, string][] }[] = [
   {
     title: 'Faith and family',
     fields: [
-      ['sect', 'Sect'], ['caste', 'Caste'], ['showCaste', 'Shows caste'], ['prayer', 'Prayer'], ['quranComfort', 'Quran'],
+      ['sect', 'Sect'], ['madhab', 'School of thought'], ['caste', 'Caste'], ['showCaste', 'Shows caste'], ['prayer', 'Prayer'], ['quranComfort', 'Quran'],
       ['practices', 'Practices'], ['preferredLanguage', 'Languages'], ['languages', 'Languages'],
       ['familyType', 'Family type'], ['familyValues', 'Family values'], ['siblings', 'Siblings'], ['familyBackground', 'Family background'],
     ],

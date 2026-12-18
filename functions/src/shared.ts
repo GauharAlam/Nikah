@@ -95,6 +95,21 @@ export async function limits(): Promise<R.Limits> {
 export const accountRef = (uid: string) => db.doc(`accounts/${uid}`);
 export const blockRef = (uid: string, other: string) => db.doc(`accounts/${uid}/blocks/${other}`);
 
+/**
+ * Copies a member's Premium end date onto their profile, so their card can
+ * show the badge. Only the yes or no ever leaves the server. Nothing is made
+ * for someone without a profile: it is copied when their profile goes live.
+ */
+export function mirrorPremium(tx: Transaction, profile: FirebaseFirestore.DocumentSnapshot, until: Timestamp): void {
+  if (profile.exists) tx.update(profile.ref, { premiumUntil: until });
+}
+
+/** Whether an account's Premium is running now. */
+export function premiumNow(account: Record<string, any> | undefined): boolean {
+  const until = account?.premiumUntil as Timestamp | undefined;
+  return until !== undefined && typeof until.toMillis === 'function' && until.toMillis() > Date.now();
+}
+
 export async function isPremium(uid: string): Promise<boolean> {
   const until = (await accountRef(uid).get()).data()?.premiumUntil as Timestamp | undefined;
   return until !== undefined && until.toMillis() > Date.now();
@@ -211,9 +226,9 @@ export async function openWaitingChats(uid: string): Promise<void> {
 
 /** Takes one contact credit inside [tx], or refuses. Returns the bucket it came from. */
 export function spendCredit(
-  tx: Transaction, uid: string, account: R.CreditAccount, lim: R.Limits, month: string, request: string,
+  tx: Transaction, uid: string, account: R.CreditAccount, lim: R.Limits, month: string, request: string, premium = false,
 ): R.CreditSource {
-  const spend = R.spendContactCredit(account, lim, month);
+  const spend = R.spendContactCredit(account, lim, month, premium);
   if (!spend) throw new HttpsError('resource-exhausted', 'No contact credits left.');
   tx.set(accountRef(uid), spend.update, { merge: true });
   if (spend.source === 'purchased') ledger(tx, uid, -1, 'contact_request', { request });
@@ -228,6 +243,8 @@ export function refundCredit(
   const update = R.refundContactCredit(account ?? {}, request.month, request.creditSource);
   if (!update) return;
   tx.set(accountRef(uid), update, { merge: true });
+  // So the wallet history can say the credit came back.
+  tx.set(db.doc(`contactRequests/${requestId}`), { refunded: true, refundedAt: FieldValue.serverTimestamp() }, { merge: true });
   if (request.creditSource === 'purchased') ledger(tx, uid, 1, 'contact_refund', { request: requestId });
 }
 

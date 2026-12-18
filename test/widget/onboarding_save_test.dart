@@ -49,7 +49,7 @@ void main() {
     ImagePickerPlatform.instance = _FakePicker(photos);
     addTearDown(() => ImagePickerPlatform.instance = real);
 
-    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: _at(4));
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: _at(5));
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
 
@@ -99,11 +99,13 @@ void main() {
   testWidgets('the phone back button on a step goes back, and on the first step saves and leaves', (
     WidgetTester tester,
   ) async {
-    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: _at(3));
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: _at(4));
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
     expect(find.text('Education & profession'), findsOneWidget);
 
+    await systemBack(tester);
+    expect(find.byKey(const Key('partner_step_note')), findsOneWidget, reason: 'the partner page');
     await systemBack(tester);
     expect(find.text('Personal and family'), findsOneWidget);
     await systemBack(tester);
@@ -136,7 +138,7 @@ void main() {
   });
 
   testWidgets('from the documents screen, a button leads back to the profile steps', (WidgetTester tester) async {
-    final (_, GoRouter router) = await pumpApp(tester, prefs: _at(5));
+    final (_, GoRouter router) = await pumpApp(tester, prefs: _at(6));
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
     await tap(tester, find.byKey(const Key('step_doc_name-proof')));
@@ -146,7 +148,7 @@ void main() {
     expect(leave, findsOneWidget);
     await tap(tester, leave);
     expect(router.state.uri.path, AppRoutes.onboarding);
-    expect(find.byKey(const Key('onboarding_next')), findsOneWidget, reason: 'back on step 5, ready to go on');
+    expect(find.byKey(const Key('onboarding_next')), findsOneWidget, reason: 'back on step 6, ready to go on');
     await drain(tester);
   });
 

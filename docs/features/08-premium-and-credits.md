@@ -13,11 +13,17 @@ What is free, what is paid, and how money is checked.
 | Proposals waiting at one time | 15 | No limit |
 | Education, work and place filters | No | Yes |
 | Who visited you | The number only | Names |
-| Contact credits a month | 30 | 30 |
+| Contact credits a month | 30 | 60 |
 | Conversations at one time | **4** | **4** |
 
 Two things are the same for everyone, on purpose: the 4 conversations, and how the app chooses who to show.
 Nobody can pay to be shown more.
+
+**The Premium mark.** A Premium member has a gold Premium mark on their profile: on the Today card, next
+to the name on the full profile, and on their own Me card. Everyone sees it. The card says only
+`premium: true`; the end date stays private. The server keeps `premiumUntil` on the profile in step with
+the account on every purchase, renewal, refund and admin grant. Members who were Premium before this
+change get the mark at their next renewal or profile approval.
 
 Free limits are admin settings, so the live numbers can be different. See [SETTINGS.md](../SETTINGS.md).
 
@@ -26,8 +32,29 @@ Free limits are admin settings, so the live numbers can be different. See [SETTI
 One credit asks one person for their number.
 
 - Every member gets monthly credits (`monthlyContactCredits`, 30). They do not add up from month to month.
+- **Premium members get more** each month (`premiumMonthlyContactCredits`, 60). If the team ever sets it
+  lower than the free number, Premium members get the free number.
 - Bought and earned credits **never expire**. They are used only after the monthly ones.
 - A credit comes back when the request is declined, expires, or is closed by a block.
+
+## Credit wallet
+
+**Where.** Me → Credit wallet, or Membership → Open wallet.
+
+**What it shows**
+- The credits the member can use now, and how they split: this month's (for example 28 / 30, renews on
+  the 1st) and bought (never expire).
+- For a Premium member, their bonus ("60 credits every month instead of 30"). For a free member, what
+  Premium would add, with a link to the plans.
+- **History**, newest first: credits bought, refunded by Google, given by the team, earned from invites,
+  used to ask someone for their number, and given back when they did not share. Each line says which
+  balance moved.
+- Buy more opens the plans.
+
+**How.** The page asks the server once (`walletHistory`). The server builds the history from
+`creditLedger` and the member's own `contactRequests`, so a credit used and given back shows as two lines.
+The balances come in the same answer, so they always agree with the history. Nobody else's wallet can be
+read.
 
 ## Products
 
@@ -76,6 +103,7 @@ payments are off (`APPLE_BILLING=false`). See [OPEN_ITEMS.md](../OPEN_ITEMS.md).
 | Part | File |
 |---|---|
 | Membership page (opens from Me) | [premium_screen.dart](../../lib/screens/premium_screen.dart) |
+| Credit wallet | [wallet_screen.dart](../../lib/screens/wallet_screen.dart), [wallet.dart](../../lib/models/wallet.dart), `walletHistory` in [purchases.ts](../../functions/src/purchases.ts) |
 | Plans page | [plans_screen.dart](../../lib/screens/plans_screen.dart) |
 | "You have used your free …" sheets | [upsell_sheet.dart](../../lib/widgets/upsell_sheet.dart) |
 | Reading plans from Play | [plan_options.dart](../../lib/services/plan_options.dart), [purchase_service.dart](../../lib/services/purchase_service.dart) |

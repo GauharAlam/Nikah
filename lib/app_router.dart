@@ -12,6 +12,7 @@ import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/phone_signin_screen.dart';
 import 'screens/quick_start_screen.dart';
 import 'screens/registered_screen.dart';
+import 'screens/personality_quiz_screen.dart';
 import 'screens/plans_screen.dart';
 import 'screens/review_queue_screen.dart';
 import 'screens/review_status_screen.dart';
@@ -44,6 +45,7 @@ import 'screens/partner_preferences_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/verification_screen.dart';
+import 'screens/wallet_screen.dart';
 import 'screens/wali_hub_screen.dart';
 import 'screens/wali_onboarding_screen.dart';
 import 'screens/wali_sms_portal_screen.dart';
@@ -75,6 +77,7 @@ class AppRoutes {
 
   /// Premium and credits, inside the Me tab. [homePremium] leads here.
   static const String membership = '/home/profile/membership';
+  static const String wallet = '/home/profile/wallet';
 
   /// Activity (visitors, timeline, alerts), inside the Journey tab.
   static const String journeyActivity = '/home/matches/activity';
@@ -94,6 +97,7 @@ class AppRoutes {
   static const String verifyProfile = '/profile/verify';
   static const String practice = '/profile/practice';
   static const String plans = '/plans';
+  static const String personality = '/personality';
   static const String safety = '/safety';
   static const String invite = '/invite';
   static const String familyCircle = '/family/circle';
@@ -127,6 +131,43 @@ String? safeDeepLink(Object? link) {
   };
   if (fixed.contains(link)) return link;
   return RegExp(r'^/((chat|match)|home/matches/qa)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
+}
+
+/// Opens pages without stacking copies of the same one.
+///
+/// `push` always adds a page, so a double tap on the bell, a second tap on a
+/// notification, or a push notification for the page already open would each
+/// leave another copy, and Back would have to close every one.
+abstract final class AppNav {
+  static GoRouter? _lastRouter;
+  static String? _lastPush;
+  static DateTime _lastPushAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// A second tap within this time is the same tap, made twice.
+  static const Duration doubleTap = Duration(milliseconds: 800);
+
+  /// Opens [location] on top, unless it is already the page on top or was
+  /// opened a moment ago.
+  static void pushOnce(GoRouter router, String location) {
+    final String current = router.routerDelegate.currentConfiguration.uri.toString();
+    final DateTime now = DateTime.now();
+    if (current == location) return;
+    if (identical(_lastRouter, router) && _lastPush == location && now.difference(_lastPushAt) < doubleTap) return;
+    _lastRouter = router;
+    _lastPush = location;
+    _lastPushAt = now;
+    router.push(location);
+  }
+
+  /// Opens the page a notification points to: a main tab is switched to,
+  /// anything else opens once on top.
+  static void openLink(GoRouter router, String link) {
+    if (link.startsWith('/home/')) {
+      router.go(link);
+    } else {
+      pushOnce(router, link);
+    }
+  }
 }
 
 /// The profile id in a shared link such as `/p/abc123`, or null.
@@ -266,12 +307,13 @@ GoRouter buildRouter(AppStore store) {
             JourneyScreen(matchId: state.pathParameters['id']!),
       ),
       GoRoute(path: AppRoutes.plans, builder: (_, _) => const PlansScreen()),
+      GoRoute(path: AppRoutes.personality, builder: (_, _) => const PersonalityQuizScreen()),
       GoRoute(
         path: AppRoutes.reviewQueue,
         builder: (_, _) => const ReviewQueueScreen(),
       ),
 
-      // ── Main tabs shell: Today · Proposals · Journey · Scholars · Me ──────────────────
+      // ── Main tabs shell: Today · Proposals · Journey · Community · Me ──────────────────
       StatefulShellRoute.indexedStack(
         builder: (_, _, StatefulNavigationShell shell) => HomeShell(shell: shell),
         branches: <StatefulShellBranch>[
@@ -316,6 +358,7 @@ GoRouter buildRouter(AppStore store) {
               builder: (_, _) => const ProfileScreen(),
               routes: <RouteBase>[
                 GoRoute(path: 'membership', builder: (_, _) => const PremiumScreen()),
+                GoRoute(path: 'wallet', builder: (_, _) => const WalletScreen()),
               ],
             ),
           ]),
