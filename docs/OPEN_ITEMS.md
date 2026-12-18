@@ -10,7 +10,7 @@ Last checked: 18 December 2026.
 ## 1. Built, but not live yet
 
 Nothing. Build 15 was released on 18 December 2026: database and storage rules, functions (with the new
-`walletHistory` and `savePersonality`), the admin website, and the app to the *Early users* testers. Current Premium
+`walletHistory` and `savePersonality`), the admin website, and the app to the *Early users* testers and the public download link. Current Premium
 members were copied onto their profiles the same day. The landing website had no changes.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
