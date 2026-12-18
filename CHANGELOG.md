@@ -8,6 +8,10 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+Nothing yet.
+
+## 1.0.0+16 · 19 December 2026
+
 **New**
 - **A wali in the chat, only if you allow it.** Family Circle has a new permission, *Read and write in my chats*,
   off at the start. The family member then sees your open chats on their family page and can write in them.
