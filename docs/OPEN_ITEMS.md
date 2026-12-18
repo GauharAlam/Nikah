@@ -9,13 +9,12 @@ Last checked: 19 December 2026.
 
 ## 1. Built, but not live yet
 
-**Build 16, the app only.** On 19 December 2026 the server side of build 16 went live: Firestore rules, all
-functions (with the new `familyChats`, `familyMessages`, `familySendMessage`, `chatFamily` and
-`countIntroductions`) and the admin website. The build 16 APK is made but not shared yet: not with the *Early users*
-testers, and not on the public download link. Build 15 keeps working with the new server, with one gap: only
-build 16 can turn on chat access for family, but if the other person in that chat is still on build 15, they see the
-family member's messages and the access lines as plain messages from their match. Once build 16 is shared, raise the
-minimum build to 16 (admin website → Settings) so everyone moves to it.
+Nothing. Build 16 was released on 19 December 2026: Firestore rules, functions (with the new `familyChats`,
+`familyMessages`, `familySendMessage`, `chatFamily` and `countIntroductions`), the admin website, and the app to the
+*Early users* testers and the public download link.
+
+**To do soon:** raise the minimum build to 16 (admin website → Settings). Until then, someone still on build 15 sees a
+family member's chat messages, and the lines about family access, as plain messages from their match.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
