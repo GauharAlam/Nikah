@@ -63,7 +63,7 @@ test('a guardian only gets the permissions granted, and the owner can change the
   assert.equal(first.proposals, undefined);
   await m('updateGuardianPermissions', { guardian: 'fg4', permissions: ['view_proposals'] });
   assert.ok((await parent('familyOverview', { member: 'fo4' })).proposals);
-  assert.equal(await code(m('updateGuardianPermissions', { guardian: 'fg4', permissions: ['read_chats'] })), 'functions/invalid-argument');
+  assert.equal(await code(m('updateGuardianPermissions', { guardian: 'fg4', permissions: ['read_documents'] })), 'functions/invalid-argument');
 });
 
 test('a guardian answers a proposal only with manage_proposals, and the owner is told', async () => {
@@ -159,4 +159,88 @@ test('the person can refuse a profile made for them', async () => {
   assert.equal((await db.doc('accounts/fm2').get()).data()?.stage, 'changes_requested');
   assert.equal((await db.doc('submissions/fm2').get()).exists, false);
   await db.doc('config/app').delete();
+});
+
+// ─── A guardian in the member's chats, only with read_chats ──────────────────
+
+async function chatSetup(n: number, permissions: string[] = ['view_shortlist']) {
+  const ownerId = `fw${n}`, otherId = `fx${n}`, parentId = `fy${n}`;
+  const m = await owner(ownerId);
+  await db.doc(`profiles/${otherId}`).set(profile(otherId, 'female'));
+  const other = await user(otherId, { approved: true });
+  const parent = await user(parentId, {}, phone(60 + n));
+  const pair = [ownerId, otherId].sort().join('_');
+  await db.doc(`matches/${pair}`).set({ users: [ownerId, otherId].sort(), status: 'active' });
+  await db.doc(`matches/${pair}/messages/a`).set({ sender: otherId, text: 'Assalamu alaikum', sentAt: Timestamp.fromMillis(Date.now() - 60000) });
+  const { code: invite } = await m('createFamilyInvite', { name: 'Abu', relationship: 'father', phone: phone(60 + n), permissions });
+  await parent('joinFamily', { code: invite });
+  return { m, other, parent, ownerId, otherId, parentId, pair };
+}
+
+const lines = async (pair: string, kind: string) =>
+  (await db.collection(`matches/${pair}/messages`).where('system', '==', kind).get()).size;
+
+test('without read_chats a guardian cannot list, read or write chats', async () => {
+  const { parent, ownerId, otherId } = await chatSetup(1);
+  assert.equal(await code(parent('familyChats', { member: ownerId })), 'functions/permission-denied');
+  assert.equal(await code(parent('familyMessages', { member: ownerId, other: otherId })), 'functions/permission-denied');
+  assert.equal(await code(parent('familySendMessage', { member: ownerId, other: otherId, text: 'Salam' })), 'functions/permission-denied');
+});
+
+test('with read_chats a guardian reads and writes, and both people are told', async () => {
+  const { m, other, parent, ownerId, otherId, parentId, pair } = await chatSetup(2);
+  await m('updateGuardianPermissions', { guardian: parentId, permissions: ['read_chats'] });
+
+  // A line in the chat for both, and the other person gets a notification.
+  assert.equal(await lines(pair, 'wali_on'), 1);
+  const told = await db.collection(`accounts/${otherId}/notifications`).where('title', '==', 'Chat update').get();
+  assert.equal(told.size, 1);
+  // Both people can see who on either side can read the chat.
+  const seen = await other('chatFamily', { other: ownerId });
+  assert.deepEqual(seen.theirs, [{ name: 'Abu', relationship: 'father' }]);
+  assert.deepEqual(seen.mine, []);
+  assert.deepEqual((await m('chatFamily', { other: otherId })).mine, [{ name: 'Abu', relationship: 'father' }]);
+
+  const { chats } = await parent('familyChats', { member: ownerId });
+  assert.deepEqual(chats.map((c: { other: string }) => c.other), [otherId]);
+  const read = await parent('familyMessages', { member: ownerId, other: otherId });
+  assert.ok(read.messages.some((x: { text: string; from: string }) => x.text === 'Assalamu alaikum' && x.from === 'other'));
+
+  await parent('familySendMessage', { member: ownerId, other: otherId, text: 'Wa alaikum assalam, I am her father.' });
+  const sent = (await db.collection(`matches/${pair}/messages`).where('sender', '==', parentId).get()).docs[0].data();
+  assert.equal(sent.waliOf, ownerId);
+  assert.equal(sent.senderName, 'Abu');
+  assert.equal(sent.relationship, 'father');
+  const after = await parent('familyMessages', { member: ownerId, other: otherId });
+  assert.equal(after.messages.at(-1).from, 'me');
+});
+
+test('a guardian cannot reach chats of anyone else, or closed chats', async () => {
+  const { m, parent, ownerId, otherId, parentId, pair } = await chatSetup(3);
+  await m('updateGuardianPermissions', { guardian: parentId, permissions: ['read_chats'] });
+  // Not the member: the other person's chats are not theirs to read.
+  assert.equal(await code(parent('familyChats', { member: otherId })), 'functions/permission-denied');
+  await db.doc(`matches/${pair}`).update({ status: 'closed' });
+  assert.equal(await code(parent('familyMessages', { member: ownerId, other: otherId })), 'functions/not-found');
+  assert.equal(await code(parent('familySendMessage', { member: ownerId, other: otherId, text: 'Salam' })), 'functions/not-found');
+  assert.deepEqual((await parent('familyChats', { member: ownerId })).chats, []);
+});
+
+test('taking chat access back, or removing the guardian, ends it at once and says so in the chat', async () => {
+  const { m, parent, ownerId, otherId, parentId, pair } = await chatSetup(4, ['read_chats']);
+  assert.equal(await lines(pair, 'wali_on'), 1, 'joining with chat access says so');
+  await m('updateGuardianPermissions', { guardian: parentId, permissions: ['view_shortlist'] });
+  assert.equal(await lines(pair, 'wali_off'), 1);
+  assert.equal(await code(parent('familyMessages', { member: ownerId, other: otherId })), 'functions/permission-denied');
+
+  await m('updateGuardianPermissions', { guardian: parentId, permissions: ['read_chats'] });
+  await m('removeGuardian', { guardian: parentId });
+  assert.equal(await lines(pair, 'wali_off'), 2);
+  assert.equal(await code(parent('familyMessages', { member: ownerId, other: otherId })), 'functions/permission-denied');
+});
+
+test('only someone in the chat can see who reads it', async () => {
+  const { ownerId } = await chatSetup(5, ['read_chats']);
+  const stranger = await user('fz5', { approved: true });
+  assert.equal(await code(stranger('chatFamily', { other: ownerId })), 'functions/not-found');
 });

@@ -109,6 +109,9 @@ test('only participants of an open match can message', async () => {
   await assertFails(addDoc(collection(member('a'), 'matches/a_c/messages'), message('a')));
   await assertFails(addDoc(collection(member('a'), 'matches/a_b/messages'), message('a', 'x'.repeat(2001))));
   await assertFails(getDoc(doc(member('z'), 'matches/a_b/messages/m')));
+  // Only the server writes a guardian's message or a line about family access.
+  await assertFails(addDoc(collection(member('a'), 'matches/a_b/messages'), { ...message('a'), waliOf: 'b', senderName: 'Abu' }));
+  await assertFails(addDoc(collection(member('a'), 'matches/a_b/messages'), { ...message('a'), system: 'wali_off' }));
 });
 
 test('SEC-13: blocked and closed conversations cannot be read or written', async () => {
@@ -272,6 +275,25 @@ test('SEC-14: drafts accept only known fields of a sensible size', async () => {
   await assertFails(setDoc(doc(member('a'), 'drafts/a'), { fullName: 'A', invented: true }));
   await assertFails(setDoc(doc(member('a'), 'drafts/a'), { fullName: 'x'.repeat(200) }));
   await assertFails(setDoc(doc(member('a'), 'drafts/a'), { photos: Array(20).fill('p') }));
+});
+
+test('a full draft with brothers, sisters, interests and lifestyle can be saved; nine interests cannot', async () => {
+  // What the app writes for a whole profile, so the rules' size limits are really tested.
+  const validDraft = () => ({
+    fullName: 'Sara Khan', gender: 'female', maritalStatus: 'Never married', marriageReadiness: 'Ready now',
+    homeCity: 'Delhi', homeState: 'Delhi', homeCountry: 'India', workCity: 'Delhi', height: `5'4"`,
+    almaMaters: ['AMU'], qualification: 'MBA', qualificationGraduate: true, profession: 'Doctor', company: 'AIIMS',
+    dateOfBirth: Date.UTC(1998, 0, 1), photos: ['p'], intentConfirmed: true, dataConsent: true, madhab: 'Hanafi',
+    sect: 'Sunni', caste: 'Syed', children: 'None', prayer: 'Always', preferredLanguage: 'Urdu', familyType: 'Nuclear',
+    familyValues: 'Moderate', familyLocation: 'Delhi', siblings: '', aboutMe: 'A few lines.', practices: ['Fasting'],
+  });
+  const extra = {
+    brothers: '2', sisters: '0', smoking: 'Never', fitness: 'Gym regularly',
+    interests: ['Reading books', 'Trekking', 'Travel', 'Cooking', 'Sports', 'Fitness', 'Photography', 'Writing'],
+  };
+  await assertSucceeds(setDoc(doc(member('a'), 'drafts/a'), { ...validDraft(), ...extra }));
+  await assertFails(setDoc(doc(member('a'), 'drafts/a'), { ...validDraft(), ...extra, interests: [...extra.interests, 'Gaming'] }));
+  await assertFails(setDoc(doc(member('a'), 'drafts/a'), { ...validDraft(), smoking: 's'.repeat(3001) }));
 });
 
 test('submissions and published photos are closed to clients', async () => {

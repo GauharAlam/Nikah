@@ -242,6 +242,10 @@ abstract class AppStore extends ChangeNotifier {
 
   // ─── Discovery ────────────────────────────────────────────────────────────
   List<MatchProfile> get directory;
+
+  /// How many people Today would show for [filters]. The demo counts its own list.
+  Future<IntroductionCount> countIntroductions(MatchFilters filters) async =>
+      IntroductionCount(directory.where(filters.acceptsProfile).length);
   MatchProfile profileById(String id);
   Future<void> loadFullProfile(String id) async {}
   List<MatchProfile> get discoveredProfiles;
@@ -358,6 +362,15 @@ abstract class AppStore extends ChangeNotifier {
   Future<void> updateGuardianPermissions(String guardian, List<String> permissions) async {}
   Future<FamilyOverview?> familyOverview() async => null;
   Future<void> answerForMember(String from, {required bool accept}) async {}
+
+  /// For a guardian with chat access: the member's open chats, one chat, and writing in it.
+  Future<List<FamilyChat>> familyChats() async => const <FamilyChat>[];
+  Future<List<FamilyChatMessage>> familyMessages(String other, {DateTime? before}) async =>
+      const <FamilyChatMessage>[];
+  Future<void> familySendMessage(String other, String text) async {}
+
+  /// For someone in a chat: the family members on either side who can read it.
+  Future<ChatReaders> chatReaders(String other) async => const ChatReaders();
   Future<void> removeGuardian(String guardian);
 
   /// A family member leaves the circle they joined.

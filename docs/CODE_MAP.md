@@ -190,6 +190,7 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `schedule_meeting_screen` | `/schedule/:id` | [5](features/05-journey-and-meetings.md) |
 | `qa_screens` (the Community tab) | `/home/matches/qa`, `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
 | `family_circle_screen` | `/family/circle`, `/family/view` | [7](features/07-family.md) |
+| `family_chat_screen` | `/family/view/chat/:other`. A family member with chat access, in one chat | [7](features/07-family.md) |
 | `premium_screen`, `plans_screen` | `/home/profile/membership`, `/plans` | [8](features/08-premium-and-credits.md) |
 | `wallet_screen` | `/home/profile/wallet` | [8](features/08-premium-and-credits.md) |
 | `invite_screen` | `/invite` | [8](features/08-premium-and-credits.md) |
@@ -211,10 +212,12 @@ Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · 
 `app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset`
 
 One job each: `app_intro` (welcome animation) · `chat_limit_sheet` · `create_profile_gate` · `how_to_use_sheet` ·
-`onboarding_shell` · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
+`family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 2 and
+Edit Biodata) · `onboarding_shell` · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
 Premium mark) · `report_sheet` · `status_gate`
-(update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet`
+(update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet` · `wali_bubble` (a family
+member's message, and the line about their access)
 
 ---
 

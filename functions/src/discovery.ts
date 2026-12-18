@@ -10,6 +10,76 @@ import {
 const WINDOW = 60;
 const WINDOWS_PER_CALL = 3;
 
+/** What decides who may appear on Today for one member, read once per call. */
+interface Deck {
+  uid: string;
+  me: FirebaseFirestore.DocumentData;
+  now: Date;
+  staleDays: number;
+  blocked: Set<string>;
+  proposed: Set<string>;
+  matched: Set<string>;
+  hiddenUntil: Map<string, number>;
+  mine: { prefs: R.PartnerPrefs; seen: ReturnType<typeof seenOf> };
+}
+
+async function deckOf(uid: string, me: FirebaseFirestore.DocumentData, now: Date, staleDays: number): Promise<Deck> {
+  const [blocksOut, blocksIn, hidden, sent, received, matches] = await Promise.all([
+    accountRef(uid).collection('blocks').get(),
+    db.collectionGroup('blocks').where('target', '==', uid).get(),
+    accountRef(uid).collection('hidden').get(),
+    db.collection('proposals').where('from', '==', uid).select('to', 'status').limit(2000).get(),
+    db.collection('proposals').where('to', '==', uid).select('from', 'status').limit(2000).get(),
+    db.collection('matches').where('users', 'array-contains', uid).select('users').limit(2000).get(),
+  ]);
+  // A withdrawn proposal puts both people back in each other's deck.
+  const live = (d: FirebaseFirestore.QueryDocumentSnapshot) => R.proposalHidesFromDiscovery(d.data().status);
+  return {
+    uid, me, now, staleDays,
+    blocked: new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]),
+    proposed: new Set([
+      ...sent.docs.filter(live).map((d) => d.data().to), ...received.docs.filter(live).map((d) => d.data().from),
+    ]),
+    matched: new Set(matches.docs.flatMap((d) => d.data().users as string[])),
+    hiddenUntil: new Map(hidden.docs.map((d) => [d.id, (d.data().until as Timestamp).toMillis()])),
+    mine: { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) },
+  };
+}
+
+/** One live profile of the other gender, every page of the newest-approved order. */
+function profileWindow(gender: string, at: number, size: number) {
+  return db.collection('profiles')
+    .where('gender', '==', gender === 'male' ? 'female' : 'male')
+    .where('live', '==', true).orderBy('approvedAt', 'desc')
+    .startAfter(Timestamp.fromMillis(at)).limit(size).get();
+}
+
+/**
+ * How a profile stands on Today: 'fit' (a full match), 'near' (fits except
+ * for a little), or null when it is not shown at all. Today and the count on
+ * the Filters page both use this, so their numbers always agree.
+ */
+function deckFit(
+  doc: FirebaseFirestore.QueryDocumentSnapshot, deck: Deck, filters: R.Filters,
+  where: { nearby: boolean; myCity: string },
+): { fit: 'fit' | 'near'; card: ReturnType<typeof toPublicCard> } | null {
+  const d = doc.data();
+  if (doc.id === deck.uid) return null;
+  const visible = R.visibleInDiscovery({
+    blocked: deck.blocked.has(doc.id), hasProposal: deck.proposed.has(doc.id), matched: deck.matched.has(doc.id),
+    hiddenUntil: deck.hiddenUntil.get(doc.id),
+    lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: deck.staleDays,
+  }, deck.now.getTime());
+  if (!visible) return null;
+  if (where.nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== where.myCity)) return null;
+  const theirs = { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, deck.now) };
+  const fit = R.mutuallyCompatible(deck.mine, theirs) ? 'fit' : R.nearlyCompatible(deck.mine, theirs) ? 'near' : null;
+  if (fit === null) return null;
+  const card = toPublicCard(doc.id, d, deck.now, false, deck.me);
+  if (!R.matchesFilters(card as unknown as R.Card, filters)) return null;
+  return { fit, card };
+}
+
 export const fetchIntroductions = onCall(async (req) => {
   const uid = approvedUid(req);
   const now = new Date();
@@ -28,16 +98,12 @@ export const fetchIntroductions = onCall(async (req) => {
   }
   const myCity = R.cityOf(me.location);
 
-  const [blocksOut, blocksIn, hidden, sent, received, matches, viewedSnap, accSnap] = await Promise.all([
-    accountRef(uid).collection('blocks').get(),
-    db.collectionGroup('blocks').where('target', '==', uid).get(),
-    accountRef(uid).collection('hidden').get(),
-    db.collection('proposals').where('from', '==', uid).select('to', 'status').limit(2000).get(),
-    db.collection('proposals').where('to', '==', uid).select('from', 'status').limit(2000).get(),
-    db.collection('matches').where('users', 'array-contains', uid).select('users').limit(2000).get(),
+  const [deck, viewedSnap, accSnap] = await Promise.all([
+    deckOf(uid, me, now, lim.staleDays),
     accountRef(uid).collection('viewed').get(),
     accountRef(uid).get(),
   ]);
+  const { blocked, proposed, matched } = deck;
   mustStand(accSnap.data());
   const viewed = new Set(viewedSnap.docs.map((d) => d.id));
   // The free limit plus any views bought in this window.
@@ -45,18 +111,9 @@ export const fetchIntroductions = onCall(async (req) => {
   let remaining = premium ? Number.POSITIVE_INFINITY : R.viewsLeft(
     viewLimit, R.countFor(accSnap.data()?.viewKey, accSnap.data()?.viewCount, viewKey),
   );
-  const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
-  // A withdrawn proposal puts both people back in each other's deck.
-  const live = (d: FirebaseFirestore.QueryDocumentSnapshot) => R.proposalHidesFromDiscovery(d.data().status);
-  const proposed = new Set([
-    ...sent.docs.filter(live).map((d) => d.data().to), ...received.docs.filter(live).map((d) => d.data().from),
-  ]);
-  const matched = new Set(matches.docs.flatMap((d) => d.data().users as string[]));
-  const hiddenUntil = new Map(hidden.docs.map((d) => [d.id, (d.data().until as Timestamp).toMillis()]));
 
   const cursor = R.parseCursor(req.data?.cursor, now.getTime());
   if (cursor === null) throw new HttpsError('invalid-argument', 'Cursor is invalid.');
-  const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };
 
   // Reads one bounded window at a time, newest approval first, so one member
   // can never page the whole collection. Within a window the best matches come
@@ -70,25 +127,14 @@ export const fetchIntroductions = onCall(async (req) => {
   let loose = cursor.loose === true;
   let next: R.DeckCursor | null = null;
   for (let w = 0; w < WINDOWS_PER_CALL + (loose ? 0 : 1) && out.length === 0; w++) {
-    const scanned = await db.collection('profiles')
-      .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
-      .where('live', '==', true).orderBy('approvedAt', 'desc')
-      .startAfter(Timestamp.fromMillis(at)).limit(WINDOW).get();
+    const scanned = await profileWindow(me.gender, at, WINDOW);
     const ranked: { rank: number; approvedAt: number; city: string; card: { id: string; photos?: string[] } }[] = [];
     const consider = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const d = doc.data();
-      if (doc.id === uid) return;
-      const visible = R.visibleInDiscovery({
-        blocked: blocked.has(doc.id), hasProposal: proposed.has(doc.id), matched: matched.has(doc.id),
-        hiddenUntil: hiddenUntil.get(doc.id),
-        lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(), staleDays: lim.staleDays,
-      }, now.getTime());
-      if (!visible) return;
-      if (nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== myCity)) return;
-      const theirs = { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) };
-      if (loose ? !R.nearlyCompatible(mine, theirs) : !R.mutuallyCompatible(mine, theirs)) return;
-      const card = { ...toPublicCard(doc.id, d, now, false, me), ...(loose ? { nearFit: true } : {}) };
-      if (!R.matchesFilters(card as unknown as R.Card, filters)) return;
+      const found = deckFit(doc, deck, filters, { nearby, myCity });
+      // The strict round shows full matches; the loose round, after it, only near-fits.
+      if (found === null || found.fit !== (loose ? 'near' : 'fit')) return;
+      const card = { ...found.card, ...(loose ? { nearFit: true } : {}) };
       const approvedAt = (d.approvedAt as Timestamp).toMillis();
       ranked.push({
         rank: rankOf(card.matchPercent ?? 0, d, now) - (loose ? 10 : 0),
@@ -181,6 +227,45 @@ export const fetchIntroductions = onCall(async (req) => {
     cursor: left === 0 || next === null ? null : R.formatCursor(next),
     freeLeft: left, freeLimit: viewLimit, limitReached: left === 0,
   };
+});
+
+/** Profiles the Filters page counts through at most, newest approval first. */
+const COUNT_WINDOWS = 10;
+
+/**
+ * For the Filters page: how many people Today would show with these filters,
+ * by the same rules as Today. Shows nothing and spends no views.
+ */
+export const countIntroductions = onCall(async (req) => {
+  const uid = approvedUid(req);
+  const now = new Date();
+  const me = (await db.doc(`profiles/${uid}`).get()).data();
+  if (!me) throw new HttpsError('failed-precondition', 'Your profile is not live.');
+  await rateLimit(uid, 'count_introductions', 300, 3600000);
+  const [premium, lim] = await Promise.all([isPremium(uid), limits()]);
+  const filters = R.allowedFilters((req.data?.filters ?? {}) as R.Filters, premium);
+  const deck = await deckOf(uid, me, now, lim.staleDays);
+  const where = { nearby: false, myCity: R.cityOf(me.location) };
+  let fit = 0;
+  let near = 0;
+  let at = now.getTime();
+  let more = false;
+  for (let w = 0; w < COUNT_WINDOWS; w++) {
+    const scanned = await profileWindow(me.gender, at, WINDOW);
+    for (const doc of scanned.docs) {
+      try {
+        const found = deckFit(doc, deck, filters, where);
+        if (found?.fit === 'fit') fit++;
+        else if (found?.fit === 'near') near++;
+      } catch (e) {
+        console.error('profile skipped', doc.id, e);
+      }
+    }
+    if (scanned.size < WINDOW) break;
+    at = (scanned.docs[scanned.size - 1].data().approvedAt as Timestamp).toMillis();
+    more = w === COUNT_WINDOWS - 1;
+  }
+  return { count: fit, nearFit: near, more };
 });
 
 const MAX_BOOKMARKS = 200;

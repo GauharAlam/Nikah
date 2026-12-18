@@ -21,6 +21,7 @@ Only permissions with a real, server-enforced feature exist. Each is checked on 
 | `view_profile` | See a short summary of the owner's published profile | `familyOverview` |
 | `view_proposals` | See pending proposals, as summaries | `familyOverview` |
 | `manage_proposals` | Accept or decline a proposal for the owner. The owner is notified and the action is recorded | `familyRespondProposal` |
+| `read_chats` | Read the owner's open chats and write in them. Never on by default. Both people in each chat are told when it starts or ends, see a notice naming who can read, and every message shows the writer's name and relationship | `familyChats`, `familyMessages`, `familySendMessage` |
 
 Nothing else can be granted: not editing the profile, sending proposals, seeing matches or family
 details, or getting notifications. No feature enforces those yet, and a permission that does nothing
@@ -28,10 +29,16 @@ would mislead the owner.
 
 ## What a guardian can never do
 
-No permission grants any of these, and each has a test: read messages, read verification
-documents, see contact details, act as the owner on any other callable, change their own
-permissions, or keep access after removal. Firestore rules give guardians no path to
-`matches`, `accounts`, `contactShares` or `drafts`.
+No permission grants any of these, and each has a test: read verification documents, see
+contact details, act as the owner on any other callable, change their own permissions, or keep
+access after removal. Messages only with `read_chats`, only in the owner's open chats, and only
+through the server: Firestore rules give guardians no path to `matches`, `accounts`,
+`contactShares` or `drafts`, and nobody can write a message that claims to be from a guardian
+or the system.
+
+**Why both people are told.** The other person agreed to talk to the owner, not to their family.
+So a guardian is never in a chat silently: a line in the chat, a notification, a notice at the top,
+and a name on every message. Either person can end the chat at any time.
 
 ## Invitation lifecycle
 

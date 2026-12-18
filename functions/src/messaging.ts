@@ -11,6 +11,23 @@ export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}'
   const ref = db.doc(`matches/${event.params.pair}`);
   const match = (await ref.get()).data();
   if (!match) return;
+  // A line about family access: both people already see it, and the other was told.
+  if (message.system) return;
+  if (message.waliOf) {
+    // A guardian wrote for the member: both people get it as unread, and a push.
+    const users = match.users as string[];
+    await ref.update({
+      lastMessage: String(message.text).slice(0, 80), lastMessageAt: message.sentAt, lastSender: message.sender,
+      ...Object.fromEntries(users.map((u) => [`unread.${u}`, FieldValue.increment(1)])),
+    });
+    await logEvent(null, message.waliOf, 'wali_message_sent', users.find((u) => u !== message.waliOf), {
+      length: String(message.text ?? '').length,
+    });
+    await Promise.all(users.map((u) => sendPush(u, 'message', 'New message', 'You have a new message.',
+      `/chat/${users.find((x) => x !== u)}`)));
+    await watchVolume(message.sender);
+    return;
+  }
   const other = (match.users as string[]).find((u) => u !== message.sender);
   if (!other) return;
   await ref.update({

@@ -14,6 +14,15 @@ class ChatMessage {
   final String? senderName;
   final MessageState state;
 
+  /// For a guardian's message or a line about family access: their relationship.
+  final String? relationship;
+
+  /// The guardian is family of this member, not of the other person.
+  final bool ownFamily;
+
+  /// `wali_on` or `wali_off`: a line saying a family member's access started or ended.
+  final String? note;
+
   const ChatMessage({
     required this.id,
     required this.text,
@@ -22,6 +31,9 @@ class ChatMessage {
     required this.sender,
     this.senderName,
     this.state = MessageState.sent,
+    this.relationship,
+    this.ownFamily = false,
+    this.note,
   });
 
   ChatMessage withState(MessageState next) => ChatMessage(
@@ -32,6 +44,9 @@ class ChatMessage {
         sender: sender,
         senderName: senderName,
         state: next,
+        relationship: relationship,
+        ownFamily: ownFamily,
+        note: note,
       );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +56,9 @@ class ChatMessage {
     'createdAt': createdAt.millisecondsSinceEpoch,
     'sender': sender.name,
     'senderName': senderName,
+    if (relationship != null) 'relationship': relationship,
+    if (ownFamily) 'ownFamily': true,
+    if (note != null) 'note': note,
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -52,6 +70,9 @@ class ChatMessage {
     sender: MessageSender.values.asNameMap()[json['sender']] ??
         MessageSender.system,
     senderName: json['senderName'] as String?,
+    relationship: json['relationship'] as String?,
+    ownFamily: json['ownFamily'] == true,
+    note: json['note'] as String?,
   );
 
   static String encodeList(List<ChatMessage> list) =>

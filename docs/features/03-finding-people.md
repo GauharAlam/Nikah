@@ -108,9 +108,19 @@ deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left
 
 ## Filters
 
-Filters narrow the list for one search. **Free:** age, marital status, caste, sect, university.
+Filters narrow the list for one search. **Free:** age, marital status, caste, sect, smoking, university.
 **Premium:** education, profession and location (the country). The server drops Premium filters for a
 free member, so the app cannot be tricked.
+
+**Smoking.** *Non-smokers only* shows people who answered *Never*. People who did not answer are left out.
+
+**The count at the bottom** ("3 profiles match") comes from the server (`countIntroductions`), by the same
+rules as Today: it leaves out people you already sent or got a proposal from, matches, blocks, people you
+hid, inactive profiles and people whose own preferences do not include you. Near-fits are counted apart
+("1 profile matches · 2 nearly fit"). It is asked again 0.4 seconds after the filters stop changing, shows
+*Counting…* meanwhile, spends no profile views, and looks through the newest 600 profiles at most. If it
+fails, no number is shown rather than a wrong one. Before, the phone counted every profile it had ever
+loaded, so the number could be bigger than what Today showed.
 
 **Applying them.**
 - Apply with changed filters reloads Today once. Apply with nothing changed just closes the page.

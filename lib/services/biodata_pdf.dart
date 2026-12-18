@@ -28,6 +28,11 @@ class BiodataPdf {
       ('School of thought', p.madhab),
       ('Caste', p.showCaste && p.caste != 'Prefer not to say' ? p.caste : ''),
       ('Marriage plans', p.marriageReadiness),
+      ('Brothers', p.brothers),
+      ('Sisters', p.sisters),
+      ('Interests', p.interests.join(', ')),
+      ('Smoking', p.smoking),
+      ('Fitness', p.fitness),
       if (includePhone) ('Contact', p.e164Phone),
     ];
     return all.where(((String, String) r) => r.$2.isNotEmpty).toList();

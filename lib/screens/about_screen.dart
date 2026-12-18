@@ -38,9 +38,11 @@ class AboutScreen extends StatelessWidget {
           const _FaqTile(
             question: 'Can my family see my chats?',
             answer:
-                'No. Conversations are between the two of you. Family members '
-                'see only what you choose in Family Circle, and that never '
-                'includes messages, documents or your phone number.',
+                'Only a family member you choose as your trusted guardian or '
+                'wali, and only if you turn on Read and write in my chats for '
+                'them in Family Circle. The other person is always told, and you '
+                'can turn it off at any time. Family never see your documents or '
+                'phone number.',
           ),
           const _FaqTile(
             question: 'What does the verified badge mean?',

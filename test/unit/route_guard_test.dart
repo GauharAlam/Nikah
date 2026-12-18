@@ -119,6 +119,8 @@ void main() {
     expect(guardRoute(store, AppRoutes.homeDiscovery), AppRoutes.familyView);
     expect(guardRoute(store, AppRoutes.chat('a')), AppRoutes.familyView);
     expect(guardRoute(store, AppRoutes.familyView), isNull);
+    // With chat access they may open the member's chats from there.
+    expect(guardRoute(store, Uri.parse(AppRoutes.familyChat('a', 'Sara')).path), isNull);
   });
 
   test('the review queue needs the reviewer claim', () async {

@@ -495,9 +495,13 @@ class _MessageBubble extends StatelessWidget {
     this.firstInGroup = true,
     this.lastInGroup = true,
     this.animate = false,
+    this.matchName = '',
   });
 
   final ChatMessage message;
+
+  /// The other member's first name, for lines about their family.
+  final String matchName;
 
   /// True only once the other member has really read this message.
   final bool showSeen;
@@ -519,7 +523,26 @@ class _MessageBubble extends StatelessWidget {
           from: const Offset(-0.15, 0.2),
           child: _matchBubble(context),
         ),
+      MessageSender.chaperone when message.relationship != null => WaliBubble(
+          id: message.id,
+          text: message.text,
+          time: message.time,
+          onRight: message.ownFamily,
+          label: message.ownFamily
+              ? '${message.senderName ?? ''} · ${trArgs('your {relation}', <String, Object>{'relation': relationWord(message.relationship)})}'
+              : '${message.senderName ?? ''} · ${trArgs("{name}'s {relation}", <String, Object>{'name': matchName, 'relation': relationWord(message.relationship)})}',
+        ),
       MessageSender.chaperone => _chaperoneShell(context),
+      MessageSender.system when message.note != null => ChatNoteLine(
+          id: message.id,
+          time: message.time,
+          text: familyNoteText(
+            note: message.note,
+            relationship: message.relationship,
+            ownFamily: message.ownFamily,
+            otherName: matchName,
+          ),
+        ),
       MessageSender.system => _systemPill(context),
     };
   }
@@ -1094,6 +1117,59 @@ class _PersonalityStrip extends StatelessWidget {
                     icon: const Icon(Icons.close_rounded, size: 18, color: AppTheme.slate500),
                     onPressed: onClose,
                   ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Says, at the top of a chat, which family members can read it, on both sides.
+class _FamilyReadersNotice extends StatelessWidget {
+  const _FamilyReadersNotice({required this.readers, required this.name, required this.onTap});
+
+  final ChatReaders readers;
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> lines = <String>[
+      if (readers.mine.isNotEmpty)
+        trArgs('From your family: {people} can read and write here.',
+            <String, Object>{'people': readerList(readers.mine)}),
+      if (readers.theirs.isNotEmpty)
+        trArgs("From {name}'s family: {people} can read and write here.",
+            <String, Object>{'name': name, 'people': readerList(readers.theirs)}),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      decoration: BoxDecoration(
+        color: AppTheme.gold.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.5)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('chat_wali_notice'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+            child: Row(
+              children: <Widget>[
+                const Icon(Icons.family_restroom_rounded, size: 20, color: AppTheme.goldDeep),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    lines.join('\n'),
+                    style: AppTheme.ts(12.5, FontWeight.w700, color: AppTheme.goldDeep, height: 1.35),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppTheme.goldDeep),
               ],
             ),
           ),

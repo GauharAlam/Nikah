@@ -41,7 +41,7 @@ build 13. Someone without a profile sees what it is and a button to make one.
 - Each answer is a card like a post: the scholar's letter in a circle, their title and name with a green tick,
   "Hanafi scholar · 3h ago", the question, its topic and madhab, a **thumbs-up** with the helpful count (tap to mark
   it helpful), how many references the answer has, and **Save**. The ⋮ menu has Save and Report.
-- A round green pencil button at the bottom right opens the ask page.
+- The *Ask anonymously* tile opens the ask page. There is no second pencil button: it did the same thing.
 
 **Saved** answers are kept only on the phone (`bk_qa_saved` in the phone's storage), not on the server. A new phone
 starts with none.

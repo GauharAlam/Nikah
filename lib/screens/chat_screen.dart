@@ -21,7 +21,9 @@ import '../widgets/chat_limit_sheet.dart';
 import '../models/personality.dart';
 import '../widgets/personality_fit.dart';
 import '../widgets/premium_badge.dart';
+import '../widgets/family_chat_text.dart';
 import '../widgets/report_sheet.dart';
+import '../widgets/wali_bubble.dart';
 
 part 'chat_screen_parts.dart';
 
@@ -48,6 +50,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// The quiz invitation was closed for this visit.
   bool _quizPromptClosed = false;
+
+  /// Family members on either side who can read this chat. Asked again
+  /// whenever a line about family access arrives.
+  ChatReaders _readers = const ChatReaders();
+  int _notesSeen = -1;
   late final AppStore _store = context.read<AppStore>();
 
   /// Messages from before this moment are already on screen when it opens,
@@ -94,6 +101,66 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  void _loadReadersWhenNotesChange(List<ChatMessage> messages, bool open) {
+    final int notes = messages.where((ChatMessage m) => m.note != null).length;
+    if (!open || notes == _notesSeen) return;
+    _notesSeen = notes;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final ChatReaders readers = await _store.chatReaders(widget.matchId);
+        if (mounted) setState(() => _readers = readers);
+      } on BackendException {
+        // The notice is extra: the lines in the chat already say who can read it.
+      }
+    });
+  }
+
+  void _showReaders(MatchProfile match) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (BuildContext sheet) => SafeArea(
+        child: Padding(
+          key: const Key('chat_wali_sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(tr('Family in this chat'), style: AppTheme.serif(22, color: AppTheme.night)),
+              const SizedBox(height: 10),
+              Text(
+                tr('A family member can read and write here only because one of you allowed it in Family Circle. Their messages always show their name. Either of you can end the chat at any time.'),
+                style: AppTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              if (_readers.mine.isNotEmpty)
+                TextButton.icon(
+                  key: const Key('chat_wali_manage'),
+                  onPressed: () {
+                    Navigator.of(sheet).pop();
+                    context.push(AppRoutes.familyCircle);
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(tr('Change in Family Circle')),
+                ),
+              TextButton.icon(
+                key: const Key('chat_wali_end'),
+                onPressed: () async {
+                  Navigator.of(sheet).pop();
+                  await confirmEndChat(context, match);
+                },
+                icon: const Icon(Icons.logout_rounded, size: 18, color: AppTheme.danger),
+                label: Text(tr('End conversation'), style: const TextStyle(color: AppTheme.danger)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -115,6 +182,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Whether two messages sit together in one group of bubbles.
   static bool _together(ChatMessage a, ChatMessage b) =>
       a.sender == b.sender &&
+      a.ownFamily == b.ownFamily &&
       _sameDay(a.createdAt, b.createdAt) &&
       b.createdAt.difference(a.createdAt).inMinutes.abs() < 5;
 
@@ -132,6 +200,7 @@ class _ChatScreenState extends State<ChatScreen> {
       firstInGroup: before == null || newDay || !_together(before, message),
       lastInGroup: after == null || !_together(message, after),
       animate: message.createdAt.isAfter(_openedAt),
+      matchName: store.profileById(widget.matchId).firstName,
     );
     if (!newDay) return bubble;
     return Column(
@@ -196,6 +265,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final bool open = store.isThreadOpen(widget.matchId);
     final bool canLoadOlder = messages.length >= 50 && !store.reachedChatStart;
     _listenForNewMessages(messages);
+    _loadReadersWhenNotesChange(messages, open);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -239,6 +309,12 @@ class _ChatScreenState extends State<ChatScreen> {
             if (AppConfig.guardianFeatures)
               _ChaperoneHeader(
                 text: 'Supervised by ${store.guardian.name} & ${match.waliName}',
+              ),
+            if (open && !_readers.isEmpty)
+              _FamilyReadersNotice(
+                readers: _readers,
+                name: match.firstName,
+                onTap: () => _showReaders(match),
               ),
             if (open && !_quizPromptClosed)
               _PersonalityStrip(

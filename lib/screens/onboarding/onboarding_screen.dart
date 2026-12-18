@@ -16,6 +16,7 @@ import '../../models/ward_profile.dart';
 import '../../providers/app_store.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/interests_fields.dart';
 import '../../widgets/app_snacks.dart';
 import '../../widgets/onboarding_shell.dart';
 import '../../widgets/partner_prefs_fields.dart';
@@ -701,17 +702,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           onTap: () => _choose(tr('Family values'), OptionLists.familyValues,
               (String v) => _set(_d.copyWith(familyValues: v))),
         ),
-        _label(tr('Siblings')),
+        _label(tr('Total number of brothers')),
         _picker(
-          key: const Key('pick_siblings'),
-          icon: Icons.groups_outlined,
-          value: _d.siblings,
+          key: const Key('pick_brothers'),
+          icon: Icons.man_outlined,
+          value: _d.brothers,
           hint: tr('Select'),
-          onTap: () => _choose(tr('Siblings'), OptionLists.siblingCounts,
-              (String v) => _set(_d.copyWith(siblings: v))),
+          onTap: () => _choose(tr('Total number of brothers'), OptionLists.siblingNumbers,
+              (String v) => _set(_d.copyWith(brothers: v))),
+        ),
+        _label(tr('Total number of sisters')),
+        _picker(
+          key: const Key('pick_sisters'),
+          icon: Icons.woman_outlined,
+          value: _d.sisters,
+          hint: tr('Select'),
+          onTap: () => _choose(tr('Total number of sisters'), OptionLists.siblingNumbers,
+              (String v) => _set(_d.copyWith(sisters: v))),
         ),
         _text('family_location', tr('Family location'), tr('City or town'), _familyLocation, max: 100),
         _text('family_background', tr('Family background'), tr('A short summary'), _familyBackground, lines: 3, max: 800),
+        InterestsFields(draft: _d, onChanged: _set),
       ],
     );
   }

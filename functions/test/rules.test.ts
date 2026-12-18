@@ -484,9 +484,12 @@ test('nearby compares cities, never anything finer', () => {
 
 test('family permissions name only features that exist', () => {
   assert.ok(r.validPermissions(['view_shortlist', 'manage_proposals']));
-  assert.ok(!r.validPermissions(['read_chats']));
+  // Chats only when the member grants it; it is never given by default.
+  assert.ok(r.validPermissions(['read_chats']));
+  assert.ok(!r.DEFAULT_FAMILY_PERMISSIONS.includes('read_chats'));
+  assert.ok(!r.validPermissions(['read_documents']));
   assert.ok(!r.validPermissions('view_profile'));
-  assert.ok(!r.FAMILY_PERMISSIONS.some((p) => /chat|message|document|contact/.test(p)));
+  assert.ok(!r.FAMILY_PERMISSIONS.some((p) => /document|contact|phone|email/.test(p)));
 });
 
 test('deletion needs a recent sign-in', () => {
@@ -1076,4 +1079,42 @@ test('numbers and handles are found in every field, and the app\'s own lists rai
   assert.ok(texts.length > 1000);
   const flagged = texts.filter((t) => held({ profession: t, almaMaters: [t] }).length > 0);
   assert.deepEqual(flagged, []);
+});
+
+test('interests and lifestyle come only from the app\'s own lists, and may be left empty', () => {
+  assert.deepEqual(r.choiceProblems({}), []);
+  assert.deepEqual(r.choiceProblems({ brothers: '', sisters: '', smoking: '', fitness: '', interests: [] }), []);
+  assert.deepEqual(r.choiceProblems({
+    brothers: '2', sisters: '5 or more', smoking: 'Sometimes', fitness: 'Gym regularly', interests: ['Reading books', 'Trekking'],
+  }), []);
+  assert.equal(r.choiceProblems({ smoking: 'call me 98765' }).length, 1);
+  assert.equal(r.choiceProblems({ brothers: '12' }).length, 1);
+  assert.equal(r.choiceProblems({ interests: ['Reading books', 'My insta @me'] }).length, 1);
+  assert.equal(r.choiceProblems({ interests: ['Travel', 'Travel'] }).length, 1, 'no repeats');
+  assert.equal(r.choiceProblems({ interests: r.INTERESTS.slice(0, 9) }).length, 1, 'at most eight');
+});
+
+test('the app offers the same interest and lifestyle choices the server accepts', () => {
+  const dart = readFileSync('../lib/data/option_lists.dart', 'utf8');
+  const list = (name: string) => {
+    const body = new RegExp(`List<String> ${name} = <String>\\[([\\s\\S]*?)\\];`).exec(dart)![1];
+    return [...body.matchAll(/'([^']*)'/g)].map((m) => m[1]);
+  };
+  assert.deepEqual(list('interests'), r.INTERESTS);
+  assert.deepEqual(list('siblingNumbers'), r.PROFILE_CHOICES.brothers);
+  assert.deepEqual(list('siblingNumbers'), r.PROFILE_CHOICES.sisters);
+  assert.deepEqual(list('smokingHabits'), r.PROFILE_CHOICES.smoking);
+  assert.deepEqual(list('fitnessHabits'), r.PROFILE_CHOICES.fitness);
+  assert.ok(dart.includes(`maxInterests = ${r.MAX_INTERESTS};`));
+});
+
+test('the non-smokers filter shows only people who said never', () => {
+  const card = (smoking?: string) => ({
+    age: 27, maritalStatus: 'Never married', caste: '', university: 'AMU', education: 'MBA', profession: 'Doctor',
+    location: 'Delhi', smoking,
+  });
+  assert.ok(r.matchesFilters(card('Never'), { smoking: 'Never' }));
+  assert.ok(!r.matchesFilters(card('Sometimes'), { smoking: 'Never' }));
+  assert.ok(!r.matchesFilters(card(), { smoking: 'Never' }), 'not answered is left out');
+  assert.ok(r.matchesFilters(card('Sometimes'), {}));
 });

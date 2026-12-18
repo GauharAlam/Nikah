@@ -39,6 +39,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 |---|---|---|
 | `previewIntroductions` | Signed in | Up to 15 profiles without photos, for someone looking around |
 | `fetchIntroductions` | Member | The list on Today and in Search |
+| `countIntroductions` | Member | For the Filters page: how many people Today would show, and how many nearly fit. Same rules as Today (`deckFit`), no views spent, 300 an hour |
 | `getProfiles` | Member | Full cards for given profiles. Counts free views |
 | `setBookmark` | Member | Save a profile, or remove it |
 | `hideProfile` | Member | "Not for me" |
@@ -84,6 +85,10 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `giveFamilyOpinion` | Family, with permission | Good, discuss, or no |
 | `familyOverview` | Family | What they are allowed to see, and nothing else |
 | `familyRespondProposal` | Family, with permission | Answers a proposal for the member |
+| `familyChats` | Family, with `read_chats` | The member's open chats: first name and last message |
+| `familyMessages` | Family, with `read_chats` | 50 messages of one open chat, or the 50 before a time |
+| `familySendMessage` | Family, with `read_chats` | Writes in the member's chat with their name and relationship. 100 a day |
+| `chatFamily` | Someone in the chat | Which family members on either side can read it |
 | `confirmSubject` | Signed in, with that number | The person says yes or no to a profile made for them |
 | `withdrawSubject` | That person | Takes the profile down |
 

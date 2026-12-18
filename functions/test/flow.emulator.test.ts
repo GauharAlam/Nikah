@@ -236,3 +236,28 @@ test('approved edits wait for review, then publish', async () => {
 });
 
 test.after(async () => { /* client apps close with the process */ void deleteApp; });
+
+test('the Filters count follows the same rules as Today, and never counts someone already proposed to', async () => {
+  await Promise.all(['cq1', 'cq2', 'cq3'].map((id) => db.doc(`profiles/${id}`).set(profile(id, 'female', { caste: 'Qureshi-count' }))));
+  await db.doc('profiles/cqm').set(profile('cqm', 'male'));
+  const m = await user('cqm', { approved: true });
+  const only = { caste: 'Qureshi-count' };
+  assert.equal((await m('countIntroductions', { filters: only })).count, 3);
+  assert.equal((await m('countIntroductions', { filters: { caste: 'Nobody-has-this' } })).count, 0);
+
+  // Today shows the same three.
+  const { profiles } = await m('fetchIntroductions', { filters: only });
+  assert.deepEqual(profiles.map((p: { id: string }) => p.id).sort(), ['cq1', 'cq2', 'cq3']);
+
+  // A proposal takes her out of both.
+  await m('sendProposal', { to: 'cq1' });
+  assert.equal((await m('countIntroductions', { filters: only })).count, 2);
+  // Counting shows nobody and spends no views.
+  assert.equal((await db.doc('accounts/cqm/viewed/cq2').get()).exists, true, 'seen on Today above');
+  await db.doc('profiles/cq4').set(profile('cq4', 'female', { caste: 'Qureshi-count' }));
+  assert.equal((await m('countIntroductions', { filters: only })).count, 3);
+  assert.equal((await db.doc('accounts/cqm/viewed/cq4').get()).exists, false);
+
+  const draft = await user('cqdraft', {});
+  assert.equal(await code(draft('countIntroductions', { filters: only })), 'functions/permission-denied');
+});

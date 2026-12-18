@@ -153,6 +153,7 @@ export const PUSH_LANGUAGES: PushLanguage[] = ['en', 'hi', 'hinglish'];
 // is the key, and the same text is the key in the app's own table, so a
 // notification reads the same on the lock screen and inside the app.
 export const PUSH_TEXT: Record<string, [string, string]> = {
+  "Chat update": ["चैट अपडेट", "Chat update"],
   "Contact request": ["संपर्क अनुरोध", "Contact request"],
   "Our team removed a photo": ["हमारी टीम ने एक फ़ोटो हटाई", "Hamari team ne ek photo hatayi"],
   "Our team removed part of your profile": ["हमारी टीम ने आपकी प्रोफ़ाइल का एक हिस्सा हटाया", "Hamari team ne aapki profile ka ek hissa hataya"],
@@ -342,7 +343,8 @@ export function inviteReward(earnedSoFar: number | undefined, limits: Limits): n
 export const FAMILY_OPINIONS = ['good', 'discuss', 'no'];
 
 /** Only permissions with a real, enforced feature behind them. */
-export const FAMILY_PERMISSIONS = ['view_shortlist', 'view_profile', 'view_proposals', 'manage_proposals'];
+/** `read_chats` lets a guardian read and write in the member's open chats. Both people in a chat are told. */
+export const FAMILY_PERMISSIONS = ['view_shortlist', 'view_profile', 'view_proposals', 'manage_proposals', 'read_chats'];
 export const DEFAULT_FAMILY_PERMISSIONS = ['view_shortlist'];
 export const FAMILY_RELATIONSHIPS = ['father', 'mother', 'brother', 'sister', 'uncle', 'aunt', 'guardian', 'other'];
 export const FAMILY_INVITE_DAYS = 7;
@@ -734,13 +736,46 @@ export const DRAFT_TEXT: Record<string, number> = {
     'caste', 'height', 'phoneCode', 'phoneNumber', 'phone', 'qualification', 'profession', 'incomeRange', 'sect',
     'children', 'photoPrivacy', 'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'preferredLanguage',
     'familyType', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus', 'subjectName', 'subjectPhone',
-    'relationship', 'madhab',
+    'relationship', 'madhab', 'brothers', 'sisters', 'smoking', 'fitness',
   ].map((k) => [k, SHORT_TEXT])),
 };
 /** Every list of texts a draft may hold, and the most entries in it. The same numbers are in the rules. */
 export const DRAFT_LISTS: Record<string, number> = {
-  almaMaters: 5, photos: 6, practices: 40, extraPractices: 40, halalLifestyle: 40,
+  almaMaters: 5, photos: 6, practices: 40, extraPractices: 40, halalLifestyle: 40, interests: 8,
 };
+
+/**
+ * Optional answers that must come from the app's own lists, or be empty. The
+ * same lists are in `lib/data/option_lists.dart`, and a test keeps them equal.
+ */
+export const PROFILE_CHOICES: Record<string, string[]> = {
+  brothers: ['0', '1', '2', '3', '4', '5 or more'],
+  sisters: ['0', '1', '2', '3', '4', '5 or more'],
+  smoking: ['Never', 'Sometimes', 'Regularly'],
+  fitness: ['Gym regularly', 'Sometimes', 'Not really'],
+};
+export const INTERESTS = [
+  'Reading books', 'Trekking', 'Travel', 'Cooking', 'Sports', 'Fitness', 'Photography', 'Art and craft',
+  'Writing', 'Volunteering', 'Quran study', 'Islamic history', 'Gaming', 'Gardening', 'Technology', 'Nature walks',
+];
+export const MAX_INTERESTS = 8;
+
+/** Optional answers that are not one of the app's choices. */
+export function choiceProblems(d: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const [key, allowed] of Object.entries(PROFILE_CHOICES)) {
+    const v = d[key];
+    if (v !== undefined && v !== null && v !== '' && !allowed.includes(v as string)) out.push(`Choose ${key} from the list`);
+  }
+  const interests = d.interests;
+  if (interests !== undefined && interests !== null) {
+    const list = interests as string[];
+    if (list.length > MAX_INTERESTS || new Set(list).size !== list.length || !list.every((i) => INTERESTS.includes(i))) {
+      out.push('Choose interests from the list');
+    }
+  }
+  return out;
+}
 export const MAX_AGE = 100;
 
 /**
@@ -774,6 +809,7 @@ export function draftProblems(d: Draft, limits: Limits, now: Date): string[] {
   const out: string[] = draftShapeProblems(d as Record<string, unknown>);
   // Nothing below may read a value of the wrong kind.
   if (out.length > 0) return out;
+  out.push(...choiceProblems(d as Record<string, unknown>));
   const need = (v: unknown, name: string) => {
     if (v === undefined || v === null || v === '') out.push(`${name} is required`);
   };
@@ -880,6 +916,8 @@ export interface Filters {
   minAge?: number; maxAge?: number; maritalStatus?: string; caste?: string; almaMater?: string;
   education?: string; profession?: string; location?: string; sect?: string;
   country?: string; query?: string;
+  /** 'Never' shows only people who said they never smoke. Someone who did not answer is left out. */
+  smoking?: string;
 }
 export const PREMIUM_FILTERS: (keyof Filters)[] = ['education', 'profession', 'location', 'country'];
 
@@ -893,7 +931,7 @@ export function allowedFilters(f: Filters, premium: boolean): Filters {
 
 export interface Card {
   age: number; maritalStatus: string; caste: string; university: string;
-  education: string; profession: string; location: string; sect?: string; country?: string;
+  education: string; profession: string; location: string; sect?: string; country?: string; smoking?: string;
 }
 
 /** The first part of a location, which is the coarsest thing nearby ever compares. */
@@ -929,6 +967,7 @@ export function matchesFilters(c: Card, f: Filters): boolean {
   if (on(f.profession) && c.profession !== f.profession) return false;
   if (on(f.location) && !c.location.toLowerCase().includes(f.location!.toLowerCase())) return false;
   if (on(f.country) && c.country !== f.country) return false;
+  if (on(f.smoking) && c.smoking !== f.smoking) return false;
   if (on(f.query)) {
     const text = [c.university, c.profession, c.education, c.location].join(' ').toLowerCase();
     if (!text.includes(f.query!.trim().toLowerCase())) return false;

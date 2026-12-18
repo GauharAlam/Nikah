@@ -12,6 +12,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
+import '../widgets/interests_fields.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/photo_manager.dart';
 import '../widgets/upload_progress.dart';
@@ -449,15 +450,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose(tr('Family values'), OptionLists.familyValues,
             (String v) => _set(_d.copyWith(familyValues: v))),
       ),
-      _label(tr('Siblings')),
+      _label(tr('Total number of brothers')),
       PickerField(
-        key: const Key('pick_siblings'),
-        icon: Icons.groups_outlined,
-        value: _d.siblings,
+        key: const Key('pick_brothers'),
+        icon: Icons.man_outlined,
+        value: _d.brothers,
         hint: tr('Select'),
-        onTap: () => _choose(tr('Siblings'), OptionLists.siblingCounts,
-            (String v) => _set(_d.copyWith(siblings: v))),
+        onTap: () => _choose(tr('Total number of brothers'), OptionLists.siblingNumbers,
+            (String v) => _set(_d.copyWith(brothers: v))),
       ),
+      _label(tr('Total number of sisters')),
+      PickerField(
+        key: const Key('pick_sisters'),
+        icon: Icons.woman_outlined,
+        value: _d.sisters,
+        hint: tr('Select'),
+        onTap: () => _choose(tr('Total number of sisters'), OptionLists.siblingNumbers,
+            (String v) => _set(_d.copyWith(sisters: v))),
+      ),
+      InterestsFields(draft: _d, onChanged: _set),
     ];
   }
 

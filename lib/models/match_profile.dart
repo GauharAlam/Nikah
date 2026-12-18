@@ -94,7 +94,15 @@ class MatchProfile {
   final String familyValues;
   final String familyLocation;
   final String siblings;
+
+  /// How many brothers and sisters, from [OptionLists.siblingNumbers]. Empty when not given.
+  final String brothers;
+  final String sisters;
   final bool familyShared;
+
+  /// Smoking and fitness answers. Empty when not given. Interests are in [hobbies].
+  final String smoking;
+  final String fitness;
 
   const MatchProfile({
     required this.id,
@@ -154,7 +162,11 @@ class MatchProfile {
     this.familyValues = '',
     this.familyLocation = '',
     this.siblings = '',
+    this.brothers = '',
+    this.sisters = '',
     this.familyShared = false,
+    this.smoking = '',
+    this.fitness = '',
   });
 
   /// Shown while a real profile is loading or after it became unavailable.
@@ -237,7 +249,12 @@ class MatchProfile {
       familyValues: family?['values'] as String? ?? '',
       familyLocation: family?['location'] as String? ?? '',
       siblings: family?['siblings'] as String? ?? '',
+      brothers: family?['brothers'] as String? ?? '',
+      sisters: family?['sisters'] as String? ?? '',
       familyShared: family != null,
+      hobbies: (c['interests'] as List?)?.whereType<String>().toList() ?? const <String>[],
+      smoking: c['smoking'] as String? ?? '',
+      fitness: c['fitness'] as String? ?? '',
     );
   }
 
@@ -292,7 +309,11 @@ class MatchProfile {
     'familyValues': familyValues,
     'familyLocation': familyLocation,
     'siblings': siblings,
+    'brothers': brothers,
+    'sisters': sisters,
     'familyShared': familyShared,
+    'smoking': smoking,
+    'fitness': fitness,
   };
 
   factory MatchProfile.fromJson(Map<String, dynamic> json) => MatchProfile(
@@ -346,7 +367,11 @@ class MatchProfile {
     familyValues: json['familyValues'] as String? ?? '',
     familyLocation: json['familyLocation'] as String? ?? '',
     siblings: json['siblings'] as String? ?? '',
+    brothers: json['brothers'] as String? ?? '',
+    sisters: json['sisters'] as String? ?? '',
     familyShared: json['familyShared'] as bool? ?? false,
+    smoking: json['smoking'] as String? ?? '',
+    fitness: json['fitness'] as String? ?? '',
   );
 
   static String encodeList(List<MatchProfile> list) =>

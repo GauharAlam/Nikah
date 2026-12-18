@@ -29,8 +29,13 @@ const GROUPS: { title: string; fields: [string, string][] }[] = [
     fields: [
       ['sect', 'Sect'], ['madhab', 'School of thought'], ['caste', 'Caste'], ['showCaste', 'Shows caste'], ['prayer', 'Prayer'], ['quranComfort', 'Quran'],
       ['practices', 'Practices'], ['preferredLanguage', 'Languages'], ['languages', 'Languages'],
-      ['familyType', 'Family type'], ['familyValues', 'Family values'], ['siblings', 'Siblings'], ['familyBackground', 'Family background'],
+      ['familyType', 'Family type'], ['familyValues', 'Family values'], ['siblings', 'Siblings'], ['brothers', 'Brothers'], ['sisters', 'Sisters'],
+      ['familyBackground', 'Family background'],
     ],
+  },
+  {
+    title: 'Interests and lifestyle',
+    fields: [['interests', 'Interests'], ['smoking', 'Smoking'], ['fitness', 'Fitness']],
   },
   { title: 'In their words', fields: [['aboutMe', 'About me']] },
   {

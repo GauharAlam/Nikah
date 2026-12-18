@@ -16,7 +16,6 @@ tab in the bottom bar shows the same round photo.
 | Credit wallet | Credits left, the history of every credit, and Buy more ([08](08-premium-and-credits.md#credit-wallet)) |
 | Edit Biodata | The full form ([02](02-profile-and-review.md)) |
 | Deen and values | Prayer, Quran, lifestyle |
-| Personality quiz | The quiz, or the member's result ([02](02-profile-and-review.md#personality-quiz)) |
 | Partner preferences | Who they hope to meet ([03](03-finding-people.md)) |
 | Verification | Documents and the badge |
 | Contact details | Their number, how it is shared, and the "How to use Nikah" help |

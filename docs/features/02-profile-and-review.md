@@ -27,7 +27,7 @@ flowchart TD
 | Step | What it asks |
 |---|---|
 | 1. Basic information | Who the profile is for, name, gender, date of birth, marital status, marriage readiness, home city, language, phone number (optional) |
-| 2. Personal and family | Height, about you, caste (optional), sect (optional), school of thought (required), family details. Only about the member |
+| 2. Personal and family | Height, about you, caste (optional), sect (optional), school of thought (required), family details (including total brothers and total sisters), and interests and lifestyle (optional). Only about the member |
 | 3. Your future partner | Who they hope to marry: age, marital status, sect, caste. A page of its own, so nobody mixes it up with their own details. All optional; changed later from the Me tab |
 | 4. Education and profession | University, degree, graduation year, profession, income range, company |
 | 5. Add your photos | At least one photo. The first is the main photo |
@@ -53,6 +53,30 @@ flowchart TD
 [onboarding_shell.dart](../../lib/widgets/onboarding_shell.dart). The choices in each picker are in
 [option_lists.dart](../../lib/data/option_lists.dart); towns are in
 [india_places.dart](../../lib/data/india_places.dart).
+
+## Brothers, sisters, interests and lifestyle
+
+All optional. Asked in step 2 and in Edit Biodata.
+
+| Field | Choices | Who sees it |
+|---|---|---|
+| Total number of brothers | 0, 1, 2, 3, 4, 5 or more | Matches only, with the other family details |
+| Total number of sisters | 0, 1, 2, 3, 4, 5 or more | Matches only |
+| Interests | Up to 8 of 16, such as Reading books, Trekking, Travel, Cooking | Everyone who can see the profile |
+| Smoking | Never, Sometimes, Regularly | Everyone who can see the profile |
+| Fitness | Gym regularly, Sometimes, Not really | Everyone who can see the profile |
+
+- Brothers and sisters replace the old single *Siblings* answer. A profile that only has the old answer still
+  shows it, until the member picks brothers or sisters.
+- Tapping a chosen Smoking or Fitness answer again clears it.
+- The server accepts only these choices (`choiceProblems` and `PROFILE_CHOICES` in
+  [rules.ts](../../functions/src/rules.ts)). A test keeps them the same as
+  [option_lists.dart](../../lib/data/option_lists.dart).
+- Changes are reviewed by the team like any other biodata change.
+- On the profile page they show under **Interests and lifestyle**, and they are printed in the Biodata PDF.
+
+**Code.** [interests_fields.dart](../../lib/widgets/interests_fields.dart) (the same block in step 2 and Edit
+Biodata).
 
 ## Photos
 
@@ -194,8 +218,9 @@ the app uses it.
 
 ## Personality quiz
 
-**What it is.** Eight quick questions, taken once from Me → Personality quiz. The result is one of
-four types, shown on the profile and in chat so two people can see how they fit.
+**What it is.** Eight quick questions. The quiz belongs to the chat: it is offered at the top of a chat, so
+only after both people have accepted a proposal. It is not on the Me tab. The result is one of four types,
+shown in chat, and on the profile of someone you are matched with, so two people can see how they fit.
 
 | Type | In short |
 |---|---|
@@ -215,8 +240,8 @@ four types, shown on the profile and in chat so two people can see how they fit.
   and nothing else (who is shown, the order of profiles) uses it.
 
 **Where it shows**
-- On the full profile, at the top of About: their type, a short description and, if the viewer took
-  the quiz too, the fit as a ring with two short notes. If not, a link to take the quiz.
+- On the full profile, at the top of About, **only once you are matched**: their type, a short description
+  and, if the viewer took the quiz too, the fit as a ring with two short notes. If not, a link to take the quiz.
 - In chat: see [Chat](04-proposals-and-chat.md#chat).
 
 **Code.** [personality_quiz_screen.dart](../../lib/screens/personality_quiz_screen.dart),
@@ -239,6 +264,7 @@ needs a new build. See [UNIVERSITY_LOGOS.md](../UNIVERSITY_LOGOS.md).
 **What it is.** A one-page PDF a member can send to families on WhatsApp.
 
 - It never has a photo. The app asks before adding the phone number.
+- It prints brothers, sisters, interests, smoking and fitness when the member filled them in.
 - The PDF cannot print Hindi or Arabic letters, so a Hindi app makes an English biodata.
 
 **Code.** [biodata_pdf.dart](../../lib/services/biodata_pdf.dart).

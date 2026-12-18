@@ -1,14 +1,16 @@
 // Discovery filters — "Profile Settings" sheet with full-bleed
 // two-line preference rows, diamond premium gates and a single Apply button.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../app_router.dart';
 import '../config/app_config.dart';
+import '../data/backend.dart';
 import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
 import '../models/filters.dart';
-import '../models/match_profile.dart';
 import '../models/partner_prefs.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
@@ -63,9 +65,44 @@ class _FiltersScreenState extends State<FiltersScreen> {
     _draft = context.read<AppStore>().filters;
   }
 
-  int get _matchCount => context.read<AppStore>().directory
-      .where((MatchProfile p) => _draft.acceptsProfile(p))
-      .length;
+  /// The server's count for [_countedFor]. Null while counting, or when it failed.
+  IntroductionCount? _count;
+  MatchFilters? _countedFor;
+  Timer? _countTimer;
+
+  @override
+  void dispose() {
+    _countTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Asks the server again a moment after the filters stop changing, so the
+  /// number is always what Today would really show.
+  void _recountIfChanged() {
+    final MatchFilters? last = _countedFor;
+    if (last != null && _draft.sameAs(last)) return;
+    _countedFor = _draft;
+    _count = null;
+    _countTimer?.cancel();
+    final MatchFilters asked = _draft;
+    _countTimer = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final IntroductionCount c = await context.read<AppStore>().countIntroductions(asked);
+        if (mounted && asked.sameAs(_draft)) setState(() => _count = c);
+      } on BackendException {
+        // No number is better than a wrong one.
+      }
+    });
+  }
+
+  String? get _countText {
+    final IntroductionCount? c = _count;
+    if (c == null) return null;
+    final String fits = c.count == 1
+        ? tr('1 profile matches')
+        : trArgs('{count} profiles match', <String, Object>{'count': c.count});
+    return c.nearFit == 0 ? fits : trArgs('{fits} · {near} nearly fit', <String, Object>{'fits': fits, 'near': c.nearFit});
+  }
 
   Future<void> _pickValue(
     String title,
@@ -130,6 +167,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _recountIfChanged();
     return Scaffold(
       backgroundColor: AppTheme.paper,
       appBar: AppBar(
@@ -288,6 +326,20 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 ),
                 const _RowDivider(),
                 _PreferenceRow(
+                  key: const Key('filter_smoking'),
+                  label: tr('Smoking'),
+                  value: _draft.smoking == MatchFilters.nonSmokers ? tr('Non-smokers only') : _draft.smoking,
+                  onTap: () => _pickValue(
+                    'Smoking',
+                    _draft.smoking == MatchFilters.nonSmokers ? 'Non-smokers only' : _draft.smoking,
+                    const <String>[MatchFilters.anyValue, 'Non-smokers only'],
+                    (String v) => _draft = _draft.copyWith(
+                      smoking: v == 'Non-smokers only' ? MatchFilters.nonSmokers : MatchFilters.anyValue,
+                    ),
+                  ),
+                ),
+                const _RowDivider(),
+                _PreferenceRow(
                   label: tr('Alma Mater'),
                   value: _draft.almaMater,
                   onTap: () => _pickValue(
@@ -368,7 +420,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                trArgs('{count} profiles match', <String, Object>{'count': _matchCount}),
+                _countText ?? tr('Counting…'),
                 key: const Key('filter_match_count'),
                 style: AppTheme.ts(11, FontWeight.w600, color: AppTheme.slate500),
               ),
@@ -419,6 +471,7 @@ class _RowDivider extends StatelessWidget {
 /// gold diamond for premium-gated preferences.
 class _PreferenceRow extends StatelessWidget {
   const _PreferenceRow({
+    super.key,
     required this.label,
     required this.value,
     required this.onTap,

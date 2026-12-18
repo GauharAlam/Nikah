@@ -231,17 +231,12 @@ void main() {
     });
   });
 
-  testWidgets('the Me tab leads to the wallet and shows the quiz result', (WidgetTester tester) async {
+  testWidgets('the Me tab leads to the wallet, and the quiz lives in chat, not on Me', (WidgetTester tester) async {
     await signIn(tester, account: const AccountState(stage: ReviewStage.approved, personality: _planner));
     await show(tester, const ProfileScreen());
     expect(find.byKey(const Key('open_wallet')), findsOneWidget);
     expect(find.text('30 credits · history and top-ups'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('open_personality')));
-    await tester.pumpAndSettle();
-    expect(find.text('You are a Calm Planner'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('open_personality')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('quiz_result')), findsOneWidget);
+    expect(find.byKey(const Key('open_personality')), findsNothing);
   });
 
   group('personality on profiles and in chat', () {
@@ -259,12 +254,29 @@ void main() {
       expect(withType('b', null).personality, isNull);
     });
 
-    testWidgets('the profile shows their type and how well it fits', (WidgetTester tester) async {
+    Future<void> matchWith(WidgetTester tester, String id) => tester.runAsync(() async {
+          backend.matches.add(<MatchThread>[MatchThread(pairId: 'x_$id', otherId: id, isOpen: true)]);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+
+    testWidgets('before a match the profile does not show the quiz', (WidgetTester tester) async {
       await signIn(
         tester,
         account: const AccountState(stage: ReviewStage.approved, personality: _planner),
         profiles: <String, MatchProfile>{'p': withType('p', _planner)},
       );
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_personality')), findsNothing);
+      expect(find.byKey(const Key('detail_take_quiz')), findsNothing);
+    });
+
+    testWidgets('once matched, the profile shows their type and how well it fits', (WidgetTester tester) async {
+      await signIn(
+        tester,
+        account: const AccountState(stage: ReviewStage.approved, personality: _planner),
+        profiles: <String, MatchProfile>{'p': withType('p', _planner)},
+      );
+      await matchWith(tester, 'p');
       await show(tester, const MatchDetailScreen(matchId: 'p'));
       expect(find.byKey(const Key('detail_personality')), findsOneWidget);
       expect(find.text('Calm Planner'), findsOneWidget);
@@ -272,8 +284,9 @@ void main() {
       expect(find.text('You plan life in a similar way.'), findsOneWidget);
     });
 
-    testWidgets('a viewer without a result is asked to take the quiz', (WidgetTester tester) async {
+    testWidgets('a matched viewer without a result is asked to take the quiz', (WidgetTester tester) async {
       await signIn(tester, profiles: <String, MatchProfile>{'p': withType('p', _planner)});
+      await matchWith(tester, 'p');
       await show(tester, const MatchDetailScreen(matchId: 'p'));
       expect(find.byKey(const Key('detail_personality_fit')), findsNothing);
       await Scrollable.ensureVisible(tester.element(find.byKey(const Key('detail_take_quiz'))), alignment: 0.5);

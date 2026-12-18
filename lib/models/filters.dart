@@ -18,6 +18,10 @@ class MatchFilters {
   final String sect;
   final String query;
 
+  /// [nonSmokers] shows only people who said they never smoke.
+  final String smoking;
+  static const String nonSmokers = 'Never';
+
   /// Legacy fields kept while older screens migrate.
   final List<String> cities;
   final bool waliVerifiedOnly;
@@ -42,6 +46,7 @@ class MatchFilters {
     this.location = anyValue,
     this.sect = anyValue,
     this.query = '',
+    this.smoking = anyValue,
     this.cities = const <String>[],
     this.waliVerifiedOnly = false,
     this.practiceTags = const <String>[],
@@ -62,6 +67,7 @@ class MatchFilters {
         'profession': profession,
         'location': location,
         'sect': sect,
+        'smoking': smoking,
         'cities': cities,
         'waliVerifiedOnly': waliVerifiedOnly,
         'practiceTags': practiceTags,
@@ -78,6 +84,7 @@ class MatchFilters {
         profession: json['profession'] as String? ?? anyValue,
         location: json['location'] as String? ?? anyValue,
         sect: json['sect'] as String? ?? anyValue,
+        smoking: json['smoking'] as String? ?? anyValue,
         cities: (json['cities'] as List?)?.cast<String>() ?? const <String>[],
         waliVerifiedOnly: json['waliVerifiedOnly'] as bool? ?? false,
         practiceTags: (json['practiceTags'] as List?)?.cast<String>() ?? const <String>[],
@@ -95,6 +102,7 @@ class MatchFilters {
       profession == anyValue &&
       location == anyValue &&
       sect == anyValue &&
+      smoking == anyValue &&
       cities.isEmpty &&
       !waliVerifiedOnly &&
       practiceTags.isEmpty &&
@@ -110,6 +118,7 @@ class MatchFilters {
     if (profession != anyValue) n++;
     if (location != anyValue) n++;
     if (sect != anyValue) n++;
+    if (smoking != anyValue) n++;
     if (cities.isNotEmpty) n++;
     if (waliVerifiedOnly) n++;
     if (practiceTags.isNotEmpty) n++;
@@ -128,6 +137,7 @@ class MatchFilters {
     String? location,
     String? sect,
     String? query,
+    String? smoking,
     List<String>? cities,
     bool? waliVerifiedOnly,
     List<String>? practiceTags,
@@ -144,6 +154,7 @@ class MatchFilters {
       location: location ?? this.location,
       sect: sect ?? this.sect,
       query: query ?? this.query,
+      smoking: smoking ?? this.smoking,
       cities: cities ?? this.cities,
       waliVerifiedOnly: waliVerifiedOnly ?? this.waliVerifiedOnly,
       practiceTags: practiceTags ?? this.practiceTags,
@@ -181,6 +192,7 @@ class MatchFilters {
       return false;
     }
     if (sect != anyValue && p.sect != sect) return false;
+    if (smoking != anyValue && p.smoking != smoking) return false;
     // Legacy fields still respected when set.
     if (cities.isNotEmpty &&
         !cities.any((c) => p.location.toLowerCase().contains(c.toLowerCase()))) {

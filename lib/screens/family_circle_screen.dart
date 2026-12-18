@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
@@ -49,6 +51,9 @@ class _PermissionPicker extends StatelessWidget {
             key: Key('perm_${p.key}'),
             contentPadding: EdgeInsets.zero,
             title: Text(tr(p.value)),
+            subtitle: p.key == 'read_chats'
+                ? Text(tr('They can read and send messages in your chats. Both people in each chat are told. You can turn it off at any time.'))
+                : null,
             value: selected.contains(p.key),
             onChanged: (bool? v) => onChanged(
               v == true ? <String>{...selected, p.key} : selected.difference(<String>{p.key}),
@@ -126,7 +131,7 @@ class FamilyCircleScreen extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         children: <Widget>[
           Text(
-            tr('You decide what each family member can do. Nobody in your circle can see your chats, documents or number, or take over your account. You can remove anyone at any time.'),
+            tr('You decide what each family member can do. Nobody in your circle can see your documents or number, or take over your account. They see your chats only if you allow it, and the other person is told. You can remove anyone at any time.'),
             style: AppTheme.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -352,6 +357,7 @@ class _FamilyViewScreenState extends State<FamilyViewScreen> {
   bool _busy = false;
   String? _error;
   FamilyOverview? _overview;
+  List<FamilyChat>? _chats;
   String? _loadedFor;
 
   @override
@@ -382,6 +388,10 @@ class _FamilyViewScreenState extends State<FamilyViewScreen> {
       try {
         final FamilyOverview? o = await store.familyOverview();
         if (mounted) setState(() => _overview = o);
+        if (o != null && o.permissions.contains('read_chats')) {
+          final List<FamilyChat> chats = await store.familyChats();
+          if (mounted) setState(() => _chats = chats);
+        }
       } on BackendException catch (e) {
         if (mounted) setState(() => _error = e.message);
       }
@@ -453,6 +463,27 @@ class _FamilyViewScreenState extends State<FamilyViewScreen> {
         if (o?.profileSummary != null) ...<Widget>[
           Text(tr('Their profile'), style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
           Text(o!.profileSummary!, key: const Key('family_profile'), style: AppTheme.bodySmall),
+          const SizedBox(height: 14),
+        ],
+        if (_chats != null) ...<Widget>[
+          Text(tr('Their chats'), style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
+          Text(
+            tr('You can read and write in these chats. Both people can see that you are there.'),
+            style: AppTheme.bodySmall,
+          ),
+          if (_chats!.isEmpty) Text(tr('No open chats.'), key: const Key('family_chats_empty'), style: AppTheme.bodySmall),
+          for (final FamilyChat c in _chats!)
+            ListTile(
+              key: Key('family_chat_${c.other}'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.chat_bubble_outline_rounded),
+              title: Text(c.firstName),
+              subtitle: c.lastMessage.isEmpty
+                  ? null
+                  : Text(c.lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(AppRoutes.familyChat(c.other, c.firstName)),
+            ),
           const SizedBox(height: 14),
         ],
         if (o?.proposals != null) ...<Widget>[

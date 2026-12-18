@@ -488,6 +488,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     );
   }
 
+  /// "2", "None" or "5 or more", in the app's language. Empty when not given.
+  static String _siblingCount(String value) => switch (value) {
+        '' => '',
+        '0' => tr('None'),
+        _ => tr(value),
+      };
+
   /// The profile, a section at a time. A section with nothing to show is left out.
   List<_Section> _sections(MatchProfile match, {required AppStore store}) {
     String v(String value) => value.trim().isEmpty ? '' : tr(value.trim());
@@ -500,7 +507,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         title: tr('About'),
         icon: Icons.person_outline_rounded,
         children: <Widget>[
-          if (match.personality != null)
+          // The quiz belongs to the chat, so the fit shows only once you are matched.
+          if (match.personality != null && store.isApproved(match.id))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: PersonalityFitCard(
@@ -594,7 +602,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             (Icons.history_edu_outlined, tr('Background'), v(match.familyBackground)),
             (Icons.volunteer_activism_outlined, tr('Values'), v(match.familyValues)),
             (Icons.home_work_outlined, tr('Family lives in'), match.familyLocation),
-            (Icons.people_outline_rounded, tr('Siblings'), match.siblings),
+            (Icons.man_outlined, tr('Brothers'), _siblingCount(match.brothers)),
+            (Icons.woman_outlined, tr('Sisters'), _siblingCount(match.sisters)),
+            // Older profiles gave one answer for both.
+            if (match.brothers.isEmpty && match.sisters.isEmpty)
+              (Icons.people_outline_rounded, tr('Siblings'), match.siblings),
             if (AppConfig.guardianFeatures && match.waliName.isNotEmpty)
               (Icons.shield_outlined, tr('Wali'), '${match.waliName} · ${match.waliRelation}'),
           ]),
@@ -609,17 +621,24 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       _Section(
         id: 'interests',
         tab: tr('Interests'),
-        title: tr('Interests'),
+        title: tr('Interests and lifestyle'),
         icon: Icons.interests_outlined,
         children: <Widget>[
           if (match.hobbies.isNotEmpty)
             Wrap(
+              key: const Key('profile_interests'),
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
-                for (final String hobby in match.hobbies) TagChip(hobby, icon: Icons.interests_outlined, selected: true),
+                for (final String hobby in match.hobbies) TagChip(tr(hobby), icon: Icons.interests_outlined, selected: true),
               ],
             ),
+          if (match.hobbies.isNotEmpty && (match.smoking.isNotEmpty || match.fitness.isNotEmpty))
+            const SizedBox(height: 12),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.smoke_free_rounded, tr('Smoking'), v(match.smoking)),
+            (Icons.fitness_center_rounded, tr('Fitness'), v(match.fitness)),
+          ]),
         ],
       ),
       _Section(

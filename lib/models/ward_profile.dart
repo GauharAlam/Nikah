@@ -127,7 +127,20 @@ class WardProfile {
   final String familyBackground;
   final String familyValues;
   final String familyLocation;
+  /// The old one-answer siblings field. Kept so older profiles still show it;
+  /// the app now asks for [brothers] and [sisters].
   final String siblings;
+
+  /// From [OptionLists.siblingNumbers]. Optional.
+  final String brothers;
+  final String sisters;
+
+  /// Up to [OptionLists.maxInterests] from [OptionLists.interests]. Optional.
+  final List<String> interests;
+
+  /// From [OptionLists.smokingHabits] and [OptionLists.fitnessHabits]. Optional.
+  final String smoking;
+  final String fitness;
   final String graduationYear;
   final String educationStatus;
   final String employmentStatus;
@@ -192,6 +205,11 @@ class WardProfile {
     this.familyValues = '',
     this.familyLocation = '',
     this.siblings = '',
+    this.brothers = '',
+    this.sisters = '',
+    this.interests = const <String>[],
+    this.smoking = '',
+    this.fitness = '',
     this.graduationYear = '',
     this.educationStatus = '',
     this.employmentStatus = '',
@@ -257,6 +275,11 @@ class WardProfile {
     String? familyValues,
     String? familyLocation,
     String? siblings,
+    String? brothers,
+    String? sisters,
+    List<String>? interests,
+    String? smoking,
+    String? fitness,
     String? graduationYear,
     String? educationStatus,
     String? employmentStatus,
@@ -321,6 +344,11 @@ class WardProfile {
       familyValues: familyValues ?? this.familyValues,
       familyLocation: familyLocation ?? this.familyLocation,
       siblings: siblings ?? this.siblings,
+      brothers: brothers ?? this.brothers,
+      sisters: sisters ?? this.sisters,
+      interests: interests ?? this.interests,
+      smoking: smoking ?? this.smoking,
+      fitness: fitness ?? this.fitness,
       graduationYear: graduationYear ?? this.graduationYear,
       educationStatus: educationStatus ?? this.educationStatus,
       employmentStatus: employmentStatus ?? this.employmentStatus,
@@ -399,6 +427,11 @@ class WardProfile {
     'familyValues': familyValues,
     'familyLocation': familyLocation,
     'siblings': siblings,
+    'brothers': brothers,
+    'sisters': sisters,
+    'interests': interests,
+    'smoking': smoking,
+    'fitness': fitness,
     'graduationYear': graduationYear,
     'educationStatus': educationStatus,
     'employmentStatus': employmentStatus,
@@ -474,6 +507,11 @@ class WardProfile {
     familyValues: json['familyValues'] as String? ?? '',
     familyLocation: json['familyLocation'] as String? ?? '',
     siblings: json['siblings'] as String? ?? '',
+    brothers: json['brothers'] as String? ?? '',
+    sisters: json['sisters'] as String? ?? '',
+    interests: (json['interests'] as List?)?.cast<String>() ?? const <String>[],
+    smoking: json['smoking'] as String? ?? '',
+    fitness: json['fitness'] as String? ?? '',
     graduationYear: json['graduationYear'] as String? ?? '',
     educationStatus: json['educationStatus'] as String? ?? '',
     employmentStatus: json['employmentStatus'] as String? ?? '',
@@ -537,6 +575,11 @@ class WardProfile {
         'familyValues': familyValues,
         'familyLocation': familyLocation,
         'siblings': siblings,
+        'brothers': brothers,
+        'sisters': sisters,
+        'interests': interests,
+        'smoking': smoking,
+        'fitness': fitness,
         'graduationYear': graduationYear,
         'educationStatus': educationStatus,
         'employmentStatus': employmentStatus,
@@ -618,6 +661,11 @@ class WardProfile {
         familyValues: d['familyValues'] as String? ?? '',
         familyLocation: d['familyLocation'] as String? ?? '',
         siblings: d['siblings'] as String? ?? '',
+        brothers: d['brothers'] as String? ?? '',
+        sisters: d['sisters'] as String? ?? '',
+        interests: (d['interests'] as List?)?.cast<String>() ?? const <String>[],
+        smoking: d['smoking'] as String? ?? '',
+        fitness: d['fitness'] as String? ?? '',
         graduationYear: d['graduationYear'] as String? ?? '',
         educationStatus: d['educationStatus'] as String? ?? '',
         employmentStatus: d['employmentStatus'] as String? ?? '',

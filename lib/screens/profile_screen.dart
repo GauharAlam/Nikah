@@ -102,15 +102,6 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => context.push(AppRoutes.practice),
               ),
               _Row(
-                key: const Key('open_personality'),
-                icon: store.personality?.type.icon ?? Icons.psychology_outlined,
-                title: tr('Personality quiz'),
-                subtitle: store.personality == null
-                    ? tr('8 quick questions · shown in your chats')
-                    : trArgs('You are a {type}', <String, Object>{'type': store.personality!.type.label}),
-                onTap: () => context.push(AppRoutes.personality),
-              ),
-              _Row(
                 icon: Icons.favorite_border_rounded,
                 title: tr('Partner preferences'),
                 subtitle: tr('Who you hope to meet'),

@@ -24,6 +24,7 @@ import 'screens/activities_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_tab_screen.dart';
 import 'screens/discovery_screen.dart';
+import 'screens/family_chat_screen.dart';
 import 'screens/family_circle_screen.dart';
 import 'screens/invite_screen.dart';
 import 'screens/edit_profile_screen.dart';
@@ -102,6 +103,10 @@ class AppRoutes {
   static const String invite = '/invite';
   static const String familyCircle = '/family/circle';
   static const String familyView = '/family/view';
+
+  /// A guardian with chat access, in one of the member's chats.
+  static String familyChat(String other, String name) =>
+      '/family/view/chat/$other?name=${Uri.encodeQueryComponent(name)}';
   static const String deleteAccount = '/settings/delete';
   static const String blockedMembers = '/settings/blocked';
   static const String partnerPreferences = '/settings/partner';
@@ -217,7 +222,8 @@ String? guardRoute(AppStore store, String location) {
       at(AppRoutes.verifyPhone) ||
       at(AppRoutes.practice) ||
       at(AppRoutes.safety) ||
-      at(AppRoutes.familyView)) {
+      at(AppRoutes.familyView) ||
+      location.startsWith('/family/view/chat/')) {
     return null;
   }
   // Someone who joined only as family has no profile of their own to finish.
@@ -299,6 +305,13 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(
         path: AppRoutes.familyView,
         builder: (_, _) => const FamilyViewScreen(),
+      ),
+      GoRoute(
+        path: '/family/view/chat/:other',
+        builder: (_, GoRouterState state) => FamilyChatScreen(
+          other: state.pathParameters['other']!,
+          name: state.uri.queryParameters['name'] ?? '',
+        ),
       ),
       GoRoute(path: AppRoutes.safety, builder: (_, _) => const SafetyCenterScreen()),
       GoRoute(

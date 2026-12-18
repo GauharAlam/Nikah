@@ -137,6 +137,13 @@ class FakeBackend implements Backend {
     return preview;
   }
 
+  IntroductionCount introCount = const IntroductionCount(0);
+  @override
+  Future<IntroductionCount> countIntroductions(MatchFilters filters) async {
+    await _record('countIntroductions:${filters.caste}');
+    return introCount;
+  }
+
   @override
   Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false}) async {
     lastQuery = filters.query;
@@ -313,6 +320,30 @@ class FakeBackend implements Backend {
   Future<FamilyOverview> familyOverview(String member) async {
     await _record('overview:$member');
     return overview;
+  }
+
+  List<FamilyChat> guardianChats = <FamilyChat>[];
+  List<FamilyChatMessage> guardianMessages = <FamilyChatMessage>[];
+  ChatReaders readers = const ChatReaders();
+  @override
+  Future<List<FamilyChat>> familyChats(String member) async {
+    await _record('familyChats:$member');
+    return guardianChats;
+  }
+
+  @override
+  Future<List<FamilyChatMessage>> familyMessages(String member, String other, {DateTime? before}) async {
+    await _record('familyMessages:$member:$other${before == null ? '' : ':older'}');
+    return before == null ? guardianMessages : const <FamilyChatMessage>[];
+  }
+
+  @override
+  Future<void> familySendMessage(String member, String other, String text) =>
+      _record('familySend:$member:$other:$text');
+  @override
+  Future<ChatReaders> chatFamily(String other) async {
+    await _record('chatFamily:$other');
+    return readers;
   }
 
   @override

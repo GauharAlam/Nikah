@@ -65,6 +65,21 @@ class FamilyController extends FeatureController {
   }
   Future<void> removeGuardian(String guardian) => backend.removeGuardian(guardian);
 
+  Future<List<FamilyChat>> chats() async {
+    final String? member = _session.account.familyOf;
+    return member == null ? const <FamilyChat>[] : backend.familyChats(member);
+  }
+
+  Future<List<FamilyChatMessage>> messages(String other, {DateTime? before}) async {
+    final String? member = _session.account.familyOf;
+    return member == null ? const <FamilyChatMessage>[] : backend.familyMessages(member, other, before: before);
+  }
+
+  Future<void> sendMessage(String other, String text) async {
+    final String? member = _session.account.familyOf;
+    if (member != null) await backend.familySendMessage(member, other, text);
+  }
+
   Future<void> leave() async {
     final String? member = _session.account.familyOf;
     if (member != null) await backend.removeGuardian(_session.uid, member: member);

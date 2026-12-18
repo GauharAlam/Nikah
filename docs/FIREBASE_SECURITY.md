@@ -85,7 +85,7 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Normal and unapproved user | `flow`, `rules`: cannot act on anyone, or grant themselves anything |
 | Approved user | `flow`, `connections`: discovery, proposals, contact |
 | Profile owner | `rules`, `account`: own draft, export, pause |
-| Invited guardian | `family`, `rules`: only granted permissions |
+| Invited guardian | `family`, `rules`: only granted permissions. Chats only with `read_chats`, only open ones, and a member cannot fake a guardian's or system message |
 | Revoked guardian | `family`, `rules`: loses access on the next request |
 | Unrelated user | `rules`: accounts, drafts, matches, shares and photos closed |
 | Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |

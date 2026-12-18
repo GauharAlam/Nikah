@@ -244,6 +244,17 @@ class VisitorsPage {
   final List<ProfileVisit> visits;
 }
 
+/// How many people Today would show for some filters, counted by the server.
+class IntroductionCount {
+  const IntroductionCount(this.count, {this.nearFit = 0});
+
+  /// Full matches.
+  final int count;
+
+  /// Shown after them, labelled as nearly fitting.
+  final int nearFit;
+}
+
 class IntroductionPage {
   const IntroductionPage(
     this.profiles,
@@ -397,6 +408,7 @@ const Map<String, String> familyPermissionLabels = <String, String>{
   'view_profile': 'See a summary of my profile',
   'view_proposals': 'See proposals I receive',
   'manage_proposals': 'Answer proposals for me',
+  'read_chats': 'Read and write in my chats',
 };
 
 const Map<String, String> familyRelationships = <String, String>{
@@ -473,6 +485,59 @@ class FamilyOverview {
   final List<String> permissions;
   final String? profileSummary;
   final List<FamilyProposal>? proposals;
+}
+
+/// One of the member's open chats, as a guardian with `read_chats` sees it.
+class FamilyChat {
+  const FamilyChat({required this.other, required this.firstName, this.lastMessage = '', this.lastMessageAt});
+  final String other;
+  final String firstName;
+  final String lastMessage;
+  final DateTime? lastMessageAt;
+}
+
+/// Who wrote a message, from the guardian's side.
+enum FamilyChatFrom { system, me, wali, member, other }
+
+/// A message in the member's chat, as a guardian with `read_chats` sees it.
+class FamilyChatMessage {
+  const FamilyChatMessage({
+    required this.id,
+    required this.text,
+    required this.at,
+    required this.from,
+    this.senderName,
+    this.relationship,
+    this.note,
+    this.noteAboutMember = true,
+  });
+  final String id;
+  final String text;
+  final DateTime at;
+  final FamilyChatFrom from;
+  final String? senderName;
+  final String? relationship;
+
+  /// `wali_on` or `wali_off` for a line about family access.
+  final String? note;
+
+  /// The line is about the member's family, not the other person's.
+  final bool noteAboutMember;
+}
+
+/// A family member who can read a chat. Shown to both people in it.
+class ChatReader {
+  const ChatReader({required this.name, required this.relationship});
+  final String name;
+  final String relationship;
+}
+
+/// Who can read one chat, on each side.
+class ChatReaders {
+  const ChatReaders({this.mine = const <ChatReader>[], this.theirs = const <ChatReader>[]});
+  final List<ChatReader> mine;
+  final List<ChatReader> theirs;
+  bool get isEmpty => mine.isEmpty && theirs.isEmpty;
 }
 
 /// A report as a reviewer sees it. Never names the reporter.
@@ -581,6 +646,9 @@ abstract class Backend {
   // Discovery
   /// [cursor] is opaque: pass back what the previous page returned.
   Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false});
+
+  /// For the Filters page: how many people Today would show, by Today's own rules.
+  Future<IntroductionCount> countIntroductions(MatchFilters filters);
   /// A look around before a profile exists: a few profiles, never any photos.
   Future<List<MatchProfile>> previewIntroductions();
   Future<List<MatchProfile>> getProfiles(List<String> ids);
@@ -673,6 +741,12 @@ abstract class Backend {
   Future<void> removeGuardian(String guardian, {String? member});
   Future<void> shareWithFamily(String profileId);
   Future<void> giveFamilyOpinion(String member, String profileId, String opinion);
+  Future<List<FamilyChat>> familyChats(String member);
+  Future<List<FamilyChatMessage>> familyMessages(String member, String other, {DateTime? before});
+  Future<void> familySendMessage(String member, String other, String text);
+
+  /// For someone in a chat: the family members on either side who can read it.
+  Future<ChatReaders> chatFamily(String other);
 
   // Nikah Journey
   Future<void> setJourneyStep(String pairId, String uid, String step);

@@ -386,6 +386,8 @@ class RemoteAppStore extends AppStore {
   @override
   List<MatchProfile> get directory => discovery.directory;
   @override
+  Future<IntroductionCount> countIntroductions(MatchFilters filters) => _backend.countIntroductions(filters);
+  @override
   MatchProfile profileById(String id) => discovery.profileById(id);
   @override
   Future<void> loadFullProfile(String id) => discovery.loadFull(id);
@@ -570,6 +572,15 @@ class RemoteAppStore extends AppStore {
   @override
   Future<void> answerForMember(String from, {required bool accept}) =>
       circle.answerForMember(from, accept: accept);
+  @override
+  Future<List<FamilyChat>> familyChats() => circle.chats();
+  @override
+  Future<List<FamilyChatMessage>> familyMessages(String other, {DateTime? before}) =>
+      circle.messages(other, before: before);
+  @override
+  Future<void> familySendMessage(String other, String text) => circle.sendMessage(other, text);
+  @override
+  Future<ChatReaders> chatReaders(String other) => _backend.chatFamily(other);
   @override
   Future<void> removeGuardian(String guardian) => circle.removeGuardian(guardian);
   @override

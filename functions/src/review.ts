@@ -43,7 +43,9 @@ function cardFrom(
     family: {
       type: d.familyType ?? '', background: d.familyBackground ?? '', values: d.familyValues ?? '',
       location: d.familyLocation ?? '', siblings: d.siblings ?? '',
+      brothers: d.brothers ?? '', sisters: d.sisters ?? '',
     },
+    interests: Array.isArray(d.interests) ? d.interests : [], smoking: d.smoking ?? '', fitness: d.fitness ?? '',
     photoPrivacy: d.photoPrivacy === 'matches' ? 'matches' : 'everyone',
     // Blurred copies, shown instead of the photos while the profile is masked.
     blurPaths: blurPaths.length > 0 ? blurPaths : FieldValue.delete(),

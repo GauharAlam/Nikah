@@ -144,13 +144,14 @@ void main() {
     expect(find.text('Show less'), findsOneWidget);
   });
 
-  testWidgets('search opens from the top, and the pencil asks a question', (WidgetTester tester) async {
+  testWidgets('search opens from the top, and asking has one button, not two', (WidgetTester tester) async {
     await open(tester, <QaItem>[_answered('q1')]);
     expect(find.byKey(const Key('qa_search')), findsNothing);
     await tapOn(tester, 'qa_search_open');
     expect(find.byKey(const Key('qa_search')), findsOneWidget);
 
-    await tapOn(tester, 'qa_write');
+    expect(find.byKey(const Key('qa_write')), findsNothing);
+    await tapOn(tester, 'qa_ask');
     expect(find.text('ask page'), findsOneWidget);
   });
 

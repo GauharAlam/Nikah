@@ -19,6 +19,13 @@ pages show errors.
 **To do now:** the *Community* tab is open, but has no scholar and no answers until you add them. Add at least one
 scholar (admin website → Scholars), and a few common questions (Ask a scholar → Add a common question).
 
+**Not released yet (wali in chats, new profile fields, Filters count):** before the next build goes out, deploy the
+functions (`familyChats`, `familyMessages`, `familySendMessage`, `chatFamily`, `countIntroductions`, and the changed
+`onMessageCreated`, `fetchIntroductions` and profile review), the Firestore rules and the admin website. Without the
+rules, saving a profile with the new fields is refused. The privacy policy also
+needs a line, checked by a lawyer: a family member can read and write in a chat when the member allows it, and
+both people are told.
+
 ## 2. Before the Play Store
 
 | # | Item | Who |

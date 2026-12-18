@@ -8,7 +8,35 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
-Nothing yet.
+**New**
+- **A wali in the chat, only if you allow it.** Family Circle has a new permission, *Read and write in my chats*,
+  off at the start. The family member then sees your open chats on their family page and can write in them.
+- Both people are always told: a line in the chat when it starts or ends, a notification to the other person, a
+  notice at the top of the chat naming who can read it, and a gold bubble with the name and relationship on every
+  family message. Either person can end the chat.
+
+- **Brothers and sisters.** The single *Siblings* question is now two: total number of brothers and total number
+  of sisters. Older answers still show until changed.
+- **Interests and lifestyle** (optional): up to 8 interests, smoking and fitness. In step 2, Edit Biodata, the
+  profile page and the Biodata PDF.
+- **Non-smokers only** filter.
+
+**Changed**
+- The Family Circle text no longer says family can never see chats. It says they see them only if you allow it.
+- About & Help: *Can my family see my chats?* now says only a trusted guardian or wali you allow, and the other
+  person is told.
+- **Personality quiz** is no longer on the Me tab. It is offered in chat, after both accept a proposal, and the fit
+  on a profile shows only once you are matched.
+- **Community:** the pencil button is gone. *Ask anonymously* did the same thing.
+
+**Fixed**
+- The Filters count ("3 profiles match") could be bigger than what Today showed, because the phone counted every
+  profile it had ever loaded. The server now counts, by Today's own rules.
+
+**Server:** new functions `familyChats`, `familyMessages`, `familySendMessage`, `chatFamily` and
+`countIntroductions`; `fetchIntroductions` now shares its rules with the count; the new profile fields are checked on
+submit and published; the database rules allow the new draft fields; the admin website shows them. Deploy functions,
+Firestore rules and the admin website before this build goes out.
 
 ## 1.0.0+15 · 18 December 2026
 

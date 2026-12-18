@@ -252,18 +252,6 @@ class _CommunityState extends State<_Community> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.paper,
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: tabBarInset(context)),
-        child: FloatingActionButton(
-          key: const Key('qa_write'),
-          tooltip: tr('Ask a question'),
-          backgroundColor: AppTheme.brand,
-          foregroundColor: Colors.white,
-          shape: const CircleBorder(),
-          onPressed: () => context.push(AppRoutes.qaAsk),
-          child: const Icon(Icons.edit_rounded),
-        ),
-      ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(

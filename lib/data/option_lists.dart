@@ -25,9 +25,18 @@ class OptionLists {
     'Religious', 'Practising', 'Moderate', 'Liberal',
   ];
 
-  static const List<String> siblingCounts = <String>[
-    'None', '1', '2', '3', '4', '5 or more', 'Prefer not to say',
+  /// How many brothers, and how many sisters.
+  static const List<String> siblingNumbers = <String>['0', '1', '2', '3', '4', '5 or more'];
+
+  /// Things a member enjoys. Pick up to [maxInterests].
+  static const List<String> interests = <String>[
+    'Reading books', 'Trekking', 'Travel', 'Cooking', 'Sports', 'Fitness', 'Photography', 'Art and craft',
+    'Writing', 'Volunteering', 'Quran study', 'Islamic history', 'Gaming', 'Gardening', 'Technology', 'Nature walks',
   ];
+  static const int maxInterests = 8;
+
+  static const List<String> smokingHabits = <String>['Never', 'Sometimes', 'Regularly'];
+  static const List<String> fitnessHabits = <String>['Gym regularly', 'Sometimes', 'Not really'];
 
   static const List<String> educationStatuses = <String>['Completed', 'Currently studying'];
 

@@ -408,7 +408,19 @@ class FirebaseBackend implements Backend {
   Future<IntroductionPage> fetchIntroductions(MatchFilters f, String? cursor, {bool nearby = false}) async {
     final Map<String, dynamic> res = await _call('fetchIntroductions', <String, dynamic>{
       if (nearby) 'mode': 'nearby',
-      'filters': <String, dynamic>{
+      'filters': _filterMap(f),
+      'cursor': cursor,
+    });
+    return IntroductionPage(
+      _cards(res['profiles']),
+      res['cursor']?.toString(),
+      freeLeft: (res['freeLeft'] as num?)?.toInt(),
+      freeLimit: (res['freeLimit'] as num?)?.toInt() ?? 15,
+      limitReached: res['limitReached'] as bool? ?? false,
+    );
+  }
+
+  static Map<String, dynamic> _filterMap(MatchFilters f) => <String, dynamic>{
         // The slider's full range means any age.
         if (f.minAge > MatchFilters.ageFloor) 'minAge': f.minAge,
         if (f.maxAge < MatchFilters.ageCeiling) 'maxAge': f.maxAge,
@@ -421,15 +433,15 @@ class FirebaseBackend implements Backend {
         'country': f.location,
         'sect': f.sect,
         'query': f.query,
-      },
-      'cursor': cursor,
-    });
-    return IntroductionPage(
-      _cards(res['profiles']),
-      res['cursor']?.toString(),
-      freeLeft: (res['freeLeft'] as num?)?.toInt(),
-      freeLimit: (res['freeLimit'] as num?)?.toInt() ?? 15,
-      limitReached: res['limitReached'] as bool? ?? false,
+        'smoking': f.smoking,
+      };
+
+  @override
+  Future<IntroductionCount> countIntroductions(MatchFilters f) async {
+    final Map<String, dynamic> res = await _call('countIntroductions', <String, dynamic>{'filters': _filterMap(f)});
+    return IntroductionCount(
+      (res['count'] as num?)?.toInt() ?? 0,
+      nearFit: (res['nearFit'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -618,7 +630,18 @@ class FirebaseBackend implements Backend {
       text: d['text'] as String? ?? '',
       time: DateFormat.jm().format(at),
       createdAt: at,
-      sender: d['sender'] == uid ? MessageSender.user : MessageSender.match,
+      // A line about family access, or a guardian writing for one of you.
+      sender: d['system'] != null
+          ? MessageSender.system
+          : d['waliOf'] != null
+              ? MessageSender.chaperone
+              : d['sender'] == uid
+                  ? MessageSender.user
+                  : MessageSender.match,
+      senderName: d['senderName'] as String?,
+      relationship: d['relationship'] as String?,
+      ownFamily: d['waliOf'] == uid,
+      note: d['system'] as String?,
     );
   }
 
@@ -951,6 +974,57 @@ class FirebaseBackend implements Backend {
         'from': from,
         'accept': accept,
       });
+
+  @override
+  Future<List<FamilyChat>> familyChats(String member) async {
+    final Map<String, dynamic> res = await _call('familyChats', <String, dynamic>{'member': member});
+    return ((res['chats'] as List?) ?? const <dynamic>[]).map((dynamic raw) {
+      final Map<dynamic, dynamic> m = raw as Map<dynamic, dynamic>;
+      final num? at = m['lastMessageAt'] as num?;
+      return FamilyChat(
+        other: m['other'] as String,
+        firstName: m['firstName'] as String? ?? '',
+        lastMessage: m['lastMessage'] as String? ?? '',
+        lastMessageAt: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at.toInt()),
+      );
+    }).toList();
+  }
+
+  @override
+  Future<List<FamilyChatMessage>> familyMessages(String member, String other, {DateTime? before}) async {
+    final Map<String, dynamic> res = await _call('familyMessages', <String, dynamic>{
+      'member': member,
+      'other': other,
+      if (before != null) 'before': before.millisecondsSinceEpoch,
+    });
+    return ((res['messages'] as List?) ?? const <dynamic>[]).map((dynamic raw) {
+      final Map<dynamic, dynamic> m = raw as Map<dynamic, dynamic>;
+      return FamilyChatMessage(
+        id: m['id'] as String,
+        text: m['text'] as String? ?? '',
+        at: DateTime.fromMillisecondsSinceEpoch((m['at'] as num).toInt()),
+        from: FamilyChatFrom.values.asNameMap()[m['from']] ?? FamilyChatFrom.other,
+        senderName: m['senderName'] as String?,
+        relationship: m['relationship'] as String?,
+        note: m['system'] as String?,
+        noteAboutMember: m['waliOf'] == null || m['waliOf'] == member,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> familySendMessage(String member, String other, String text) =>
+      _call('familySendMessage', <String, dynamic>{'member': member, 'other': other, 'text': text});
+
+  @override
+  Future<ChatReaders> chatFamily(String other) async {
+    final Map<String, dynamic> res = await _call('chatFamily', <String, dynamic>{'other': other});
+    List<ChatReader> list(Object? raw) => ((raw as List?) ?? const <dynamic>[]).map((dynamic r) {
+          final Map<dynamic, dynamic> m = r as Map<dynamic, dynamic>;
+          return ChatReader(name: m['name'] as String? ?? '', relationship: m['relationship'] as String? ?? 'other');
+        }).toList();
+    return ChatReaders(mine: list(res['mine']), theirs: list(res['theirs']));
+  }
 
   @override
   Future<void> confirmSubject(String code, {required bool agree}) =>
