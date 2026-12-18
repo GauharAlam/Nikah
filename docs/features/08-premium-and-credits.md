@@ -23,7 +23,7 @@ Nobody can pay to be shown more.
 to the name on the full profile, and on their own Me card. Everyone sees it. The card says only
 `premium: true`; the end date stays private. The server keeps `premiumUntil` on the profile in step with
 the account on every purchase, renewal, refund and admin grant. Members who were Premium before this
-change get the mark at their next renewal or profile approval.
+change were copied over once on 18 December 2026 (one member), so they have the mark too.
 
 Free limits are admin settings, so the live numbers can be different. See [SETTINGS.md](../SETTINGS.md).
 

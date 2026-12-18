@@ -3,19 +3,21 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 14 December 2026.
+Last checked: 18 December 2026.
 
 ---
 
 ## 1. Built, but not live yet
 
-Nothing. Everything up to build 14 was deployed on 13 December 2026: indexes, functions, all three websites and the app.
+Nothing. Build 15 was released on 18 December 2026: database and storage rules, functions (with the new
+`walletHistory` and `savePersonality`), the admin website, and the app to the *Early users* testers. Current Premium
+members were copied onto their profiles the same day. The landing website had no changes.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
 
-**To do now:** *Ask a scholar* is open, but has no scholar and no answers until you add them. Add at least one scholar
-(admin website → Scholars), and a few common questions (Ask a scholar → Add a common question).
+**To do now:** the *Community* tab is open, but has no scholar and no answers until you add them. Add at least one
+scholar (admin website → Scholars), and a few common questions (Ask a scholar → Add a common question).
 
 ## 2. Before the Play Store
 
