@@ -9,9 +9,10 @@ Last checked: 19 December 2026.
 
 ## 1. Built, but not live yet
 
-**The new admin website and password sign-in** (19 December 2026). Publish in this order: rules and functions, then the
-admin website, then switch on *Email/Password* in Firebase. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md#admin-website).
-Never switch it on first: the old server does not stop password accounts.
+Nothing. The new admin website, with its functions and rules, went live on 19 December 2026.
+
+**To do now:** switch on *Email/Password* in Firebase. Until then staff sign in with Google only. The server is ready
+for it. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md#admin-website).
 
 Build 16 was released on 19 December 2026: Firestore rules, functions (with the new `familyChats`,
 `familyMessages`, `familySendMessage`, `chatFamily` and `countIntroductions`), the admin website, and the app to the
@@ -85,7 +86,7 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 | A suspended or held member can still write in chats they have open, for up to one hour | Their token lives that long. The list, profiles, proposals and contact requests stop at once |
 | No limit on how many photos or documents one person can upload | Storage rules cannot count files. Each is under 10 MB, but a script could fill the storage and cost money. App Check and a budget alert are the answer |
 | The email a member types is not checked | Someone could type another person's. It is shared only by a member without a number, after both agree. Either send a link to check it, or always share the Google address |
-| Check that **Anonymous** is off in Firebase Console → Authentication → Sign-in method | With it on, anyone could make accounts without a number or a Google account. Email and password was off on 14 December. Keep it off until the new server is live, see section 1 |
+| Check that **Anonymous** is off in Firebase Console → Authentication → Sign-in method | With it on, anyone could make accounts without a number or a Google account. Email and password was off on 14 December. It is safe to switch on since 19 December, see section 1 |
 | Photos and documents have no backup | Only the database has a daily backup |
 | Add both website addresses to Firebase's authorized domains, if not done | Google sign-in on the website is refused without it |
 
