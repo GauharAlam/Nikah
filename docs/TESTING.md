@@ -21,7 +21,7 @@ python3 tool/check_docs.py                      # the documents
 | Server logic | `functions/test/rules.test.ts` | Pure decision rules | `cd functions && npm run test:unit` |
 | Rules and callables | `functions/test/*.emulator.test.ts` | Security rules and functions, as real users on the emulators | `cd functions && npm run test:emulator` |
 | Device | `integration_test/` | The real Firebase SDK on Android, rules and functions together | `tool/integration_test.sh integration_test -d emulator-5554` |
-| Admin website logic | `admin/src/*.test.ts` | `checks` (profile warnings), `bulk`, `catalog`, `funnel`, `history`, `legal`, `qa` | `cd admin && npm test` |
+| Admin website logic | `admin/src/*.test.ts` | `checks` (profile warnings), `bulk`, `catalog`, `funnel`, `history`, `legal`, `qa`, `site` (menu, sign-in words, theme, charts) | `cd admin && npm test` |
 | Admin website types | `admin/src` | Every page against the server's shapes | `cd admin && npm run typecheck` |
 | Admin website in a browser | `admin/e2e/` | Every page and the main actions in headless Chrome, against seeded emulators | see below |
 | Marketing site in a browser | `landing/check.cjs` | All nine pages at desktop and phone size, the demo, the scroll story and the menu | `node landing/check.cjs [url]` |
@@ -102,8 +102,9 @@ cd admin && npm run e2e:seed && npm run e2e
 
 It signs in as the test owner, reviews two seeded profiles (one full of scam signs), approves a
 document, upholds a report, suspends a member, gives credits, adds a reviewer, changes a limit,
-reads the audit log, checks that a reviewer is turned away from admin pages, and checks phone
-width and dark mode. Each run changes the data, so start fresh emulators and seed again before the
+reads the audit log, and checks that a reviewer is turned away from admin pages. It also tries a wrong
+password, changes a password, and follows an invitation from the emailed link to a working role. Last, it
+checks phone width and dark mode. Each run changes the data, so start fresh emulators and seed again before the
 next. Screenshots of every page go to `admin/e2e/shots/`.
 
 ## Journeys

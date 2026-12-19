@@ -12,8 +12,9 @@ const BASE = 'http://localhost:5173';
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(BASE);
-  await page.getByLabel('Test password').fill('test-pass-123');
-  await page.getByRole('button', { name: 'Sign in to emulators' }).click();
+  await page.getByLabel('Email').fill('owner@nikah.test');
+  await page.getByLabel('Password', { exact: true }).fill('test-pass-123');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByText('Needs a decision').waitFor({ timeout: 30000 });
 
   // From here on, every call to the functions waits 4 seconds.
@@ -27,7 +28,7 @@ const BASE = 'http://localhost:5173';
   await page.waitForTimeout(700);
   console.log(`access check: ${await page.locator('.sk').count()} shimmer blocks`);
   await page.screenshot({ path: OUT + '00-access-check.png' });
-  await page.waitForSelector('.page-head .sk', { timeout: 10000 });
+  await page.waitForSelector('.placeholder .sk', { timeout: 10000 });
   await page.waitForTimeout(300);
   console.log(`dashboard: ${await page.locator('.sk').count()} shimmer blocks`);
   await page.screenshot({ path: OUT + '01-dashboard.png' });

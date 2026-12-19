@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api, type BulkAction, type MemberSummary } from '../api';
 import { BULK_LABEL, BULK_MAX, bulkSummary, deleteWord, toggleAll } from '../bulk';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, StageBadge, fmtDate, useAction, useAskChoice, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, Person, SkTable, StageBadge, fmtDate, useAction, useAskChoice, useLoad } from '../components/ui';
 import { messageOf } from '../firebase';
 import { useStaff } from '../session';
 
@@ -41,10 +41,12 @@ export function Members() {
     setParams(next);
   };
 
-  const search = async (e?: FormEvent, jump = true) => {
+  // What was last looked up, so a search from the top bar runs once.
+  const asked = useRef('');
+  const search = async (e?: FormEvent, jump = true, text = query.trim()) => {
     e?.preventDefault();
-    const text = query.trim();
     if (!text) return;
+    asked.current = text;
     setParam({ q: text });
     setBusy(true);
     setError(null);
@@ -60,17 +62,21 @@ export function Members() {
   };
 
   const clear = () => {
+    asked.current = '';
     setQuery('');
     setResults(null);
     setError(null);
     setParam({ q: null });
   };
 
-  // Coming back from a member file shows the same results again.
+  // A search from the top bar, or coming back from a member file to the same results.
   useEffect(() => {
-    if (q.trim()) void search(undefined, false);
+    if (!q.trim() || q.trim() === asked.current) return;
+    setQuery(q);
+    setResults(null);
+    void search(undefined, false, q.trim());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [q]);
 
   const searching = q !== '';
   const data = list.data;
@@ -185,7 +191,7 @@ function MemberTable({ members, select }: { members: MemberSummary[]; select?: S
         <thead>
           <tr>
             {select && (
-              <th style={{ width: 32 }}>
+              <th style={{ width: 46 }}>
                 <input type="checkbox" aria-label="Select all on this page" checked={!!all}
                   onChange={(e) => select.onChange(toggleAll(select.selected, ids, e.target.checked))} />
               </th>
@@ -203,8 +209,7 @@ function MemberTable({ members, select }: { members: MemberSummary[]; select?: S
                 </td>
               )}
               <td>
-                <b>{m.name ?? '—'}</b>
-                <div className="faint mono">{m.uid}</div>
+                <Person name={m.name ?? 'No name yet'}><span className="faint mono">{m.uid}</span></Person>
               </td>
               <td>{m.email ?? '—'}<div className="faint">{m.phone ?? ''}</div></td>
               <td>
@@ -285,7 +290,7 @@ function BulkBar({ selected, onClear, onDone }: {
     });
   };
   return (
-    <div className="card card-pad actions" style={{ position: 'sticky', top: 8, zIndex: 2, flexWrap: 'wrap' }}>
+    <div className="savebar" style={{ bottom: 'auto', top: 76 }}>
       <b>{n} selected</b>
       <select className="input" aria-label="Action" value={action} onChange={(e) => setAction(e.target.value as BulkAction)} style={{ width: 'auto' }}>
         {(Object.keys(BULK_LABEL) as BulkAction[]).map((a) => <option key={a} value={a}>{BULK_LABEL[a]}</option>)}

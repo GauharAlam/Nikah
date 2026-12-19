@@ -48,7 +48,7 @@ export function ScholarDesk() {
           </div>
 
           <h2 className="section-title">Open ({d.open.length})</h2>
-          {d.open.length === 0 ? <div className="card"><Empty title="No open questions">New ones appear here after the team checks them.</Empty></div> : d.open.map((q) => (
+          {d.open.length === 0 ? <div className="card"><Empty quiet title="No open questions">New ones appear here after the team checks them.</Empty></div> : d.open.map((q) => (
             <div key={q.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionText q={q} />
               {q.returnNote && <div className="error">The team sent this back: {q.returnNote}</div>}
@@ -69,7 +69,7 @@ export function ScholarDesk() {
           ))}
 
           <h2 className="section-title">Your answers ({d.answered.length})</h2>
-          {d.answered.length === 0 ? <div className="card"><Empty title="No answers yet" /></div> : d.answered.map((q) => (
+          {d.answered.length === 0 ? <div className="card"><Empty quiet title="No answers yet" /></div> : d.answered.map((q) => (
             <div key={q.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionText q={q} extra={<Badge tone={q.status === 'published' ? 'ok' : 'plain'}>{STATUS_LABEL[q.status]}</Badge>} />
               {q.answer && <AnswerView answer={q.answer} />}

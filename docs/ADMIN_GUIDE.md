@@ -11,7 +11,10 @@ To run or deploy it, see [admin/README.md](../admin/README.md). To handle a repo
 
 - The website has **no power of its own**. Every button calls a server function. The server checks the
   person's role and then writes the action in the audit log.
-- Staff sign in with Google. They are signed out when the browser closes.
+- Staff sign in with **Google**, or with **email and password**. They are signed out when the browser closes.
+- **Nobody can register.** An admin adds people on the Team page. The role is given only after the person proves
+  the email is theirs.
+- A password works for this website only. A member cannot use the app with one.
 - **Staff never read chats.** The only exception is a legal record, which only the owner can make.
 - Nobody can act on their own account. The only exception: the owner can review their own profile and
   documents, and the log says so.
@@ -25,8 +28,19 @@ To run or deploy it, see [admin/README.md](../admin/README.md). To handle a repo
 | **Owner** | Their email is in `ADMIN_EMAILS` | All of the above, plus scholars, legal records and legal holds |
 | **Scholar** | Answers questions | Only the scholar desk. Sees no member |
 
-**To add a reviewer or an admin:** they sign in once with Google. Then Team → type their email → choose the
-role.
+**To add a reviewer or an admin:** Team → type their email → choose the role → **Add to the team**.
+
+- If they have signed in with Google before, they have the role at once. They sign out and in again.
+- If the email is new, they are **invited**. We email them a link to choose a password. They can use the link, or
+  sign in with Google with the same email. Then the role is theirs. An invitation lasts 14 days.
+
+**Passwords**
+
+- *Forgot password?* on the sign-in page emails a link. It also works for someone who only used Google before.
+- *Your account* (top right) → **Set a password** or **Change password**. At least 10 characters.
+
+**At the top of every page:** find a member by name, email or phone; change between light and dark; and your account,
+with your role and *Sign out*.
 
 **To add an owner:** put the email in `functions/.env.nikah-prod` as `ADMIN_EMAILS=...` (git ignores this
 file), then deploy the functions.
@@ -39,15 +53,18 @@ file), then deploy the functions.
 
 The first page. It shows:
 
+- **The banner**: how many things wait, and a button to the first one. Reports come before routine work.
 - **Needs a decision**: how many profiles, documents and reports wait. Tap one to open it.
-  A red mark means something has waited more than a day.
-- **Last 14 days**: sign-ups, approved profiles and reports, as small charts.
-- **Members**: signed up, live, approved, waiting, asked to change, rejected, suspended, and deletions that
-  are still running.
+  Red words mean something has waited more than a day.
+- **Last 14 days**: sign-ups, approved profiles and reports, and how this week compares with last week. Put the
+  mouse on a bar to see its day.
+- **Members**: everyone who signed up, split by where their profile is: approved, waiting, asked to change, rejected,
+  or not submitted yet.
+- **Right now**: live in discovery, open matches, proposals waiting, purchases in the last 30 days, suspended, and
+  deletions that are still running.
 - **How far members get**: of everyone who signed up in 7, 30 or 90 days, how many sent a profile, went
   live, looked at others, proposed, matched and shared numbers. Use it to see where people stop. It counts from December 2026, when
   the history started.
-- **Activity**: open matches, proposals waiting, and purchases in the last 30 days.
 
 ### Profile reviews `/review`
 
@@ -141,7 +158,7 @@ account.
 | Page | What it is for |
 |---|---|
 | Payments `/payments` | Every purchase. Empty until Google Play is ready |
-| Team `/team` | Who works here and their role. Removing a role ends their session at once |
+| Team `/team` | What each role can do, who works here, and who is invited. Send an invitation again, or take it back. Removing a role ends their session at once |
 | Bans `/bans` | Banned numbers and emails, shown only as a hint. Lift a ban here |
 | Announcements `/announcements` | Write to everyone, or to women or men, one city, or Premium. **Count first, then send.** Title up to 60 letters, message up to 300, at most 2 a day. Members who turned off suggestions get no push, but still see it in the app |
 | Products and universities `/catalog` | What each product gives, show or hide it, add one. A hidden product that someone already paid for is still given. Add or hide a university. A new one shows its short form until a new build brings its logo |

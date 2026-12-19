@@ -146,7 +146,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 
 | Function | Who | What it does |
 |---|---|---|
-| `adminSession` | Signed in | Says which role this person has |
+| `adminSession` | Signed in, in any way | Says which role this person has. Gives an owner, or someone invited, their role once their email is proved |
 | `adminStats`, `adminFunnel` | Reviewer | Dashboard numbers |
 | `adminListMembers`, `adminSearchMembers` | Reviewer | Members |
 | `adminGetMember`, `adminMemberHistory` | Reviewer | One member, without messages |
@@ -163,7 +163,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `adminBulk` | Admin | One action for up to 100 members |
 | `adminListBans`, `adminUnban` | Admin | Bans |
 | `adminListPurchases` | Admin | Payments |
-| `adminListTeam`, `adminSetRole` | Admin | The team |
+| `adminListTeam`, `adminSetRole` | Admin | The team and the open invitations. A role for an email nobody has proved waits as an invitation |
 | `adminGetConfig`, `adminUpdateLimits` | Admin | Settings |
 | `adminUpdateProducts`, `adminUpdateUniversities` | Admin | Products and universities |
 | `adminAnnounce`, `adminAnnouncements` | Admin | Announcements |

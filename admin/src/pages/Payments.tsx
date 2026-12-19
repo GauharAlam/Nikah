@@ -27,7 +27,7 @@ export function Payments() {
                     return (
                       <tr key={p.id}>
                         <td className="nowrap">{fmtTime(p.createdAt)}</td>
-                        <td>{p.productId}<div className="faint">{p.kind} · {p.platform}</div></td>
+                        <td><b className="mono">{p.productId}</b><div className="faint">{p.kind} · {p.platform}</div></td>
                         <td>{deleted ? <span className="faint">Deleted account</span> : <Link to={`/members/${p.uid}`} className="mono">{p.uid}</Link>}</td>
                         <td><Badge tone={p.state === 'active' ? 'ok' : p.state === 'refunded' || p.state === 'revoked' ? 'danger' : 'plain'}>{p.state}</Badge></td>
                         <td className="nowrap">{p.expiresAt ? fmtDate(p.expiresAt) : '—'}</td>

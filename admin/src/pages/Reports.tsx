@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
 import { api, type ReportItem } from '../api';
 import { useStats } from '../App';
+import { Icon } from '../components/icons';
 import {
-  Badge, Button, Empty, ErrorBox, Loading, PageHead, useAction, useAskReason, useLoad, type Tone, SkCards,
+  Badge, Button, Empty, ErrorBox, Loading, PageHead, Person, useAction, useAskReason, useLoad, type Tone, SkCards,
 } from '../components/ui';
 
 /** From docs/SAFETY_ESCALATION.md. */
@@ -65,25 +66,25 @@ export function Reports() {
         intro={<>Who reported is never shown, so judge the content. {stats.data?.held ? `${stats.data.held} profile(s) on hold.` : ''} Three open reports hold a profile automatically.</>}
         actions={<Button small busy={list.loading} onClick={() => void list.reload()}>Refresh</Button>}
       />
-      <div className="flag ok">Reviewers cannot read private messages or see who reported. Judge from the details below and the member file. If it is serious and you are not sure, hold the profile while you check.</div>
+      <div className="flag ok"><Icon name="info" /><span>Reviewers cannot read private messages or see who reported. Judge from the details below and the member file. If it is serious and you are not sure, hold the profile while you check.</span></div>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
       {!list.data && !list.error && <Loading><SkCards count={3} /></Loading>}
       {list.data && reports.length === 0 && <div className="card"><Empty title="No open reports" /></div>}
       {reports.map((r) => {
         const level = LEVEL[r.reason] ?? { label: 'Normal', tone: 'warn' as Tone };
         return (
-          <article key={r.id} className="card card-pad stack" style={{ gap: 10 }}>
+          <article key={r.id} className="card card-pad stack" style={{ gap: 14 }}>
             <div className="actions" style={{ justifyContent: 'space-between' }}>
-              <div className="actions">
-                <Link to={`/members/${r.target}`}><b>{r.name || r.target}</b></Link>
-                <Badge tone={level.tone}>{level.label}</Badge>
-                <Badge>{r.reason}</Badge>
-                <Badge tone="info">{r.context === 'conversation' ? 'From a chat' : 'From the profile'}</Badge>
+              <Person name={r.name || r.target} to={`/members/${r.target}`}>
+                <span className="muted">{r.reason}, {r.context === 'conversation' ? 'from a chat' : 'from the profile'}</span>
+              </Person>
+              <div className="chips">
                 {r.held && <Badge tone="danger">On hold</Badge>}
-                {r.count > 1 && <Badge tone="warn">{r.count} open reports</Badge>}
+                {r.count > 1 && <Badge>{r.count} open reports</Badge>}
+                <Badge tone={level.tone}>{level.label}{level.label === 'Check' ? '' : ' priority'}</Badge>
               </div>
             </div>
-            {r.details ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>“{r.details}”</p> : <p className="muted" style={{ margin: 0 }}>No details given.</p>}
+            {r.details ? <p className="quote">{r.details}</p> : <p className="muted" style={{ margin: 0 }}>No details given.</p>}
             <div className="actions">
               <Button small variant="danger" busy={busy === `uphold-${r.id}`} disabled={!!busy} onClick={() => void resolve(r, 'uphold')}>Uphold</Button>
               <Button small busy={busy === `dismiss-${r.id}`} disabled={!!busy} onClick={() => void resolve(r, 'dismiss')}>Dismiss</Button>

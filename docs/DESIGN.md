@@ -101,10 +101,31 @@ Use these before making something new. All are in [lib/widgets/](../lib/widgets/
 
 - **Landing:** the colours are at the top of [styles.css](../landing/styles.css), with the same names (`--brand` is
   `AppTheme.brand`).
-- **Admin:** the colours are at the top of [styles.css](../admin/src/styles.css). It has a light and a dark look,
-  and follows the browser.
+- **Admin:** the colours are at the top of [styles.css](../admin/src/styles.css). See below.
 
-If a colour changes in the app, change it in both files too.
+If a colour changes in the app, change the landing website too.
+
+### The admin website
+
+It is a work tool, so it does not copy the app. It has its own quiet greys, and **colour says which job you are
+doing**:
+
+| Colour | Work | Pages |
+|---|---|---|
+| Green (the brand) | Review | Dashboard, Profile reviews, Documents, Ask a scholar |
+| Magenta | Safety | Reports, Fraud & risk, Bans |
+| Indigo | People | Members, Team, Scholars |
+| Orange | Business | Payments, Products, Announcements |
+| Slate | System | Settings, Audit log, Legal records |
+
+- The menu, page icon and charts of a page all use its colour. It is set once, in [nav.ts](../admin/src/nav.ts).
+- **Red, amber and green tags are for states only** (rejected, waiting, approved), and always have words. Red
+  buttons inside lists are pale. The window that asks "are you sure" has the strong red one.
+- **One ornament:** the crossing arches of the logo. Only on the sign-in page, the dashboard banner, the
+  announcement preview and empty lists.
+- **Letters:** Plus Jakarta Sans everywhere. DM Serif Display only for the name, the greeting and the sign-in page.
+- **Light and dark** follow the computer. The button at the top right changes it, and the browser remembers.
+- Text has a contrast of at least 4.5 to 1 in both. The three chart colours were checked for colour blindness.
 
 ## Old design files
 

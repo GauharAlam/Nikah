@@ -1,8 +1,7 @@
-import { Link } from 'react-router';
 import { api, type DocDecision, type DocumentItem } from '../api';
 import { useStats } from '../App';
 import {
-  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ago, useAction, useAskReason, useLoad, SkTable,
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, Person, ago, useAction, useAskReason, useLoad, SkTable,
 } from '../components/ui';
 
 const REASONS = [
@@ -65,8 +64,8 @@ export function Documents() {
                     const key = `${d.uid}-${d.type}`;
                     return (
                       <tr key={key}>
-                        <td><Link to={`/members/${d.uid}`}>{d.name ?? d.uid}</Link></td>
-                        <td>{DOC_LABEL[d.type] ?? d.type}<div className="faint">{d.count} file{d.count === 1 ? '' : 's'}</div></td>
+                        <td><Person name={d.name ?? d.uid} to={`/members/${d.uid}`} /></td>
+                        <td className="nowrap">{DOC_LABEL[d.type] ?? d.type}<div className="faint">{d.count} file{d.count === 1 ? '' : 's'}</div></td>
                         <td><Badge tone={DOC_STATUS_TONE[d.status] ?? 'plain'}>{d.status.replace('_', ' ')}</Badge></td>
                         <td className="nowrap">{ago(d.submittedAt)}</td>
                         <td>

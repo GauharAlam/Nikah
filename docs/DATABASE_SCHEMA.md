@@ -86,6 +86,7 @@ erDiagram
 | `reports/{reporter}_{target}` | Report: `reason`, `details`, `context`, `status`, and `ref`, a random reference. Staff only ever see `{target}.{ref}`, never the document id, because it names the reporter | reviewers through functions | server | see `FIREBASE_SECURITY.md` |
 | `auditLogs/{id}` | Privileged action record: `actor`, `action`, `target`, `detail`, `at`. Read on the admin website by admins | admins through functions | server | per policy |
 | `staff/{uid}` | Admin website team: `email`, `role` (`admin`, `reviewer` or `none`), `owner`, `addedBy`. The role itself lives in the custom claims | admins through functions | server | until removed |
+| `staffInvites/{email}` | An invitation to the team, for an email nobody has proved yet: `email`, `role`, `by`, `at`, `expiresAt` (14 days), `madeAccount` (we made the empty sign-in). Taken up by `adminSession` | admins through functions | server | until taken up or taken back |
 | `purchases/{sha256}` | One store transaction | owner | server | kept for payment obligations |
 | `creditLedger/{id}` | Credit movements | owner | server | kept for payment obligations |
 | `deletionRequests/{uid}` | Deletion job state, no personal data. `requestedBy` is `member` or `admin` | owner | server | minimal completion record |

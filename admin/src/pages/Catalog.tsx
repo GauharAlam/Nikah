@@ -54,10 +54,10 @@ function Products() {
                 <td>
                   {p.kind === 'credits' && <input className="input" type="number" min={1} max={500} value={p.credits ?? 1} onChange={(e) => set(i, { credits: Number(e.target.value) })} style={{ width: 80 }} aria-label="Credits" />}
                   {p.kind !== 'credits' && p.kind !== 'subscription' && (
-                    <>
+                    <span className="actions">
                       <input className="input" type="number" min={1} max={500} value={p.amount ?? 1} onChange={(e) => set(i, { amount: Number(e.target.value) })} style={{ width: 80 }} aria-label="Amount" />
                       {p.kind === 'pending_limit_boost' && <input className="input" type="number" min={1} max={366} value={p.days ?? 30} onChange={(e) => set(i, { days: Number(e.target.value) })} style={{ width: 80 }} aria-label="Days" />}
-                    </>
+                    </span>
                   )}
                   <div className="faint">{grants(p)}</div>
                 </td>
@@ -117,9 +117,9 @@ function Universities() {
           </table>
         )}
         <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <input className="input" placeholder="Integral University" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-label="University name" />
-          <input className="input mono" placeholder="IUL" value={draft.code} maxLength={10} onChange={(e) => setDraft({ ...draft, code: e.target.value })} aria-label="Short form" style={{ width: 100 }} />
-          <input className="input" placeholder="More universities" value={draft.group} onChange={(e) => setDraft({ ...draft, group: e.target.value })} aria-label="Group" />
+          <input className="input" placeholder="Integral University" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-label="University name" style={{ flex: '2 1 220px' }} />
+          <input className="input mono" placeholder="IUL" value={draft.code} maxLength={10} onChange={(e) => setDraft({ ...draft, code: e.target.value })} aria-label="Short form" style={{ flex: '0 0 100px' }} />
+          <input className="input" placeholder="More universities" value={draft.group} onChange={(e) => setDraft({ ...draft, group: e.target.value })} aria-label="Group" style={{ flex: '1 1 180px' }} />
           <Button small disabled={draft.name.trim().length < 3 || !draft.code.trim()} onClick={() => {
             setAdded([...added, { name: draft.name.trim(), code: draft.code.trim(), group: draft.group.trim() || 'More universities' }]);
             setDraft({ name: '', code: '', group: draft.group });

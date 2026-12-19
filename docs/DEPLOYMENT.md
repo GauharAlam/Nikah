@@ -193,6 +193,17 @@ button opens the app.
 The staff website is in `admin/`. Setup, roles and deployment are in `admin/README.md`. Owners are
 set with `ADMIN_EMAILS` in `functions/.env.nikah-prod`, so no service account key is needed.
 
+**To switch on email and password** (once, and only **after** the new functions and rules are live, because they are
+what stops a password account from acting as a member):
+
+1. Firebase Console → Authentication → Sign-in method → **Email/Password** → on. Leave *Email link* off.
+2. Authentication → Settings → **User actions** → *Email enumeration protection* on. Do **not** untick *Enable create
+   (sign-up)*: new app members need it.
+3. Authentication → Settings → **Password policy** → require at least 10 characters.
+4. Authentication → Templates → **Password reset** → check the sender name and the words.
+
+Until then, Google works as before, and the password form says it is not switched on.
+
 ## Reviewers (without the admin website)
 
 ```sh

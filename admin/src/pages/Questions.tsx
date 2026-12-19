@@ -51,19 +51,19 @@ export function Questions() {
       {!q && !queue.error && <Loading><SkCards count={3} /></Loading>}
       {q && (
         <>
-          <div className="card card-pad">
-            <b>With scholars now:</b>{' '}
+          <div className="card card-pad actions">
+            <b style={{ marginRight: 6 }}>With scholars now</b>
             {MADHABS.map((m) => <Badge key={m} tone={q.openByMadhab[m] > 0 ? 'info' : 'plain'}>{MADHAB_LABEL[m]} {q.openByMadhab[m] ?? 0}</Badge>)}
           </div>
 
           <h2 className="section-title">New questions ({q.review.length})</h2>
-          {q.review.length === 0 ? <div className="card"><Empty title="Nothing to check" /></div> : q.review.map((item) => (
+          {q.review.length === 0 ? <div className="card"><Empty quiet title="Nothing to check" /></div> : q.review.map((item) => (
             <NewQuestion key={item.id} item={item} busy={busy === item.id} onAccept={(c) => void accept(item, c)} onDecline={() => void decline(item)} />
           ))}
 
           <h2 className="section-title">Answers to read ({q.answered.length})</h2>
           <p className="muted">A new scholar's answers wait here. When you trust a scholar, tick Trusted on the Scholars page and their answers go out at once.</p>
-          {q.answered.length === 0 ? <div className="card"><Empty title="No answers waiting" /></div> : q.answered.map((item) => (
+          {q.answered.length === 0 ? <div className="card"><Empty quiet title="No answers waiting" /></div> : q.answered.map((item) => (
             <div key={item.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionHead item={item} />
               {item.answer && <AnswerView answer={item.answer} />}
@@ -77,7 +77,7 @@ export function Questions() {
           ))}
 
           <h2 className="section-title">Reported answers ({q.reported.length})</h2>
-          {q.reported.length === 0 ? <div className="card"><Empty title="No reports" /></div> : q.reported.map((item) => (
+          {q.reported.length === 0 ? <div className="card"><Empty quiet title="No reports" /></div> : q.reported.map((item) => (
             <div key={item.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionHead item={item} extra={<Badge tone="danger">{item.reports} report{item.reports === 1 ? '' : 's'}</Badge>} />
               {item.answer && <AnswerView answer={item.answer} />}

@@ -236,9 +236,12 @@ Every function is listed in [SERVER_FUNCTIONS.md](SERVER_FUNCTIONS.md).
 | Place | What is in it |
 |---|---|
 | `admin/src/pages/` | One file for each page. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md) |
-| `admin/src/components/` | Buttons, tables, charts, dialogs |
+| `admin/src/components/` | Buttons, tables, charts, dialogs, icons, the account menu |
+| `admin/src/nav.ts` | The menu: every page, its icon, its colour and who sees it |
+| `admin/src/session.tsx` | Signing in: Google, password, the emailed link |
+| `admin/src/styles.css` | All colours and styles, light and dark. See [DESIGN.md](DESIGN.md) |
 | `admin/src/api.ts` | All server calls, and the shape of the answers |
-| `admin/src/*.ts` next to a `*.test.ts` | Small logic with tests: `bulk`, `checks`, `funnel`, `history`, `qa` |
+| `admin/src/*.ts` next to a `*.test.ts` | Small logic with tests: `bulk`, `checks`, `funnel`, `history`, `qa`, and in `site.test.ts`: the menu, roles, sign-in words, theme and chart sums |
 | `admin/e2e/` | A test that opens the whole website in Chrome |
 
 ## The database

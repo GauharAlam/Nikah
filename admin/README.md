@@ -28,8 +28,14 @@ Emails in `ADMIN_EMAILS` become admins the first time they sign in here. Put the
 ADMIN_EMAILS=you@gmail.com,partner@gmail.com
 ```
 
-Owners then add everyone else on the Team page. A person must have signed in to the app or this
-site once before they can be added.
+Owners then add everyone else on the Team page. Someone new is invited: they get the role when they
+prove the email is theirs, with Google or with the link we email.
+
+## Signing in
+
+Google, or email and password. There is no sign-up. Password sign-in needs the Email/Password
+switch in Firebase, see [DEPLOYMENT.md](../docs/DEPLOYMENT.md#admin-website). How it is kept safe:
+[FIREBASE_SECURITY.md](../docs/FIREBASE_SECURITY.md#roles).
 
 ## Run it
 
@@ -42,7 +48,8 @@ npm run e2e:seed && npm run e2e   # the whole site in headless Chrome, see docs/
 npm run build
 ```
 
-With the emulators, a test sign-in form appears (email and password). It is removed from real builds.
+With the emulators, sign in with a test account from `e2e/seed.cjs`. The emulators send no email: an
+emailed link is printed in their terminal.
 
 `.env.local` (git ignores it) holds the Firebase web app settings:
 
@@ -73,7 +80,6 @@ Staff are signed out when the browser closes. The site sends `noindex` and refus
 
 ## Look
 
-The app's green palette: the tokens at the top of `src/styles.css` match
-`lib/theme/app_theme.dart`, with a dark mode that follows the browser. Page titles use DM Serif
-Display (`public/fonts`, with its licence). `public/logo.png` is written by
+Colours and styles are in `src/styles.css`, the menu and each page's colour in `src/nav.ts`. The
+rules are in [DESIGN.md](../docs/DESIGN.md#the-admin-website). `public/logo.png` is written by
 `python3 tool/brand/render_brand.py --sites`; do not edit it by hand.

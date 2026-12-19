@@ -93,6 +93,9 @@ export interface Purchase {
 
 export interface TeamMember { uid: string; email: string | null; role: Role; owner: boolean; updatedAt: Millis }
 
+/** A role waiting for its person to prove the address. */
+export interface TeamInvite { email: string; role: 'admin' | 'reviewer'; at: Millis; expiresAt: number }
+
 export type LimitRule =
   | { kind: 'int'; min: number; max: number }
   | { kind: 'bool' }
@@ -237,8 +240,8 @@ export const api = {
   resumeDeletion: (uid: string) => call<{ ok: true }>('resumeDeletion', { uid }),
 
   purchases: () => call<{ purchases: Purchase[] }>('adminListPurchases'),
-  team: () => call<{ team: TeamMember[] }>('adminListTeam'),
-  setRole: (email: string, role: Role) => call<{ ok: true; uid: string }>('adminSetRole', { email, role }),
+  team: () => call<{ team: TeamMember[]; invites?: TeamInvite[] }>('adminListTeam'),
+  setRole: (email: string, role: Role) => call<{ ok: true; uid: string | null; invited: boolean }>('adminSetRole', { email, role }),
   config: () => call<AppConfig>('adminGetConfig'),
   updateLimits: (limits: Record<string, LimitValue>) => call<{ ok: true }>('adminUpdateLimits', { limits }),
   audit: (target?: string, before?: number) =>

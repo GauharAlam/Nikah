@@ -8,7 +8,17 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
-Nothing yet.
+**Admin website**
+- **A new look**, in light and dark. Each kind of work has its own colour, every page its own icon. A clearer dashboard,
+  member page, reports, team and settings, and it works on a phone.
+- **Sign in with email and password**, beside Google. Forgot password, and set or change your password.
+- **Invite people by email** on the Team page. They get their role when they prove the email is theirs. The page says
+  what each role can do.
+- Find a member from any page. A button for light, dark or same as the computer. A preview of an announcement on a
+  phone.
+
+**Server**
+- A password sign-in without a staff role is refused everywhere, in functions and rules.
 
 ## 1.0.0+16 · 19 December 2026
 

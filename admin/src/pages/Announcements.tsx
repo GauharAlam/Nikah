@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, type Audience } from '../api';
+import { Arcade } from '../components/icons';
 import { Badge, Button, Empty, ErrorBox, PageHead, SkTable, fmtTime, useAction, useLoad } from '../components/ui';
 
 const LINKS: [string, string][] = [
@@ -40,14 +41,15 @@ export function Announcements() {
   return (
     <div className="stack">
       <PageHead title="Announcements" intro="A notification to live members. It arrives as a push and stays in their notifications. Members who turned off suggestions get it in the app only." />
-      <div className="card card-pad stack" style={{ gap: 12 }}>
+      <div className="with-rail">
+      <div className="card card-pad stack" style={{ gap: 16 }}>
         <label className="field"><span>Title (up to 60)</span>
           <input className="input" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="Ramadan Mubarak from Nikah" />
         </label>
         <label className="field"><span>Message (up to 300)</span>
           <textarea className="input" value={body} maxLength={300} onChange={(e) => setBody(e.target.value)} />
         </label>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
+        <div className="actions" style={{ alignItems: 'flex-end', gap: 12 }}>
           <label className="field"><span>Who</span>
             <select className="input" value={audience.gender ?? ''} onChange={(e) => change({ ...audience, gender: (e.target.value || undefined) as Audience['gender'] })}>
               <option value="">Everyone</option><option value="female">Women</option><option value="male">Men</option>
@@ -56,7 +58,7 @@ export function Announcements() {
           <label className="field"><span>Home city (optional)</span>
             <input className="input" value={audience.city ?? ''} onChange={(e) => change({ ...audience, city: e.target.value || undefined })} placeholder="Lucknow" />
           </label>
-          <label className="check" style={{ alignSelf: 'end' }}>
+          <label className="check" style={{ paddingBottom: 10 }}>
             <input type="checkbox" checked={audience.premium === true} onChange={(e) => change({ ...audience, premium: e.target.checked || undefined })} />
             <span>Premium only</span>
           </label>
@@ -71,6 +73,19 @@ export function Announcements() {
           {count !== null && <span><b>{count}</b> member{count === 1 ? '' : 's'}: {audienceText(audience)}</span>}
           <Button variant="primary" busy={busy === 'send'} disabled={count === null || count === 0 || !title.trim() || !body.trim()} onClick={() => void send()}>Send</Button>
         </div>
+      </div>
+      <div className="stack" style={{ gap: 10 }}>
+        <div className="phone" aria-label="How it looks on a phone">
+          <Arcade />
+          <div className="push">
+            <img src="/logo.png" alt="" />
+            <small>Nikah, now</small>
+            <b>{title.trim() || 'Your title'}</b>
+            <span>{body.trim() || 'Your message shows here as you type.'}</span>
+          </div>
+        </div>
+        <p className="faint" style={{ margin: 0 }}>Long messages are cut short on the lock screen and shown in full in the app.</p>
+      </div>
       </div>
 
       <h2 className="section-title">Sent</h2>

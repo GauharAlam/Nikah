@@ -15,9 +15,19 @@ export const db = getFirestore();
 // A missing optional field must not fail a whole write.
 db.settings({ ignoreUndefinedProperties: true });
 
-export function uidOf(req: CallableRequest): string {
+/** Anyone signed in, in any way. Only for adminSession, which a person invited to the team calls before they have a role. */
+export function anyUid(req: CallableRequest): string {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in.');
   return req.auth.uid;
+}
+
+/** A signed-in member or staff. Refuses a password sign-in without a staff role. */
+export function uidOf(req: CallableRequest): string {
+  const uid = anyUid(req);
+  if (R.isPasswordOutsider(req.auth?.token)) {
+    throw new HttpsError('permission-denied', 'Please sign in with Google or your phone number.');
+  }
+  return uid;
 }
 
 /** Only members whose profile passed review may act on other members. */

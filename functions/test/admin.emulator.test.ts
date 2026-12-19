@@ -2,7 +2,7 @@
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Timestamp } from 'firebase-admin/firestore';
-import { admin, code, profile, user } from './helpers';
+import { admin, code, followResetLink, profile, user, withPassword } from './helpers';
 
 let db: FirebaseFirestore.Firestore;
 let auth: ReturnType<typeof admin>['auth'];
@@ -111,9 +111,65 @@ test('roles are given and taken by email, and an owner cannot be demoted', async
   assert.ok(!(await a('adminListTeam')).team.some((t: any) => t.uid === 'newrev'));
 
   assert.equal(await code(a('adminSetRole', { email: 'owner@nikah.test', role: 'none' })), 'functions/failed-precondition');
-  assert.equal(await code(a('adminSetRole', { email: 'nobody@nikah.test', role: 'reviewer' })), 'functions/not-found');
-  await auth.createUser({ uid: 'unproved', email: 'typed@nikah.test', emailVerified: false }).catch(() => undefined);
-  assert.equal(await code(a('adminSetRole', { email: 'typed@nikah.test', role: 'reviewer' })), 'functions/failed-precondition', 'an address nobody proved');
+  assert.equal(await code(a('adminSetRole', { email: 'nobody@nikah.test', role: 'none' })), 'functions/not-found', 'nothing to take back');
+  assert.equal(await code(a('adminSetRole', { email: 'not an email', role: 'reviewer' })), 'functions/invalid-argument');
+});
+
+const invited = async (a: (n: string, d?: unknown) => Promise<any>, email: string) =>
+  (await a('adminListTeam')).invites.find((i: any) => i.email === email);
+
+test('a role for an address nobody proved waits as an invitation', async () => {
+  const a = await adminUser();
+  // Someone typed this address first and chose a password. They cannot have the role.
+  await auth.createUser({ uid: 'unproved', email: 'typed@nikah.test', emailVerified: false, password: 'squatter-pass-1' }).catch(() => undefined);
+  assert.deepEqual(await a('adminSetRole', { email: 'typed@nikah.test', role: 'reviewer' }), { ok: true, uid: null, invited: true });
+  const squatter = await withPassword('typed@nikah.test', 'squatter-pass-1');
+  assert.equal((await squatter('adminSession')).role, 'none');
+  assert.equal((await auth.getUser('unproved')).customClaims?.reviewer, undefined);
+  assert.equal((await invited(a, 'typed@nikah.test')).role, 'reviewer', 'still waiting for its owner');
+});
+
+test('an invited person sets a password from the email, and then has the role', async () => {
+  const a = await adminUser();
+  await a('adminSetRole', { email: 'Fresh@Nikah.test', role: 'admin' });
+  const made = await auth.getUserByEmail('fresh@nikah.test');
+  assert.equal(made.emailVerified, false);
+  assert.equal(made.customClaims?.admin, undefined, 'nothing until they prove it');
+
+  await followResetLink('fresh@nikah.test', 'a-long-password');
+  const fresh = await withPassword('fresh@nikah.test', 'a-long-password');
+  const session = await fresh('adminSession');
+  assert.equal(session.role, 'admin');
+  assert.equal(session.promoted, true);
+  assert.equal(session.owner, false, 'an invitation never makes an owner');
+  assert.equal((await auth.getUser(made.uid)).customClaims?.admin, true);
+  assert.equal(await invited(a, 'fresh@nikah.test'), undefined, 'used once');
+  assert.ok((await a('adminListTeam')).team.some((t: any) => t.email === 'fresh@nikah.test' && t.role === 'admin'));
+  assert.equal((await (await withPassword('fresh@nikah.test', 'a-long-password'))('adminSession')).promoted, false, 'not given twice');
+});
+
+test('an invitation runs out, and can be taken back', async () => {
+  const a = await adminUser();
+  await a('adminSetRole', { email: 'late@nikah.test', role: 'reviewer' });
+  await db.doc(`staffInvites/${encodeURIComponent('late@nikah.test')}`).update({ expiresAt: Date.now() - 1 });
+  await followResetLink('late@nikah.test', 'a-long-password');
+  assert.equal((await (await withPassword('late@nikah.test', 'a-long-password'))('adminSession')).role, 'none');
+
+  await a('adminSetRole', { email: 'changed@nikah.test', role: 'reviewer' });
+  await a('adminSetRole', { email: 'changed@nikah.test', role: 'none' });
+  assert.equal(await invited(a, 'changed@nikah.test'), undefined);
+  assert.equal(await auth.getUserByEmail('changed@nikah.test').catch(() => null), null, 'the empty account goes too');
+});
+
+test('a password account without a role can do nothing a member can', async () => {
+  await auth.createUser({ uid: 'pwmember', email: 'pw@nikah.test', emailVerified: true, password: 'a-long-password' }).catch(() => undefined);
+  await auth.setCustomUserClaims('pwmember', { approved: true });
+  await db.doc('accounts/pwmember').set({ stage: 'approved' });
+  const p = await withPassword('pw@nikah.test', 'a-long-password');
+  assert.equal((await p('adminSession')).role, 'none');
+  for (const name of ['submitProfile', 'fetchIntroductions', 'adminStats', 'adminListTeam']) {
+    assert.equal(await code(p(name)), 'functions/permission-denied', name);
+  }
 });
 
 test('limits are checked before they are saved, and every change is logged', async () => {

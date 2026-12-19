@@ -1310,6 +1310,25 @@ export function isOwner(email: unknown, verified: unknown, owners: string[]): bo
   return typeof email === 'string' && verified === true && owners.includes(email.toLowerCase());
 }
 
+/**
+ * Email and password is for the admin website alone. The switch in Firebase is
+ * for the whole project, so anyone could make such an account; without a staff
+ * role it may do nothing. Members sign in with Google or their phone.
+ */
+export function isPasswordOutsider(token: Record<string, unknown> | undefined): boolean {
+  const how = (token?.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
+  return how === 'password' && token?.reviewer !== true && token?.admin !== true && token?.scholar !== true;
+}
+
+/** How long an invitation to the team waits for its person. */
+export const STAFF_INVITE_DAYS = 14;
+
+/** The role an invitation gives now, or null when it is missing, odd or too old. */
+export function invitedRole(invite: { role?: unknown; expiresAt?: unknown } | undefined, now: number): 'admin' | 'reviewer' | null {
+  if (!invite || typeof invite.expiresAt !== 'number' || invite.expiresAt <= now) return null;
+  return invite.role === 'admin' || invite.role === 'reviewer' ? invite.role : null;
+}
+
 /** What an admin may change in config/app limits, and the sane range of each. */
 export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: number } | { kind: 'bool' } | { kind: 'enum'; values: string[] }> = {
   proposalsPerDay: { kind: 'int', min: 1, max: 100 },

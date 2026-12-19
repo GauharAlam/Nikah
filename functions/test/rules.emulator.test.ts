@@ -31,6 +31,17 @@ beforeEach(async () => {
   });
 });
 
+test('a password sign-in, which only the admin website uses, reads and writes nothing', async () => {
+  const ctx = env.authenticatedContext('a', { approved: true, firebase: { sign_in_provider: 'password', identities: {} } });
+  const db = ctx.firestore();
+  await assertFails(getDoc(doc(db, 'accounts/a')));
+  await assertFails(getDoc(doc(db, 'matches/a_b')));
+  await assertFails(setDoc(doc(db, 'drafts/a'), { fullName: 'A' }));
+  await assertFails(uploadBytes(ref(ctx.storage(), 'photos/a/pw.jpg'), new Uint8Array([1]), { contentType: 'image/jpeg' }));
+  // The same person by phone or Google is untouched.
+  await assertSucceeds(getDoc(doc(member('a'), 'accounts/a')));
+});
+
 test('nobody can read data while signed out', async () => {
   const anon = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(anon, 'accounts/a')));

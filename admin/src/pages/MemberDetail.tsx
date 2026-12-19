@@ -4,10 +4,12 @@ import { api, type MemberFile, type PhotoItem } from '../api';
 import { describeEvent, eventGroup, type HistoryEvent } from '../history';
 import { useStats } from '../App';
 import { ProfileFacts } from '../components/Fields';
+import { Icon } from '../components/icons';
 import {
   Badge, Button, DOC_LABEL, DOC_STATUS_TONE, ErrorBox, PageHead, StageBadge, ago, fmtDate, fmtTime, useAction, useAskChoice, useAskReason, useLoad, Sk,
   SkPage, SkPanel,
 } from '../components/ui';
+import { initial } from '../people';
 import { useStaff } from '../session';
 import { LegalCard } from './Legal';
 import { LEVEL_TONE, RiskMeter } from './Risk';
@@ -24,8 +26,7 @@ export function MemberDetail() {
   if (!file.data) {
     return (
       <SkPage>
-        <div className="grid-2" style={{ alignItems: 'start' }}><SkPanel rows={7} /><SkPanel rows={7} /></div>
-        <div className="grid-2" style={{ alignItems: 'start' }}><SkPanel rows={4} /><SkPanel rows={4} /></div>
+        <div className="with-rail"><div className="stack"><SkPanel rows={9} /><SkPanel rows={3} /></div><div className="stack rail"><SkPanel rows={5} /><SkPanel rows={4} /></div></div>
       </SkPage>
     );
   }
@@ -38,8 +39,10 @@ export function MemberDetail() {
 
   return (
     <div className="stack">
+      <Link to="/members" className="back"><Icon name="back" />All members</Link>
       <PageHead
         title={name}
+        lead={<span className="avatar big" aria-hidden="true">{initial(name)}</span>}
         intro={<span className="mono">{m.uid}</span>}
         actions={(
           <>
@@ -54,32 +57,30 @@ export function MemberDetail() {
           </>
         )}
       />
-      <div className="grid-2" style={{ alignItems: 'start' }}>
+      <div className="with-rail">
         <div className="stack">
+          <div className="card card-pad">
+            <h2 style={{ marginBottom: 18 }}>{m.profile ? 'Published profile' : 'Draft (not published)'}</h2>
+            {m.profile || m.draft ? <ProfileFacts data={(m.profile ?? m.draft)!} /> : <p className="muted">No profile yet.</p>}
+            {m.profile && m.draft && m.account.editsPending && <p className="faint">An edit is waiting in the review queue.</p>}
+            {(m.profile || m.draft) && staff.user.uid !== m.uid && <ClearText m={m} onDone={refresh} />}
+          </div>
+          <Photos uid={m.uid} self={staff.user.uid === m.uid} />
+          <ChatsCard m={m} self={staff.user.uid === m.uid} onDone={refresh} />
+          <Purchases m={m} />
+          <AuditCard m={m} />
+          <HistoryCard uid={m.uid} />
+          {staff.owner && <LegalCard uid={m.uid} />}
+        </div>
+        <div className="stack rail">
           <RiskCard m={m} />
           <Actions m={m} onDone={refresh} />
+          <ReportsCard m={m} />
+          <Documents m={m} />
           <SignInCard m={m} />
           <AccountCard m={m} />
         </div>
-        <div className="stack">
-          <Photos uid={m.uid} self={staff.user.uid === m.uid} />
-          <ChatsCard m={m} self={staff.user.uid === m.uid} onDone={refresh} />
-          <Documents m={m} />
-          <ReportsCard m={m} />
-          {staff.owner && <LegalCard uid={m.uid} />}
-        </div>
       </div>
-      <div className="card card-pad">
-        <h2 style={{ marginBottom: 12 }}>{m.profile ? 'Published profile' : 'Draft (not published)'}</h2>
-        {m.profile || m.draft ? <ProfileFacts data={(m.profile ?? m.draft)!} /> : <p className="muted">No profile yet.</p>}
-        {m.profile && m.draft && m.account.editsPending && <p className="faint">An edit is waiting in the review queue.</p>}
-        {(m.profile || m.draft) && staff.user.uid !== m.uid && <ClearText m={m} onDone={refresh} />}
-      </div>
-      <div className="grid-2" style={{ alignItems: 'start' }}>
-        <Purchases m={m} />
-        <AuditCard m={m} />
-      </div>
-      <HistoryCard uid={m.uid} />
     </div>
   );
 }
@@ -395,7 +396,7 @@ function ClearText({ m, onDone }: { m: MemberFile; onDone: () => Promise<void> }
     if (reason !== null && await run('clear', () => api.clearField(m.uid, field, reason), 'Cleared.')) await onDone();
   };
   return (
-    <div className="actions">
+    <div className="actions" style={{ marginTop: 18 }}>
       <select className="input" aria-label="Text to clear" value={field} onChange={(e) => setField(e.target.value)} style={{ width: 'auto' }}>
         {CLEARABLE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
@@ -443,7 +444,7 @@ function ReportsCard({ m }: { m: MemberFile }) {
                 {r.system && <Badge tone="info">System</Badge>}
                 <span className="faint">{fmtDate(r.createdAt)} · {r.context === 'conversation' ? 'from a chat' : 'from the profile'}</span>
               </div>
-              {r.details && <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>“{r.details}”</p>}
+              {r.details && <p className="quote" style={{ marginTop: 8 }}>{r.details}</p>}
             </div>
           ))}
           <Link to="/reports" className="faint">Decide open reports on the Reports page</Link>

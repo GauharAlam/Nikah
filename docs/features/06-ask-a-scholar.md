@@ -98,7 +98,8 @@ A scholar signs in to the admin website and sees **only** their own desk, nothin
 | Owner | Also add scholars, change them, trust them, and switch them off |
 
 **To add a scholar**
-1. They open the admin website and sign in with Google once. It will say they have no access.
+1. They open the admin website and sign in with Google once. It will say they are not on the team yet. Later they
+   can set a password too, from *Your account*.
 2. The owner opens Scholars, types their Google email, and chooses the title, the name members see, and the
    madhab. The email must be verified, which Google sign-in does by itself.
 3. *Where they studied ifta* is only for the owner's records. Members never see it.

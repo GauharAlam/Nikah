@@ -2,7 +2,11 @@ import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
   type ButtonHTMLAttributes, type CSSProperties, type ReactNode,
 } from 'react';
+import { Link, useLocation } from 'react-router';
 import { messageOf } from '../firebase';
+import { pageAt } from '../nav';
+import { initial } from '../people';
+import { Icon } from './icons';
 
 // ─── Small pieces ─────────────────────────────────────────────────────────────
 
@@ -12,7 +16,7 @@ export function Button({ variant = 'default', small, busy, children, className, 
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; small?: boolean; busy?: boolean }) {
   const classes = ['btn', variant !== 'default' ? variant : '', small ? 'small' : '', className ?? ''].filter(Boolean).join(' ');
   return (
-    <button type="button" className={classes} disabled={busy || rest.disabled} aria-busy={busy || undefined} {...rest}>
+    <button type="button" {...rest} className={classes} disabled={busy || rest.disabled} aria-busy={busy || undefined}>
       {busy && <span className="spin" aria-hidden="true" />}
       {children}
     </button>
@@ -24,15 +28,30 @@ export function Badge({ tone = 'plain', children }: { tone?: Tone; children: Rea
   return <span className={`badge ${tone === 'plain' ? '' : tone}`}>{children}</span>;
 }
 
-export function PageHead({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
+/** The page's icon, in the colour of its area of work, then its title. [lead] takes the icon's place. */
+export function PageHead({ title, intro, actions, lead }: { title: string; intro?: ReactNode; actions?: ReactNode; lead?: ReactNode }) {
+  const page = pageAt(useLocation().pathname);
   return (
     <header className="page-head">
-      <div>
-        <h1>{title}</h1>
-        {intro && <p>{intro}</p>}
+      <div className="page-title">
+        {lead ?? <span className="page-icon"><Icon name={page.icon} /></span>}
+        <div>
+          <h1>{title}</h1>
+          {intro && <p>{intro}</p>}
+        </div>
       </div>
       {actions && <div className="actions">{actions}</div>}
     </header>
+  );
+}
+
+/** A name beside its letter, with a quieter line under it. */
+export function Person({ name, to, children }: { name: string; to?: string; children?: ReactNode }) {
+  return (
+    <span className="person">
+      <span className="avatar" aria-hidden="true">{initial(name)}</span>
+      <span>{to ? <Link to={to}><b>{name}</b></Link> : <b>{name}</b>}{children}</span>
+    </span>
   );
 }
 
@@ -63,7 +82,7 @@ const W = ['72%', '48%', '86%', '60%', '38%', '66%', '54%', '80%'];
 export function SkHead({ button = true }: { button?: boolean }) {
   return (
     <div className="page-head">
-      <div className="sk-stack"><Sk w={240} h={30} r={8} /><Sk w={340} h={12} /></div>
+      <div className="page-title"><Sk w={48} h={48} r={14} /><div className="sk-stack"><Sk w={220} h={26} r={8} /><Sk w={300} h={12} /></div></div>
       {button && <Sk w={84} h={32} r={9} />}
     </div>
   );
@@ -86,7 +105,7 @@ export function SkTable({ cols = 4, rows = 6 }: { cols?: number; rows?: number }
 }
 
 /** Number tiles, as on the dashboard. */
-export function SkTiles({ count = 4, icon = false, min = 190 }: { count?: number; icon?: boolean; min?: number }) {
+export function SkTiles({ count = 4, icon = false, min = 168 }: { count?: number; icon?: boolean; min?: number }) {
   return (
     <div className="tiles" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` }}>
       {Array.from({ length: count }, (_, i) => (
@@ -101,14 +120,14 @@ export function SkTiles({ count = 4, icon = false, min = 190 }: { count?: number
   );
 }
 
-/** Bar charts in cards. */
-export function SkCharts({ count = 3 }: { count?: number }) {
+/** The dashboard's charts: one wide, two beside it. */
+export function SkCharts() {
   const heights = [35, 60, 45, 80, 30, 55, 70, 40, 90, 50, 65, 38, 75, 58];
   return (
-    <div className="grid-3">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="card chart-card">
-          <div className="sk-row" style={{ justifyContent: 'space-between' }}><Sk w={90} h={12} /><Sk w={48} h={20} /></div>
+    <div className="charts">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="card chart-card" style={{ minHeight: i === 0 ? 330 : 170 }}>
+          <div className="sk-row" style={{ justifyContent: 'space-between' }}><Sk w={110} h={12} /><Sk w={44} h={22} /></div>
           <div className="sk-bars">{heights.map((_, j) => <Sk key={j} h={`${heights[(j + i * 3) % heights.length]}%`} />)}</div>
         </div>
       ))}
@@ -183,8 +202,18 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="empty"><b>{title}</b>{children}</div>;
+/** The logo's arch, standing open. */
+function EmptyArch() {
+  return (
+    <svg viewBox="0 0 64 60" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+      <path d="M8 58V30C8 17 15 9 24 3c9 6 16 14 16 27v28" /><path d="M24 58V30C24 17 31 9 40 3c9 6 16 14 16 27v28" /><path d="M2 58h60" />
+    </svg>
+  );
+}
+
+/** Nothing to show. [quiet] is one line, for a page with several such lists. */
+export function Empty({ title, quiet, children }: { title: string; quiet?: boolean; children?: ReactNode }) {
+  return <div className={`empty ${quiet ? 'quiet' : ''}`}>{!quiet && <EmptyArch />}<b>{title}</b>{children}</div>;
 }
 
 // ─── Loading data ─────────────────────────────────────────────────────────────
@@ -277,7 +306,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={push}>
       {children}
       <div className="toasts" aria-live="polite">
-        {toasts.map((t) => <div key={t.id} className={`toast ${t.error ? 'error' : ''}`}>{t.text}</div>)}
+        {toasts.map((t) => <div key={t.id} className={`toast ${t.error ? 'error' : ''}`}><Icon name={t.error ? 'alert' : 'check'} />{t.text}</div>)}
       </div>
     </ToastContext.Provider>
   );

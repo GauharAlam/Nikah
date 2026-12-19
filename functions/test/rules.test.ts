@@ -732,6 +732,24 @@ test('only a verified owner email becomes an admin', () => {
   assert.deepEqual(r.parseAdminEmails(undefined), []);
 });
 
+test('a password sign-in is for staff alone', () => {
+  const by = (how: string, claims: object = {}) => ({ firebase: { sign_in_provider: how }, ...claims });
+  assert.equal(r.isPasswordOutsider(by('password')), true);
+  assert.equal(r.isPasswordOutsider(by('password', { approved: true })), true, 'an approved member is not staff');
+  for (const role of ['reviewer', 'admin', 'scholar']) assert.equal(r.isPasswordOutsider(by('password', { [role]: true })), false, role);
+  for (const how of ['phone', 'google.com', 'custom']) assert.equal(r.isPasswordOutsider(by(how)), false, how);
+  assert.equal(r.isPasswordOutsider(undefined), false);
+});
+
+test('an invitation gives only a staff role, and only in time', () => {
+  assert.equal(r.invitedRole({ role: 'reviewer', expiresAt: 2000 }, 1000), 'reviewer');
+  assert.equal(r.invitedRole({ role: 'admin', expiresAt: 2000 }, 1000), 'admin');
+  assert.equal(r.invitedRole({ role: 'admin', expiresAt: 1000 }, 1000), null, 'too late');
+  assert.equal(r.invitedRole({ role: 'owner', expiresAt: 2000 }, 1000), null);
+  assert.equal(r.invitedRole({ role: 'admin' }, 1000), null);
+  assert.equal(r.invitedRole(undefined, 1000), null);
+});
+
 test('limit changes are checked one by one', () => {
   assert.deepEqual(r.parseLimitChanges({ proposalsPerDay: 7, graduatesOnly: false, freeProfileWindow: 'month' }),
     { changes: { proposalsPerDay: 7, graduatesOnly: false, freeProfileWindow: 'month' }, problems: [] });
@@ -873,7 +891,7 @@ test('every function kept awake exists and refuses a call without sign-in first'
     const at = source.indexOf(`export const ${name} = onCall(`);
     assert.ok(at >= 0, `${name} is a callable function`);
     const firstLine = source.slice(at, at + 200).split('\n')[1] ?? '';
-    assert.match(firstLine, /(uidOf|approvedUid|activeUid|reviewerUid)\(req\)/, `${name} checks sign-in first`);
+    assert.match(firstLine, /(uidOf|anyUid|approvedUid|activeUid|reviewerUid)\(req\)/, `${name} checks sign-in first`);
   }
 });
 

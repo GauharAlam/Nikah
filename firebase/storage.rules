@@ -1,7 +1,11 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Email and password is for the admin website alone, which reads nothing here.
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password';
+    }
     function isPhoto() { return request.resource.contentType.matches('image/(jpeg|png|webp)'); }
     function isDocument() { return isPhoto() || request.resource.contentType == 'application/pdf'; }
     function under10MB() { return request.resource.size < 10 * 1024 * 1024; }

@@ -94,7 +94,7 @@ export function Settings() {
   if (!config.data) {
     return (
       <SkPage>
-        <div className="grid-2" style={{ alignItems: 'start' }}>{[5, 4, 4, 3].map((rows, i) => <SkPanel key={i} rows={rows} />)}</div>
+        <div className="packed">{[5, 4, 4, 3].map((rows, i) => <SkPanel key={i} rows={rows} />)}</div>
         <SkTable cols={2} rows={4} />
       </SkPage>
     );
@@ -112,17 +112,11 @@ export function Settings() {
     <div className="stack">
       <PageHead
         title="Settings"
-        intro="Limits for the whole app. Changes apply at once and are logged. A value matching the default is marked."
-        actions={(
-          <>
-            <Button disabled={count === 0} onClick={() => setDraft(c.limits)}>Undo changes</Button>
-            <Button variant="primary" busy={busy === 'save'} disabled={count === 0} onClick={() => void save()}>Save {count || ''} change{count === 1 ? '' : 's'}</Button>
-          </>
-        )}
+        intro="Limits for the whole app. Changes apply at once and are logged. A value that is not the usual one says so."
       />
-      <div className="grid-2" style={{ alignItems: 'start' }}>
+      <div className="packed">
         {GROUPS.map((g) => (
-          <section key={g.title} className="card card-pad stack" style={{ gap: 14 }}>
+          <section key={g.title} className="card card-pad stack settings-list" style={{ gap: 15 }}>
             <h2>{g.title}</h2>
             {g.keys.map(([key, label, help]) => (
               <Setting
@@ -152,7 +146,15 @@ export function Settings() {
           </table>
         </div>
       </section>
-      <p className="faint">Policy version: {c.policyVersion}</p>
+      <p className="faint" style={{ margin: 0 }}>Policy version: {c.policyVersion}</p>
+      {count > 0 && (
+        <div className="savebar" role="region" aria-label="Unsaved changes">
+          <b>{count} unsaved change{count === 1 ? '' : 's'}</b>
+          <span className="spacer" />
+          <Button variant="ghost" onClick={() => setDraft(c.limits)}>Undo</Button>
+          <Button variant="primary" busy={busy === 'save'} onClick={() => void save()}>Save {count} change{count === 1 ? '' : 's'}</Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -165,25 +167,21 @@ function Setting({ name, label, help, rule, value, isDefault, defaultValue, chan
   const id = `setting-${name}`;
   const note = (
     <span className="faint">
-      {help}{help ? ' ' : ''}
-      {isDefault ? <Badge>default</Badge> : <>Default: {String(defaultValue)}.</>}
-      {changed && <> <Badge tone="gold">changed</Badge></>}
+      {help}{help && !/[.?]$/.test(help) ? '.' : ''}{isDefault ? '' : ` Usually ${defaultValue === true ? 'on' : defaultValue === false ? 'off' : String(defaultValue)}.`}
+      {changed && <> <Badge tone="gold">Not saved</Badge></>}
     </span>
   );
   if (rule.kind === 'bool') {
     return (
-      <div>
-        <label className="check" htmlFor={id}>
-          <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
-          <b>{label}</b>
-        </label>
-        <div>{note}</div>
-      </div>
+      <label className="switch" htmlFor={id}>
+        <span className="words"><b>{label}</b>{note}</span>
+        <input id={id} type="checkbox" role="switch" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+      </label>
     );
   }
   return (
-    <label className="field" htmlFor={id}>
-      <span>{label}</span>
+    <div className="setting">
+      <span className="words"><b><label htmlFor={id}>{label}</label></b>{note}</span>
       {rule.kind === 'enum' ? (
         <select id={id} className="input" value={String(value)} onChange={(e) => onChange(e.target.value)}>
           {rule.values.map((v) => <option key={v} value={v}>{v}</option>)}
@@ -194,7 +192,6 @@ function Setting({ name, label, help, rule, value, isDefault, defaultValue, chan
           onChange={(e) => onChange(Math.min(rule.max, Math.max(rule.min, Math.trunc(Number(e.target.value) || rule.min))))}
         />
       )}
-      {note}
-    </label>
+    </div>
   );
 }

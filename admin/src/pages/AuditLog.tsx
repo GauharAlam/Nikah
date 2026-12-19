@@ -47,7 +47,7 @@ export function AuditLog() {
                     <tr key={e.id}>
                       <td className="nowrap">{fmtTime(e.at)}</td>
                       <td>{e.actorEmail ?? <span className="mono faint">{e.actor}</span>}</td>
-                      <td>{e.action.replace(/_/g, ' ')}</td>
+                      <td><b>{e.action.replace(/_/g, ' ')}</b></td>
                       <td>{/^[A-Za-z0-9]{20,40}$/.test(e.target) ? <Link className="mono" to={`/members/${e.target}`}>{e.target.slice(0, 10)}…</Link> : <span className="mono faint">{e.target.length > 24 ? `${e.target.slice(0, 10)}…` : e.target}</span>}</td>
                       <td className="faint" style={{ maxWidth: 360 }}>{e.detail}</td>
                     </tr>

@@ -247,7 +247,7 @@ search index.
 ## Admin website
 
 `admin/` is a React and TypeScript site, built with Vite and hosted as the `nikah-prod-admin`
-site. Staff sign in with Google; the session ends when the browser closes. Page by page:
+site. Staff sign in with Google, or with email and password; the session ends when the browser closes. Page by page:
 [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 
 ```mermaid
