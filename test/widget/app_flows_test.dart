@@ -273,6 +273,9 @@ void main() {
     expect(find.byKey(const Key('chat_row_zayd-1')), findsOneWidget);
     await tap(tester, find.byKey(const Key('chat_row_zayd-1')));
 
+    // First, whether their wali comes along.
+    expect(find.byKey(const Key('chat_input')), findsNothing);
+    await tap(tester, find.byKey(const Key('chat_wali_without')));
     expect(find.byKey(const Key('chat_input')), findsOneWidget);
     final int before = store.messages('zayd-1').length;
 
@@ -971,6 +974,80 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('a tab opens its main page, not the page left open inside it', (WidgetTester tester) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    Future<void> openTab(String tab) async {
+      await tester.tap(find.byKey(Key(tab)));
+      await tester.pumpAndSettle();
+    }
+
+    await openTab('tab_journey');
+    await tester.tap(find.byKey(const Key('journey_activity')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.journeyActivity);
+    await openTab('tab_me');
+    await tester.tap(find.byKey(const Key('tab_journey')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(router.state.uri.path, AppRoutes.homeMatches);
+    expect(find.byKey(const Key('activity_tab_visitors')), findsNothing, reason: 'gone at once, never seen closing');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('journey_activity')).hitTestable(), findsOneWidget);
+
+    // Closing it by hand still plays the usual animation.
+    await tester.tap(find.byKey(const Key('journey_activity')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('activity_tab_visitors')), findsNothing);
+
+    // The same in every other tab that opens pages inside it.
+    for (final (String tab, String inside, String main) in <(String, String, String)>[
+      ('tab_me', AppRoutes.membership, AppRoutes.homeProfile),
+      ('tab_me', AppRoutes.wallet, AppRoutes.homeProfile),
+      ('tab_community', AppRoutes.qaMine, AppRoutes.qa),
+      ('tab_community', '${AppRoutes.qa}/demo-qa-1', AppRoutes.qa),
+    ]) {
+      router.go(inside);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, inside);
+      await openTab('tab_today');
+      await openTab(tab);
+      expect(router.state.uri.path, main, reason: 'left on $inside');
+    }
+    await drain(tester);
+  });
+
+  testWidgets('a question being written is kept while the member looks at other tabs', (WidgetTester tester) async {
+    final (_, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    Future<void> openTab(String tab) async {
+      await tester.tap(find.byKey(Key(tab)));
+      await tester.pumpAndSettle();
+    }
+
+    await openTab('tab_community');
+    await tester.tap(find.byKey(const Key('qa_ask')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('qa_ask_text')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.byKey(const Key('qa_ask_text')), 'Can the mahr be paid in parts');
+    await openTab('tab_journey');
+    await openTab('tab_me');
+    await openTab('tab_community');
+    expect(router.state.uri.path, AppRoutes.qaAsk);
+    expect(find.text('Can the mahr be paid in parts'), findsOneWidget);
+
+    // Tapping the open tab, or back, still leaves it; after that the tab opens as usual.
+    await openTab('tab_community');
+    expect(router.state.uri.path, AppRoutes.qa);
+    await openTab('tab_me');
+    await openTab('tab_community');
+    expect(router.state.uri.path, AppRoutes.qa);
+    await drain(tester);
+  });
+
   testWidgets('the green pill glides to the tapped tab, see-through on the way', (WidgetTester tester) async {
     await pumpApp(tester, prefs: activePrefs);
     Rect pill() => tester.getRect(find.byKey(const Key('tab_pill')));
@@ -1102,22 +1179,39 @@ void main() {
 
     await tester.tap(find.byKey(const Key('tab_community')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('qa_answer')), findsOneWidget, reason: 'the tab keeps its place');
-    await tester.tap(find.byKey(const Key('tab_community')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_answer')), findsNothing, reason: 'a tab opens on its main page');
     expect(router.state.uri.path, AppRoutes.qa);
-    expect(find.byKey(const Key('qa_demo-qa-1')), findsOneWidget);
-    expect(find.byKey(const Key('qa_demo-qa-2')), findsOneWidget);
+    Future<void> show(String key) async {
+      await tester.scrollUntilVisible(find.byKey(Key(key)), 250, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    // Who answers, with their own page.
+    await show('qa_expert_demo-mufti');
+    await tester.tap(find.byKey(const Key('qa_expert_demo-mufti')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.expert('demo-mufti'));
+    expect(find.byKey(const Key('expert_checked')), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
 
     // Narrowing to a madhab shows only its answers.
+    await show('qa_madhab_menu');
+    await tester.tap(find.byKey(const Key('qa_madhab_menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('qa_madhab_shafii')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('qa_demo-qa-1')), findsNothing);
-    expect(find.byKey(const Key('qa_demo-qa-2')), findsOneWidget);
+    await show('qa_demo-qa-2');
+    await show('qa_madhab_menu');
+    await tester.tap(find.byKey(const Key('qa_madhab_menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('qa_madhab_all')));
     await tester.pumpAndSettle();
 
     // An answer shows its scholar, madhab and references, and can be marked helpful.
+    await show('qa_demo-qa-1');
     await tester.tap(find.byKey(const Key('qa_demo-qa-1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('qa_answer')), findsOneWidget);
@@ -1132,20 +1226,26 @@ void main() {
     await tester.pumpAndSettle();
 
     // Asking: a phone number is refused, then it is sent.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('qa_ask')));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.qaAsk);
-    await tester.tap(find.byKey(const Key('qa_ask_topic_nikah')));
-    await tester.tap(find.byKey(const Key('qa_ask_madhab_maliki')));
-    await tester.pumpAndSettle();
+    for (final String key in <String>['qa_ask_topic_nikah', 'qa_ask_madhab_maliki']) {
+      await show(key);
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+    await show('qa_ask_text');
     await tester.enterText(find.byKey(const Key('qa_ask_text')), 'Call me on 98765 43210 about the mahr please');
     await toEnd();
     await tester.tap(find.byKey(const Key('qa_send')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('qa_ask_problem')), findsOneWidget);
     expect(find.textContaining('phone number'), findsOneWidget);
+    await show('qa_ask_text');
     await tester.enterText(find.byKey(const Key('qa_ask_text')), 'Can the mahr be paid in parts after the nikah?');
-    await toEnd();
+    await show('qa_ask_private');
     await tester.tap(find.byKey(const Key('qa_ask_private')));
     await toEnd();
     await tester.tap(find.byKey(const Key('qa_send')));

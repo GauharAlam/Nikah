@@ -15,7 +15,7 @@ import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
 import 'package:nikah_app/services/purchase_service.dart';
-import 'package:nikah_app/screens/qa_screens.dart';
+import 'package:nikah_app/screens/community_screen.dart';
 import 'package:nikah_app/screens/account_screens.dart';
 import 'package:nikah_app/screens/activities_screen.dart';
 import 'package:nikah_app/screens/settings_screen.dart';
@@ -41,6 +41,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nikah_app/widgets/app_buttons.dart';
+import 'package:nikah_app/widgets/chat_ticks.dart';
 
 import '../helpers/fake_backend.dart';
 import '../helpers/test_app.dart' show useFakeImageTransport;
@@ -682,10 +683,13 @@ void main() {
       await showRouted(tester, const ProposalsScreen());
       expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
       // Community: the server answers approved members only, so it is never asked.
-      await showRouted(tester, const QaHomeScreen());
+      await showRouted(tester, const CommunityScreen());
       expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
       expect(find.byKey(const Key('qa_ask')), findsNothing);
+      expect(backend.calls.where((String c) => c.startsWith('qa') || c == 'listExperts'), isEmpty);
       expect(find.text('Your profile has not been approved yet.'), findsNothing);
+      await tester.scrollUntilVisible(find.byKey(const Key('open_support')), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.byKey(const Key('open_support')), findsOneWidget, reason: 'the team is there for everyone');
     });
 
     testWidgets('once live, the proposal they tried to send is offered', (WidgetTester tester) async {
@@ -965,6 +969,7 @@ void main() {
           GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
           GoRoute(path: AppRoutes.registered, builder: (_, _) => const Scaffold(body: Text('registered'))),
           GoRoute(path: AppRoutes.verifyPhone, builder: (_, _) => const Scaffold(body: Text('verify phone'))),
+          GoRoute(path: AppRoutes.familyView, builder: (_, _) => const Scaffold(body: Text('family view'))),
         ],
       );
       await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
@@ -988,6 +993,14 @@ void main() {
       expect(backend.savedDraft?['email'], 'sara@example.com');
     });
 
+    testWidgets('a wali with a family code is not held up by the form', (WidgetTester tester) async {
+      await open(tester);
+      await tester.ensureVisible(find.byKey(const Key('have_family_code')));
+      await tester.tap(find.byKey(const Key('have_family_code')));
+      await tester.pumpAndSettle();
+      expect(find.text('family view'), findsOneWidget);
+    });
+
     testWidgets('is required again once the setting is on', (WidgetTester tester) async {
       await open(tester);
       await tester.runAsync(() async {
@@ -1005,8 +1018,9 @@ void main() {
   });
 
   group('chat', () {
-    Future<void> openChat(WidgetTester tester, {bool open = true}) async {
+    Future<void> openChat(WidgetTester tester, {bool open = true, bool asked = true}) async {
       await signIn(tester);
+      if (asked) store.rememberWaliChoice('a');
       await tester.runAsync(() async {
         backend.matches.add(<MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: open)]);
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -1018,6 +1032,76 @@ void main() {
       await openChat(tester, open: false);
       expect(find.byKey(const Key('chat_closed')), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('every new chat asks about the wali before the first message', (WidgetTester tester) async {
+      await openChat(tester, asked: false);
+      expect(find.byKey(const Key('chat_wali_choice')), findsOneWidget);
+      expect(find.byKey(const Key('chat_input')), findsNothing, reason: 'choosing comes first');
+      await tester.tap(find.byKey(const Key('chat_wali_without')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_choice')), findsNothing);
+      expect(find.byKey(const Key('chat_input')), findsOneWidget);
+      expect(store.waliChoiceMade('a'), isTrue, reason: 'asked once for this chat');
+      expect(store.waliChoiceMade('b'), isFalse, reason: 'and again in the next');
+      expect(find.byKey(const Key('chat_wali_open')), findsOneWidget, reason: 'it can be changed later');
+    });
+
+    testWidgets('choosing to add a wali opens the sheet, and closing it has not chosen', (WidgetTester tester) async {
+      await openChat(tester, asked: false);
+      await tester.tap(find.byKey(const Key('chat_wali_add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wali_sheet')), findsOneWidget);
+      expect(find.byKey(const Key('wali_invite')), findsOneWidget);
+      await tester.tapAt(const Offset(200, 40));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_choice')), findsOneWidget);
+    });
+
+    testWidgets('a number or link says why and never leaves the phone', (WidgetTester tester) async {
+      await openChat(tester);
+      for (final String text in <String>['Call me on 98765 43210', 'see www.example.com']) {
+        await tester.enterText(find.byKey(const Key('chat_input')), text);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('chat_blocked')), findsOneWidget, reason: text);
+        await tester.tap(find.byKey(const Key('chat_send')));
+        await tester.pumpAndSettle();
+      }
+      expect(backend.sentIds, isEmpty);
+      await tester.enterText(find.byKey(const Key('chat_input')), 'We are 4 brothers, 2 sisters');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_blocked')), findsNothing);
+      await tester.tap(find.byKey(const Key('chat_send')));
+      await tester.pumpAndSettle();
+      expect(backend.sentIds, hasLength(1));
+    });
+
+    testWidgets('one tick when sent, two blue ones once it is read', (WidgetTester tester) async {
+      await openChat(tester);
+      final DateTime at = DateTime.now().subtract(const Duration(minutes: 5));
+      Future<void> matches(DateTime? read) async {
+        await tester.runAsync(() async {
+          backend.matches.add(<MatchThread>[
+            MatchThread(pairId: 'p', otherId: 'a', isOpen: true, lastMessage: 'Salam', lastMessageAt: at, lastFromMe: true, theirReadAt: read),
+          ]);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await tester.runAsync(() async {
+        backend.messages.add(<ChatMessage>[
+          ChatMessage(id: 'm1', text: 'Salam', time: '10:00', createdAt: at, sender: MessageSender.user),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await matches(null);
+      TickState tick() => tester.widget<ChatTicks>(find.byKey(const ValueKey<String>('ticks_m1'))).state;
+      expect(tick(), TickState.sent);
+      expect(store.lastMessageSeen('a'), isFalse);
+      await matches(DateTime.now());
+      expect(tick(), TickState.seen);
+      expect(store.lastMessageSeen('a'), isTrue, reason: 'the list of chats shows the same');
     });
 
     testWidgets('a failed message offers a retry and never claims it arrived', (WidgetTester tester) async {

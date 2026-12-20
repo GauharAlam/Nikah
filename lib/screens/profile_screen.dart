@@ -145,6 +145,7 @@ class ProfileScreen extends StatelessWidget {
                 subtitle: tr('Let family give their opinion'),
                 onTap: () => context.push(AppRoutes.familyCircle),
               ),
+              _FamilyCodeRow(linked: store.isGuardian),
               if (store.invitesEnabled)
                 _Row(
                   key: const Key('open_invite'),
@@ -154,6 +155,11 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => context.push(AppRoutes.invite),
                 ),
             ]),
+            ],
+            if (store.isExplorer) ...<Widget>[
+              const SizedBox(height: 20),
+              _GroupTitle(tr('Family')),
+              _Group(children: <Widget>[_FamilyCodeRow(linked: store.isGuardian)]),
             ],
             const SizedBox(height: 20),
             _GroupTitle(tr('Safety and privacy')),
@@ -176,6 +182,14 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 20),
             _GroupTitle(tr('Help')),
             _Group(children: <Widget>[
+              _Row(
+                key: const Key('open_support'),
+                icon: Icons.support_agent_rounded,
+                title: tr('Chat with our team'),
+                subtitle: tr('Ask for help or tell us about a problem'),
+                badge: store.supportUnread,
+                onTap: () => context.push(AppRoutes.support),
+              ),
               _Row(
                 icon: Icons.info_outline_rounded,
                 title: tr('About & Help'),
@@ -514,12 +528,15 @@ class _Group extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap});
+  const _Row({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.badge = 0});
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
+  /// Something new inside, as a small number.
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -551,10 +568,33 @@ class _Row extends StatelessWidget {
                 ],
               ),
             ),
+            if (badge > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: AppTheme.brand, borderRadius: BorderRadius.circular(99)),
+                child: Text('$badge', style: AppTheme.ts(11, FontWeight.w800, color: Colors.white)),
+              ),
             const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
           ],
         ),
       ),
     );
   }
+}
+
+/// For someone who is also a wali: entering the code they were sent, or, once
+/// connected, the page of the family member they help.
+class _FamilyCodeRow extends StatelessWidget {
+  const _FamilyCodeRow({required this.linked});
+
+  final bool linked;
+
+  @override
+  Widget build(BuildContext context) => _Row(
+        key: const Key('open_family_view'),
+        icon: Icons.family_restroom_rounded,
+        title: linked ? tr('The family member I help') : tr('I have a family code'),
+        subtitle: linked ? tr('Their profile, proposals and chats') : tr('Connect to your child or relative'),
+        onTap: () => context.push(AppRoutes.familyView),
+      );
 }

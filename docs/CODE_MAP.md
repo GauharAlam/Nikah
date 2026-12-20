@@ -133,6 +133,7 @@ A screen **never** talks to Firebase directly.
 | [proposals/connections_controller.dart](../lib/features/proposals/connections_controller.dart) | Proposals and contact requests |
 | [messaging/chat_controller.dart](../lib/features/messaging/chat_controller.dart) | Matches, chat and the journey |
 | [family/family_controller.dart](../lib/features/family/family_controller.dart) | Family Circle |
+| [support/support_controller.dart](../lib/features/support/support_controller.dart) | The chat with our team |
 | [notifications/notifications_controller.dart](../lib/features/notifications/notifications_controller.dart) | Notifications |
 | [visitors/visitors_controller.dart](../lib/features/visitors/visitors_controller.dart) | Who visited |
 | [settings/settings_controller.dart](../lib/features/settings/settings_controller.dart) | Display choices kept on the phone, such as the Arabic lines |
@@ -140,8 +141,8 @@ A screen **never** talks to Firebase directly.
 ### `lib/models/`: the shape of the data
 
 `chat_message` · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
-`notification_item` · `partner_prefs` · `personality` (the quiz: questions, the four results, and the fit between two
-people) · `profile_report` · `proposal` · `qa` (Ask a scholar) · `verification_doc` · `wallet` (credit balances and
+`notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
+people) · `profile_report` · `proposal` · `qa` (questions, answers, scholars and legal experts) · `support` (the chat with our team) · `verification_doc` · `wallet` (credit balances and
 history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 
 ### `lib/services/`: small helpers
@@ -150,6 +151,7 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 |---|---|
 | [app_lock.dart](../lib/services/app_lock.dart) | Fingerprint or face lock |
 | [biodata_pdf.dart](../lib/services/biodata_pdf.dart) | The PDF |
+| [chat_text.dart](../lib/services/chat_text.dart) | No numbers or links in a chat |
 | [plan_options.dart](../lib/services/plan_options.dart) | Reads Premium plans from Google Play |
 | [purchase_service.dart](../lib/services/purchase_service.dart) | Buying |
 | [privacy_shield.dart](../lib/services/privacy_shield.dart) | Blocks screenshots |
@@ -188,7 +190,10 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `activities_screen` | `/home/matches/activity` | [5](features/05-journey-and-meetings.md) |
 | `journey_screen` | `/journey/:id` | [5](features/05-journey-and-meetings.md) |
 | `schedule_meeting_screen` | `/schedule/:id` | [5](features/05-journey-and-meetings.md) |
-| `qa_screens` (the Community tab) | `/home/matches/qa`, `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
+| `community_screen` (the Community tab) | `/home/matches/qa` | [6](features/06-ask-a-scholar.md) |
+| `qa_screens` | `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/saved`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
+| `expert_screen` | `/home/matches/qa/expert/:id` | [6](features/06-ask-a-scholar.md) |
+| `support_screen` | `/support` | [12](features/12-chat-with-our-team.md) |
 | `family_circle_screen` | `/family/circle`, `/family/view` | [7](features/07-family.md) |
 | `family_chat_screen` | `/family/view/chat/:other`. A family member with chat access, in one chat | [7](features/07-family.md) |
 | `premium_screen`, `plans_screen` | `/home/profile/membership`, `/plans` | [8](features/08-premium-and-credits.md) |
@@ -209,15 +214,16 @@ profile.
 ### `lib/widgets/`: parts used on many pages
 
 Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · `app_images` · `app_inputs` · `app_snacks` ·
-`app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset`
+`app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset` · `tab_page` (a page inside a tab)
 
-One job each: `app_intro` (welcome animation) · `chat_limit_sheet` · `create_profile_gate` · `how_to_use_sheet` ·
+One job each: `app_intro` (welcome animation) · `chat_composer` (the box to write in, in every chat) ·
+`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `how_to_use_sheet` ·
 `family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 2 and
 Edit Biodata) · `onboarding_shell` · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
-Premium mark) · `report_sheet` · `status_gate`
+Premium mark) · `qa_parts` (question cards and the arch of a scholar) · `report_sheet` · `status_gate`
 (update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet` · `wali_bubble` (a family
-member's message, and the line about their access)
+member's message, and the line about their access) · `wali_sheet` (who of the family is in your chats)
 
 ---
 

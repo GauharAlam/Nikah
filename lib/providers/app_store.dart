@@ -17,6 +17,7 @@ import '../models/partner_prefs.dart';
 import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
+import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/wallet.dart';
@@ -291,6 +292,12 @@ abstract class AppStore extends ChangeNotifier {
   List<String> get chatThreadIds;
   List<ChatMessage> messages(String matchId);
   String lastMessagePreview(String matchId);
+
+  /// When the last message of a conversation was sent, for the list of chats.
+  DateTime? lastMessageAt(String matchId) => messages(matchId).lastOrNull?.createdAt;
+
+  /// Whether the other person read it. Null when they wrote it themselves.
+  bool? lastMessageSeen(String matchId) => null;
   int unreadCount(String matchId);
   int get totalUnread;
   void markThreadRead(String matchId);
@@ -371,6 +378,24 @@ abstract class AppStore extends ChangeNotifier {
 
   /// For someone in a chat: the family members on either side who can read it.
   Future<ChatReaders> chatReaders(String other) async => const ChatReaders();
+
+  /// The member's guardians who can read and write in their chats.
+  List<FamilyMember> get chatWalis =>
+      familyAdmin.members.where((FamilyMember m) => m.permissions.contains('read_chats')).toList();
+
+  String get _waliChoiceKey => 'bk_wali_choice_$uid';
+
+  /// Whether the member has said how they want this chat: with a wali, or
+  /// without one. Kept on this phone; the other person is never told.
+  bool waliChoiceMade(String matchId) =>
+      chatWalis.isNotEmpty || (prefs.getStringList(_waliChoiceKey) ?? const <String>[]).contains(matchId);
+
+  void rememberWaliChoice(String matchId) {
+    unawaited(prefs.setStringList(
+        _waliChoiceKey, <String>{...prefs.getStringList(_waliChoiceKey) ?? const <String>[], matchId}.toList()));
+    notifyListeners();
+  }
+
   Future<void> removeGuardian(String guardian);
 
   /// A family member leaves the circle they joined.
@@ -500,6 +525,13 @@ abstract class AppStore extends ChangeNotifier {
   Future<int> qaHelpful(String id, {required bool on}) async => 0;
   Future<void> qaReport(String id, String reason) async {}
 
+  /// The scholars and legal experts who answer, by name.
+  Future<List<QaExpert>> qaExperts() async => const <QaExpert>[];
+
+  /// One of them, with their page and latest public answers.
+  Future<QaExpert> qaExpert(String id) async =>
+      throw const BackendException('This page is not available any more.', code: 'not-found');
+
   static const String _qaMadhabKey = 'bk_qa_madhab';
 
   /// The madhab the member chose last time they asked. Hanafi at first.
@@ -509,6 +541,15 @@ abstract class AppStore extends ChangeNotifier {
   }
 
   Future<void> rememberQaMadhab(String madhab) => prefs.setString(_qaMadhabKey, madhab);
+
+  // ─── Chat with the team ───────────────────────────────────────────────────
+  /// Replies from the Nikah team the member has not read. Changes [StoreArea.inbox].
+  int get supportUnread => 0;
+
+  /// The chat with the team, while it is on screen.
+  Stream<List<SupportMessage>> supportMessages() => Stream<List<SupportMessage>>.value(const <SupportMessage>[]);
+  Future<void> supportSend(String text) async {}
+  void markSupportRead() {}
 
   // ─── Profile visitors ─────────────────────────────────────────────────────
   /// Who visited the member's profile, as the server allows them to see it.

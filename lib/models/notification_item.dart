@@ -1,6 +1,43 @@
 import 'dart:convert';
 
-enum NotificationType { match, intro, wali, chat, milestone, system }
+/// What a notification is about. It decides the icon and the label in the list.
+enum NotificationType {
+  match,
+
+  /// A proposal.
+  intro,
+
+  /// Family and guardian.
+  wali,
+  chat,
+  milestone,
+  visit,
+  contact,
+  payment,
+  review,
+
+  /// An answer from a scholar.
+  scholar,
+
+  /// From the Nikah team: announcements, reminders, and anything newer than this app.
+  system;
+
+  /// The type the server wrote. See `NOTIFICATION_CATEGORIES` in `functions/src/rules.ts`.
+  static NotificationType fromServer(Object? type) => switch (type) {
+        'match' || 'suggestion' => match,
+        'proposal' => intro,
+        'family' => wali,
+        'message' => chat,
+        'meeting' => milestone,
+        'visit' => visit,
+        'contact' => contact,
+        'subscription' => payment,
+        'review' || 'verification' => review,
+        'qa' => scholar,
+        'support' => chat,
+        _ => system,
+      };
+}
 
 /// In-app notification card for the /notifications screen.
 class NotificationItem {
@@ -30,6 +67,9 @@ class NotificationItem {
     this.deepLink,
     this.readAt,
   });
+
+  /// Whether a tap leads to a page in the app.
+  bool get opensPage => deepLink?.startsWith('/') ?? false;
 
   /// Seen long enough ago that it leaves the list.
   bool goneBy(DateTime now) => isRead && now.difference(readAt ?? createdAt) >= keepAfterSeen;

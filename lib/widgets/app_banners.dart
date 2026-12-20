@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
-import '../models/notification_item.dart' show NotificationType;
 import '../theme/app_theme.dart';
 
 /// Tinted info strip at the top of forms and portals.
@@ -139,31 +138,3 @@ class SettingsTile extends StatelessWidget {
     );
   }
 }
-
-/// Icon used by notification cards, colour-coded by [NotificationType].
-IconData notificationIcon(NotificationType type) => switch (type) {
-  NotificationType.match => Icons.person_search_outlined,
-  NotificationType.intro => Icons.handshake_outlined,
-  NotificationType.wali => Icons.verified_user_outlined,
-  NotificationType.chat => Icons.chat_bubble_outline_rounded,
-  NotificationType.milestone => Icons.celebration_outlined,
-  NotificationType.system => Icons.info_outline_rounded,
-};
-
-Color notificationColor(NotificationType type) => switch (type) {
-  NotificationType.match => AppTheme.infoBg,
-  NotificationType.intro => AppTheme.successBg,
-  NotificationType.wali => AppTheme.gold,
-  NotificationType.chat => AppTheme.midnight,
-  NotificationType.milestone => AppTheme.warningBg,
-  NotificationType.system => AppTheme.slate100,
-};
-
-Color notificationForegroundColor(NotificationType type) => switch (type) {
-  NotificationType.match => AppTheme.info,
-  NotificationType.intro => AppTheme.success,
-  NotificationType.wali => AppTheme.goldDeep,
-  NotificationType.chat => Colors.white,
-  NotificationType.milestone => AppTheme.warning,
-  NotificationType.system => AppTheme.slate700,
-};

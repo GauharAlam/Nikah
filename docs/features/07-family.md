@@ -34,6 +34,18 @@ flowchart LR
 **What nobody in the family can ever see:** documents, phone numbers, emails and photos. Chats only with the
 permission above, and then both people in the chat are told.
 
+**How a wali connects to their child's profile**
+1. The son or daughter opens Family Circle (or *Add my wali* in a chat), writes the wali's name, relation and **mobile
+   number**, and sends the message the app makes. It has the download link, the code and the steps.
+2. The wali installs the app and signs in.
+3. They tap **I have a family code**. It is on the first page after sign-in, on *Complete your profile*, and in the Me tab
+   for someone who already uses Nikah for themselves.
+4. The page has two steps: **your mobile number**, then **the code**. Someone who came in with Google confirms their
+   number there first, because the code works only with the number it was sent to.
+5. *You are connected* shows whose profile it is and what they can do.
+
+A number without a country code is read as Indian (+91).
+
 **Rules**
 - The code works for 7 days, once, and only for the phone number the member typed. A forwarded code does
   not work for anyone else.
@@ -50,13 +62,15 @@ this off for their own profile with *Allow sharing with families* in Settings.
 
 **Opinions.** Good, Let's discuss, or No. Only the member sees them.
 
-**A family member without their own profile** sees only the family page after sign-in.
+**A family member without their own profile** sees only the family page after sign-in. Someone who also looks for
+themselves keeps their whole app, and finds the family page in Me → Family.
 
 ### Chats, only if the member allows it
 
 A wali or another family member can read and write in the member's chats, but only when the member ticks
 *Read and write in my chats* for that person. It is off at the start, and the member can take it back at any
-time.
+time. Every new chat also asks about it once, see
+[Your wali in this chat](04-proposals-and-chat.md#your-wali-in-this-chat).
 
 ```mermaid
 flowchart LR
@@ -77,7 +91,7 @@ flowchart LR
   the side of the family they belong to. Nobody can mistake them for the member's own words.
 - **What the family member sees:** *Their chats* on the family page, a list of open chats only. A chat shows the
   newest 50 messages, with *Load earlier messages*, and checks for new ones every 15 seconds.
-- **Limits:** up to 100 messages a day for each family member. Closed chats cannot be opened. They can never
+- **Limits:** text only, with no numbers or links, like the members. Up to 100 messages a day for each family member. Closed chats cannot be opened. They can never
   see the other person's chats with anyone else.
 - Messages from a family member count as unread for both people, and both get a push.
 

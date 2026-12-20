@@ -11,8 +11,10 @@ import 'package:provider/provider.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
+import '../services/chat_text.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/family_chat_text.dart';
 import '../widgets/wali_bubble.dart';
@@ -232,30 +234,13 @@ class _FamilyChatScreenState extends State<FamilyChatScreen> {
                         ),
             ),
             if (_error == null || _messages.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 8, 10),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: TextField(
-                        key: const Key('family_chat_input'),
-                        controller: _text,
-                        maxLength: 2000,
-                        minLines: 1,
-                        maxLines: 4,
-                        textCapitalization: TextCapitalization.sentences,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(hintText: tr('Message'), counterText: ''),
-                      ),
-                    ),
-                    IconButton(
-                      key: const Key('family_chat_send'),
-                      tooltip: tr('Send'),
-                      icon: const Icon(Icons.send_rounded, color: AppTheme.brand),
-                      onPressed: _sending || _text.text.trim().isEmpty ? null : _send,
-                    ),
-                  ],
-                ),
+              ChatComposer(
+                inputKey: const Key('family_chat_input'),
+                sendKey: const Key('family_chat_send'),
+                controller: _text,
+                check: chatTextProblem,
+                busy: _sending,
+                onSend: _send,
               ),
           ],
         ),

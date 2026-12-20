@@ -2,20 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
+import 'app_brand.dart';
 
 /// Friendly placeholder for empty lists (no conversations, no
 /// notifications, etc.).
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
-    required this.icon,
+    this.icon,
+    this.logo = false,
     required this.title,
     required this.body,
     this.actionLabel,
     this.onAction,
   });
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// The Nikah logo in place of an icon.
+  final bool logo;
   final String title;
   final String body;
   final String? actionLabel;
@@ -29,7 +34,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Container(
+            if (logo) const NikahLogoMark(size: 72) else Container(
               width: 72,
               height: 72,
               decoration: BoxDecoration(

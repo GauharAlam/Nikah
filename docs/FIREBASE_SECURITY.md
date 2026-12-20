@@ -16,6 +16,7 @@ Rules are the security boundary; route guards exist only for navigation.
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files | Reviewers only | Five-minute signed URLs, each one logged |
 | Questions to scholars | Text and answer. Who asked is apart, in `qaOwners` | Members read published public ones and their own; scholars and staff never learn who asked | `qa…` callables. No client rule |
+| Chat with our team | What the member and the team wrote | Owner and admins | Rules: the member reads their own `support/{uid}` and can only clear the unread number. Admins through functions, each reading logged |
 | Administrative | Audit log, reports, review notes | Console or reviewer callables | No client rule |
 
 Profiles cannot be read directly, not even your own, so nothing can be scraped from Firestore. Every card leaves
@@ -103,11 +104,11 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
 | Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
 | Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS`. `legal`: only the owner makes, opens or deletes legal records and holds, and may review their own profile, audited |
-| Scholar | `qa`: sees only open questions of their madhab, never who asked, and never which other scholar held one. A role needs a verified email |
+| Scholar | `qa`: sees only open questions of their madhab (a legal expert, only legal ones), never who asked, and never which other scholar held one. A role needs a verified email |
 | Unauthorised admin impersonation | `flow`: a member cannot approve anything. `admin`: a member cannot call any staff function, an invitation goes only to a proved email, runs out and can be taken back |
 | Password account without a role | `admin`, `rules`: no member or staff function, and no data |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
-| Matched and non-matched user | `rules`, `connections`, `meetings`: messages, meeting times and full details |
+| Matched and non-matched user | `rules`, `connections`, `meetings`: messages (text only, and none with a number or link), meeting times and full details |
 
 ## Retention
 
@@ -128,7 +129,8 @@ These are engineering defaults, and need legal review (see [OPEN_ITEMS.md](OPEN_
 | Audit log | Kept, with ids only |
 | Bans (`bans`) set by staff | Kept, as a hash and a masked hint, so the person cannot join again |
 | Questions to scholars (`qa`, `qaOwners`) | The link to the member is deleted. An answered public question stays, because it never had a name. Everything else they asked is deleted |
-| Scholars (`scholars`) | Email and institution deleted, and the right to answer ends. The name stays, because published answers carry it |
+| Chat with our team (`support`) | Deleted |
+| Scholars and legal experts (`scholars`) | Email, institution and everything on their page deleted, and the right to answer ends. The name stays, because published answers carry it |
 | History (`events`) | The member's own deleted; lines in others' histories naming them deleted; their id removed from others' deck lines |
 | `deletionRequests/{uid}` | Status and timestamps only |
 

@@ -21,6 +21,19 @@ What messages the app sends, when, and how to change them.
   (`AppNav` in [app_router.dart](../../lib/app_router.dart)). A notification for a main tab switches to
   that tab instead of opening on top.
 
+## How it looks
+
+**On the phone.** The Nikah logo in the status bar, on a green circle in the notification. In the phone's settings
+the app's notifications are called *Nikah updates*. The push itself is drawn by Android, so its shape and font follow
+the phone.
+
+**In the list**
+- At the top, the logo and how many are new, or *You are all caught up*.
+- Two groups: **New**, with a green dot, and **Earlier**. The new ones stay in New while the page is open.
+- Each kind has its own icon on an arch, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
+  Payment, Review, Scholar) and the time. One from our team says *From Nikah* and wears the logo.
+- An arrow shows on those that open a page.
+
 ## Categories
 
 A member can turn each one off in Settings:
@@ -35,8 +48,8 @@ A member can turn each one off in Settings:
 | Visitors | Someone opened your profile |
 | Suggestions | Profile of the day, weekly news, announcements from our team |
 
-Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar,
-and the reminder to finish a profile.
+Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar or
+legal expert, a reply from our team, and the reminder to finish a profile.
 
 ## When the app sends by itself
 
@@ -77,6 +90,8 @@ signed in on it now, so the last person never gets the next person's news.
 | The list screen | [notifications_screen.dart](../../lib/screens/notifications_screen.dart) |
 | App state | [notifications_controller.dart](../../lib/features/notifications/notifications_controller.dart) |
 | Which pages a tap may open | `safeDeepLink` in [app_router.dart](../../lib/app_router.dart) |
+| Icon, colour and name on the phone | `AndroidManifest.xml`, `MainActivity.kt`, and `ic_notification` from [render_brand.py](../../tool/brand/render_brand.py) |
+| Icon and label in the list | `_look` in the list screen, `NotificationType.fromServer` in [notification_item.dart](../../lib/models/notification_item.dart) |
 | Sending the push | [messaging.ts](../../functions/src/messaging.ts) |
 | Words and translations | `PUSH_TEXT` in [rules.ts](../../functions/src/rules.ts), and the same words in [app_strings.dart](../../lib/l10n/app_strings.dart) |
 | Daily jobs | [suggestions.ts](../../functions/src/suggestions.ts) |
@@ -84,6 +99,7 @@ signed in on it now, so the last person never gets the next person's news.
 ## To add a new notification
 
 1. Call `notify(tx, uid, 'type', 'Title', 'Body', '/page')` on the server.
-2. If the type is new, add it to `NOTIFICATION_CATEGORIES` in `rules.ts`.
+2. If the type is new, add it to `NOTIFICATION_CATEGORIES` in `rules.ts` and to `NotificationType.fromServer`. Without
+   the second it shows as *From Nikah*.
 3. Add the title and body to `PUSH_TEXT`, with the Hindi and Hinglish words, and to `app_strings.dart`.
 4. If the page is new, add it to `safeDeepLink`.

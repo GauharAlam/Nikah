@@ -123,6 +123,24 @@ void main() {
     expect(guardRoute(store, Uri.parse(AppRoutes.familyChat('a', 'Sara')).path), isNull);
   });
 
+  test('someone who looks for themselves and also helps a relative keeps their own app', () async {
+    backend.draft = <String, dynamic>{'quickStart': true, 'fullName': 'Aisha', 'gender': 'female', 'email': 'a@x.com'};
+    backend.auth.add(const AuthUser(uid: 'me'));
+    await settle();
+    backend.account.add(const AccountState(familyOf: 'member1'));
+    await settle();
+    expect(guardRoute(store, AppRoutes.homeDiscovery), isNull);
+    expect(guardRoute(store, AppRoutes.familyView), isNull);
+  });
+
+  test('the team can be written to from any stage, and from a notification', () async {
+    await member(ReviewStage.submitted);
+    expect(guardRoute(store, AppRoutes.support), isNull);
+    await member(ReviewStage.approved);
+    expect(guardRoute(store, AppRoutes.support), isNull);
+    expect(safeDeepLink(AppRoutes.support), AppRoutes.support);
+  });
+
   test('the review queue needs the reviewer claim', () async {
     await member(ReviewStage.approved);
     expect(guardRoute(store, AppRoutes.reviewQueue), AppRoutes.homeDiscovery);

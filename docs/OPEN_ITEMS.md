@@ -24,8 +24,17 @@ family member's chat messages, and the lines about family access, as plain messa
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
 
+**Waiting for the next release (build 17):** the new Community page, pages of scholars and legal experts, the chat with
+our team, text only in chats, the wali question in every chat, and the new way for a wali to connect. Order: **rules and
+functions, then the admin website, then the app.** Once the rules are live, build 16 also cannot send a number or link in
+a chat; there it only says "Not sent". The app and the functions were tested on this computer, not yet on a phone.
+
+**Before adding a legal expert:** ask a lawyer to check the page against the Bar Council rules on advertising.
+
+**Who answers members:** the chat with our team needs an admin who looks at it every day.
+
 **To do now:** the *Community* tab is open, but has no scholar and no answers until you add them. Add at least one
-scholar (admin website → Scholars), and a few common questions (Ask a scholar → Add a common question).
+scholar (admin website → Scholars & legal experts), and a few common questions (Community questions → Add a common question).
 
 **Wali in chats:** the privacy policy
 needs a line, checked by a lawyer: a family member can read and write in a chat when the member allows it, and
@@ -92,9 +101,14 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 
 ## 7. Money
 
-- `keepWarm` wakes 25 functions every 5 minutes. It makes the app fast and costs a little each month.
+- The bill was ₹131 for 1 to 20 December 2026, ₹96 of it for functions: about ₹3 to ₹4 every day, and more on days when
+  all functions were deployed. `keepWarm` was turned off on 20 December. Look at the daily cost on 23 December.
+  Some screens may now take a few seconds to open after a quiet time.
+- Deploy only the functions that changed (`--only functions:name`), and several changes together. A full deploy builds every
+  function again and costs about ₹3.
+- Google gives 3 scheduled jobs free. We have 7. Joining them into 2 could save up to about ₹35 a month.
 - Every SMS code costs money. Google sign-in is free.
-- Set a **budget alert** in Google Cloud, and a cleaning rule for old builds in Artifact Registry. Neither is done.
+- Set a **budget alert** in Google Cloud. Not done. (Old function builds are already deleted after 1 day.)
 
 ## 8. For later, when there are many members
 
@@ -102,7 +116,7 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 |---|---|
 | The list on Today is put in order 60 profiles at a time, not across everyone | After a few thousand members |
 | The profile of the day and the weekly job go through every active member one by one | Tens of thousands |
-| Search in Ask a scholar looks at the newest 500 answers | Thousands of answers |
+| Search in Community looks at the newest 500 answers | Thousands of answers |
 | Admin name search matches only the start of a name | When staff need more |
 | Tests and deploys by themselves (CI/CD) | Planned by you |
 | The legal pages exist twice, in `landing/` and `public/` | Any time. Remove the `public/` ones |

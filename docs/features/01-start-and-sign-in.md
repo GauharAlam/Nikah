@@ -101,6 +101,9 @@ signs in with Google. That would make a second, empty account.
 Looking for a bride means the profile is for a man, and the other way round. The answers are saved in
 `drafts/{uid}` with `quickStart: true`, and the full form starts already filled with them.
 
+**For a wali.** At the bottom, *I have a family code* opens the family page, so a father who came only to help does not
+have to fill this in. See [07-family.md](07-family.md#family-circle).
+
 **Code.** [quick_start_screen.dart](../../lib/screens/quick_start_screen.dart).
 
 ## Congratulations screen
@@ -185,12 +188,18 @@ after `+` in `pubspec.yaml`. A test checks this.
   from Me to Today) instead of jumping. On the way it stretches a little and turns see-through, like glass; it is
   solid green again when it lands. The tab it lands on grows slightly and its label turns bold. Phones set to
   reduce motion get no glide. Only the bar moves; the page changes at once.
+- **A tab always opens on its main page.** If you leave Journey while Activity is open, then tap Journey again, you see
+  Journey, not Activity. The same goes for Premium and Wallet in Me, and for questions in Community. The old page goes
+  at once, with no closing animation.
+- **One exception: Ask a question.** If you go to another tab while writing a question, it is still there when you
+  come back. Tapping Community once more, or back, leaves it.
 - The number on Proposals is how many proposals wait for an answer.
 - The number on Journey is how many new visitors there are.
 - Back on any tab goes to Today. Back on Today asks "Press back again to exit", so the app never
   closes by accident.
 
-**Code.** [home_shell.dart](../../lib/screens/home_shell.dart). Pages add space at the bottom with
+**Code.** [home_shell.dart](../../lib/screens/home_shell.dart). The pages inside a tab use
+[tab_page.dart](../../lib/widgets/tab_page.dart), so they can close without an animation. Pages add space at the bottom with
 `tabBarInset()` so the bar never hides the last item.
 
 ## Languages

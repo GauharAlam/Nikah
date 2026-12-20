@@ -10,6 +10,7 @@ import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/personality.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/qa.dart';
+import 'package:nikah_app/models/support.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/models/wallet.dart';
 
@@ -282,6 +283,31 @@ class FakeBackend implements Backend {
 
   @override
   Future<void> reportQa(String id, String reason) => _record('qaReport:$id');
+  List<QaExpert> experts = <QaExpert>[];
+  @override
+  Future<List<QaExpert>> listExperts() async {
+    await _record('listExperts');
+    return experts;
+  }
+
+  @override
+  Future<QaExpert> getExpert(String id) async {
+    await _record('getExpert:$id');
+    return experts.firstWhere((QaExpert e) => e.id == id,
+        orElse: () => throw const BackendException('This page is not available any more.', code: 'not-found'));
+  }
+
+  /// The chat with the team.
+  final StreamController<int> supportUnread = StreamController<int>.broadcast();
+  final StreamController<List<SupportMessage>> supportMessages = StreamController<List<SupportMessage>>.broadcast();
+  @override
+  Stream<int> watchSupportUnread(String uid) => supportUnread.stream;
+  @override
+  Stream<List<SupportMessage>> watchSupport(String uid) => supportMessages.stream;
+  @override
+  Future<void> sendSupport(String text) => _record('support:$text');
+  @override
+  Future<void> markSupportRead(String uid) => _record('supportRead');
   PartnerPrefs? partnerPrefs;
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) {

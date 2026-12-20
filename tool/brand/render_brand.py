@@ -86,6 +86,9 @@ def svg(size, body, background=''):
     <linearGradient id="green" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
       <stop offset="0" stop-color="{GREEN}"/><stop offset="1" stop-color="{GREEN}"/>
     </linearGradient>
+    <linearGradient id="white" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
     <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="{WASH[0]}"/><stop offset="0.5" stop-color="{WASH[1]}"/><stop offset="1" stop-color="{WASH[2]}"/>
     </linearGradient>
@@ -141,6 +144,8 @@ def outputs(sites):
     for name, factor in densities.items():
         files[f'{res}/mipmap-{name}/ic_launcher_foreground.png'] = adaptive_foreground(int(108 * factor))
         files[f'{res}/mipmap-{name}/ic_launcher.png'] = legacy_icon(int(48 * factor))
+        # The phone's status bar. Android uses only its shape and colours it itself.
+        files[f'{res}/drawable-{name}/ic_notification.png'] = fitted(int(24 * factor), 'white', 0.88)
     return files
 
 

@@ -229,7 +229,8 @@ npx --prefix functions firebase appdistribution:distribute build/app/outputs/flu
 ```
 
 Pass the real links, or the app shows `example.com` placeholders. **The first tester build
-(1.0.0 (1)) was built without them**, so its privacy, terms and support links point to example.com:
+(1.0.0 (1)) and build 16 were built without them**, so their privacy, terms and support links point to
+example.com. Before sharing, check that `strings` on `libapp.so` from the APK shows the real links:
 
 ```sh
 flutter build apk --release --dart-define=BACKEND=firebase \

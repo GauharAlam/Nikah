@@ -12,6 +12,7 @@ import '../features/profiles/profile_controller.dart';
 import '../features/proposals/connections_controller.dart';
 import '../features/session/session_controller.dart';
 import '../features/settings/settings_controller.dart';
+import '../features/support/support_controller.dart';
 import '../features/visitors/visitors_controller.dart';
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
@@ -24,6 +25,7 @@ import '../models/partner_prefs.dart';
 import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
+import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/wallet.dart';
@@ -42,6 +44,7 @@ class RemoteAppStore extends AppStore {
     connections = ConnectionsController(_backend, _report, session, discovery, chat);
     circle = FamilyController(_backend, _report, session);
     inbox = NotificationsController(_backend, _report, session);
+    supportChat = SupportController(_backend, _report, session);
     settings = SettingsController(prefs);
     visitorsController = VisitorsController(_backend, _report, session, prefs);
     discovery.canPreview = () => isExplorer;
@@ -59,6 +62,8 @@ class RemoteAppStore extends AppStore {
     }.forEach((StoreArea area, Listenable controller) {
       controller.addListener(() => _areaChanged(area));
     });
+    // Replies from the team sit with the other alerts.
+    supportChat.addListener(() => _areaChanged(StoreArea.inbox));
     _authSub = _backend.authChanges.listen(_onAuth, onError: (Object _) {
       session.failStart('We could not check your sign-in. Please try again.');
     });
@@ -74,6 +79,7 @@ class RemoteAppStore extends AppStore {
   late final ConnectionsController connections;
   late final FamilyController circle;
   late final NotificationsController inbox;
+  late final SupportController supportChat;
   late final SettingsController settings;
   late final VisitorsController visitorsController;
 
@@ -133,6 +139,7 @@ class RemoteAppStore extends AppStore {
     await connections.stop();
     await circle.stop();
     await inbox.stop();
+    await supportChat.stop();
     await visitorsController.stop();
   }
 
@@ -164,6 +171,7 @@ class RemoteAppStore extends AppStore {
     connections.start(uid);
     chat.start(uid);
     inbox.start(uid);
+    supportChat.start(uid);
     drafts.start(uid);
     _send(() => _backend.registerPushToken(uid));
     _send(() => _backend.setNotificationLanguage(uid, language.wire));
@@ -474,6 +482,10 @@ class RemoteAppStore extends AppStore {
   @override
   String lastMessagePreview(String matchId) => chat.preview(matchId);
   @override
+  DateTime? lastMessageAt(String matchId) => chat.lastAt(matchId);
+  @override
+  bool? lastMessageSeen(String matchId) => chat.lastSeen(matchId);
+  @override
   int unreadCount(String matchId) => chat.unreadCount(matchId);
   @override
   int get totalUnread => chat.totalUnread;
@@ -610,7 +622,11 @@ class RemoteAppStore extends AppStore {
             id: n.id,
             kind: switch (n.type) {
               NotificationType.chat => ActivityKind.chat,
-              NotificationType.intro || NotificationType.match => ActivityKind.intro,
+              NotificationType.intro ||
+              NotificationType.match ||
+              NotificationType.visit ||
+              NotificationType.contact =>
+                ActivityKind.intro,
               _ => ActivityKind.general,
             },
             title: n.title,
@@ -698,6 +714,7 @@ class RemoteAppStore extends AppStore {
     connections.dispose();
     circle.dispose();
     inbox.dispose();
+    supportChat.dispose();
     settings.dispose();
     super.dispose();
   }
@@ -722,6 +739,31 @@ class RemoteAppStore extends AppStore {
   Future<int> qaHelpful(String id, {required bool on}) => _backend.markQaHelpful(id, on: on);
   @override
   Future<void> qaReport(String id, String reason) => _backend.reportQa(id, reason);
+  @override
+  Future<List<QaExpert>> qaExperts() async {
+    final DateTime? at = _expertsAt;
+    if (at != null && DateTime.now().difference(at) < const Duration(minutes: 10)) return _experts;
+    _experts = await _backend.listExperts();
+    _expertsAt = DateTime.now();
+    return _experts;
+  }
+
+  /// The experts rarely change, and two pages ask for them.
+  List<QaExpert> _experts = const <QaExpert>[];
+  DateTime? _expertsAt;
+
+  @override
+  Future<QaExpert> qaExpert(String id) => _backend.getExpert(id);
+
+  // ─── Chat with the team ───────────────────────────────────────────────────
+  @override
+  int get supportUnread => supportChat.unread;
+  @override
+  Stream<List<SupportMessage>> supportMessages() => supportChat.messages();
+  @override
+  Future<void> supportSend(String text) => supportChat.write(text.trim());
+  @override
+  void markSupportRead() => supportChat.markRead();
 
   // ─── Profile visitors ─────────────────────────────────────────────────────
   @override

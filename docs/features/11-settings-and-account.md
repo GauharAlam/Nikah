@@ -23,6 +23,8 @@ tab in the bottom bar shows the same round photo.
 | Family Circle | [07](07-family.md) |
 | Refer and earn | [08](08-premium-and-credits.md) |
 | Safety Centre, Saved profiles | [09](09-safety-and-privacy.md), [03](03-finding-people.md) |
+| Chat with our team | See [12-chat-with-our-team.md](12-chat-with-our-team.md) |
+| The family member I help, or *I have a family code* | See [07-family.md](07-family.md) |
 | About & Help | Questions and answers, email support, privacy policy, terms, who made the university logos |
 | Sign out | Goes back to the sign-in screen |
 

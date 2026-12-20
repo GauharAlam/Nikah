@@ -13,6 +13,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/own_avatar.dart';
+import '../widgets/tab_page.dart';
 
 /// The five tabs, on a floating bar: Today · Proposals · Journey · Community · Me.
 ///
@@ -22,6 +23,9 @@ import '../widgets/own_avatar.dart';
 ///
 /// A profile shared by link opens here, on top of the tabs, once the member
 /// is approved; before that they are told it will.
+///
+/// Tapping a tab opens its main page, never the page left open inside it. The
+/// one exception is a question being written in Community, which is kept.
 ///
 /// Back on another tab returns to Today. Back on Today asks for a second press
 /// before leaving, so the app never closes by accident.
@@ -41,9 +45,26 @@ class _HomeShellState extends State<HomeShell> {
 
   StatefulNavigationShell get shell => widget.shell;
 
+  static const int _communityTab = 3;
+
   /// The shared profile is being handled, and the not-yet note was shown.
   bool _sharedBusy = false;
   bool _sharedNoted = false;
+
+  /// Community was left on the page for writing a question.
+  bool _asking = false;
+  late final GoRouter _router;
+
+  void _notePage() {
+    final String path = _router.state.uri.path;
+    // Pages outside Community leave the answer as it was.
+    if (path.startsWith(AppRoutes.qa)) _asking = path == AppRoutes.qaAsk;
+  }
+
+  void _openTab(int index) {
+    final bool keepQuestion = index == _communityTab && index != shell.currentIndex && _asking;
+    shell.goBranch(index, initialLocation: !keepQuestion);
+  }
 
   void _openShared() {
     if (!mounted) return;
@@ -78,6 +99,8 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _startBeat, onHide: _stopBeat);
     _startBeat();
+    _router = GoRouter.of(context)..routerDelegate.addListener(_notePage);
+    _notePage();
     // A link can arrive while home is open, or approval can come later: check on every change.
     _store = context.read<AppStore>()..addListener(_openShared);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -100,8 +123,17 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   @override
+  void didUpdateWidget(HomeShell old) {
+    super.didUpdateWidget(old);
+    if (old.shell.currentIndex == shell.currentIndex) return;
+    TabPage.switchingTab = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => TabPage.switchingTab = false);
+  }
+
+  @override
   void dispose() {
     _store.removeListener(_openShared);
+    _router.routerDelegate.removeListener(_notePage);
     _stopBeat();
     _lifecycle.dispose();
     super.dispose();
@@ -188,7 +220,7 @@ class _HomeShellState extends State<HomeShell> {
                     child: _SlidingTabs(
                       tabs: tabs,
                       index: shell.currentIndex,
-                      onTap: (int i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                      onTap: _openTab,
                     ),
                   ),
                 ),

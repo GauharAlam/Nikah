@@ -106,14 +106,20 @@ Three different people reporting someone hides the profile by itself.
 Members with the most warning signs, highest first. *How the score is made* explains the points. It only says
 where to look. It never does anything to a member.
 
-### Ask a scholar `/questions`
+### Community questions `/questions`
 
 New questions, answers to read, and answers that members reported. The full flow is in
 [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
 
+### Chat with members `/support`, `/support/:uid`
+
+**Admins only.** Members who wrote to the team from the app, the longest wait first. Open one, read it, and answer. The
+member sees *Nikah team*, never your name, and gets a notification. *No answer needed* takes it off the list. Never ask
+for a password, an OTP or a UPI PIN. See [12-chat-with-our-team.md](features/12-chat-with-our-team.md).
+
 ### Questions for you `/desk`
 
-Only for scholars. They see the open questions of their madhab, take one, and write the answer with its references.
+Only for scholars and legal experts. They see the open questions of their madhab, or the legal questions, take one, and write the answer with its references.
 A scholar who is not also a reviewer sees this page and nothing else.
 
 ---
@@ -175,9 +181,10 @@ apps show an update screen. Do this only after the new version is easy to get.
 
 ## For the owner
 
-### Scholars `/scholars`
+### Scholars & legal experts `/scholars`
 
-Add, change, trust or switch off a scholar. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
+Add, change, trust or switch off a scholar or an advocate, and write the page members see about them. Check an
+advocate's enrolment number on the bar council's own list first. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
 
 ### Legal records `/legal`
 

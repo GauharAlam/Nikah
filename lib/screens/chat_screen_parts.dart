@@ -3,16 +3,6 @@
 
 part of 'chat_screen.dart';
 
-/// True when the member asked the phone for less motion.
-bool _calm(BuildContext context) => MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-
-/// The two greens every "mine" surface in the chat is painted with.
-const LinearGradient _mineGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: <Color>[AppTheme.brand, AppTheme.midnight],
-);
-
 // ─── Backdrop ─────────────────────────────────────────────────────────────────
 
 /// A soft wash with a faint pattern of eight-point stars behind the messages.
@@ -103,7 +93,7 @@ class _ChatTitle extends StatelessWidget {
           children: <Widget>[
             Container(
               padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: _mineGradient),
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: chatMineGradient),
               child: Container(
                 padding: const EdgeInsets.all(1.5),
                 decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
@@ -182,7 +172,7 @@ class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixi
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_calm(context)) {
+    if (calmMotion(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);
@@ -301,7 +291,7 @@ class _HadithQuoteStrip extends StatelessWidget {
             Container(
               width: 28,
               height: 28,
-              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: _mineGradient),
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: chatMineGradient),
               child: const Icon(Icons.format_quote_rounded, size: 16, color: Colors.white),
             ),
             const SizedBox(width: 10),
@@ -350,7 +340,7 @@ class _ChatWelcome extends StatelessWidget {
               children: <Widget>[
                 Container(
                   padding: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: _mineGradient),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: chatMineGradient),
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
@@ -372,6 +362,21 @@ class _ChatWelcome extends StatelessWidget {
                   tr('You both said yes. Begin with kindness; this conversation is private and kept safe.'),
                   textAlign: TextAlign.center,
                   style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const Icon(Icons.shield_outlined, size: 15, color: AppTheme.brand),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        tr('Only text here: no photos, numbers or links.'),
+                        textAlign: TextAlign.center,
+                        style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.goldDeep, height: 1.35),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -423,12 +428,15 @@ class _DayChip extends StatelessWidget {
 
 /// Slides and fades a child in once, the first time it is built.
 class _Appear extends StatefulWidget {
-  const _Appear({super.key, required this.child, required this.animate, this.from = const Offset(0, 0.25), this.delay = Duration.zero});
+  const _Appear({super.key, required this.child, required this.animate, this.from = const Offset(0, 0.25), this.delay = Duration.zero, this.popFrom});
 
   final Widget child;
   final bool animate;
   final Offset from;
   final Duration delay;
+
+  /// The corner a bubble grows out of, with a small spring. Null only fades in.
+  final Alignment? popFrom;
 
   @override
   State<_Appear> createState() => _AppearState();
@@ -457,7 +465,7 @@ class _AppearState extends State<_Appear> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (!widget.animate || _calm(context)) {
+    if (!widget.animate || calmMotion(context)) {
       _c.value = 1;
     } else {
       _c.forward();
@@ -477,7 +485,10 @@ class _AppearState extends State<_Appear> with SingleTickerProviderStateMixin {
       child: SlideTransition(
         position: Tween<Offset>(begin: widget.from, end: Offset.zero).animate(_curve),
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.94, end: 1).animate(_curve),
+          alignment: widget.popFrom ?? Alignment.center,
+          scale: Tween<double>(begin: widget.popFrom == null ? 0.94 : 0.6, end: 1)
+              .chain(CurveTween(curve: widget.popFrom == null ? Curves.linear : Curves.easeOutBack))
+              .animate(_c),
           child: widget.child,
         ),
       ),
@@ -515,13 +526,15 @@ class _MessageBubble extends StatelessWidget {
     return switch (message.sender) {
       MessageSender.user => _Appear(
           animate: animate,
-          from: const Offset(0.15, 0.2),
-          child: _userBubble(context),
+          from: const Offset(0.1, 0.35),
+          popFrom: Alignment.bottomRight,
+          child: isOnlyEmoji(message.text) ? _emoji(context, mine: true) : _userBubble(context),
         ),
       MessageSender.match => _Appear(
           animate: animate,
-          from: const Offset(-0.15, 0.2),
-          child: _matchBubble(context),
+          from: const Offset(-0.1, 0.35),
+          popFrom: Alignment.bottomLeft,
+          child: isOnlyEmoji(message.text) ? _emoji(context, mine: false) : _matchBubble(context),
         ),
       MessageSender.chaperone when message.relationship != null => WaliBubble(
           id: message.id,
@@ -558,15 +571,56 @@ class _MessageBubble extends StatelessWidget {
     );
   }
 
+  TickState get _ticks => switch (message.state) {
+        MessageState.sending => TickState.sending,
+        MessageState.failed => TickState.failed,
+        MessageState.sent => showSeen ? TickState.seen : TickState.sent,
+      };
+
+  /// The time, or what is happening to the message until it has one.
+  String get _when => message.state == MessageState.sent ? message.time : ChatTicks.label(_ticks);
+
+  /// Emoji alone: large, with no bubble behind.
+  Widget _emoji(BuildContext context, {required bool mine}) {
+    final bool failed = message.state == MessageState.failed;
+    final Widget body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(message.text, style: const TextStyle(fontSize: 44, height: 1.2)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(_when, style: AppTheme.ts(10.5, FontWeight.w600, color: failed ? AppTheme.danger : AppTheme.slate500)),
+            if (mine) ...<Widget>[
+              const SizedBox(width: 5),
+              ChatTicks(
+                key: ValueKey<String>('ticks_${message.id}'),
+                state: _ticks,
+                color: failed ? AppTheme.danger : AppTheme.slate500,
+                seenColor: ChatTicks.seenBlueOnLight,
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        key: Key('chat_bubble_${message.id}'),
+        padding: _margin,
+        child: failed
+            ? GestureDetector(key: Key('retry_${message.id}'), behavior: HitTestBehavior.opaque, onTap: onRetry, child: body)
+            : body,
+      ),
+    );
+  }
+
   EdgeInsets get _margin => EdgeInsets.fromLTRB(14, firstInGroup ? 6 : 1.5, 14, lastInGroup ? 6 : 1.5);
 
   Widget _userBubble(BuildContext context) {
     final bool failed = message.state == MessageState.failed;
-    final (IconData icon, String label) = switch (message.state) {
-      MessageState.sending => (Icons.schedule_rounded, tr('Sending…')),
-      MessageState.failed => (Icons.error_outline_rounded, tr('Not sent')),
-      MessageState.sent => showSeen ? (Icons.done_all_rounded, tr('Seen')) : (Icons.done_rounded, tr('Sent')),
-    };
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -575,7 +629,7 @@ class _MessageBubble extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 10, 12, 7),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
         decoration: BoxDecoration(
-          gradient: failed ? null : _mineGradient,
+          gradient: failed ? null : chatMineGradient,
           color: failed ? AppTheme.danger : null,
           borderRadius: _radius(mine: true),
           boxShadow: <BoxShadow>[
@@ -599,21 +653,11 @@ class _MessageBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  failed ? label : message.state == MessageState.sending ? label : message.time,
+                  _when,
                   style: AppTheme.ts(10.5, FontWeight.w600, color: Colors.white.withValues(alpha: 0.78)),
                 ),
-                const SizedBox(width: 4),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  transitionBuilder: (Widget child, Animation<double> a) => ScaleTransition(scale: a, child: child),
-                  child: Icon(
-                    icon,
-                    key: ValueKey<IconData>(icon),
-                    size: 14,
-                    semanticLabel: label,
-                    color: showSeen && !failed ? AppTheme.moonlight : Colors.white.withValues(alpha: 0.78),
-                  ),
-                ),
+                const SizedBox(width: 5),
+                ChatTicks(key: ValueKey<String>('ticks_${message.id}'), state: _ticks),
               ],
             ),
             if (failed) ...<Widget>[
@@ -807,142 +851,6 @@ class _IcebreakerChip extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Bottom composer: a rounded field that lights up on focus, and a green send
-/// button that grows in once there is something to send.
-class _ChatInputBar extends StatefulWidget {
-  const _ChatInputBar({
-    required this.controller,
-    required this.focusNode,
-    required this.canSend,
-    required this.onSend,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final bool canSend;
-  final VoidCallback onSend;
-
-  @override
-  State<_ChatInputBar> createState() => _ChatInputBarState();
-}
-
-class _ChatInputBarState extends State<_ChatInputBar> {
-  bool _focused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.focusNode.addListener(_onFocus);
-  }
-
-  @override
-  void dispose() {
-    widget.focusNode.removeListener(_onFocus);
-    super.dispose();
-  }
-
-  void _onFocus() {
-    if (mounted) setState(() => _focused = widget.focusNode.hasFocus);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Duration quick = _calm(context) ? Duration.zero : const Duration(milliseconds: 220);
-    final bool ready = widget.canSend;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: AppTheme.night.withValues(alpha: 0.06), blurRadius: 18, offset: const Offset(0, -4)),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          Expanded(
-            child: AnimatedContainer(
-              duration: quick,
-              curve: Curves.easeOut,
-              decoration: BoxDecoration(
-                color: _focused ? Colors.white : AppTheme.slate100,
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(
-                  color: _focused ? AppTheme.goldAccent : AppTheme.slate200,
-                  width: _focused ? 1.6 : 1,
-                ),
-                boxShadow: _focused
-                    ? <BoxShadow>[BoxShadow(color: AppTheme.goldAccent.withValues(alpha: 0.18), blurRadius: 12)]
-                    : const <BoxShadow>[],
-              ),
-              child: TextField(
-                key: const Key('chat_input'),
-                controller: widget.controller,
-                focusNode: widget.focusNode,
-                minLines: 1,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                style: AppTheme.ts(14.5, FontWeight.w500, color: AppTheme.slate900, height: 1.35),
-                decoration: InputDecoration(
-                  hintText: tr('Write with ihsan…'),
-                  hintStyle: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate400),
-                  filled: false,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Semantics(
-            button: true,
-            enabled: ready,
-            label: tr('Send'),
-            child: GestureDetector(
-              key: const Key('chat_send'),
-              behavior: HitTestBehavior.opaque,
-              onTap: ready ? widget.onSend : null,
-              child: AnimatedScale(
-                duration: quick,
-                curve: Curves.easeOutBack,
-                scale: ready ? 1 : 0.88,
-                child: AnimatedContainer(
-                  duration: quick,
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: ready ? _mineGradient : null,
-                    color: ready ? null : AppTheme.slate200,
-                    boxShadow: ready
-                        ? <BoxShadow>[
-                            BoxShadow(color: AppTheme.midnight.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5)),
-                          ]
-                        : const <BoxShadow>[],
-                  ),
-                  child: AnimatedRotation(
-                    duration: quick,
-                    turns: ready ? -0.08 : 0,
-                    child: Icon(
-                      Icons.send_rounded,
-                      size: 21,
-                      color: ready ? Colors.white : AppTheme.slate400,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1173,6 +1081,136 @@ class _FamilyReadersNotice extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Back to the newest message, with how many came while the member was reading
+/// older ones.
+class _JumpButton extends StatelessWidget {
+  const _JumpButton({required this.shown, required this.fresh, required this.onTap});
+
+  final bool shown;
+  final int fresh;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Duration quick = calmMotion(context) ? Duration.zero : const Duration(milliseconds: 220);
+    return IgnorePointer(
+      ignoring: !shown,
+      child: AnimatedScale(
+        duration: quick,
+        curve: Curves.easeOutBack,
+        scale: shown ? 1 : 0,
+        child: Semantics(
+          button: true,
+          label: tr('Go to the newest message'),
+          child: GestureDetector(
+            key: const Key('chat_jump'),
+            onTap: onTap,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppTheme.slate200),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(color: AppTheme.night.withValues(alpha: 0.16), blurRadius: 12, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.night, size: 26),
+                ),
+                if (fresh > 0)
+                  Positioned(
+                    right: -4,
+                    top: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(color: AppTheme.brand, borderRadius: BorderRadius.circular(99)),
+                      child: Text('$fresh', style: AppTheme.ts(11, FontWeight.w800, color: Colors.white)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// In place of the composer until the member has said how they want this chat:
+/// with a wali, or without one. Choosing is needed; adding one is not.
+class _WaliChoice extends StatelessWidget {
+  const _WaliChoice({required this.onAdd, required this.onWithout});
+
+  final VoidCallback onAdd;
+  final VoidCallback onWithout;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Appear(
+      animate: true,
+      from: const Offset(0, 0.4),
+      child: Container(
+        key: const Key('chat_wali_choice'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          boxShadow: <BoxShadow>[
+            BoxShadow(color: AppTheme.night.withValues(alpha: 0.1), blurRadius: 22, offset: const Offset(0, -6)),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: chatMineGradient),
+                  child: const Icon(Icons.family_restroom_rounded, size: 21, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    tr('Do you want your wali in this chat?'),
+                    style: AppTheme.serif(19, color: AppTheme.night, height: 1.2),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              tr('Your father, brother or guardian can read and write here with you, and both of you always see it. Please choose one to start writing. You can change it at any time.'),
+              style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const Key('chat_wali_add'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              onPressed: onAdd,
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+              label: Text(tr('Add my wali')),
+            ),
+            TextButton(
+              key: const Key('chat_wali_without'),
+              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              onPressed: onWithout,
+              child: Text(tr('Continue without a wali')),
+            ),
+          ],
         ),
       ),
     );

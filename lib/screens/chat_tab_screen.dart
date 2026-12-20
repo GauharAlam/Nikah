@@ -3,16 +3,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
-import '../models/chat_message.dart';
 import '../models/match_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
+import '../widgets/chat_composer.dart';
+import '../widgets/chat_ticks.dart';
 import '../widgets/empty_state.dart';
 
 /// Bottom-nav "Chats" tab. Every conversation shown here is approved by
@@ -54,16 +56,12 @@ class ChatTabScreen extends StatelessWidget {
                     itemBuilder: (BuildContext context, int index) {
                       final String id = threadIds[index];
                       final MatchProfile match = store.profileById(id);
-                      final List<ChatMessage> thread = store.messages(id);
-                      final ChatMessage? last = thread.isEmpty
-                          ? null
-                          : thread.last;
-
                       return _ConversationRow(
                         key: Key('chat_row_$id'),
                         match: match,
-                        preview: store.lastMessagePreview(id),
-                        time: last?.time ?? '',
+                        preview: tr(store.lastMessagePreview(id)),
+                        at: store.lastMessageAt(id),
+                        seen: store.lastMessageSeen(id),
                         unread: store.unreadCount(id),
                         openThread: () => context.push(AppRoutes.chat(id)),
                       );
@@ -76,38 +74,89 @@ class ChatTabScreen extends StatelessWidget {
   }
 }
 
-/// One conversation card row used inside the thread list.
+/// One conversation: who, the last words, and where they stand. Ticks for the
+/// member's own message, a green number for what they have not read.
 class _ConversationRow extends StatelessWidget {
   const _ConversationRow({
     super.key,
     required this.match,
     required this.preview,
-    required this.time,
+    required this.at,
+    required this.seen,
     required this.unread,
     required this.openThread,
   });
 
   final MatchProfile match;
   final String preview;
-  final String time;
+  final DateTime? at;
+
+  /// Null when the other person wrote last.
+  final bool? seen;
   final int unread;
   final VoidCallback openThread;
 
+  /// The time today, "Yesterday", or the date.
+  static String _when(DateTime? at) {
+    if (at == null) return '';
+    final int ago = DateUtils.dateOnly(DateTime.now()).difference(DateUtils.dateOnly(at)).inDays;
+    if (ago <= 0) return DateFormat.jm().format(at);
+    return ago == 1 ? tr('Yesterday') : AppStore.fmtDate(at);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final String initials = match.firstName.isEmpty
-        ? '?'
-        : match.firstName.substring(0, 1).toUpperCase();
-
+    final bool fresh = unread > 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(
         onTap: openThread,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        radius: 20,
+        borderColor: fresh ? AppTheme.goldAccent.withValues(alpha: 0.6) : null,
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: <Widget>[
-            AppAvatar(url: match.imageUrl, radius: 24, initials: initials),
-            const SizedBox(width: 12),
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                AnimatedContainer(
+                  duration: calmMotion(context) ? Duration.zero : const Duration(milliseconds: 300),
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: fresh ? chatMineGradient : null,
+                    color: fresh ? null : AppTheme.slate200,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                    child: AppAvatar(
+                      url: match.imageUrl,
+                      radius: 24,
+                      initials: match.firstName.isEmpty ? '?' : match.firstName.substring(0, 1).toUpperCase(),
+                    ),
+                  ),
+                ),
+                if (match.activeNow)
+                  Positioned(
+                    right: 2,
+                    bottom: 2,
+                    child: Semantics(
+                      label: tr('Active now'),
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: AppTheme.goldAccent,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2.5),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,34 +169,36 @@ class _ConversationRow extends StatelessWidget {
                           match.firstName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.ts(
-                            14.5,
-                            FontWeight.w800,
-                            color: AppTheme.slate900,
-                          ),
+                          style: AppTheme.ts(15.5, FontWeight.w800, color: AppTheme.slate900),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.brand,
-                          shape: BoxShape.circle,
+                      if (match.isWaliVerified) ...<Widget>[
+                        const SizedBox(width: 5),
+                        const Icon(Icons.verified_rounded, size: 16, color: AppTheme.success),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: <Widget>[
+                      if (seen != null) ...<Widget>[
+                        ChatTicks(
+                          state: seen! ? TickState.seen : TickState.sent,
+                          color: AppTheme.slate400,
+                          seenColor: ChatTicks.seenBlueOnLight,
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Expanded(
+                        child: Text(
+                          preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.ts(13.5, fresh ? FontWeight.w700 : FontWeight.w500,
+                              color: fresh ? AppTheme.slate900 : AppTheme.slate600),
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    preview,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.ts(
-                      12.5,
-                      FontWeight.w500,
-                      color: AppTheme.slate500,
-                    ),
                   ),
                 ],
               ),
@@ -158,49 +209,27 @@ class _ConversationRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  time,
-                  style: AppTheme.ts(
-                    10.5,
-                    FontWeight.w600,
-                    color: AppTheme.slate400,
-                  ),
+                  _when(at),
+                  style: AppTheme.ts(11.5, FontWeight.w600, color: fresh ? AppTheme.brand : AppTheme.slate500),
                 ),
                 const SizedBox(height: 6),
-                if (unread > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.midnight,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+                AnimatedScale(
+                  duration: calmMotion(context) ? Duration.zero : const Duration(milliseconds: 320),
+                  curve: Curves.easeOutBack,
+                  scale: fresh ? 1 : 0,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 22),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(gradient: chatMineGradient, borderRadius: BorderRadius.circular(999)),
                     child: Text(
-                      '$unread',
-                      style: AppTheme.ts(
-                        10,
-                        FontWeight.w800,
-                        color: Colors.white,
-                      ),
+                      fresh ? '$unread' : '',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.ts(11, FontWeight.w800, color: Colors.white),
                     ),
-                  )
-                else
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: AppTheme.slate400,
                   ),
+                ),
               ],
             ),
-            if (match.isWaliVerified) ...<Widget>[
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.verified_rounded,
-                size: 16,
-                color: AppTheme.success,
-              ),
-            ],
           ],
         ),
       ),

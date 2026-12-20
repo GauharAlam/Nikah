@@ -96,9 +96,10 @@ start in time, or our team closed it.
 
 **What it is.** Text messages between two matched people.
 
+- **Only text.** No photos, no phone numbers and no links (nor emails or social media names). See below.
 - Up to 2,000 letters. A message cannot be edited or deleted.
-- Your messages show one tick when sent and two light-green ticks ("Seen") once the other person has
-  read them.
+- **Ticks.** A clock while it is sent, one tick when sent, and two **blue** ticks once the other person has read it. The
+  second tick is drawn and turns blue as it happens. The list of chats shows the same ticks.
 - A message that was not sent turns red and shows "Not sent" with a "Tap to retry" button.
 
 **How it looks.**
@@ -110,10 +111,14 @@ start in time, or our team closed it.
 - Your messages are green bubbles, theirs are white. Messages one after another from the same person,
   within 5 minutes, sit close together, and only the last has a tail.
 - "Today", "Yesterday" or the date sits between days.
-- New messages slide and fade in; older ones are simply there when the chat opens. The send button
-  grows and turns green once there is text, and the box lights up green while you type. Phones set
-  to reduce motion get no animation.
+- New messages spring up from their own corner; older ones are simply there when the chat opens. The send button
+  grows and turns green once there is text, its paper plane flies off when you send, and the box lights up green while
+  you type. Phones set to reduce motion get no animation.
+- One to three emoji alone are shown large, without a bubble.
+- When you read older messages, a round button takes you back to the newest.
 - Before the first message, a card says "Say salam to {name}".
+- The **list of chats** has a green ring around the photo and a number for unread messages, and a dot only for someone
+  who is active now.
 - **Personality.** If the other person took the personality quiz, their type follows the line under
   their name. Under the header, when both took it, a strip says "86% personality fit · Sara is a
   Lively Spirit"; tapping it shows both types and two short notes. If you have not taken it, the strip
@@ -133,8 +138,44 @@ notification.
 
 **Code.** [chat_screen.dart](../../lib/screens/chat_screen.dart),
 [chat_screen_parts.dart](../../lib/screens/chat_screen_parts.dart),
+[chat_tab_screen.dart](../../lib/screens/chat_tab_screen.dart) (the list),
+[chat_composer.dart](../../lib/widgets/chat_composer.dart) (the box),
+[chat_ticks.dart](../../lib/widgets/chat_ticks.dart),
 [chat_controller.dart](../../lib/features/messaging/chat_controller.dart),
 [messaging.ts](../../functions/src/messaging.ts).
+
+### Your wali in this chat
+
+**Every chat asks once, before the first message: do you want your wali in this chat?** Choosing is compulsory. Adding
+is the member's choice, so there are two buttons: *Add my wali* and *Continue without a wali*. Until one is chosen the
+box to write in is not there.
+
+- *Add my wali* opens a sheet: let in someone already in Family Circle, or invite a new person. Closing the sheet without
+  doing either is not a choice, and the question stays.
+- The family icon at the top of the chat opens the same sheet later, to add someone or take it back.
+- **The permission covers all of the member's open chats,** not only this one, and the sheet says so.
+- The choice is remembered on the phone for each chat. A new phone asks again.
+- The server does not ask. Someone on an older app can write without the question.
+
+What a wali can do in a chat is in [07-family.md](07-family.md#chats-only-if-the-member-allows-it).
+**Code.** `_WaliChoice` in [chat_screen_parts.dart](../../lib/screens/chat_screen_parts.dart) and
+[wali_sheet.dart](../../lib/widgets/wali_sheet.dart).
+
+### No numbers, no links
+
+A phone number, link, email or social media name cannot be sent. The reason shows above the box while the person types,
+and the send button waits. To share a number, there is the [contact request](#contact-request).
+
+- It is checked three times: in the app, in the security rules, and on the server for a family member's message. So an
+  old app cannot get round it; its message shows "Not sent".
+- Numbers written with spaces or dashes, in Hindi or Arabic digits, or said in words ("nau aath saat…"), are found too. Ages, heights, dates and salaries
+  are fine.
+- **It cannot stop everything.** Someone can split a number over several messages or hide it in a clever way. The
+  [scam warning](#scam-warning) and reports are for that.
+
+**Code.** [chat_text.dart](../../lib/services/chat_text.dart), `chatTextProblem` in
+[rules.ts](../../functions/src/rules.ts) and `onlyText` in [firestore.rules](../../firebase/firestore.rules). All three
+must say the same; `test/fixtures/chat_text_cases.json` tests the app and the server with the same list.
 
 ## Reply ideas
 
@@ -194,4 +235,5 @@ accepted** and the chat is open. The button "Ask for their number" shows only th
 | A limit or a number of days | Admin website → Settings. No new build |
 | The kind note | `unmatch` in `safety.ts`, and the same words for the push in `localizePush` (`rules.ts`) |
 | The reply ideas or scam words | The two service files above. A new build is needed |
+| What counts as a number or link | The three places above, and the shared list of cases |
 | Who may write a message | [firestore.rules](../../firebase/firestore.rules), then test and deploy |

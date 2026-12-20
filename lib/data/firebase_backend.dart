@@ -18,6 +18,7 @@ import '../models/partner_prefs.dart';
 import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
+import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/wallet.dart';
 import '../widgets/status_gate.dart';
@@ -602,6 +603,7 @@ class FirebaseBackend implements Backend {
               waitUntil: (d['waitUntil'] as Timestamp?)?.toDate(),
               lastMessage: d['lastMessage'] as String? ?? '',
               lastMessageAt: (d['lastMessageAt'] as Timestamp?)?.toDate(),
+              lastFromMe: d['lastSender'] == uid,
               unread: ((d['unread'] as Map?)?[uid] as int?) ?? 0,
               myStep: (d['journey'] as Map?)?[uid] as String?,
               theirStep: (d['journey'] as Map?)?[other] as String?,
@@ -760,7 +762,13 @@ class FirebaseBackend implements Backend {
 
   @override
   Future<List<QaItem>> listQa({String? madhab, String? category, String query = ''}) async => _qaItems(
-        await _call('qaList', <String, dynamic>{'madhab': ?madhab, 'category': ?category, 'query': query}),
+        await _call('qaList', <String, dynamic>{
+          'madhab': ?madhab,
+          'category': ?category,
+          'query': query,
+          // This app knows legal answers. An older one never gets them.
+          'legal': true,
+        }),
       );
 
   @override
@@ -784,6 +792,45 @@ class FirebaseBackend implements Backend {
 
   @override
   Future<void> reportQa(String id, String reason) => _call('qaReport', <String, dynamic>{'id': id, 'reason': reason});
+
+  @override
+  Future<List<QaExpert>> listExperts() async => <QaExpert>[
+        for (final dynamic i in (await _call('qaExperts'))['items'] as List? ?? const <dynamic>[])
+          QaExpert.fromJson(i as Map<dynamic, dynamic>),
+      ];
+
+  @override
+  Future<QaExpert> getExpert(String id) async =>
+      QaExpert.fromJson(await _call('qaExpert', <String, dynamic>{'id': id}));
+
+  // ─── Chat with the team ────────────────────────────────────────────────────
+
+  @override
+  Stream<int> watchSupportUnread(String uid) => _db.doc('support/$uid').snapshots().map(
+      (DocumentSnapshot<Map<String, dynamic>> s) => (s.data()?['unreadMember'] as num?)?.toInt() ?? 0);
+
+  @override
+  Stream<List<SupportMessage>> watchSupport(String uid) => _db
+      .collection('support/$uid/messages')
+      .orderBy('at', descending: true)
+      .limit(100)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => <SupportMessage>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> s in q.docs.reversed)
+              SupportMessage(
+                id: s.id,
+                fromTeam: s.data()['from'] == 'team',
+                text: s.data()['text'] as String? ?? '',
+                at: (s.data()['at'] as Timestamp?)?.toDate() ?? DateTime.now(),
+              ),
+          ]);
+
+  @override
+  Future<void> sendSupport(String text) => _call('supportSend', <String, dynamic>{'text': text});
+
+  @override
+  Future<void> markSupportRead(String uid) =>
+      _guard(() => _db.doc('support/$uid').update(<String, dynamic>{'unreadMember': 0}));
 
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) => _call(
@@ -884,6 +931,7 @@ class FirebaseBackend implements Backend {
                   relationship: s.data()['relationship'] as String? ?? '',
                   status: s.data()['status'] as String? ?? 'pending',
                   expiresAt: (s.data()['expiresAt'] as Timestamp?)?.toDate(),
+                  permissions: (s.data()['permissions'] as List?)?.cast<String>() ?? const <String>[],
                 )).toList();
             emit();
           }, onError: out.addError),
@@ -1103,12 +1151,7 @@ class FirebaseBackend implements Backend {
             final Map<String, dynamic> d = s.data();
             return NotificationItem(
               id: s.id,
-              type: switch (d['type']) {
-                'match' || 'suggestion' || 'visit' => NotificationType.match,
-                'proposal' || 'contact' => NotificationType.intro,
-                'message' => NotificationType.chat,
-                _ => NotificationType.system,
-              },
+              type: NotificationType.fromServer(d['type']),
               title: d['title'] as String? ?? '',
               body: d['body'] as String? ?? '',
               createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),

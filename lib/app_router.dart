@@ -23,7 +23,9 @@ import 'screens/about_screen.dart';
 import 'screens/activities_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/chat_tab_screen.dart';
+import 'screens/community_screen.dart';
 import 'screens/discovery_screen.dart';
+import 'screens/expert_screen.dart';
 import 'screens/family_chat_screen.dart';
 import 'screens/family_circle_screen.dart';
 import 'screens/invite_screen.dart';
@@ -45,6 +47,7 @@ import 'screens/schedule_meeting_screen.dart';
 import 'screens/partner_preferences_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/support_screen.dart';
 import 'screens/verification_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/wali_hub_screen.dart';
@@ -52,6 +55,7 @@ import 'screens/wali_onboarding_screen.dart';
 import 'screens/wali_sms_portal_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_brand.dart';
+import 'widgets/tab_page.dart';
 
 /// Central table of routes. Replaces the old boolean-flag router and
 /// restores system back-gesture behaviour on every sub-page.
@@ -88,7 +92,14 @@ class AppRoutes {
   static const String qa = '/home/matches/qa';
   static const String qaAsk = '/home/matches/qa/ask';
   static const String qaMine = '/home/matches/qa/mine';
+  static const String qaSaved = '/home/matches/qa/saved';
   static String qaItem(String id) => '/home/matches/qa/$id';
+
+  /// A scholar's or legal expert's own page.
+  static String expert(String id) => '/home/matches/qa/expert/$id';
+
+  /// The member's chat with the Nikah team.
+  static const String support = '/support';
   static const String filters = '/filters';
   static const String search = '/search';
   static const String notifications = '/notifications';
@@ -133,6 +144,7 @@ String? safeDeepLink(Object? link) {
     AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities, AppRoutes.journeyActivity,
     AppRoutes.notifications, AppRoutes.reviewStatus, AppRoutes.verifyProfile, AppRoutes.editProfile,
     AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite, AppRoutes.qa, AppRoutes.qaMine,
+    AppRoutes.support,
   };
   if (fixed.contains(link)) return link;
   return RegExp(r'^/((chat|match)|home/matches/qa)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
@@ -222,12 +234,15 @@ String? guardRoute(AppStore store, String location) {
       at(AppRoutes.verifyPhone) ||
       at(AppRoutes.practice) ||
       at(AppRoutes.safety) ||
+      at(AppRoutes.support) ||
       at(AppRoutes.familyView) ||
       location.startsWith('/family/view/chat/')) {
     return null;
   }
   // Someone who joined only as family has no profile of their own to finish.
-  if (store.isGuardian && store.reviewStage == ReviewStage.draft) {
+  // One who is also looking for themselves keeps their own app, with their
+  // family's page in the Me tab.
+  if (store.isGuardian && store.reviewStage == ReviewStage.draft && !(store.profile?.quickStart ?? false)) {
     return AppRoutes.familyView;
   }
   return switch (store.reviewStage) {
@@ -314,6 +329,7 @@ GoRouter buildRouter(AppStore store) {
         ),
       ),
       GoRoute(path: AppRoutes.safety, builder: (_, _) => const SafetyCenterScreen()),
+      GoRoute(path: AppRoutes.support, builder: (_, _) => const SupportScreen()),
       GoRoute(
         path: '/journey/:id',
         builder: (_, GoRouterState state) =>
@@ -347,20 +363,28 @@ GoRouter buildRouter(AppStore store) {
               path: AppRoutes.homeMatches,
               builder: (_, _) => const MatchesHubScreen(),
               routes: <RouteBase>[
-                GoRoute(path: 'activity', builder: (_, _) => const ActivitiesScreen()),
+                GoRoute(path: 'activity', pageBuilder: (_, GoRouterState s) => TabPage<void>(s, const ActivitiesScreen())),
               ],
             ),
           ]),
           StatefulShellBranch(routes: <RouteBase>[
             GoRoute(
               path: AppRoutes.qa,
-              builder: (_, _) => const QaHomeScreen(),
+              builder: (_, _) => const CommunityScreen(),
               routes: <RouteBase>[
-                GoRoute(path: 'ask', builder: (_, _) => const QaAskScreen()),
-                GoRoute(path: 'mine', builder: (_, _) => const QaMineScreen()),
+                GoRoute(
+                  path: 'ask',
+                  pageBuilder: (_, GoRouterState s) => TabPage<void>(s, QaAskScreen(madhab: s.uri.queryParameters['madhab'])),
+                ),
+                GoRoute(path: 'mine', pageBuilder: (_, GoRouterState s) => TabPage<void>(s, const QaMineScreen())),
+                GoRoute(path: 'saved', pageBuilder: (_, GoRouterState s) => TabPage<void>(s, const QaSavedScreen())),
+                GoRoute(
+                  path: 'expert/:id',
+                  pageBuilder: (_, GoRouterState s) => TabPage<void>(s, ExpertScreen(key: ValueKey<String>(s.pathParameters['id']!), id: s.pathParameters['id']!)),
+                ),
                 GoRoute(
                   path: ':id',
-                  builder: (_, GoRouterState state) => QaDetailScreen(id: state.pathParameters['id']!),
+                  pageBuilder: (_, GoRouterState s) => TabPage<void>(s, QaDetailScreen(key: ValueKey<String>(s.pathParameters['id']!), id: s.pathParameters['id']!)),
                 ),
               ],
             ),
@@ -370,8 +394,8 @@ GoRouter buildRouter(AppStore store) {
               path: AppRoutes.homeProfile,
               builder: (_, _) => const ProfileScreen(),
               routes: <RouteBase>[
-                GoRoute(path: 'membership', builder: (_, _) => const PremiumScreen()),
-                GoRoute(path: 'wallet', builder: (_, _) => const WalletScreen()),
+                GoRoute(path: 'membership', pageBuilder: (_, GoRouterState s) => TabPage<void>(s, const PremiumScreen())),
+                GoRoute(path: 'wallet', pageBuilder: (_, GoRouterState s) => TabPage<void>(s, const WalletScreen())),
               ],
             ),
           ]),

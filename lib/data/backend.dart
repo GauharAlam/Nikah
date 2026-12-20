@@ -7,6 +7,7 @@ import '../models/partner_prefs.dart';
 import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
+import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/wallet.dart';
 
@@ -309,6 +310,7 @@ class MatchThread {
     this.waitUntil,
     this.lastMessage = '',
     this.lastMessageAt,
+    this.lastFromMe = false,
     this.unread = 0,
     this.myStep,
     this.theirStep,
@@ -330,6 +332,9 @@ class MatchThread {
   bool get takesRoom => isOpen || (end == ChatEnd.waiting && !waitingForMe);
   final String lastMessage;
   final DateTime? lastMessageAt;
+
+  /// This member wrote the last message.
+  final bool lastFromMe;
   final int unread;
   final String? myStep;
   final String? theirStep;
@@ -442,12 +447,16 @@ class FamilyInvitation {
     required this.relationship,
     required this.status,
     this.expiresAt,
+    this.permissions = const <String>[],
   });
   final String id;
   final String name;
   final String relationship;
   final String status;
   final DateTime? expiresAt;
+
+  /// What they may do once they join.
+  final List<String> permissions;
   bool get isPending => status == 'pending';
 }
 
@@ -708,6 +717,18 @@ abstract class Backend {
   /// Marks an answer helpful, or takes the mark back. Returns the new count.
   Future<int> markQaHelpful(String id, {required bool on});
   Future<void> reportQa(String id, String reason);
+  /// The scholars and legal experts who answer.
+  Future<List<QaExpert>> listExperts();
+  /// One of them, with their page and latest public answers.
+  Future<QaExpert> getExpert(String id);
+
+  // Chat with the team
+  /// Replies the member has not read yet.
+  Stream<int> watchSupportUnread(String uid);
+  /// The latest messages, oldest first.
+  Stream<List<SupportMessage>> watchSupport(String uid);
+  Future<void> sendSupport(String text);
+  Future<void> markSupportRead(String uid);
   /// Replaces the member's partner preferences. Takes effect at once, with no review.
   Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   Future<void> touchActive();

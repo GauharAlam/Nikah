@@ -87,23 +87,34 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `familyRespondProposal` | Family, with permission | Answers a proposal for the member |
 | `familyChats` | Family, with `read_chats` | The member's open chats: first name and last message |
 | `familyMessages` | Family, with `read_chats` | 50 messages of one open chat, or the 50 before a time |
-| `familySendMessage` | Family, with `read_chats` | Writes in the member's chat with their name and relationship. 100 a day |
+| `familySendMessage` | Family, with `read_chats` | Writes in the member's chat with their name and relationship. 100 a day, no numbers or links |
 | `chatFamily` | Someone in the chat | Which family members on either side can read it |
 | `confirmSubject` | Signed in, with that number | The person says yes or no to a profile made for them |
 | `withdrawSubject` | That person | Takes the profile down |
 
-## Ask a scholar · `qa.ts`
+## Community · `qa.ts`
 
 | Function | Who | What it does |
 |---|---|---|
 | `qaAsk`, `qaMine` | Member | Ask, and see own questions |
 | `qaList`, `qaGet` | Member | Read answers |
 | `qaHelpful`, `qaReport` | Member | Mark as helpful, or report |
-| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Scholar | See, take and answer questions |
+| `qaExperts`, `qaExpert` | Member | The scholars and legal experts, and the page of one |
+| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Scholar or legal expert | See, take and answer questions |
 | `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
 | `adminQaCheck` | Admin | Publish an answer or send it back |
 | `adminQaRemove`, `adminQaSeed` | Admin | Take one down, or add a common question |
-| `adminScholars`, `adminScholarSave` | Owner | The list of scholars |
+| `adminScholars`, `adminScholarSave` | Owner | The list of scholars and legal experts |
+
+## Chat with our team · `support.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `supportSend` | Signed in | Writes to the team. 50 a day |
+| `adminSupportList` | Admin | Who wrote, the longest wait first |
+| `adminSupportThread` | Admin | Reads one conversation. Goes in the audit log |
+| `adminSupportReply` | Admin | Answers as *Nikah team*, and notifies the member |
+| `adminSupportDone` | Admin | Takes one off the waiting list without an answer |
 
 ## Premium and invites · `purchases.ts`, `stores.ts`, `invites.ts`
 
@@ -185,7 +196,7 @@ All of these are for the owner only, and each is written in the audit log when i
 
 | Function | Who | What it does |
 |---|---|---|
-| `keepWarm` | Automatic, every 5 minutes | Wakes 25 busy functions, so the app opens fast. Only on the real project. **It costs a little money** |
+| `keepWarm` | **Off since 20 December 2026**, to save money | Woke 25 busy functions every 5 minutes, so the app opened fast. To turn it on: put its line back in `functions/src/index.ts` and deploy `keepWarm` |
 
 ---
 

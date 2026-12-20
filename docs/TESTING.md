@@ -43,7 +43,8 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `chats` | The limit of four conversations, waiting, quiet chats |
 | `meetings` | Meeting times |
 | `family` | Invitations, permissions, a profile made by family |
-| `qa` | Ask a scholar |
+| `qa` | Questions, scholars and legal experts |
+| `support` | The chat with our team |
 | `visitors` | Who visited |
 | `suggestions` | Profile of the day, reminders, weekly digest, nudge |
 | `history` | The member's history, and the order on Today |
@@ -101,7 +102,7 @@ cd admin && npm run e2e:seed && npm run e2e
 ```
 
 It signs in as the test owner, reviews two seeded profiles (one full of scam signs), approves a
-document, upholds a report, suspends a member, gives credits, adds a reviewer, changes a limit,
+document, upholds a report, answers a member who wrote to the team, adds a legal expert, suspends a member, gives credits, adds a reviewer, changes a limit,
 reads the audit log, and checks that a reviewer is turned away from admin pages. It also tries a wrong
 password, changes a password, and follows an invitation from the emailed link to a working role. Last, it
 checks phone width and dark mode. Each run changes the data, so start fresh emulators and seed again before the

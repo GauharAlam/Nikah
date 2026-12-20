@@ -161,6 +161,16 @@ class ChatController extends FeatureController {
         !message.createdAt.isAfter(read);
   }
 
+  DateTime? lastAt(String id) => _threads[id]?.lastMessageAt;
+
+  /// Whether the last message was read, when this member wrote it.
+  bool? lastSeen(String id) {
+    final MatchThread? t = _threads[id];
+    if (t == null || !t.lastFromMe || t.lastMessageAt == null) return null;
+    final DateTime? read = t.theirReadAt;
+    return read != null && !t.lastMessageAt!.isAfter(read);
+  }
+
   void markRead(String id) {
     final MatchThread? thread = _threads[id];
     if (thread == null || !thread.isOpen || _session.user == null || thread.unread == 0) return;

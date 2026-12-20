@@ -234,6 +234,23 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 textAlign: TextAlign.center,
                 style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
               ),
+              const SizedBox(height: 18),
+              const Divider(height: 1, color: AppTheme.slate200),
+              const SizedBox(height: 12),
+              // A father or brother who came only to help needs none of the above.
+              OutlinedButton.icon(
+                key: const Key('have_family_code'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                onPressed: () => context.push(AppRoutes.familyView),
+                icon: const Icon(Icons.family_restroom_rounded, size: 19),
+                label: Text(tr('I have a family code')),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('For a wali or parent who was invited by a family member.'),
+                textAlign: TextAlign.center,
+                style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
+              ),
             ],
             ),
           ),

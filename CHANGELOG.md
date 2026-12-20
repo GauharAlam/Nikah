@@ -8,6 +8,36 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+Nothing.
+
+## 1.0.0+17 · 20 December 2026
+
+**App**
+- **A new Community page.** One clear card to ask, with the three steps and *How it works*. The scholars are shown, and
+  each has a page: who they are, languages, what our team checked, and their latest answers. Saved answers have their own
+  page, and asking is now in numbered steps.
+- **Legal experts.** Advocates can answer questions on Indian marriage law. This part shows only once one is added.
+- **Chat with our team.** Write to us from Community, Me or the review page. A reply comes as a notification.
+- **Your wali in every chat, if you want.** A new chat first asks: add my wali, or continue without. You must choose, and
+  you can change it later with the family icon.
+- **Easier for a wali to connect.** The invitation has the steps and the download link. *I have a family code* is now on
+  the first page and in Me, a number can be confirmed there, and +91 is added by itself.
+- **Chats are text only.** Phone numbers, links, emails and social media names cannot be sent. The reason shows at once.
+- **A livelier chat.** Two ticks turn blue when your message is read, bubbles spring in, emoji alone are large, and the
+  list of chats has a new look.
+- **A tab opens on its main page.** Coming back to Journey shows Journey, not the Activity page left open before. The
+  same in Me and Community. Only a question you are writing is kept.
+- **Notifications have the Nikah logo.** On the phone, the logo and the brand green in place of a plain square. The
+  list has a new look: what is new first, and an icon and label for each kind. Times are now in the chosen language.
+- **Fixed:** the privacy, terms, support and app links. Build 16 was made without them, so they opened example.com.
+
+**Admin website**
+- **Chat with members.** Read and answer people who write to the team, the longest wait first.
+- **Legal experts** beside scholars, and the page members see: about, languages, city, enrolment.
+
+**Server**
+- New functions for the pages of scholars and the chat with our team. The rules refuse numbers and links in a chat.
+
 **Admin website** (live since 19 December 2026)
 - **A new look**, in light and dark. Each kind of work has its own colour, every page its own icon. A clearer dashboard,
   member page, reports, team and settings, and it works on a phone.
@@ -19,6 +49,7 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 **Server** (live since 19 December 2026)
 - A password sign-in without a staff role is refused everywhere, in functions and rules.
+- `keepWarm` is off since 20 December, to lower the bill. Some screens may open slower after a quiet time.
 
 ## 1.0.0+16 · 19 December 2026
 

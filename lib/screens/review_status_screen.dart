@@ -93,6 +93,11 @@ class ReviewStatusScreen extends StatelessWidget {
                   child: Text(tr('Add verification documents')),
                 ),
                 TextButton(
+                  key: const Key('open_support'),
+                  onPressed: () => context.push(AppRoutes.support),
+                  child: Text(tr('Chat with our team')),
+                ),
+                TextButton(
                   onPressed: store.signOut,
                   child: Text(tr('Log out')),
                 ),

@@ -59,6 +59,7 @@ it.
 | Proposals | Send, accept, decline, withdraw | ✅ |
 | Four conversations at a time | The same for everyone | ✅ |
 | Chat | Text, seen, retry | ✅ |
+| Text only | No photos, numbers or links in a chat | Built. Next release |
 | Reply ideas | Short replies made on the phone | ✅ |
 | Scam warning | A red sign when someone asks for money | ✅ |
 | Contact request | Ask for a number once a proposal is accepted. Pay only for a yes | ✅ |
@@ -72,11 +73,13 @@ it.
 | Meeting time | Agree a time, video, voice or in person | ✅ |
 | Activity | Visitors, timeline, alerts | ✅ |
 
-## Ask a scholar · [read more](features/06-ask-a-scholar.md)
+## Community · [read more](features/06-ask-a-scholar.md)
 
 | Feature | In one line | State |
 |---|---|---|
 | Ask and read answers | Four madhabs, always with references | ✅ |
+| Page of a scholar | Who they are and what they answered | Built. Next release |
+| Legal experts | Advocates answer on marriage law | Built. Next release, and needs one to be added |
 | Scholar's desk | Scholars answer on the admin website | ✅ |
 
 ## Family · [read more](features/07-family.md)
@@ -84,6 +87,7 @@ it.
 | Feature | In one line | State |
 |---|---|---|
 | Family Circle | Family sees only what the member allows | ✅ |
+| Wali in a chat | Asked once in every new chat. The member chooses | Built. Next release |
 | Family opinions | Good, let's discuss, no | ✅ |
 | Profile made by family | The person must say yes on their own phone | ✅ |
 | Wali hub and SMS portal | Design only | 🧪 |
@@ -123,6 +127,12 @@ it.
 | Me tab | Everything about the member | ✅ |
 | Download my data | A copy of everything we hold | ✅ |
 | Delete account | In the app and on the web | ✅ |
+
+## Chat with our team · [read more](features/12-chat-with-our-team.md)
+
+| Feature | In one line | State |
+|---|---|---|
+| Chat with our team | A member writes in the app, an admin answers on the website | Built. Next release |
 
 ## For our team · [read more](ADMIN_GUIDE.md)
 

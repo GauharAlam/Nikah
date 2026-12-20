@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="nikah_midnight">#0B2E04</color>
+    <color name="nikah_green">#298F06</color>
 </resources>

@@ -21,7 +21,7 @@ Only permissions with a real, server-enforced feature exist. Each is checked on 
 | `view_profile` | See a short summary of the owner's published profile | `familyOverview` |
 | `view_proposals` | See pending proposals, as summaries | `familyOverview` |
 | `manage_proposals` | Accept or decline a proposal for the owner. The owner is notified and the action is recorded | `familyRespondProposal` |
-| `read_chats` | Read the owner's open chats and write in them. Never on by default. Both people in each chat are told when it starts or ends, see a notice naming who can read, and every message shows the writer's name and relationship | `familyChats`, `familyMessages`, `familySendMessage` |
+| `read_chats` | Read the owner's open chats and write in them. Never on by default. Both people in each chat are told when it starts or ends, see a notice naming who can read, and every message shows the writer's name and relationship. Text only, no numbers or links. The app asks about it once in every new chat | `familyChats`, `familyMessages`, `familySendMessage` |
 
 Nothing else can be granted: not editing the profile, sending proposals, seeing matches or family
 details, or getting notifications. No feature enforces those yet, and a permission that does nothing
@@ -57,6 +57,7 @@ stateDiagram-v2
 - A code works once and expires after seven days. A wrong phone gets the same answer as a
   wrong code, so codes cannot be probed.
 - Joining is limited to five attempts an hour per account.
+- Someone who signed in with Google confirms their number on the family page before the code can work.
 - The app has no SMS provider, so the owner shares the code through their phone's share sheet.
 
 ## Family-managed profiles

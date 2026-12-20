@@ -132,8 +132,12 @@ since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
 | Today | `/home/discovery` | Daily introductions, swiped up for the next |
 | Proposals | `/home/proposals` | Proposals received and sent, contact requests. Badge: proposals waiting |
 | Journey | `/home/matches` | Each match with its journey step. Activity (`/home/matches/activity`) opens from here. Badge: visitors since last look |
-| Community | `/home/matches/qa` | Ask a scholar (called Scholars in build 14). The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
+| Community | `/home/matches/qa` | Questions, scholars, legal experts and the chat with our team (called Scholars in build 14). The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
 | Me | `/home/profile` | Own card, membership at `/home/profile/membership`, grouped settings |
+
+Tapping a tab opens its main page, not the page left open inside it (`_openTab` in `home_shell.dart`). Only
+`/home/matches/qa/ask` is kept, so a half-written question is not lost. A new page inside a tab needs
+`pageBuilder` with `TabPage` (`lib/widgets/tab_page.dart`), or it is seen closing when the member comes back.
 
 `/home/premium` was a tab once. Notifications already sent still link there, so it redirects to
 membership, and back returns to Me. Activity was a tab too: `/home/activities` redirects to
@@ -282,19 +286,21 @@ flowchart LR
   conversation for a legal case, with a case reference, a fingerprint and an audit entry. See
   `SAFETY_ESCALATION.md`.
 
-## Ask a scholar
+## Community questions
 
 ```mermaid
 stateDiagram-v2
   [*] --> review: qaAsk
   review --> declined: team declines, with a reason
   review --> open: team lets it through
-  open --> published: a trusted scholar answers
-  open --> answered: a new scholar answers
+  open --> published: a trusted scholar or legal expert answers
+  open --> answered: a new one answers
   answered --> published: admin publishes
   answered --> open: admin sends it back
   published --> removed: admin takes it down
 ```
+
+A question for a legal expert has `madhab: 'legal'`, so it goes through the same steps and only reaches them.
 
 Who asked is kept only in `qaOwners`, so a question can never be shown with a name by mistake. Clients have no
 direct access to `qa`, `qaOwners` or `scholars`. The feature is described in

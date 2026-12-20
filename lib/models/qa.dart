@@ -12,6 +12,13 @@ const Map<String, String> qaMadhabLabels = <String, String>{
   'hanbali': 'Hanbali',
 };
 
+/// Where a legal question goes, kept in the same field as the madhab: the
+/// legal experts the team added, instead of a scholar.
+const String qaLegal = 'legal';
+
+/// What a question to a legal expert can be about.
+const List<String> legalCategories = <String>['marriage_law', 'nikahnama', 'maintenance', 'divorce_law'];
+
 const List<String> qaCategories = <String>[
   'before_nikah',
   'nikah',
@@ -28,6 +35,10 @@ const Map<String, String> qaCategoryLabels = <String, String>{
   'family': 'Family and in-laws',
   'divorce': 'Talaq, khula and iddat',
   'basics': 'Basics of deen',
+  'marriage_law': 'Marriage registration',
+  'nikahnama': 'Nikahnama and mahr',
+  'maintenance': 'Maintenance',
+  'divorce_law': 'Divorce law',
 };
 
 /// What each topic covers, shown while asking.
@@ -38,6 +49,10 @@ const Map<String, String> qaCategoryHints = <String, String>{
   'family': 'Parents, in-laws, joint family',
   'divorce': 'General rulings only. For your own case, meet a local mufti.',
   'basics': 'Salah, fasting and other basics',
+  'marriage_law': 'Registering a nikah, Special Marriage Act',
+  'nikahnama': 'Conditions in the nikahnama, recovering mahr',
+  'maintenance': 'Support for a wife or children',
+  'divorce_law': 'What the law says about talaq, khula and custody',
 };
 
 const Map<String, String> qaReferenceLabels = <String, String>{
@@ -45,6 +60,7 @@ const Map<String, String> qaReferenceLabels = <String, String>{
   'hadith': 'Hadith',
   'book': 'Fiqh book',
   'fatwa': 'Fatwa',
+  'law': 'Law',
 };
 
 const int qaTextMin = 20;
@@ -89,6 +105,7 @@ class QaAnswer {
     this.title = '',
     this.madhab = '',
     this.at,
+    this.expert = '',
   });
   final String body;
   final List<QaReference> references;
@@ -96,6 +113,11 @@ class QaAnswer {
   final String title;
   final String madhab;
   final DateTime? at;
+
+  /// The page of the scholar or legal expert who wrote it. Empty from an older server.
+  final String expert;
+
+  bool get isLegal => madhab == qaLegal;
 
   String get scholar => <String>[title, name].where((String s) => s.isNotEmpty).join(' ');
 
@@ -109,6 +131,7 @@ class QaAnswer {
         title: j['title'] as String? ?? '',
         madhab: j['madhab'] as String? ?? '',
         at: _time(j['at']),
+        expert: j['expert'] as String? ?? '',
       );
 }
 
@@ -147,6 +170,8 @@ class QaItem {
   final bool mine;
   final String? declineReason;
 
+  bool get isLegal => madhab == qaLegal;
+
   bool get isAnswered => status == QaStatus.published && answer != null;
 
   QaItem copyWith({int? helpful, bool? helpfulByMe}) => QaItem(
@@ -179,6 +204,72 @@ class QaItem {
         helpfulByMe: j['helpfulByMe'] == true,
         mine: j['mine'] == true,
         declineReason: j['declineReason'] as String?,
+      );
+}
+
+/// A scholar or legal expert the team verified. A list holds the first fields;
+/// their own page also says who they are and what they answered.
+class QaExpert {
+  const QaExpert({
+    required this.id,
+    required this.name,
+    required this.title,
+    required this.madhab,
+    this.languages = const <String>[],
+    this.answered,
+    this.city = '',
+    this.about = '',
+    this.since,
+    this.institution = '',
+    this.enrolment = '',
+    this.barCouncil = '',
+    this.answers = const <QaItem>[],
+  });
+
+  final String id;
+  final String name;
+  final String title;
+
+  /// Their school of fiqh, or [qaLegal].
+  final String madhab;
+  final List<String> languages;
+
+  /// How many questions they answered. Null for a legal expert: advocates may
+  /// not be ranked or promoted.
+  final int? answered;
+  final String city;
+  final String about;
+  final DateTime? since;
+
+  /// Where they studied, only when they agreed to show it.
+  final String institution;
+
+  /// A legal expert's bar council number, and which council.
+  final String enrolment;
+  final String barCouncil;
+
+  /// Their latest public answers.
+  final List<QaItem> answers;
+
+  bool get isLegal => madhab == qaLegal;
+  String get fullName => <String>[title, name].where((String s) => s.isNotEmpty).join(' ');
+
+  factory QaExpert.fromJson(Map<dynamic, dynamic> j) => QaExpert(
+        id: j['id'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        title: j['title'] as String? ?? '',
+        madhab: j['madhab'] as String? ?? '',
+        languages: (j['languages'] as List?)?.whereType<String>().toList() ?? const <String>[],
+        answered: (j['answered'] as num?)?.toInt(),
+        city: j['city'] as String? ?? '',
+        about: j['about'] as String? ?? '',
+        since: _time(j['since']),
+        institution: j['institution'] as String? ?? '',
+        enrolment: j['enrolment'] as String? ?? '',
+        barCouncil: j['barCouncil'] as String? ?? '',
+        answers: <QaItem>[
+          for (final dynamic i in j['answers'] as List? ?? const <dynamic>[]) QaItem.fromJson(i as Map<dynamic, dynamic>),
+        ],
       );
 }
 

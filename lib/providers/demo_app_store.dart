@@ -16,6 +16,7 @@ import '../models/personality.dart';
 import '../models/profile_report.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
+import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/ward_profile.dart';
 import '../models/wali.dart';
@@ -1072,6 +1073,12 @@ class DemoAppStore extends AppStore {
   }
 
   @override
+  bool? lastMessageSeen(String matchId) {
+    final ChatMessage? last = _chats[matchId]?.lastOrNull;
+    return last?.sender == MessageSender.user ? isSeen(matchId, last!) : null;
+  }
+
+  @override
   int unreadCount(String matchId) {
     final DateTime? read = _readAt[matchId];
     final List<ChatMessage> thread = _chats[matchId] ?? const <ChatMessage>[];
@@ -1265,6 +1272,7 @@ class DemoAppStore extends AppStore {
         title: 'Mufti',
         name: 'Sample',
         madhab: 'hanafi',
+        expert: 'demo-mufti',
       ),
       helpful: 12,
     ),
@@ -1281,6 +1289,7 @@ class DemoAppStore extends AppStore {
         title: 'Shaikh',
         name: 'Sample',
         madhab: 'shafii',
+        expert: 'demo-shaikh',
       ),
       helpful: 4,
     ),
@@ -1334,6 +1343,52 @@ class DemoAppStore extends AppStore {
     final int count = q.helpful + (on == q.helpfulByMe ? 0 : (on ? 1 : -1));
     _qa[i] = q.copyWith(helpful: count, helpfulByMe: on);
     return count;
+  }
+
+  static const List<QaExpert> _demoExperts = <QaExpert>[
+    QaExpert(
+      id: 'demo-mufti', name: 'Sample', title: 'Mufti', madhab: 'hanafi', answered: 12,
+      languages: <String>['Hindi', 'Urdu'], about: 'A sample page for the demo app. In the app, the team verifies every scholar.',
+    ),
+    QaExpert(
+      id: 'demo-shaikh', name: 'Sample', title: 'Shaikh', madhab: 'shafii', answered: 4,
+      languages: <String>['English', 'Malayalam'], about: 'A sample page for the demo app.',
+    ),
+    QaExpert(
+      id: 'demo-legal', name: 'Sample', title: 'Advocate', madhab: qaLegal, city: 'Delhi',
+      languages: <String>['Hindi', 'English'], about: 'A sample page for the demo app.',
+      enrolment: 'D/0000/2010', barCouncil: 'Bar Council of Delhi',
+    ),
+  ];
+
+  @override
+  Future<List<QaExpert>> qaExperts() async => _demoExperts;
+
+  @override
+  Future<QaExpert> qaExpert(String id) async {
+    final QaExpert e = _demoExperts.firstWhere((QaExpert e) => e.id == id,
+        orElse: () => throw const BackendException('This page is not available any more.', code: 'not-found'));
+    return QaExpert(
+      id: e.id, name: e.name, title: e.title, madhab: e.madhab, answered: e.answered, languages: e.languages,
+      about: e.about, city: e.city, enrolment: e.enrolment, barCouncil: e.barCouncil,
+      answers: _qa.where((QaItem q) => q.answer?.expert == id).toList(),
+    );
+  }
+
+  // ─── Chat with the team (kept on screen only) ─────────────────────────────
+  final List<SupportMessage> _support = <SupportMessage>[];
+  final StreamController<List<SupportMessage>> _supportOut = StreamController<List<SupportMessage>>.broadcast();
+
+  @override
+  Stream<List<SupportMessage>> supportMessages() async* {
+    yield List<SupportMessage>.of(_support);
+    yield* _supportOut.stream;
+  }
+
+  @override
+  Future<void> supportSend(String text) async {
+    _support.add(SupportMessage(id: 'demo-${_support.length}', fromTeam: false, text: text.trim(), at: DateTime.now()));
+    _supportOut.add(List<SupportMessage>.of(_support));
   }
 
   // ─── Profile visitors (seeded) ────────────────────────────────────────────

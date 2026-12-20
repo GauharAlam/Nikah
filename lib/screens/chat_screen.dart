@@ -9,6 +9,7 @@ import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
+import '../services/chat_text.dart';
 import '../services/reply_suggestions.dart';
 import '../services/scam_detector.dart';
 import '../models/chat_message.dart';
@@ -17,7 +18,10 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/chat_limit_sheet.dart';
+import '../widgets/chat_ticks.dart';
+import '../widgets/wali_sheet.dart';
 import '../models/personality.dart';
 import '../widgets/personality_fit.dart';
 import '../widgets/premium_badge.dart';
@@ -48,6 +52,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
   int _seenCount = 0;
 
+  /// The member is reading older messages, so a new one must not pull them down.
+  bool _away = false;
+
+  /// Messages that came while [_away].
+  int _fresh = 0;
+
   /// The quiz invitation was closed for this visit.
   bool _quizPromptClosed = false;
 
@@ -65,6 +75,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _textController.addListener(_onTextChanged);
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _store.openThread(widget.matchId);
@@ -89,17 +100,43 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted) setState(() {});
   }
 
-  // Rebuilds on any store change cause this to run; when the thread grows,
-  // jump to the bottom and clear the unread badge.
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final bool away = _scrollController.position.extentAfter > 260;
+    if (away == _away) return;
+    setState(() {
+      _away = away;
+      if (!away) _fresh = 0;
+    });
+  }
+
+  // Rebuilds on any store change cause this to run. When the thread grows, go
+  // to the newest message, unless the member is reading older ones; then the
+  // button at the bottom counts them.
   void _listenForNewMessages(List<ChatMessage> messages) {
     if (messages.length == _seenCount) return;
+    final int added = messages.length - _seenCount;
+    final bool first = _seenCount == 0;
     _seenCount = messages.length;
+    final bool mine = messages.isNotEmpty && messages.last.sender == MessageSender.user;
+    // Older messages loaded at the top are no reason to move.
+    final bool newest = first || (messages.isNotEmpty && messages.last.id != _lastId);
+    _lastId = messages.isEmpty ? null : messages.last.id;
+    if (!newest) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _glideToBottom();
+      if (first) {
+        _jumpToBottomNow();
+      } else if (!_away || mine) {
+        _glideToBottom();
+      } else if (added > 0) {
+        setState(() => _fresh += added);
+      }
       context.read<AppStore>().markThreadRead(widget.matchId);
     });
   }
+
+  String? _lastId;
 
   void _loadReadersWhenNotesChange(List<ChatMessage> messages, bool open) {
     final int notes = messages.where((ChatMessage m) => m.note != null).length;
@@ -159,6 +196,13 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
     );
+  }
+
+  /// Their family members, who may be let into the chats, or a new invitation.
+  /// Either one answers the question this chat asks at the start.
+  Future<void> _openWali() async {
+    final bool chosen = await showWaliSheet(context, _store);
+    if (chosen && mounted) _store.rememberWaliChoice(widget.matchId);
   }
 
   void _scrollToBottom() {
@@ -238,7 +282,6 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isEmpty) return;
     context.read<AppStore>().sendMessage(widget.matchId, text);
     _textController.clear();
-    _focusNode.unfocus();
     _scrollToBottom();
   }
 
@@ -258,7 +301,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
-      StoreArea.chat, StoreArea.discovery, StoreArea.session, StoreArea.profile,
+      StoreArea.chat, StoreArea.discovery, StoreArea.session, StoreArea.profile, StoreArea.family,
     });
     final MatchProfile match = store.profileById(widget.matchId);
     final List<ChatMessage> messages = store.messages(widget.matchId);
@@ -288,12 +331,17 @@ class _ChatScreenState extends State<ChatScreen> {
             icon: const Icon(Icons.route_outlined, size: 22),
             onPressed: () => context.push(AppRoutes.journey(widget.matchId)),
           ),
-          IconButton(
-            tooltip: trArgs('View {name}\'s profile', <String, Object>{'name': match.firstName}),
-            icon: const Icon(Icons.info_outline_rounded, size: 22),
-            onPressed: () =>
-                context.push(AppRoutes.matchDetail(widget.matchId)),
-          ),
+          if (open)
+            IconButton(
+              key: const Key('chat_wali_open'),
+              tooltip: tr('Your wali in this chat'),
+              icon: Icon(
+                Icons.family_restroom_rounded,
+                size: 22,
+                color: store.chatWalis.isEmpty ? null : AppTheme.brand,
+              ),
+              onPressed: _openWali,
+            ),
           IconButton(
             key: const Key('report_conversation'),
             tooltip: tr('Report this conversation'),
@@ -328,7 +376,9 @@ class _ChatScreenState extends State<ChatScreen> {
               child: _ChatBackdrop(
                 child: messages.isEmpty && open
                     ? _ChatWelcome(match: match)
-                    : ListView.builder(
+                    : Stack(
+                        children: <Widget>[
+                          ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
                         itemCount: messages.length + (canLoadOlder ? 1 : 0),
@@ -345,6 +395,13 @@ class _ChatScreenState extends State<ChatScreen> {
                           }
                           return _messageAt(store, messages, index - (canLoadOlder ? 1 : 0));
                         },
+                          ),
+                          Positioned(
+                            right: 14,
+                            bottom: 12,
+                            child: _JumpButton(shown: _away, fresh: _fresh, onTap: _glideToBottom),
+                          ),
+                        ],
                       ),
               ),
             ),
@@ -352,12 +409,18 @@ class _ChatScreenState extends State<ChatScreen> {
               const _ScamWarning()
             else if (messages.length <= _seedMessageCount)
               const _HadithQuoteStrip(),
-            if (open) ...<Widget>[
+            if (open && !store.waliChoiceMade(widget.matchId))
+              _WaliChoice(
+                onAdd: _openWali,
+                onWithout: () => store.rememberWaliChoice(widget.matchId),
+              )
+            else if (open) ...<Widget>[
               _IcebreakerChips(ideas: _ideas(messages, match), onPick: _insertIcebreaker),
-              _ChatInputBar(
+              ChatComposer(
                 controller: _textController,
                 focusNode: _focusNode,
-                canSend: _canSend,
+                hint: tr('Write with ihsan…'),
+                check: chatTextProblem,
                 onSend: _sendMessage,
               ),
             ] else
