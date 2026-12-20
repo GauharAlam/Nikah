@@ -18,6 +18,8 @@ export interface Stats {
   oldestWaitingAt?: Millis;
   /** Questions to scholars for the team to check, and new scholars' answers to read. */
   qa?: number;
+  /** Members waiting for an answer from the team. */
+  support?: number;
 }
 
 export interface QueueItem {
@@ -161,34 +163,46 @@ export interface LegalRecord {
 // ─── Ask a scholar ───────────────────────────────────────────────────────────
 
 export type Madhab = 'hanafi' | 'shafii' | 'maliki' | 'hanbali';
-export type QaCategory = 'before_nikah' | 'nikah' | 'married_life' | 'family' | 'divorce' | 'basics';
+/** Who a question goes to: the scholars of a madhab, or the legal experts. */
+export type Desk = Madhab | 'legal';
+export type QaCategory = 'before_nikah' | 'nikah' | 'married_life' | 'family' | 'divorce' | 'basics'
+  | 'marriage_law' | 'nikahnama' | 'maintenance' | 'divorce_law';
 export type QaStatus = 'review' | 'open' | 'answered' | 'published' | 'declined' | 'removed';
-export type ReferenceType = 'quran' | 'hadith' | 'book' | 'fatwa';
+export type ReferenceType = 'quran' | 'hadith' | 'book' | 'fatwa' | 'law';
 export interface QaReference { type: ReferenceType; source: string; detail: string }
-export interface QaAnswer { body: string; references: QaReference[]; name: string | null; title: string | null; madhab: Madhab | null; at: Millis }
+export interface QaAnswer { body: string; references: QaReference[]; name: string | null; title: string | null; madhab: Desk | null; at: Millis }
 
 /** A question as a scholar sees it. Never who asked. */
 export interface ScholarQuestion {
-  id: string; category: QaCategory; madhab: Madhab; text: string; public: boolean; status: QaStatus;
+  id: string; category: QaCategory; madhab: Desk; text: string; public: boolean; status: QaStatus;
   askedAt: Millis; assignedTo: string | null; assignedAt: Millis; returnNote: string | null;
   draft: { body: string; references: QaReference[] } | null; answer: QaAnswer | null; publishedAt: Millis; helpful: number;
 }
 /** The same, with what the team needs. Still never who asked. */
 export interface TeamQuestion extends ScholarQuestion { scholar: string | null; reports: number; seeded: boolean; declineReason: string | null }
 export interface QaQueue {
-  review: TeamQuestion[]; answered: TeamQuestion[]; reported: TeamQuestion[]; openByMadhab: Record<Madhab, number>;
+  review: TeamQuestion[]; answered: TeamQuestion[]; reported: TeamQuestion[]; openByMadhab: Partial<Record<Desk, number>>;
 }
 export interface ScholarDesk {
-  me: { name: string; title: string; madhab: Madhab; trusted: boolean; answered: number };
+  me: { name: string; title: string; madhab: Desk; trusted: boolean; answered: number };
   open: ScholarQuestion[]; answered: ScholarQuestion[];
 }
 export interface Scholar {
-  uid: string; email: string | null; name: string; title: string; madhab: Madhab; institution: string;
+  uid: string; email: string | null; name: string; title: string; madhab: Desk; institution: string;
   paid: boolean; trusted: boolean; active: boolean; answered: number; addedAt: Millis;
+  about: string; languages: string[]; showInstitution: boolean; enrolment: string; barCouncil: string; city: string;
 }
 export interface ScholarInput {
-  email: string; name: string; title: string; madhab: Madhab; institution: string; paid: boolean; trusted: boolean; active: boolean;
+  email: string; name: string; title: string; madhab: Desk; institution: string; paid: boolean; trusted: boolean; active: boolean;
+  about: string; languages: string[]; showInstitution: boolean; enrolment: string; barCouncil: string; city: string;
 }
+
+// ─── Chat with the team ──────────────────────────────────────────────────────
+
+export interface SupportThread {
+  uid: string; name: string | null; lastText: string; lastFrom: 'member' | 'team'; lastAt: Millis; waiting: boolean; waitingSince: Millis;
+}
+export interface SupportMessage { id: string; from: 'member' | 'team'; text: string; at: Millis }
 
 export const api = {
   session: () => call<{ uid: string; email: string | null; role: Role; promoted: boolean; owner?: boolean; scholar?: boolean }>('adminSession'),
@@ -256,11 +270,15 @@ export const api = {
   legalHold: (uid: string, on: boolean, reason: string, caseRef = '') => call<{ ok: true }>('adminLegalHold', { uid, on, reason, caseRef }),
 
   qaQueue: () => call<QaQueue>('adminQaQueue'),
-  qaDecide: (id: string, action: 'accept' | 'decline', reason?: string, change: { category?: QaCategory; madhab?: Madhab } = {}) =>
+  qaDecide: (id: string, action: 'accept' | 'decline', reason?: string, change: { category?: QaCategory; madhab?: Desk } = {}) =>
     call<{ ok: true }>('adminQaDecide', { id, action, reason, ...change }),
   qaCheck: (id: string, action: 'publish' | 'return', note?: string) => call<{ ok: true }>('adminQaCheck', { id, action, note }),
   qaRemove: (id: string, reason: string) => call<{ ok: true }>('adminQaRemove', { id, reason }),
-  qaSeed: (category: QaCategory, madhab: Madhab, text: string) => call<{ id: string }>('adminQaSeed', { category, madhab, text }),
+  qaSeed: (category: QaCategory, madhab: Desk, text: string) => call<{ id: string }>('adminQaSeed', { category, madhab, text }),
+  supportList: () => call<{ items: SupportThread[] }>('adminSupportList'),
+  supportThread: (uid: string) => call<{ uid: string; name: string | null; waiting: boolean; messages: SupportMessage[] }>('adminSupportThread', { uid }),
+  supportReply: (uid: string, text: string) => call<{ ok: true }>('adminSupportReply', { uid, text }),
+  supportDone: (uid: string) => call<{ ok: true }>('adminSupportDone', { uid }),
   scholars: () => call<{ scholars: Scholar[] }>('adminScholars'),
   saveScholar: (s: ScholarInput) => call<{ uid: string }>('adminScholarSave', { ...s }),
   scholarDesk: () => call<ScholarDesk>('scholarQueue'),

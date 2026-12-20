@@ -123,7 +123,7 @@ async function passwordLink(email) {
   check('member file shows no message text or reporter', !body.includes('ayesha_farhan'));
 
   // Every member, newest first, a page at a time; a row opens the member file.
-  await menu.getByRole('link', { name: 'Members' }).click();
+  await menu.getByRole('link', { name: 'Members', exact: true }).click();
   await page.getByRole('navigation', { name: 'Pages' }).waitFor();
   const pager = await page.getByRole('navigation', { name: 'Pages' }).innerText();
   check('members page lists everyone with a page count', /of \d+ members/.test(pager) && pager.includes('Page 1 of 1'), pager.replace(/\s+/g, ' '));
@@ -137,7 +137,7 @@ async function passwordLink(email) {
   check('a row in the list opens the member file', true);
 
   // Search, then grant credits.
-  await menu.getByRole('link', { name: 'Members' }).click();
+  await menu.getByRole('link', { name: 'Members', exact: true }).click();
   await page.getByLabel('Search members').fill('Imran');
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('heading', { name: 'Imran Qureshi' }).waitFor();
@@ -172,6 +172,40 @@ async function passwordLink(email) {
   check('a new email is invited, not given a role', await page.getByText(/Open until/).isVisible());
   await shot('10-team');
 
+  // Chat with members: read it, answer it, and it leaves the waiting list.
+  await menu.getByRole('link', { name: /Chat with members/ }).click();
+  await page.getByRole('option', { name: /Ayesha/ }).click();
+  await page.locator('.talk-msg.member', { hasText: 'How do I add my father' }).waitFor();
+  check('a waiting member is marked', await page.getByRole('option', { name: /Waiting 2 h/ }).isVisible());
+  await page.getByLabel('Your answer').fill('Open a chat and tap the family icon at the top.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.locator('.talk-msg.team', { hasText: 'tap the family icon' }).waitFor();
+  await page.getByRole('option', { name: /You: Open a chat/ }).waitFor();
+  check('an answered member stops waiting', (await page.getByRole('option', { name: /Waiting/ }).count()) === 0);
+  await settle();
+  await shot('11a-support');
+
+  // A legal expert, added by the owner, then a question sent on.
+  await menu.getByRole('link', { name: /Scholars/ }).click();
+  await page.getByLabel('Legal expert (advocate)').check();
+  await page.getByLabel('Their Google email').fill('lawyer@nikah.test');
+  await page.getByLabel('Name members see').fill('Nasreen Ali');
+  await page.getByLabel('Enrolment number').fill('D/123/2015');
+  await page.getByLabel('Bar council').fill('Bar Council of Delhi');
+  await page.getByLabel('City').fill('Delhi');
+  await page.getByLabel('Hindi').check();
+  await shot('11b-legal-expert');
+  await page.getByRole('button', { name: 'Add legal expert' }).click();
+  await page.getByRole('cell', { name: /Advocate Nasreen Ali/ }).waitFor();
+  check('a legal expert is added with their enrolment', await page.getByText('Bar Council of Delhi D/123/2015').isVisible());
+  await menu.getByRole('link', { name: /Community questions/ }).click();
+  await page.getByLabel('Who answers').first().selectOption('legal');
+  await page.getByLabel('Topic').first().selectOption('nikahnama');
+  await page.getByRole('button', { name: 'Send to be answered' }).click();
+  await page.getByText('Legal expert 1').waitFor();
+  check('a question can be moved to the legal experts', true);
+  await shot('11c-questions');
+
   await menu.getByRole('link', { name: 'Settings' }).click();
   await page.getByLabel('Proposals per day').waitFor();
   await page.getByLabel('Proposals per day').fill('7');
@@ -184,7 +218,7 @@ async function passwordLink(email) {
   await page.getByRole('cell', { name: 'limits changed' }).waitFor({ timeout: 60000 }).catch(async () => { await shot('fail-audit'); throw new Error('audit page'); });
   await shot('12-audit');
   const audit = await page.locator('tbody').innerText();
-  for (const a of ['profile approve', 'profile changes', 'document approve', 'report uphold', 'member suspended', 'member granted', 'role reviewer', 'limits changed']) {
+  for (const a of ['profile approve', 'profile changes', 'document approve', 'report uphold', 'member suspended', 'member granted', 'role reviewer', 'limits changed', 'support reply', 'scholar add']) {
     check(`audit has "${a}"`, audit.includes(a));
   }
 

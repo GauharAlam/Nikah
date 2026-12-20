@@ -532,3 +532,13 @@ dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
   .shell { display: block; }
   .main { padding: 0; max-width: none; }
 }
+
+/* ─── Chat with members ─────────────────────────────────────────────────────── */
+.one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk { display: flex; flex-direction: column; }
+.talk-log { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; min-height: 240px; max-height: calc(100vh - 420px); overflow-y: auto; }
+.talk-msg { max-width: min(520px, 85%); padding: 10px 14px; border-radius: 16px 16px 16px 5px; background: var(--surface-2); align-self: flex-start; }
+.talk-msg.team { align-self: flex-end; background: var(--brand-soft); border-radius: 16px 16px 5px 16px; }
+.talk-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-msg small { color: var(--text-3); font-size: 12px; }
+.talk-box { display: grid; gap: 10px; padding: 16px 22px 20px; border-top: 1px solid var(--border); }

@@ -1,21 +1,29 @@
 // Words for the Ask a scholar pages, and the same checks the server makes on
 // an answer, so a scholar learns what is missing before sending.
-import type { Madhab, QaCategory, QaReference, QaStatus, ReferenceType } from './api';
+import type { Desk, Madhab, QaCategory, QaReference, QaStatus, ReferenceType } from './api';
 
 export const MADHABS: Madhab[] = ['hanafi', 'shafii', 'maliki', 'hanbali'];
 export const MADHAB_LABEL: Record<Madhab, string> = { hanafi: 'Hanafi', shafii: "Shafi'i", maliki: 'Maliki', hanbali: 'Hanbali' };
 
+/** Everywhere a question can go: the four madhabs, then the legal experts. */
+export const DESKS: Desk[] = [...MADHABS, 'legal'];
+export const DESK_LABEL: Record<Desk, string> = { ...MADHAB_LABEL, legal: 'Legal expert' };
+
 export const CATEGORIES: QaCategory[] = ['before_nikah', 'nikah', 'married_life', 'family', 'divorce', 'basics'];
+export const LEGAL_CATEGORIES: QaCategory[] = ['marriage_law', 'nikahnama', 'maintenance', 'divorce_law'];
+export const categoriesOf = (desk: Desk): QaCategory[] => (desk === 'legal' ? LEGAL_CATEGORIES : CATEGORIES);
 export const CATEGORY_LABEL: Record<QaCategory, string> = {
   before_nikah: 'Before nikah', nikah: 'Nikah', married_life: 'Married life', family: 'Family and in-laws',
   divorce: 'Talaq, khula and iddat', basics: 'Basics of deen',
+  marriage_law: 'Marriage registration', nikahnama: 'Nikahnama and mahr', maintenance: 'Maintenance', divorce_law: 'Divorce law',
 };
 
 export const TITLES = ['Mufti', 'Maulana', 'Alim', 'Alimah', 'Shaikh'];
+export const titlesOf = (desk: Desk): string[] => (desk === 'legal' ? ['Advocate'] : TITLES);
 
-export const REFERENCE_TYPES: ReferenceType[] = ['quran', 'hadith', 'book', 'fatwa'];
+export const referenceTypesOf = (desk: Desk): ReferenceType[] => (desk === 'legal' ? ['law', 'quran', 'hadith', 'book'] : ['quran', 'hadith', 'book', 'fatwa']);
 export const REFERENCE_LABEL: Record<ReferenceType, string> = {
-  quran: 'Quran', hadith: 'Hadith', book: 'Fiqh book', fatwa: 'Fatwa of a Darul Ifta',
+  quran: 'Quran', hadith: 'Hadith', book: 'Fiqh book', fatwa: 'Fatwa of a Darul Ifta', law: 'Act or judgment',
 };
 /** What goes in the two boxes of each kind of reference. */
 export const REFERENCE_HINT: Record<ReferenceType, [string, string]> = {
@@ -23,10 +31,11 @@ export const REFERENCE_HINT: Record<ReferenceType, [string, string]> = {
   hadith: ['Collection, e.g. Sahih Bukhari', 'Number and grade, e.g. 5090, Sahih'],
   book: ['Book, e.g. Al-Hidayah', 'Volume and page'],
   fatwa: ['Darul Ifta', 'Fatwa number or link'],
+  law: ['Act or case, e.g. Special Marriage Act, 1954', 'Section, or court and year'],
 };
 
 export const STATUS_LABEL: Record<QaStatus, string> = {
-  review: 'Team is checking', open: 'With scholars', answered: 'Answer being read', published: 'Published',
+  review: 'Team is checking', open: 'Being answered', answered: 'Answer being read', published: 'Published',
   declined: 'Declined', removed: 'Taken down',
 };
 
@@ -55,6 +64,7 @@ export const cleanReferences = (refs: QaReference[]): QaReference[] => refs
 /** Common reasons to decline a question. */
 export const DECLINE_TEMPLATES = [
   'This is about your own case. Please meet a local mufti or Darul Qaza, who can hear all the details.',
+  'This needs your own lawyer or the free Legal Services Authority in your district, who can see your papers.',
   'This is outside what our scholars answer here: marriage, family and the basics of deen.',
   'This question is already answered. Please search the answers first.',
   'Please ask it without names or details that could identify someone.',

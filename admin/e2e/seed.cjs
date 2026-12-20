@@ -96,6 +96,18 @@ async function main() {
   await db.doc('proposals/farhan_ayesha').set({ from: 'farhan', to: 'ayesha', status: 'pending', createdAt: Timestamp.now() });
   await db.doc('purchases/p1').set({ uid: 'imran', platform: 'android', productId: 'nikah_monthly', kind: 'subscription', state: 'active', expiresAt: now + 20 * DAY, createdAt: Timestamp.fromMillis(now - 10 * DAY) });
   await db.doc('purchases/p2').set({ uid: 'imran', platform: 'android', productId: 'nikah_credits_small', kind: 'credits', state: 'refunded', expiresAt: null, createdAt: Timestamp.fromMillis(now - 3 * DAY) });
+
+  // A member who wrote to the team, a question to check, and someone to add as a legal expert.
+  await db.doc('support/ayesha').set({
+    lastText: 'How do I add my father to my chats?', lastFrom: 'member', lastAt: Timestamp.fromMillis(now - 2 * 3600000),
+    waiting: true, waitingSince: Timestamp.fromMillis(now - 2 * 3600000), createdAt: Timestamp.fromMillis(now - 2 * 3600000), unreadMember: 0,
+  });
+  await db.doc('support/ayesha/messages/m1').set({ from: 'member', text: 'How do I add my father to my chats?', at: Timestamp.fromMillis(now - 2 * 3600000) });
+  await db.doc('qa/q1').set({
+    category: 'nikah', madhab: 'hanafi', text: 'Can the mahr be paid in parts after the nikah?', public: true, status: 'review',
+    askedAt: Timestamp.fromMillis(now - 3600000), helpful: 0, reports: 0, listed: false,
+  });
+  await user('lawyer', { email: 'lawyer@nikah.test', emailVerified: true, password: 'test-pass-123' });
   console.log('seeded');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -18,7 +18,8 @@ export const GROUPS: { title: string; pages: PageInfo[] }[] = [
     pages: [
       { path: '/review', label: 'Profile reviews', icon: 'review', area: 'review', count: (s) => s.queue },
       { path: '/documents', label: 'Documents', icon: 'documents', area: 'review', count: (s) => s.documents },
-      { path: '/questions', label: 'Ask a scholar', icon: 'questions', area: 'review', count: (s) => s.qa },
+      { path: '/questions', label: 'Community questions', icon: 'questions', area: 'review', count: (s) => s.qa },
+      { path: '/support', label: 'Chat with members', icon: 'chat', area: 'review', who: 'admin', count: (s) => s.support },
       { path: '/desk', label: 'Questions for you', icon: 'desk', area: 'review', who: 'scholar' },
     ],
   },
@@ -35,7 +36,7 @@ export const GROUPS: { title: string; pages: PageInfo[] }[] = [
     pages: [
       { path: '/members', label: 'Members', icon: 'members', area: 'people' },
       { path: '/team', label: 'Team', icon: 'team', area: 'people', who: 'admin' },
-      { path: '/scholars', label: 'Scholars', icon: 'scholars', area: 'people', who: 'owner' },
+      { path: '/scholars', label: 'Scholars & legal experts', icon: 'scholars', area: 'people', who: 'owner' },
     ],
   },
   {

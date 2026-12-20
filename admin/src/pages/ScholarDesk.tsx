@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { api, type QaAnswer, type QaReference, type ReferenceType, type ScholarQuestion } from '../api';
 import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkCards, ago, useAction, useLoad } from '../components/ui';
 import {
-  ANSWER_MAX, CATEGORY_LABEL, MADHAB_LABEL, REFERENCE_HINT, REFERENCE_LABEL, REFERENCE_TYPES, STATUS_LABEL,
-  answerProblem, cleanReferences,
+  ANSWER_MAX, CATEGORY_LABEL, DESK_LABEL, REFERENCE_HINT, REFERENCE_LABEL, STATUS_LABEL,
+  answerProblem, cleanReferences, referenceTypesOf,
 } from '../qa';
 
 /**
@@ -22,7 +22,7 @@ export function ScholarDesk() {
     await desk.reload();
   };
   const leave = async (q: ScholarQuestion) => {
-    if (await run(q.id, () => api.scholarClaim(q.id, true), 'Left for another scholar.')) {
+    if (await run(q.id, () => api.scholarClaim(q.id, true), 'Left for someone else.')) {
       setWriting(null);
       await desk.reload();
     }
@@ -32,7 +32,7 @@ export function ScholarDesk() {
     <div className="stack">
       <PageHead
         title="Questions for you"
-        intro={d ? `${d.me.title} ${d.me.name} · ${MADHAB_LABEL[d.me.madhab]}. You see questions of your madhab only, never who asked.` : undefined}
+        intro={d ? `${d.me.title} ${d.me.name} · ${DESK_LABEL[d.me.madhab]}. You see ${d.me.madhab === 'legal' ? 'legal questions' : 'questions of your madhab'} only, never who asked.` : undefined}
         actions={<Button small busy={desk.loading && !!d} onClick={() => void desk.reload()}>Refresh</Button>}
       />
       {desk.error && <ErrorBox error={desk.error} onRetry={() => void desk.reload()} />}
@@ -40,11 +40,15 @@ export function ScholarDesk() {
       {d && (
         <>
           <div className="card card-pad muted">
-            Every answer needs at least one reference: Quran, Hadith, a fiqh book or a Darul Ifta fatwa.{' '}
+            {d.me.madhab === 'legal'
+              ? 'Every answer needs at least one reference: the Act and section, or the judgment.'
+              : 'Every answer needs at least one reference: Quran, Hadith, a fiqh book or a Darul Ifta fatwa.'}{' '}
             {d.me.trusted
               ? 'Your answers go to members as soon as you send them.'
               : 'Your answers are read by the team before members see them.'}{' '}
-            For someone's own talaq or khula case, ask them to meet a local mufti or Darul Qaza.
+            {d.me.madhab === 'legal'
+              ? 'Explain the law in general. Do not advise on one case, offer your services or give your number: the Bar Council does not allow advocates to find work this way.'
+              : "For someone's own talaq or khula case, ask them to meet a local mufti or Darul Qaza."}
           </div>
 
           <h2 className="section-title">Open ({d.open.length})</h2>
@@ -86,7 +90,7 @@ function QuestionText({ q, extra }: { q: ScholarQuestion; extra?: ReactNode }) {
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="chips">
-        <Badge tone="gold">{MADHAB_LABEL[q.madhab]}</Badge>
+        <Badge tone="gold">{DESK_LABEL[q.madhab]}</Badge>
         <Badge>{CATEGORY_LABEL[q.category]}</Badge>
         {!q.public && <Badge>Private: only the asker reads the answer</Badge>}
         {extra}
@@ -101,7 +105,7 @@ function QuestionText({ q, extra }: { q: ScholarQuestion; extra?: ReactNode }) {
 export function AnswerView({ answer }: { answer: QaAnswer }) {
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <div className="muted">{answer.title} {answer.name}{answer.madhab ? ` · ${MADHAB_LABEL[answer.madhab]}` : ''}</div>
+      <div className="muted">{answer.title} {answer.name}{answer.madhab ? ` · ${DESK_LABEL[answer.madhab]}` : ''}</div>
       <div style={{ whiteSpace: 'pre-wrap' }}>{answer.body}</div>
       <div>
         <b>References</b>
@@ -120,7 +124,7 @@ function AnswerEditor({ q, onSent, onCancel }: {
 }) {
   const { busy, run } = useAction();
   const [body, setBody] = useState(q.draft?.body ?? '');
-  const [refs, setRefs] = useState<QaReference[]>(q.draft?.references.length ? q.draft.references : [emptyRef()]);
+  const [refs, setRefs] = useState<QaReference[]>(q.draft?.references.length ? q.draft.references : [emptyRef(referenceTypesOf(q.madhab)[0])]);
   const [tried, setTried] = useState(false);
   const problem = answerProblem(body, refs);
   const setRef = (i: number, change: Partial<QaReference>) => setRefs(refs.map((r, j) => (j === i ? { ...r, ...change } : r)));
@@ -146,7 +150,7 @@ function AnswerEditor({ q, onSent, onCancel }: {
           <div key={i} className="actions" style={{ alignItems: 'flex-end' }}>
             <label className="field"><span>Kind</span>
               <select className="input" value={r.type} onChange={(e) => setRef(i, { type: e.target.value as ReferenceType })}>
-                {REFERENCE_TYPES.map((t) => <option key={t} value={t}>{REFERENCE_LABEL[t]}</option>)}
+                {referenceTypesOf(q.madhab).map((t) => <option key={t} value={t}>{REFERENCE_LABEL[t]}</option>)}
               </select>
             </label>
             <label className="field" style={{ flex: '1 1 200px' }}><span>Source</span>
@@ -163,7 +167,7 @@ function AnswerEditor({ q, onSent, onCancel }: {
       {tried && problem && <div className="error">{problem}</div>}
       <div className="actions">
         <Button variant="primary" busy={busy === 'send'} onClick={() => void send()}>Send answer</Button>
-        <Button variant="ghost" onClick={onCancel}>Leave it for another scholar</Button>
+        <Button variant="ghost" onClick={onCancel}>Leave it for someone else</Button>
       </div>
     </div>
   );

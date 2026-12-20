@@ -25,6 +25,7 @@ import { ScholarDesk } from './pages/ScholarDesk';
 import { Scholars } from './pages/Scholars';
 import { Settings } from './pages/Settings';
 import { GateFrame, SignIn } from './pages/SignIn';
+import { Support } from './pages/Support';
 import { Team } from './pages/Team';
 import { staffTitle, type StaffTitle } from './people';
 import { SessionProvider, useSession, useStaff } from './session';
@@ -170,6 +171,8 @@ function Shell() {
             <Route path="/documents" element={<Documents />} />
             <Route path="/questions" element={<Questions />} />
             {staff.scholar && <Route path="/desk" element={<ScholarDesk />} />}
+            <Route path="/support" element={<AdminOnly><Support /></AdminOnly>} />
+            <Route path="/support/:uid" element={<AdminOnly><Support /></AdminOnly>} />
             <Route path="/scholars" element={<OwnerOnly><Scholars /></OwnerOnly>} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/risk" element={<Risk />} />
@@ -211,7 +214,7 @@ function OwnerOnly({ children }: { children: ReactNode }) {
 /** A scholar not on the team sees their own questions and nothing else. */
 function ScholarShell({ user }: { user: User }) {
   return (
-    <Frame name="Nikah" note="Ask a scholar" home="review" user={user} title="Scholar"
+    <Frame name="Nikah" note="Community answers" home="review" user={user} title="Scholar"
       menu={<PageLink page={{ path: '/', label: 'Questions for you', icon: 'desk', area: 'review' }} />}>
       <ScholarDesk />
     </Frame>

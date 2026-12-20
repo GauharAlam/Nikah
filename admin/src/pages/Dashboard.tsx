@@ -82,6 +82,9 @@ export function Dashboard() {
               <Todo icon="documents" label="Documents" value={s.documents} to="/documents" area="review" note="ID, degree, work" />
               <Todo icon="reports" label="Open reports" value={s.reports} to="/reports" area="safety" note="Members and system" />
               <Todo icon="hold" label="Profiles on hold" value={s.held} to="/reports" area="safety" note="Hidden until you decide" />
+              {staff.role === 'admin' && s.support !== undefined && (
+                <Todo icon="chat" label="Members waiting" value={s.support} to="/support" area="review" note="Wrote to the team" />
+              )}
             </div>
           </section>
 

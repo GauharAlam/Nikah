@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { api, type Madhab, type QaCategory, type TeamQuestion } from '../api';
+import { api, type Desk, type QaCategory, type TeamQuestion } from '../api';
 import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkCards, ago, useAction, useAskReason, useLoad } from '../components/ui';
-import { CATEGORIES, CATEGORY_LABEL, DECLINE_TEMPLATES, MADHABS, MADHAB_LABEL } from '../qa';
+import { CATEGORY_LABEL, DECLINE_TEMPLATES, DESKS, DESK_LABEL, categoriesOf } from '../qa';
 import { useStaff } from '../session';
 import { AnswerView } from './ScholarDesk';
 
@@ -18,8 +18,8 @@ export function Questions() {
   const ask = useAskReason();
   const q = queue.data;
 
-  const accept = async (item: TeamQuestion, change: { category?: QaCategory; madhab?: Madhab }) => {
-    if (await run(item.id, () => api.qaDecide(item.id, 'accept', undefined, change), 'Sent to the scholars.')) await queue.reload();
+  const accept = async (item: TeamQuestion, change: { category?: QaCategory; madhab?: Desk }) => {
+    if (await run(item.id, () => api.qaDecide(item.id, 'accept', undefined, change), 'Sent to be answered.')) await queue.reload();
   };
   const decline = async (item: TeamQuestion) => {
     const reason = await ask({
@@ -43,8 +43,8 @@ export function Questions() {
   return (
     <div className="stack">
       <PageHead
-        title="Ask a scholar"
-        intro="Members ask about deen and marriage; scholars the owner added answer with references. Questions never show who asked."
+        title="Community questions"
+        intro="Members ask about deen and marriage; scholars and legal experts the owner added answer with references. Questions never show who asked."
         actions={<Button small busy={queue.loading && !!q} onClick={() => void queue.reload()}>Refresh</Button>}
       />
       {queue.error && <ErrorBox error={queue.error} onRetry={() => void queue.reload()} />}
@@ -52,8 +52,8 @@ export function Questions() {
       {q && (
         <>
           <div className="card card-pad actions">
-            <b style={{ marginRight: 6 }}>With scholars now</b>
-            {MADHABS.map((m) => <Badge key={m} tone={q.openByMadhab[m] > 0 ? 'info' : 'plain'}>{MADHAB_LABEL[m]} {q.openByMadhab[m] ?? 0}</Badge>)}
+            <b style={{ marginRight: 6 }}>Being answered now</b>
+            {DESKS.map((m) => <Badge key={m} tone={(q.openByMadhab[m] ?? 0) > 0 ? 'info' : 'plain'}>{DESK_LABEL[m]} {q.openByMadhab[m] ?? 0}</Badge>)}
           </div>
 
           <h2 className="section-title">New questions ({q.review.length})</h2>
@@ -96,7 +96,7 @@ function QuestionHead({ item, extra }: { item: TeamQuestion; extra?: ReactNode }
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="chips">
-        <Badge tone="gold">{MADHAB_LABEL[item.madhab]}</Badge>
+        <Badge tone="gold">{DESK_LABEL[item.madhab]}</Badge>
         <Badge>{CATEGORY_LABEL[item.category]}</Badge>
         <Badge tone={item.public ? 'info' : 'plain'}>{item.public ? 'Public' : 'Private'}</Badge>
         {item.seeded && <Badge>Added by the team</Badge>}
@@ -108,28 +108,42 @@ function QuestionHead({ item, extra }: { item: TeamQuestion; extra?: ReactNode }
   );
 }
 
+/** Who answers, then a topic they answer. */
+function DeskAndTopic({ desk, category, onChange }: { desk: Desk; category: QaCategory; onChange: (desk: Desk, category: QaCategory) => void }) {
+  const topics = categoriesOf(desk);
+  return (
+    <>
+      <label className="field"><span>Who answers</span>
+        <select className="input" value={desk} onChange={(e) => {
+          const next = e.target.value as Desk;
+          const its = categoriesOf(next);
+          onChange(next, its.includes(category) ? category : its[0]!);
+        }}>
+          {DESKS.map((m) => <option key={m} value={m}>{DESK_LABEL[m]}</option>)}
+        </select>
+      </label>
+      <label className="field"><span>Topic</span>
+        <select className="input" value={category} onChange={(e) => onChange(desk, e.target.value as QaCategory)}>
+          {topics.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+        </select>
+      </label>
+    </>
+  );
+}
+
 function NewQuestion({ item, busy, onAccept, onDecline }: {
-  item: TeamQuestion; busy: boolean; onAccept: (c: { category?: QaCategory; madhab?: Madhab }) => void; onDecline: () => void;
+  item: TeamQuestion; busy: boolean; onAccept: (c: { category?: QaCategory; madhab?: Desk }) => void; onDecline: () => void;
 }) {
   const [category, setCategory] = useState<QaCategory>(item.category);
-  const [madhab, setMadhab] = useState<Madhab>(item.madhab);
+  const [desk, setDesk] = useState<Desk>(item.madhab);
   return (
     <div className="card card-pad stack" style={{ gap: 10 }}>
       <QuestionHead item={item} />
       <div className="actions" style={{ alignItems: 'flex-end' }}>
-        <label className="field"><span>Topic</span>
-          <select className="input" value={category} onChange={(e) => setCategory(e.target.value as QaCategory)}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-          </select>
-        </label>
-        <label className="field"><span>Madhab</span>
-          <select className="input" value={madhab} onChange={(e) => setMadhab(e.target.value as Madhab)}>
-            {MADHABS.map((m) => <option key={m} value={m}>{MADHAB_LABEL[m]}</option>)}
-          </select>
-        </label>
+        <DeskAndTopic desk={desk} category={category} onChange={(d, c) => { setDesk(d); setCategory(c); }} />
         <Button variant="primary" small busy={busy} onClick={() => onAccept({
-          ...(category !== item.category ? { category } : {}), ...(madhab !== item.madhab ? { madhab } : {}),
-        })}>Send to scholars</Button>
+          ...(category !== item.category ? { category } : {}), ...(desk !== item.madhab ? { madhab: desk } : {}),
+        })}>Send to be answered</Button>
         <Button variant="danger" small onClick={onDecline}>Decline</Button>
       </div>
     </div>
@@ -141,10 +155,10 @@ function SeedForm({ onDone }: { onDone: () => void }) {
   const { busy, run } = useAction();
   const [text, setText] = useState('');
   const [category, setCategory] = useState<QaCategory>('nikah');
-  const [madhab, setMadhab] = useState<Madhab>('hanafi');
+  const [desk, setDesk] = useState<Desk>('hanafi');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run('seed', () => api.qaSeed(category, madhab, text.trim()), 'Added. It is with the scholars now.')) {
+    if (await run('seed', () => api.qaSeed(category, desk, text.trim()), 'Added. It is waiting for an answer now.')) {
       setText('');
       onDone();
     }
@@ -152,21 +166,12 @@ function SeedForm({ onDone }: { onDone: () => void }) {
   return (
     <form className="card card-pad stack" style={{ gap: 12 }} onSubmit={(e) => void submit(e)}>
       <h2>Add a common question</h2>
-      <p className="muted">It goes straight to the scholars and is answered in public, so members find answers on day one.</p>
+      <p className="muted">It goes straight to who you choose and is answered in public, so members find answers on day one.</p>
       <label className="field"><span>Question</span>
         <textarea className="input" value={text} required minLength={20} maxLength={1000} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="actions" style={{ alignItems: 'flex-end' }}>
-        <label className="field"><span>Topic</span>
-          <select className="input" value={category} onChange={(e) => setCategory(e.target.value as QaCategory)}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-          </select>
-        </label>
-        <label className="field"><span>Madhab</span>
-          <select className="input" value={madhab} onChange={(e) => setMadhab(e.target.value as Madhab)}>
-            {MADHABS.map((m) => <option key={m} value={m}>{MADHAB_LABEL[m]}</option>)}
-          </select>
-        </label>
+        <DeskAndTopic desk={desk} category={category} onChange={(d, c) => { setDesk(d); setCategory(c); }} />
         <button type="submit" className="btn primary" disabled={busy === 'seed' || text.trim().length < 20}>Add question</button>
       </div>
     </form>

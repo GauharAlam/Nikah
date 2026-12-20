@@ -9,11 +9,12 @@ describe('menu', () => {
   const labels = (w: Parameters<typeof menuFor>[0]) => menuFor(w).flatMap((g) => g.pages.map((p) => p.label));
   it('shows each role only its own pages', () => {
     const reviewer = labels({ role: 'reviewer', owner: false, scholar: false });
-    expect(reviewer).toEqual(['Profile reviews', 'Documents', 'Ask a scholar', 'Reports', 'Fraud & risk', 'Members']);
+    expect(reviewer).toEqual(['Profile reviews', 'Documents', 'Community questions', 'Reports', 'Fraud & risk', 'Members']);
     const admin = labels({ role: 'admin', owner: false, scholar: false });
     expect(admin).toContain('Settings');
+    expect(admin).toContain('Chat with members');
     expect(admin).not.toContain('Legal records');
-    expect(labels({ role: 'admin', owner: true, scholar: false })).toEqual(expect.arrayContaining(['Legal records', 'Scholars']));
+    expect(labels({ role: 'admin', owner: true, scholar: false })).toEqual(expect.arrayContaining(['Legal records', 'Scholars & legal experts']));
     expect(labels({ role: 'reviewer', owner: false, scholar: true })).toContain('Questions for you');
   });
   it('gives every page its own icon', () => {
