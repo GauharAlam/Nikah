@@ -54,6 +54,13 @@ export async function activeUid(req: CallableRequest): Promise<string> {
   return uid;
 }
 
+/** An admin, who may do more than a reviewer. */
+export function adminUid(req: CallableRequest): string {
+  const uid = uidOf(req);
+  if (req.auth?.token.admin !== true) throw new HttpsError('permission-denied', 'Admins only.');
+  return uid;
+}
+
 export function reviewerUid(req: CallableRequest): string {
   const uid = uidOf(req);
   if (req.auth?.token.reviewer !== true) throw new HttpsError('permission-denied', 'Reviewers only.');

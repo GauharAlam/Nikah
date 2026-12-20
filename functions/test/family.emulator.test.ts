@@ -207,6 +207,8 @@ test('with read_chats a guardian reads and writes, and both people are told', as
   assert.ok(read.messages.some((x: { text: string; from: string }) => x.text === 'Assalamu alaikum' && x.from === 'other'));
 
   await parent('familySendMessage', { member: ownerId, other: otherId, text: 'Wa alaikum assalam, I am her father.' });
+  assert.equal(await code(parent('familySendMessage', { member: ownerId, other: otherId, text: 'Call me on 98765 43210' })),
+    'functions/invalid-argument', 'only text, for a guardian too');
   const sent = (await db.collection(`matches/${pair}/messages`).where('sender', '==', parentId).get()).docs[0].data();
   assert.equal(sent.waliOf, ownerId);
   assert.equal(sent.senderName, 'Abu');

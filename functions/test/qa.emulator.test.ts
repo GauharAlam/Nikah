@@ -235,3 +235,74 @@ test('an address nobody proved cannot become a scholar, and a deleted scholar le
   const left = (await db.doc('scholars/sch9').get()).data()!;
   assert.deepEqual([left.active, left.email, left.institution, left.name], [false, undefined, undefined, 'Name sch9']);
 });
+
+test('an expert has a page of their own: who they are and their public answers, never their account', async () => {
+  const member = await user('qx1', { approved: true });
+  const own = await owner();
+  const sch = await scholar('sch10', 'maliki', true);
+  await own('adminScholarSave', {
+    email: 'sch10@scholar.test', name: 'Name sch10', title: 'Mufti', madhab: 'maliki', institution: 'Darul Uloom X', trusted: true,
+    about: 'Teaches fiqh.', languages: ['Hindi', 'Urdu', 'Hindi', ''], showInstitution: false,
+  });
+  assert.equal(await code((await user('qx0', {}))('qaExperts')), 'functions/permission-denied');
+  const mine = (await member('qaExperts')).items.find((e: any) => e.name === 'Name sch10');
+  assert.deepEqual([mine.title, mine.madhab, mine.languages], ['Mufti', 'maliki', ['Hindi', 'Urdu']]);
+  assert.equal(JSON.stringify(mine).includes('sch10@'), false);
+  assert.notEqual(mine.id, 'sch10', 'the account id stays with the server');
+
+  const open = (await own('adminQaSeed', { category: 'nikah', madhab: 'maliki', text: QUESTION })).id;
+  await sch('scholarAnswer', { id: open, body: BODY, references: REFS });
+  const asker = await user('qx2', { approved: true });
+  const secret = (await asker('qaAsk', { category: 'nikah', madhab: 'maliki', text: QUESTION, public: false })).id;
+  await own('adminQaDecide', { id: secret, action: 'accept' });
+  await sch('scholarAnswer', { id: secret, body: BODY, references: REFS });
+
+  const page = await member('qaExpert', { id: mine.id });
+  assert.deepEqual([page.about, page.institution, page.answered], ['Teaches fiqh.', '', 2]);
+  assert.deepEqual(page.answers.map((a: any) => a.id), [open], 'a private answer is not on the page');
+  assert.equal(page.answers[0].answer.expert, mine.id);
+  assert.equal(JSON.stringify(page).includes('scholar.test'), false);
+
+  // Where they studied shows only when they agreed; a field left out stays as it was.
+  await own('adminScholarSave', { email: 'sch10@scholar.test', name: 'Name sch10', title: 'Mufti', madhab: 'maliki', institution: 'Darul Uloom X', showInstitution: true });
+  const agreed = await member('qaExpert', { id: mine.id });
+  assert.deepEqual([agreed.institution, agreed.about], ['Darul Uloom X', 'Teaches fiqh.']);
+
+  await own('adminScholarSave', { email: 'sch10@scholar.test', name: 'Name sch10', title: 'Mufti', madhab: 'maliki', active: false });
+  assert.equal(await code(member('qaExpert', { id: mine.id })), 'functions/not-found');
+  assert.equal((await member('qaExperts')).items.some((e: any) => e.id === mine.id), false);
+});
+
+test('a legal question goes only to a legal expert, and an app that does not know about them never gets one', async () => {
+  const member = await user('ql1', { approved: true });
+  const own = await owner();
+  const text = 'How do we register our nikah under the Special Marriage Act?';
+  assert.equal(await code(member('qaAsk', { category: 'marriage_law', madhab: 'legal', text })), 'functions/failed-precondition', 'nobody to answer yet');
+
+  await getAuth().createUser({ uid: 'law1', email: 'law1@scholar.test', emailVerified: true });
+  const form = { email: 'law1@scholar.test', name: 'Name law1', title: 'Advocate', madhab: 'legal', trusted: true };
+  assert.equal(await code(own('adminScholarSave', form)), 'functions/invalid-argument', 'the enrolment number is needed');
+  assert.equal(await code(own('adminScholarSave', { ...form, title: 'Mufti', enrolment: 'D/1/2010', barCouncil: 'Delhi' })), 'functions/invalid-argument');
+  await own('adminScholarSave', { ...form, enrolment: 'D/1/2010', barCouncil: 'Bar Council of Delhi', city: 'Delhi' });
+  const law = await user('law1', { scholar: true });
+
+  assert.equal(await code(member('qaAsk', { category: 'nikah', madhab: 'legal', text })), 'functions/invalid-argument', 'a fiqh topic is for a scholar');
+  assert.equal(await code(member('qaAsk', { category: 'marriage_law', madhab: 'hanafi', text })), 'functions/invalid-argument');
+  const { id } = await member('qaAsk', { category: 'marriage_law', madhab: 'legal', text });
+  assert.equal(await code(own('adminQaDecide', { id, action: 'accept', madhab: 'hanafi' })), 'functions/invalid-argument', 'moving it needs a topic that fits');
+  await own('adminQaDecide', { id, action: 'accept' });
+  assert.equal((await own('adminQaQueue')).openByMadhab.legal, 1);
+  assert.deepEqual((await law('scholarQueue')).open.map((q: any) => q.id), [id]);
+  await law('scholarAnswer', { id, body: BODY, references: [{ type: 'law', source: 'Special Marriage Act, 1954', detail: 'Section 15' }] });
+
+  const note = (await db.collection('accounts/ql1/notifications').where('type', '==', 'qa').get()).docs[0].data();
+  assert.equal(note.body, 'A legal expert answered your question.');
+  assert.equal((await member('qaList', {})).items.some((i: any) => i.id === id), false, 'an older app never gets one');
+  assert.ok((await member('qaList', { legal: true })).items.some((i: any) => i.id === id));
+  assert.deepEqual((await member('qaList', { madhab: 'legal' })).items.map((i: any) => i.id), [id]);
+
+  const expert = (await member('qaExperts')).items.find((e: any) => e.madhab === 'legal');
+  assert.equal(expert.answered, null, 'no count: advocates are not ranked');
+  const page = await member('qaExpert', { id: expert.id });
+  assert.deepEqual([page.enrolment, page.barCouncil, page.city], ['D/1/2010', 'Bar Council of Delhi', 'Delhi']);
+});

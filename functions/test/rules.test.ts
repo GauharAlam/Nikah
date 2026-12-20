@@ -1136,3 +1136,20 @@ test('the non-smokers filter shows only people who said never', () => {
   assert.ok(!r.matchesFilters(card(), { smoking: 'Never' }), 'not answered is left out');
   assert.ok(r.matchesFilters(card('Sometimes'), {}));
 });
+
+test('a chat message holds only text: no numbers, links, emails or handles', () => {
+  const cases = JSON.parse(readFileSync('../test/fixtures/chat_text_cases.json', 'utf8')) as Record<'fine' | 'number' | 'link', string[]>;
+  for (const t of cases.fine) assert.equal(r.chatTextProblem(t), null, t);
+  for (const t of cases.number) assert.match(r.chatTextProblem(t) ?? '', /numbers/, t);
+  for (const t of cases.link) assert.match(r.chatTextProblem(t) ?? '', /Links/, t);
+});
+
+test('a legal topic goes with the legal desk and a fiqh topic with a madhab, and an expert id hides the account', () => {
+  assert.ok(r.isQaDesk('legal') && r.isQaDesk('hanafi') && !r.isQaDesk('jafari'));
+  assert.ok(r.isDeskCategory('legal', 'maintenance') && !r.isDeskCategory('legal', 'nikah'));
+  assert.ok(r.isDeskCategory('maliki', 'nikah') && !r.isDeskCategory('maliki', 'maintenance'));
+  assert.equal(r.expertId('abc'), r.expertId('abc'));
+  assert.ok(!r.expertId('abc').includes('abc') && r.expertId('abc').length === 24);
+  assert.equal(r.NOTIFICATION_CATEGORIES.support, 'account');
+  for (const t of ['The Nikah team replied', 'Open the chat to read it.', 'A legal expert answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
+});

@@ -14,5 +14,7 @@ export * from './purchases';
 export * from './admin';
 export * from './legal';
 export * from './qa';
-export * from './warm';
+export * from './support';
+// Off since 20 December 2026 to save money. To wake the busy functions again, put this line back and deploy keepWarm.
+// export * from './warm';
 export { nudgeUnfinishedProfiles, remindPendingProposals, sendProfileOfDay, sendWeeklyDigest } from './suggestions';

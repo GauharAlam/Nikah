@@ -12,13 +12,17 @@
 // to read it first (`answered`). The team can decline a question with a
 // reason, return an answer to its scholar, or take a published one down.
 //
+// Legal questions use the same road: `madhab` holds 'legal' instead of a school,
+// and only the legal experts the owner added answer them. An app that does not
+// know about them never gets one, as `qaList` leaves them out unless asked.
+//
 // Everything here is read and written through these functions: the rules
 // give clients no access to `qa`, `qaOwners` or `scholars`.
 import { getAuth } from 'firebase-admin/auth';
 import { DocumentSnapshot, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, approvedUid, audit, db, idArg, notify, ownerUid, reviewerUid, stringArg, uidOf } from './shared';
+import { accountRef, adminUid, approvedUid, audit, db, idArg, notify, ownerUid, reviewerUid, stringArg, uidOf } from './shared';
 
 const DAY = 86400000;
 /** A scholar who took a question and went quiet frees it for others after this long. */
@@ -34,12 +38,13 @@ function trimmed(v: unknown, name: string, max: number): string {
   return stringArg(typeof v === 'string' ? v.trim() : v, name, max);
 }
 
-/** An answer as members see it: the scholar by name, title and madhab only. */
+/** An answer as members see it: the scholar by name, title and madhab, and the id of their page. */
 function answerOf(a: Record<string, unknown> | undefined) {
   if (!a) return null;
   return {
     body: a.body, references: a.references ?? [], name: a.name ?? null, title: a.title ?? null,
     madhab: a.madhab ?? null, at: millis(a.at),
+    expert: typeof a.scholar === 'string' ? R.expertId(a.scholar) : null,
   };
 }
 
@@ -56,15 +61,24 @@ function memberItem(d: DocumentSnapshot, mine: boolean, helpfulByMe = false) {
   };
 }
 
+/** A legal question is only taken while somebody is there to answer it. */
+async function needLegalExpert(): Promise<void> {
+  const experts = await db.collection('scholars').where('madhab', '==', R.QA_LEGAL).get();
+  if (!experts.docs.some((d) => d.data().active === true)) {
+    throw new HttpsError('failed-precondition', 'There is no legal expert here yet. Please check again later.');
+  }
+}
+
 // ─── Members ─────────────────────────────────────────────────────────────────
 
 export const qaAsk = onCall(async (req) => {
   const uid = approvedUid(req);
   const { category, madhab, text } = req.data ?? {};
-  if (!R.isQaCategory(category)) throw new HttpsError('invalid-argument', 'Choose what your question is about.');
-  if (!R.isQaMadhab(madhab)) throw new HttpsError('invalid-argument', 'Choose your madhab.');
+  if (!R.isQaDesk(madhab)) throw new HttpsError('invalid-argument', 'Choose your madhab.');
+  if (!R.isDeskCategory(madhab, category)) throw new HttpsError('invalid-argument', 'Choose what your question is about.');
   const problem = R.qaQuestionProblem(text);
   if (problem) throw new HttpsError('invalid-argument', problem);
+  if (madhab === R.QA_LEGAL) await needLegalExpert();
   const since = Date.now() - R.QA_WINDOW_DAYS * DAY;
   const ref = db.collection('qa').doc();
   // Counted inside the transaction, so parallel calls cannot pass the limit.
@@ -84,16 +98,21 @@ export const qaAsk = onCall(async (req) => {
   return { id: ref.id };
 });
 
-/** Answered questions asked in public, newest first, narrowed by madhab, topic or words. */
+/**
+ * Answered questions asked in public, newest first, narrowed by madhab, topic
+ * or words. Legal answers come only to an app that asks for them.
+ */
 export const qaList = onCall(async (req) => {
   approvedUid(req);
   const { madhab, category } = req.data ?? {};
+  const legal = req.data?.legal === true || madhab === R.QA_LEGAL;
   const query = typeof req.data?.query === 'string' ? req.data.query.trim().slice(0, 100) : '';
   const snap = await db.collection('qa').where('listed', '==', true).orderBy('publishedAt', 'desc').limit(500).get();
   const items = snap.docs.filter((d) => {
     const q = d.data();
-    if (R.isQaMadhab(madhab) && q.madhab !== madhab) return false;
-    if (R.isQaCategory(category) && q.category !== category) return false;
+    if (q.madhab === R.QA_LEGAL && !legal) return false;
+    if (R.isQaDesk(madhab) && q.madhab !== madhab) return false;
+    if (typeof category === 'string' && category !== '' && q.category !== category) return false;
     return query === '' || R.qaMatches(`${q.text}\n${q.answer?.body ?? ''}`, query);
   });
   return { items: items.slice(0, 100).map((d) => memberItem(d, false)) };
@@ -106,6 +125,49 @@ export const qaGet = onCall(async (req) => {
   const mine = owner.data()?.uid === uid;
   if (!q.exists || (!mine && q.data()?.listed !== true)) throw new HttpsError('not-found', 'This question is not available.');
   return memberItem(q, mine, helpful.exists);
+});
+
+/** A scholar or legal expert as members see them in a list. */
+function expertItem(uid: string, s: FirebaseFirestore.DocumentData) {
+  const legal = s.madhab === R.QA_LEGAL;
+  return {
+    id: R.expertId(uid), name: s.name, title: s.title, madhab: s.madhab, languages: s.languages ?? [],
+    // No count for a legal expert: advocates may not be ranked or promoted.
+    answered: legal ? null : s.answered ?? 0,
+    city: legal ? s.city ?? '' : '',
+  };
+}
+
+async function activeExperts(): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+  const snap = await db.collection('scholars').where('active', '==', true).limit(200).get();
+  return snap.docs;
+}
+
+/** Everyone who answers, scholars and legal experts, by name. */
+export const qaExperts = onCall(async (req) => {
+  approvedUid(req);
+  const experts = (await activeExperts()).map((d) => expertItem(d.id, d.data()));
+  return { items: experts.sort((a, b) => String(a.name).localeCompare(String(b.name))) };
+});
+
+/** One expert's page: who they are and the public questions they answered, newest first. */
+export const qaExpert = onCall(async (req) => {
+  approvedUid(req);
+  const id = idArg(req.data?.id, 'id');
+  const doc = (await activeExperts()).find((d) => R.expertId(d.id) === id);
+  if (!doc) throw new HttpsError('not-found', 'This page is not available any more.');
+  const s = doc.data();
+  const legal = s.madhab === R.QA_LEGAL;
+  const answers = await db.collection('qa').where('answer.scholar', '==', doc.id).where('listed', '==', true).limit(200).get();
+  return {
+    ...expertItem(doc.id, s),
+    about: s.about ?? '', since: millis(s.addedAt),
+    // Where they studied is theirs to show or keep.
+    institution: !legal && s.showInstitution === true ? s.institution ?? '' : '',
+    enrolment: legal ? s.enrolment ?? '' : '', barCouncil: legal ? s.barCouncil ?? '' : '',
+    answers: answers.docs.map((d) => memberItem(d, false))
+      .sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, 20),
+  };
 });
 
 /** The member's own questions, newest first, in every state. */
@@ -230,6 +292,10 @@ export const scholarClaim = onCall(async (req) => {
   return { ok: true };
 });
 
+/** What the asker reads when their question is answered. */
+const answeredText = (desk: unknown): string =>
+  desk === R.QA_LEGAL ? 'A legal expert answered your question.' : 'A scholar answered your question with references.';
+
 /** The asker learns their question was answered. Seeded questions have nobody to tell. */
 async function tellAsker(tx: FirebaseFirestore.Transaction, id: string, title: string, body: string): Promise<void> {
   const owner = (await tx.get(ownerRef(id))).data()?.uid as string | undefined;
@@ -258,7 +324,7 @@ export const scholarAnswer = onCall(async (req) => {
     const q = snap.data();
     if (!q || q.status !== 'open' || q.madhab !== s.madhab) throw new HttpsError('not-found', 'This question is not open for you.');
     if (q.assignedTo !== uid && !claimLapsed(q)) throw new HttpsError('failed-precondition', 'Another scholar is answering this one.');
-    if (trusted) await tellAsker(tx, id, 'Your question was answered', 'A scholar answered your question with references.');
+    if (trusted) await tellAsker(tx, id, 'Your question was answered', answeredText(q.madhab));
     tx.update(qaRef(id), {
       answer: { body, references: refs, scholar: uid, name: s.name, title: s.title, madhab: s.madhab, at: FieldValue.serverTimestamp() },
       status: 'answered', assignedTo: uid, ...(trusted ? published(q) : {}),
@@ -270,12 +336,6 @@ export const scholarAnswer = onCall(async (req) => {
 });
 
 // ─── The team ────────────────────────────────────────────────────────────────
-
-function adminUid(req: CallableRequest): string {
-  const uid = uidOf(req);
-  if (req.auth?.token.admin !== true) throw new HttpsError('permission-denied', 'Admins only.');
-  return uid;
-}
 
 /** A question as the team sees it: the text and state, never who asked. */
 function teamItem(d: DocumentSnapshot) {
@@ -296,7 +356,7 @@ export const adminQaQueue = onCall(async (req) => {
     db.collection('qa').where('status', '==', 'open').limit(500).get(),
   ]);
   const oldestFirst = (a: { askedAt: number | null }, b: { askedAt: number | null }) => (a.askedAt ?? 0) - (b.askedAt ?? 0);
-  const openByMadhab = Object.fromEntries(R.QA_MADHABS.map((m) => [m, open.docs.filter((d) => d.data().madhab === m).length]));
+  const openByMadhab = Object.fromEntries([...R.QA_MADHABS, R.QA_LEGAL].map((m) => [m, open.docs.filter((d) => d.data().madhab === m).length]));
   return {
     review: review.docs.map(teamItem).sort(oldestFirst),
     answered: answered.docs.map(teamItem).sort(oldestFirst),
@@ -314,8 +374,7 @@ export const adminQaDecide = onCall(async (req) => {
   if (action !== 'accept' && action !== 'decline') throw new HttpsError('invalid-argument', 'Unknown action.');
   const reason = action === 'decline' ? trimmed(req.data?.reason, 'reason', R.QA_REASON_MAX) : '';
   const { category, madhab } = req.data ?? {};
-  if (category !== undefined && !R.isQaCategory(category)) throw new HttpsError('invalid-argument', 'Unknown topic.');
-  if (madhab !== undefined && !R.isQaMadhab(madhab)) throw new HttpsError('invalid-argument', 'Unknown madhab.');
+  if (madhab !== undefined && !R.isQaDesk(madhab)) throw new HttpsError('invalid-argument', 'Unknown madhab.');
   await db.runTransaction(async (tx) => {
     const q = (await tx.get(qaRef(id))).data();
     if (!q || q.status !== 'review') throw new HttpsError('failed-precondition', 'This question was already decided.');
@@ -323,6 +382,9 @@ export const adminQaDecide = onCall(async (req) => {
       await tellAsker(tx, id, 'Your question could not be taken', 'Open it to see why.');
       tx.update(qaRef(id), { status: 'declined', declineReason: reason, reviewedBy: actor, reviewedAt: FieldValue.serverTimestamp() });
     } else {
+      if (!R.isDeskCategory(madhab ?? q.madhab, category ?? q.category)) {
+        throw new HttpsError('invalid-argument', 'That topic does not go with who should answer. Choose another topic.');
+      }
       tx.update(qaRef(id), {
         status: 'open', reviewedBy: actor, reviewedAt: FieldValue.serverTimestamp(),
         ...(category ? { category } : {}), ...(madhab ? { madhab } : {}),
@@ -344,7 +406,7 @@ export const adminQaCheck = onCall(async (req) => {
     const q = (await tx.get(qaRef(id))).data();
     if (!q || q.status !== 'answered' || !q.answer) throw new HttpsError('failed-precondition', 'There is no answer waiting here.');
     if (action === 'publish') {
-      await tellAsker(tx, id, 'Your question was answered', 'A scholar answered your question with references.');
+      await tellAsker(tx, id, 'Your question was answered', answeredText(q.madhab));
       tx.update(qaRef(id), published(q));
       countAnswer(tx, q.answer.scholar);
     } else {
@@ -380,8 +442,8 @@ export const adminQaRemove = onCall(async (req) => {
 export const adminQaSeed = onCall(async (req) => {
   const actor = adminUid(req);
   const { category, madhab, text } = req.data ?? {};
-  if (!R.isQaCategory(category)) throw new HttpsError('invalid-argument', 'Choose a topic.');
-  if (!R.isQaMadhab(madhab)) throw new HttpsError('invalid-argument', 'Choose a madhab.');
+  if (!R.isQaDesk(madhab)) throw new HttpsError('invalid-argument', 'Choose a madhab.');
+  if (!R.isDeskCategory(madhab, category)) throw new HttpsError('invalid-argument', 'Choose a topic.');
   const problem = R.qaQuestionProblem(text);
   if (problem) throw new HttpsError('invalid-argument', problem);
   const ref = db.collection('qa').doc();
@@ -406,16 +468,36 @@ export const adminScholars = onCall(async (req) => {
       return {
         uid: d.id, email: s.email ?? null, name: s.name, title: s.title, madhab: s.madhab, institution: s.institution ?? '',
         paid: s.paid === true, trusted: s.trusted === true, active: s.active === true, answered: s.answered ?? 0,
-        addedAt: millis(s.addedAt),
+        addedAt: millis(s.addedAt), about: s.about ?? '', languages: s.languages ?? [],
+        showInstitution: s.showInstitution === true, enrolment: s.enrolment ?? '', barCouncil: s.barCouncil ?? '', city: s.city ?? '',
       };
     }).sort((a, b) => a.name.localeCompare(b.name)),
   };
 });
 
+/** The words an expert's page shows, checked. A field an older website leaves out keeps what it was. */
+function pageFields(d: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const text = (key: string, max: number) => {
+    if (typeof d[key] === 'string') out[key] = (d[key] as string).trim().slice(0, max);
+  };
+  text('about', R.EXPERT_ABOUT_MAX);
+  text('enrolment', 40);
+  text('barCouncil', 80);
+  text('city', 60);
+  if (Array.isArray(d.languages)) {
+    const langs = d.languages.filter((l): l is string => typeof l === 'string').map((l) => l.trim().slice(0, 30)).filter((l) => l !== '');
+    out.languages = [...new Set(langs)].slice(0, R.EXPERT_LANGUAGES_MAX);
+  }
+  if (typeof d.showInstitution === 'boolean') out.showInstitution = d.showInstitution;
+  return out;
+}
+
 /**
- * Adds a scholar or changes one. They sign in to the admin website with this
- * email, where they see only their own queue. Their institution is for the
- * owner's records; members see only the name, title and madhab.
+ * Adds a scholar or legal expert, or changes one. They sign in to the admin
+ * website with this email, where they see only their own queue. Members see
+ * their page: name, title, madhab, languages and a few words about them, and
+ * where they studied only if they agreed. Email and payment stay here.
  */
 export const adminScholarSave = onCall(async (req) => {
   const owner = ownerUid(req);
@@ -423,8 +505,13 @@ export const adminScholarSave = onCall(async (req) => {
   const email = trimmed(d.email, 'email', 254).toLowerCase();
   const name = trimmed(d.name, 'name', 80);
   const institution = typeof d.institution === 'string' ? d.institution.trim().slice(0, 120) : '';
-  if (!R.isQaTitle(d.title)) throw new HttpsError('invalid-argument', 'Choose a title.');
-  if (!R.isQaMadhab(d.madhab)) throw new HttpsError('invalid-argument', 'Choose a madhab.');
+  if (!R.isQaDesk(d.madhab)) throw new HttpsError('invalid-argument', 'Choose a madhab.');
+  const legal = d.madhab === R.QA_LEGAL;
+  if (legal ? d.title !== R.LEGAL_TITLE : !R.isQaTitle(d.title)) throw new HttpsError('invalid-argument', 'Choose a title.');
+  const page = pageFields(d);
+  if (legal && (!page.enrolment || !page.barCouncil)) {
+    throw new HttpsError('invalid-argument', 'Write their bar council enrolment number and which bar council it is.');
+  }
   const user = await getAuth().getUserByEmail(email).catch(() => null);
   if (!user) throw new HttpsError('not-found', 'Nobody has signed in with that email yet. Ask them to sign in to this website once.');
   const active = d.active !== false;
@@ -437,7 +524,7 @@ export const adminScholarSave = onCall(async (req) => {
   const batch = db.batch();
   batch.set(scholarRef(user.uid), {
     email, name, title: d.title, madhab: d.madhab, institution, paid: d.paid === true, trusted: d.trusted === true, active,
-    updatedAt: FieldValue.serverTimestamp(),
+    ...page, updatedAt: FieldValue.serverTimestamp(),
     ...(before.exists ? {} : { addedAt: FieldValue.serverTimestamp(), addedBy: owner, answered: 0 }),
   }, { merge: true });
   audit(batch, owner, before.exists ? 'scholar_update' : 'scholar_add', user.uid, `${d.title} ${name}, ${d.madhab}${active ? '' : ', off'}`);
@@ -464,7 +551,8 @@ export async function forgetAsker(uid: string): Promise<void> {
  */
 export async function forgetScholar(uid: string): Promise<void> {
   if (!(await scholarRef(uid).get()).exists) return;
-  await scholarRef(uid).update({ active: false, email: FieldValue.delete(), institution: FieldValue.delete() });
+  const gone = ['email', 'institution', 'about', 'languages', 'enrolment', 'barCouncil', 'city'];
+  await scholarRef(uid).update({ active: false, ...Object.fromEntries(gone.map((f) => [f, FieldValue.delete()])) });
 }
 
 /** The member's own questions, for their data export. */

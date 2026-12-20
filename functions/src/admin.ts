@@ -8,25 +8,19 @@
 // Private messages are never readable here. See docs/SAFETY_ESCALATION.md.
 import { getAuth, UserRecord } from 'firebase-admin/auth';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { startDeletion } from './account';
 import { legalHoldOf } from './legal';
 import { publicReportId } from './safety';
 import * as R from './rules';
 import { getStorage } from 'firebase-admin/storage';
 import {
-  accountRef, anyUid, audit, banIdentities, closeMatch, db, idArg, isOwnerRequest, ledger, limits, mirrorPremium, notify, readUrl, reviewerUid,
+  accountRef, adminUid, anyUid, audit, banIdentities, closeMatch, db, idArg, isOwnerRequest, ledger, limits, mirrorPremium, notify, readUrl, reviewerUid,
   stringArg, uidOf,
 } from './shared';
 
 const DAY = 86400000;
 const owners = (): string[] => R.parseAdminEmails(process.env.ADMIN_EMAILS);
-
-function adminUid(req: CallableRequest): string {
-  const uid = uidOf(req);
-  if (req.auth?.token.admin !== true) throw new HttpsError('permission-denied', 'Admins only.');
-  return uid;
-}
 
 /** Staff never act on their own account from here. */
 function notSelf(actor: string, target: string): void {
@@ -113,7 +107,7 @@ export const adminStats = onCall(async (req) => {
   const since = Timestamp.fromMillis(now - 30 * DAY);
   const [
     submitted, approved, changes, rejected, live, held, queue, edits, reports, documents,
-    activeMatches, pendingProposals, purchases, deletions, suspended, qaReview, qaAnswered,
+    activeMatches, pendingProposals, purchases, deletions, suspended, qaReview, qaAnswered, support,
   ] = await Promise.all([
     count(db.collection('accounts').where('stage', '==', 'submitted')),
     count(db.collection('accounts').where('stage', '==', 'approved')),
@@ -132,6 +126,7 @@ export const adminStats = onCall(async (req) => {
     count(db.collection('accounts').where('suspended', '==', true)),
     count(db.collection('qa').where('status', '==', 'review')),
     count(db.collection('qa').where('status', '==', 'answered')),
+    count(db.collection('support').where('waiting', '==', true)),
   ]);
   // The last two weeks, day by day, and how long the oldest profile has waited.
   const fortnight = Timestamp.fromMillis(now - 15 * DAY);
@@ -155,6 +150,8 @@ export const adminStats = onCall(async (req) => {
     purchasesLast30Days: purchases, deletionsPending: deletions, suspended,
     // Questions for the team to check, and new scholars' answers to read.
     qa: qaReview + qaAnswered,
+    // Members waiting for the team to answer them.
+    support,
   };
 });
 

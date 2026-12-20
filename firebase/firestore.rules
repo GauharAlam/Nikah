@@ -167,6 +167,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // The member's own chat with the team. Messages are written by supportSend
+    // and by the admin website; the member may only clear their unread count.
+    match /support/{uid} {
+      allow read: if isUser(uid);
+      allow update: if isUser(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadMember'])
+        && request.resource.data.unreadMember == 0;
+      allow create, delete: if false;
+      match /messages/{id} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
+    }
+
     match /matches/{pair} {
       function participant() {
         return signedIn() && request.auth.uid in get(/databases/$(database)/documents/matches/$(pair)).data.users;
@@ -215,6 +229,15 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Only text: no phone numbers, links, emails or handles. The same patterns are in
+      // functions/src/rules.ts (chatTextProblem) and lib/services/chat_text.dart; one test
+      // file keeps them equal.
+      function onlyText(t) {
+        return !t.matches('(?is).*(\\p{Nd}[\\s.()+_*-]{0,3}){8,}\\p{Nd}.*')
+          && !t.matches('(?is).*(\\b(zero|one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch|panch|chhe|che|saat|aath|nau)\\b[\\s,.-]+){7,}(zero|one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch|panch|chhe|che|saat|aath|nau)\\b.*')
+          && !t.matches('(?is).*(https?://|www\\.|@[a-z0-9_.]{3,}|\\b[a-z0-9-]{2,}\\.(com|net|org|io|app|link|ly|gg|xyz|info|online|site|shop|co\\.in)\\b|\\b(wa|t|fb|ig)\\.me\\b|\\b[a-z0-9-]{2,}\\.(in|me|co|be|us)/\\S).*');
+      }
+
       // Closing or blocking a match, or losing approval, ends access to it.
       match /messages/{id} {
         allow read: if participant() && open() && isApproved();
@@ -224,6 +247,7 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 2000
+          && onlyText(request.resource.data.text)
           && request.resource.data.sentAt == request.time;
         allow update, delete: if false;
       }

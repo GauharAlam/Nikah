@@ -138,6 +138,7 @@ export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
   suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions', qa: 'account',
+  support: 'account',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -223,6 +224,9 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   ],
   "A match could not start": ["एक मैच शुरू नहीं हो सका", "Ek match shuru nahi ho saka"],
   "There was no room for this chat in time.": ["समय पर इस बातचीत के लिए जगह नहीं बनी।", "Waqt par is chat ke liye jagah nahi bani."],
+  "The Nikah team replied": ["निकाह टीम ने जवाब दिया", "Nikah team ne jawab diya"],
+  "Open the chat to read it.": ["पढ़ने के लिए चैट खोलें।", "Padhne ke liye chat kholein."],
+  "A legal expert answered your question.": ["एक क़ानूनी जानकार ने आपके सवाल का जवाब दिया।", "Ek legal expert ne aapke sawal ka jawab diya."],
   "Your question was answered": ["आपके सवाल का जवाब आ गया", "Aapke sawal ka jawab aa gaya"],
   "A scholar answered your question with references.": [
     "एक आलिम ने हवालों के साथ आपके सवाल का जवाब दिया।",
@@ -1798,14 +1802,38 @@ export const QA_MADHABS = ['hanafi', 'shafii', 'maliki', 'hanbali'] as const;
 export type QaMadhab = (typeof QA_MADHABS)[number];
 export const isQaMadhab = (v: unknown): v is QaMadhab => QA_MADHABS.includes(v as QaMadhab);
 
+/**
+ * Where a question goes: the scholars of one madhab, or the legal experts. Kept
+ * in the question's `madhab` field, so one queue serves both.
+ */
+export const QA_LEGAL = 'legal';
+export type QaDesk = QaMadhab | typeof QA_LEGAL;
+export const isQaDesk = (v: unknown): v is QaDesk => v === QA_LEGAL || isQaMadhab(v);
+
+/** What a question to a legal expert can be about. */
+export const LEGAL_CATEGORIES = ['marriage_law', 'nikahnama', 'maintenance', 'divorce_law'] as const;
+
 export const QA_CATEGORIES = ['before_nikah', 'nikah', 'married_life', 'family', 'divorce', 'basics'] as const;
 export type QaCategory = (typeof QA_CATEGORIES)[number];
 export const isQaCategory = (v: unknown): v is QaCategory => QA_CATEGORIES.includes(v as QaCategory);
+/** Whether [v] is a topic [desk] answers: fiqh topics go to scholars, law to legal experts. */
+export const isDeskCategory = (desk: QaDesk, v: unknown): v is string =>
+  desk === QA_LEGAL ? (LEGAL_CATEGORIES as readonly unknown[]).includes(v) : isQaCategory(v);
 
 export const QA_TITLES = ['Mufti', 'Maulana', 'Alim', 'Alimah', 'Shaikh'] as const;
 export const isQaTitle = (v: unknown): boolean => QA_TITLES.includes(v as (typeof QA_TITLES)[number]);
+export const LEGAL_TITLE = 'Advocate';
 
-export const QA_REFERENCE_TYPES = ['quran', 'hadith', 'book', 'fatwa'] as const;
+/** What an expert's page may hold. */
+export const EXPERT_ABOUT_MAX = 600;
+export const EXPERT_LANGUAGES_MAX = 6;
+/**
+ * The id members see for a scholar or legal expert. Their account id stays
+ * with the server, as members never need it.
+ */
+export const expertId = (uid: string): string => hashOf(`expert:${uid}`).slice(0, 24);
+
+export const QA_REFERENCE_TYPES = ['quran', 'hadith', 'book', 'fatwa', 'law'] as const;
 export type QaReferenceType = (typeof QA_REFERENCE_TYPES)[number];
 export interface QaReference { type: QaReferenceType; source: string; detail: string }
 
@@ -1867,4 +1895,30 @@ export function parseQaReferences(raw: unknown): { refs: QaReference[]; problem:
 export function qaMatches(text: string, query: string): boolean {
   const hay = text.toLowerCase();
   return query.toLowerCase().split(/\s+/).filter((w) => w.length > 0).every((w) => hay.includes(w));
+}
+
+// ─── Chat with the team ──────────────────────────────────────────────────────
+// One conversation per member with the Nikah team. See functions/src/support.ts.
+
+export const SUPPORT_TEXT_MAX = 2000;
+/** Messages a member may send the team in a day. */
+export const SUPPORT_PER_DAY = 50;
+
+// ─── What a chat message may hold ────────────────────────────────────────────
+// Only text: no phone numbers, no links, emails or handles. Members share a
+// number with a contact request instead, where both have a say. The same two
+// patterns are in firebase/firestore.rules and lib/services/chat_text.dart, and
+// test/fixtures/chat_text_cases.json is checked against all three.
+
+const DIGIT_WORD = '(zero|one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch|panch|chhe|che|saat|aath|nau)';
+/** Nine digits or more in a row, however they are spaced, or eight said in words. */
+const CHAT_NUMBER = new RegExp(`(\\p{Nd}[\\s.()+_*-]{0,3}){8,}\\p{Nd}|(\\b${DIGIT_WORD}\\b[\\s,.-]+){7,}${DIGIT_WORD}\\b`, 'iu');
+/** Endings people also type after a missing space ("fine.in sha Allah") count only with a path after them. */
+const CHAT_LINK = /(https?:\/\/|www\.|@[a-z0-9_.]{3,}|\b[a-z0-9-]{2,}\.(com|net|org|io|app|link|ly|gg|xyz|info|online|site|shop|co\.in)\b|\b(wa|t|fb|ig)\.me\b|\b[a-z0-9-]{2,}\.(in|me|co|be|us)\/\S)/i;
+
+/** Why [text] cannot be sent in a chat, or null. */
+export function chatTextProblem(text: string): string | null {
+  if (CHAT_NUMBER.test(text)) return 'Phone numbers cannot be sent in the chat. Use a contact request instead.';
+  if (CHAT_LINK.test(text)) return 'Links, emails and social handles cannot be sent in the chat.';
+  return null;
 }

@@ -71,7 +71,7 @@ export const createFamilyInvite = onCall(async (req) => {
 async function openInvite(tx: FirebaseFirestore.Transaction, code: string, phone: string) {
   const index = inviteIndex(code);
   const entry = (await tx.get(index)).data();
-  const unavailable = new HttpsError('not-found', 'That code is not valid or has expired.');
+  const unavailable = new HttpsError('not-found', 'That code did not work. Check it, and that you use the phone number it was sent to.');
   if (!entry) throw unavailable;
   const ref = familyRef(entry.member).collection('invitations').doc(entry.invitation);
   const invite = (await tx.get(ref)).data();
@@ -364,6 +364,8 @@ export const familySendMessage = onCall(async (req) => {
   const other = idArg(req.data?.other, 'other');
   const text = stringArg(req.data?.text, 'text', 2000).trim();
   if (!text) throw new HttpsError('invalid-argument', 'text is invalid.');
+  const problem = R.chatTextProblem(text);
+  if (problem) throw new HttpsError('invalid-argument', problem);
   const membership = (await membershipRef(member, uid).get()).data();
   if (!((membership?.permissions ?? []) as string[]).includes('read_chats')) throw new HttpsError('permission-denied', 'Not allowed.');
   await rateLimit(uid, 'wali_message', 100, 86400000);

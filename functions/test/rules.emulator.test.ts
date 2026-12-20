@@ -359,3 +359,26 @@ test('questions to scholars, who asked them, and the scholars themselves are ser
   await assertFails(setDoc(doc(scholar, 'scholars/s1'), { trusted: true }));
   await assertFails(setDoc(doc(asker, 'accounts/a/qaHelpful/q1'), { at: 1 }));
 });
+
+test('a chat message holds only text', async () => {
+  const cases = JSON.parse(readFileSync('../test/fixtures/chat_text_cases.json', 'utf8')) as Record<'fine' | 'number' | 'link', string[]>;
+  const messages = collection(member('a'), 'matches/a_b/messages');
+  for (const t of cases.fine) await assertSucceeds(addDoc(messages, message('a', t)));
+  for (const t of [...cases.number, ...cases.link]) await assertFails(addDoc(messages, message('a', t)));
+});
+
+test('a member reads their own chat with the team, and changes only their unread count', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'support/a'), { lastText: 'Hi', unreadMember: 2, waiting: false });
+    await setDoc(doc(ctx.firestore(), 'support/a/messages/m1'), { from: 'team', text: 'Hi' });
+  });
+  const own = member('a', false);
+  await assertSucceeds(getDoc(doc(own, 'support/a')));
+  await assertSucceeds(getDoc(doc(own, 'support/a/messages/m1')));
+  await assertSucceeds(updateDoc(doc(own, 'support/a'), { unreadMember: 0 }));
+  await assertFails(updateDoc(doc(own, 'support/a'), { unreadMember: 1 }));
+  await assertFails(updateDoc(doc(own, 'support/a'), { waiting: true }));
+  await assertFails(addDoc(collection(own, 'support/a/messages'), { from: 'team', text: 'Fake' }));
+  await assertFails(getDoc(doc(member('b'), 'support/a')));
+  await assertFails(getDoc(doc(member('b'), 'support/a/messages/m1')));
+});
