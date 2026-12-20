@@ -59,7 +59,7 @@ it.
 | Proposals | Send, accept, decline, withdraw | ✅ |
 | Four conversations at a time | The same for everyone | ✅ |
 | Chat | Text, seen, retry | ✅ |
-| Text only | No photos, numbers or links in a chat | Built. Next release |
+| Text only | No photos, numbers or links in a chat | ✅ |
 | Reply ideas | Short replies made on the phone | ✅ |
 | Scam warning | A red sign when someone asks for money | ✅ |
 | Contact request | Ask for a number once a proposal is accepted. Pay only for a yes | ✅ |
@@ -78,8 +78,8 @@ it.
 | Feature | In one line | State |
 |---|---|---|
 | Ask and read answers | Four madhabs, always with references | ✅ |
-| Page of a scholar | Who they are and what they answered | Built. Next release |
-| Legal experts | Advocates answer on marriage law | Built. Next release, and needs one to be added |
+| Page of a scholar | Who they are and what they answered | ✅ |
+| Legal experts | Advocates answer on marriage law | ✅ Needs one to be added |
 | Scholar's desk | Scholars answer on the admin website | ✅ |
 
 ## Family · [read more](features/07-family.md)
@@ -87,7 +87,7 @@ it.
 | Feature | In one line | State |
 |---|---|---|
 | Family Circle | Family sees only what the member allows | ✅ |
-| Wali in a chat | Asked once in every new chat. The member chooses | Built. Next release |
+| Wali in a chat | Asked once in every new chat. The member chooses | ✅ |
 | Family opinions | Good, let's discuss, no | ✅ |
 | Profile made by family | The person must say yes on their own phone | ✅ |
 | Wali hub and SMS portal | Design only | 🧪 |
@@ -132,7 +132,7 @@ it.
 
 | Feature | In one line | State |
 |---|---|---|
-| Chat with our team | A member writes in the app, an admin answers on the website | Built. Next release |
+| Chat with our team | A member writes in the app, an admin answers on the website | ✅ |
 
 ## For our team · [read more](ADMIN_GUIDE.md)
 

@@ -4,7 +4,7 @@ Members ask about nikah, married life, deen and marriage law. Only people the ow
 and **legal experts** (advocates). Every answer carries its references.
 
 > **Live since build 13** (13 December 2026). It needs at least one scholar before anyone gets an answer. The new look,
-> the pages of scholars, and legal experts are **not live yet**; they go out with build 17.
+> the pages of scholars, and legal experts are live since build 17 (20 December 2026).
 
 ```mermaid
 flowchart TD

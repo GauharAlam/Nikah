@@ -3,31 +3,25 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 19 December 2026.
+Last checked: 20 December 2026.
 
 ---
 
 ## 1. Built, but not live yet
 
-Nothing. The new admin website, with its functions and rules, went live on 19 December 2026.
+Nothing. Build 17 was released on 20 December 2026: Firestore rules, functions, the admin website, and the app to the
+*Early users* testers and the public download link. It was opened on an Android emulator, but the new pages were not yet
+tried on a real phone with the live server.
 
 **To do now:** switch on *Email/Password* in Firebase. Until then staff sign in with Google only. The server is ready
 for it. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md#admin-website).
 
-Build 16 was released on 19 December 2026: Firestore rules, functions (with the new `familyChats`,
-`familyMessages`, `familySendMessage`, `chatFamily` and `countIntroductions`), the admin website, and the app to the
-*Early users* testers and the public download link.
-
-**To do soon:** raise the minimum build to 16 (admin website → Settings). Until then, someone still on build 15 sees a
-family member's chat messages, and the lines about family access, as plain messages from their match.
+**To do soon:** raise the minimum build to 17 (admin website → Settings), once people have had a few days to update. Until
+then, on build 16 a message with a number or link only says "Not sent", and the privacy, terms and support links open
+example.com. On build 15, a family member's chat messages look like messages from the match.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
-
-**Waiting for the next release (build 17):** the new Community page, pages of scholars and legal experts, the chat with
-our team, text only in chats, the wali question in every chat, and the new way for a wali to connect. Order: **rules and
-functions, then the admin website, then the app.** Once the rules are live, build 16 also cannot send a number or link in
-a chat; there it only says "Not sent". The app and the functions were tested on this computer, not yet on a phone.
 
 **Before adding a legal expert:** ask a lawyer to check the page against the Bar Council rules on advertising.
 

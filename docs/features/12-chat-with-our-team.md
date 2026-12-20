@@ -2,7 +2,7 @@
 
 A member writes to the Nikah team inside the app, and an admin answers on the admin website.
 
-> **Not live yet.** It goes out with the next release, build 17.
+> **Live since build 17** (20 December 2026).
 
 ```mermaid
 flowchart LR
