@@ -45,6 +45,7 @@ const WITH: Record<string, string> = {
   meeting_decline: 'Meeting declined, with',
   meeting_cancel: 'Meeting cancelled, with',
   meeting_reschedule: 'Meeting moved, with',
+  journey_agreed: 'Both said yes at the end of the journey, with',
   invite_rewarded: 'Earned credits for inviting',
   joined_by_invite: 'Joined with the invite of',
 };
