@@ -61,7 +61,7 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 
 | Place | Covers |
 |---|---|
-| `test/unit/` | Store and controllers, page guards, preferences, places, plans, proposals, reply ideas, scam warning |
+| `test/unit/` | Store and controllers, page guards, preferences (with partner states), addresses, places, plans, proposals, reply ideas, scam warning |
 | `test/unit/translations_test.dart` | Every text has Hindi and Hinglish |
 | `test/unit/truthful_copy_test.dart`, `public_site_test.dart` | The app and websites promise nothing false |
 | `test/unit/architecture_test.dart` | Demo data stays out of release, and each account keeps its own data |
@@ -120,7 +120,7 @@ next. Screenshots of every page go to `admin/e2e/shots/`.
 | 6 Contact request | Device |
 | 7 Account deletion | Device, and every record in `account.emulator.test.ts` |
 | 8 Purchase | `purchases.emulator.test.ts`, with the store simulated |
-| 9 Partner preferences and ranking | `connections.emulator.test.ts`: both ways, private, strict caste, best match first, every profile paged once |
+| 9 Partner preferences and ranking | `connections.emulator.test.ts`: both ways, private, strict caste, partner states first or alone by either address, best match first, every profile paged once |
 | 10 Staff work | `admin.emulator.test.ts` and `admin/e2e/`: roles, suspension, grants, deletion, reporter anonymity |
 
 ## Rules for new tests

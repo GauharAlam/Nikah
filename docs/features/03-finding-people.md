@@ -95,7 +95,14 @@ deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left
 
 ## Partner preferences
 
-**What it is.** Who the member wants: age, marital status, sect, caste, and "only this caste".
+**What it is.** Who the member wants: age, marital status, sect, caste, and "only this caste", and the states a partner
+may come from.
+
+- **States.** Up to 10, such as Delhi and Bihar, from the states and union territories of India. A person counts if
+  their permanent *or* current address is in one of them. People from the chosen states come first on Today and for
+  the profile of the day (`PREFERRED_STATE_BONUS` in [rules.ts](../../functions/src/rules.ts), more than being new and
+  active together). Others are still shown, unless *Only show these states* is on. The order is within each batch the
+  server reads, like the rest of the ranking.
 
 - Private. Other members never see them.
 - They work both ways (see above).

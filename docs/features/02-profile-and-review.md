@@ -4,7 +4,7 @@ How a member makes a profile, how it goes live, and how our team checks it.
 
 ```mermaid
 flowchart TD
-  A[Member fills the 7 steps] --> B[Submit]
+  A[Member fills the 8 steps] --> B[Submit]
   B --> C{Made by family?}
   C -->|yes| D[Waits: the person must agree from their own phone]
   C -->|no| E{Warning signs?}
@@ -22,25 +22,49 @@ flowchart TD
 
 ---
 
-## The seven profile steps
+## The eight profile steps, in three parts
 
-| Step | What it asks |
-|---|---|
-| 1. Basic information | Who the profile is for, name, gender, date of birth, marital status, marriage readiness, home city, language, phone number (optional) |
-| 2. Personal and family | Height, about you, caste (optional), sect (optional), school of thought (required), family details (including total brothers and total sisters), and interests and lifestyle (optional). Only about the member |
-| 3. Your future partner | Who they hope to marry: age, marital status, sect, caste. A page of its own, so nobody mixes it up with their own details. All optional; changed later from the Me tab |
-| 4. Education and profession | University, degree, graduation year, profession, income range, company |
-| 5. Add your photos | At least one photo. The first is the main photo |
-| 6. Verification | Documents (see below) |
-| 7. Review and submit | Check everything, invite code, and two promises to tick. Each part has Edit to go back to its page |
+The member first tells us everything about themselves, then who they hope to marry, then finishes.
+Each part has its own colour circle at the top, so it is always clear whose details are being asked.
+
+| Part | Step | What it asks |
+|---|---|---|
+| **About you** | 1. Basics | Who the profile is for, name, gender, date of birth, height, marital status, children, marriage readiness, phone number (optional) |
+| | 2. Address | Permanent address, current address, family location, language |
+| | 3. Deen and family | School of thought (required), sect and caste (optional), family type and values, total brothers and total sisters, family background |
+| | 4. Studies and work | University, degree, graduation year, profession (including HR, management, operations, and product or project manager), employment, income range, company |
+| | 5. About you and photos | A few words, interests and lifestyle (optional), and at least one photo. The first is the main photo |
+| **Your future partner** | 6. Partner | Who they hope to marry: age, marital status, sect, caste, states. All optional; changed later from the Me tab |
+| **Finish** | 7. Verification | Documents (see below) |
+| | 8. Review | Check everything, grouped by part, invite code, and two promises to tick |
+
+**How it looks and moves**
+- Short choices (gender, marital status, school of thought, family type, income and so on) are pills you tap,
+  not drop-down lists. Long lists (height, caste, university, profession) open a search sheet.
+- Each step is a set of white cards with a big title. Cards slide in one after another; the step slides left
+  going forward and right going back. A filled picker turns green with a tick.
+- The bar at the top says the part, the step in that part and how much is done (for example
+  "About you · Step 2 of 5", "25% done").
+- When a part is finished, a small page says so (for example "About you: done") and shows what comes next.
+- If something is missing, Next shows the reason in a red box that shakes, and the step stays.
+- The Next button names the next step ("Next: Address"). From the review, Edit opens that step and the button
+  says "Save and back to review".
+- A phone set to reduce motion gets no animation.
 
 **Rules**
 - It saves by itself after every change, and when the app goes to the background. Leaving never
   loses anything.
 - Back goes to the previous step. On step 1 it saves and leaves.
-- A member who was part-way through when the partner page was added carries on at the same page
-  they were on (`stepVersion` 3 in the draft; `migrateStep` in
-  [ward_profile.dart](../../lib/models/ward_profile.dart) moves older step numbers along).
+- A member who was part-way through on an older build carries on near where they were (`stepVersion` 4
+  in the draft; `migrateStep` in [ward_profile.dart](../../lib/models/ward_profile.dart) moves older step
+  numbers along). Nothing they typed is lost; at most they see one step again.
+- **Two addresses**, each as city, state and country, never a house address:
+  - *Permanent address*: where the family home is. Required. Stored as `homeCity`, `homeState`, `homeCountry`.
+  - *Current address*: where they live now, for work or study. It is the permanent one until they turn off *Same as
+    permanent address* (`workSameAsHome`); then it is required. Stored as `workCity` (the old name, kept for older
+    builds), `currentState`, `currentCountry`.
+  - Others see the city and state. A profile shows *Current address* only when it is another city. Both are in Edit
+    Biodata, the biodata PDF and the admin website. Code: [address_fields.dart](../../lib/widgets/address_fields.dart).
 - For the city, the member can tap *use my current location*. The phone finds the town once, and only the
   town is saved, never the exact place.
 - The server checks everything again on submit (`draftProblems` in
@@ -49,14 +73,18 @@ flowchart TD
 - Only graduates and degree students can join, while `graduatesOnly` is on.
 - A member can submit at most 10 times a day.
 
-**Code.** [onboarding_screen.dart](../../lib/screens/onboarding/onboarding_screen.dart) and
-[onboarding_shell.dart](../../lib/widgets/onboarding_shell.dart). The choices in each picker are in
+- **Edit Biodata** asks the same things in the same order: photos, then basics, address, deen and family,
+  studies and work, and about you.
+
+**Code.** [onboarding_screen.dart](../../lib/screens/onboarding/onboarding_screen.dart),
+[onboarding_shell.dart](../../lib/widgets/onboarding_shell.dart) (parts, progress, part page) and
+[profile_form.dart](../../lib/widgets/profile_form.dart) (cards, pills, the slide-in and shake). The choices in each picker are in
 [option_lists.dart](../../lib/data/option_lists.dart); towns are in
 [india_places.dart](../../lib/data/india_places.dart).
 
 ## Brothers, sisters, interests and lifestyle
 
-All optional. Asked in step 2 and in Edit Biodata.
+All optional. Brothers and sisters are asked in step 3, interests and lifestyle in step 5, and all of them in Edit Biodata.
 
 | Field | Choices | Who sees it |
 |---|---|---|
@@ -75,7 +103,7 @@ All optional. Asked in step 2 and in Edit Biodata.
 - Changes are reviewed by the team like any other biodata change.
 - On the profile page they show under **Interests and lifestyle**, and they are printed in the Biodata PDF.
 
-**Code.** [interests_fields.dart](../../lib/widgets/interests_fields.dart) (the same block in step 2 and Edit
+**Code.** [interests_fields.dart](../../lib/widgets/interests_fields.dart) (the same block in step 5 and Edit
 Biodata).
 
 ## Photos
@@ -95,7 +123,7 @@ Biodata).
 ## School of thought
 
 Every member picks one: Hanafi, Shafi'i, Maliki, Hanbali, Salafi, or None. It is required for a new
-profile (step 2) and for every edit, so members who joined before it existed are asked the next time
+profile (step 3) and for every edit, so members who joined before it existed are asked the next time
 they edit. The server checks it too (`madhabProblem` in [rules.ts](../../functions/src/rules.ts)). It is
 shown on the full profile under Religion and in the biodata PDF. It never hides anyone from anyone.
 

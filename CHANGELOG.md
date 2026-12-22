@@ -8,7 +8,31 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
-Nothing.
+**App** (for the next build, 18)
+- **A new way to make your profile.** Three parts: first *About you* (basics, address, deen and family, studies and
+  work, about you and photos), then *Your future partner*, then *Finish* (verification and one last look). Short
+  choices are pills you tap, every step is a set of cards that slide in, a small page marks each finished part, and the
+  Next button names the next step. The review is grouped by part, and Edit brings you back to it. A profile started on
+  an older build carries on near where it was. Edit Biodata asks in the same order.
+- **Fixed:** the round knob of a switch that is on (such as *Same as permanent address* and the partner switches) was
+  green on green and could not be seen. It is white now.
+- **Two addresses.** *Permanent address* (where the family home is) and *Current address* (where you live now, for
+  work or study), each as city, state and country. The current one is the permanent one until you turn off *Same as
+  permanent address*. Both are in step 2 and in Edit Biodata. Others see the city and state only, never a house
+  address. On a profile: *Permanent address*, and *Current address* when it is another city.
+- **Partner from which states.** In partner preferences, choose one or more states, such as Delhi and Bihar. People
+  whose permanent or current address is in one of them come first; others are still shown. *Only show these states*
+  makes it strict.
+- **More professions:** HR / Human Resources, Manager / Management, Operations / Administration, and Product / Project
+  Manager.
+- **Fixed:** a list to choose several from no longer runs off a small screen.
+
+**Admin website** (not live yet)
+- A member's page shows both addresses and the partner states.
+
+**Server** (not live yet)
+- New draft fields `currentState` and `currentCountry`, and partner preferences `partnerStates` (up to 10) and
+  `partnerStatesStrict`. Today and the profile of the day put people from the chosen states first.
 
 ## 1.0.0+17 · 20 December 2026
 

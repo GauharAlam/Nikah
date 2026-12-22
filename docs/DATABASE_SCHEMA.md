@@ -55,7 +55,7 @@ erDiagram
 | `scholars/{uid}` | A scholar or legal expert the owner verified: `email`, `name`, `title`, `madhab` (or legal), `institution` and `showInstitution` (members see it only then), `about`, `languages`, `city`, `enrolment` and `barCouncil` (advocates), `paid`, `trusted` (answers publish without a check), `active`, `answered`. The `scholar` claim lets them sign in to the admin website, where they see only their queue | owner through functions | owner through functions | email and everything on their page deleted with the account, the name stays with the answers |
 | `bans/{hash}` | A banned phone number or email: `kind`, `hint` (a masked form), `reason`, `by`, `member` (a hash of the uid), `at`. The id is a SHA-256 of the normalised value. Checked by `submitProfile` | admins through functions | server | until lifted; outlives the account |
 | `events/{id}` | A member's history: `uid`, `type`, `other?`, `at` and a few details. Never message words, numbers or payment details. See `FIREBASE_SECURITY.md` | staff through functions | server | until account deletion |
-| `drafts/{uid}` | Member's working profile. Optional `brothers`, `sisters`, `smoking`, `fitness` (texts from the app's lists) and `interests` (up to 8). The old `siblings` text stays for older profiles | owner, reviewer | owner | deleted with account |
+| `drafts/{uid}` | Member's working profile. The permanent address is `homeCity`, `homeState`, `homeCountry`; the current one is `workCity`, `currentState`, `currentCountry`, the same as the permanent one while `workSameAsHome` is true. Optional `brothers`, `sisters`, `smoking`, `fitness` (texts from the app's lists) and `interests` (up to 8). The old `siblings` text stays for older profiles | owner, reviewer | owner | deleted with account |
 | `submissions/{uid}` | Reviewed snapshot with `version` | reviewer through functions | server | deleted with account |
 | `accounts/{uid}` | Stage, quotas, entitlement, verified phone, credits and boosts (below). **The member can read all of it**, so nothing they must not know belongs here | owner | server | deleted with account |
 | `accounts/{uid}/documents/{type}` | Verification state and paths | owner | server | deleted with account |
@@ -70,7 +70,7 @@ erDiagram
 | `accounts/{uid}/potd/{other}` | Past profiles of the day (`target`, `day`, `at`), so none is picked twice | nobody (server only) | server | deleted with either account |
 | `accounts/{uid}/visitors/{viewer}` | Who opened this member's full profile: `viewer`, `at`, `firstAt`, `count`. Read only through `listVisitors`, which gives free members times and Premium members cards | nobody (server only) | server, through `recordVisit` | deleted with either account; not written while the viewer browses privately |
 | `accounts/{uid}/bookmarks/{other}` | Saved profile, id only, at most 200 | owner | server | deleted with either account, or by a block |
-| `profiles/{uid}` | Published card, with `reportCount`. `interests`, `smoking`, `fitness` on the card; `family.brothers` and `family.sisters` with the other family details, for matches only | nobody directly, served through functions | server | deleted with account |
+| `profiles/{uid}` | Published card, with `reportCount`. `location` is the permanent city and state; `workCity`, `currentState` and `currentCountry` the current address (an older draft without a current state gets the permanent one unless `workSameAsHome` was off). `interests`, `smoking`, `fitness` on the card; `family.brothers` and `family.sisters` with the other family details, for matches only | nobody directly, served through functions | server | deleted with account |
 | `proposals/{from}_{to}` | Proposal state machine | the two people | server | deleted with account |
 | `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took. `refunded` and `refundedAt` once the credit came back | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |
@@ -118,7 +118,7 @@ receive. Written by `savePersonality`, and copied to the profile again at every 
 ### Partner preferences on `profiles/{uid}` and `drafts/{uid}`
 
 `partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`,
-`partnerCasteStrict`. Unset means any. They are copied from the draft at first approval, then
+`partnerCasteStrict`, `partnerStates` (up to 10 state names) and `partnerStatesStrict` (only with states). Unset means any. They are copied from the draft at first approval, then
 changed only by `updatePartnerPrefs`, which writes both documents and needs no review. They are
 stripped from every card another member receives.
 
@@ -155,7 +155,7 @@ language pushes are written in.
 | `matches.lastMessage`, `lastMessageAt`, `unread` | messages | `onMessageCreated` trigger |
 | `profiles.verified`, `verifiedDocs` | documents | `reviewDocument` |
 | `profiles.reportCount`, `held` | reports | `reportProfile`, `resolveReport` |
-| `profiles.partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`, `partnerCasteStrict` | draft, at first approval | `updatePartnerPrefs` writes the profile and the draft together. Never in a card |
+| `profiles.partnerMinAge`, `partnerMaxAge`, `partnerMaritalStatuses`, `partnerSects`, `partnerCaste`, `partnerCasteStrict`, `partnerStates`, `partnerStatesStrict` | draft, at first approval | `updatePartnerPrefs` writes the profile and the draft together. Never in a card |
 | `profiles.premiumUntil` | `accounts.premiumUntil` | Every grant and refund (`validatePurchase`, store notifications, admin grant) writes both. The card shows only `premium: true/false`, never the date |
 | `profiles.blurPaths` | `profiles.photoPaths`, when the profile is masked | `reviewProfile`, `submitProfile` (go live) and `updatePrivacy` make the blurred copies. Never in a card |
 | `profiles.madhab` | draft, at each approval | `reviewProfile` and go live copy it like every other field |

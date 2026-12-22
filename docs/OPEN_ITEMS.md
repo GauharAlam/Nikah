@@ -20,6 +20,13 @@ for it. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md#admin-website).
 then, on build 16 a message with a number or link only says "Not sent", and the privacy, terms and support links open
 example.com. On build 15, a family member's chat messages look like messages from the match.
 
+**Waiting for the next release (build 18):** two addresses (permanent and current), partner states, and four new
+professions. Order: **rules and functions, then the admin website, then the app.** If the app goes first, saving a
+profile with a current address is refused. Functions to deploy: `updatePartnerPrefs`, `submitProfile`, `reviewProfile`
+and the other functions that publish a profile, `fetchIntroductions`, `countIntroductions`, `getProfiles` and the
+other functions that send cards, and the profile of the day. Someone who sets partner states on build 18 and later saves
+preferences on build 17 loses the states, as build 17 does not send them.
+
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
 
