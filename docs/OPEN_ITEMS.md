@@ -3,43 +3,34 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 20 December 2026.
+Last checked: 23 December 2026.
 
 ---
 
 ## 1. Built, but not live yet
 
-Nothing. Build 17 was released on 20 December 2026: Firestore rules, functions, the admin website, and the app to the
-*Early users* testers and the public download link. It was opened on an Android emulator, but the new pages were not yet
-tried on a real phone with the live server.
+Nothing. Build 18 was released on 23 December 2026: Firestore and Storage rules, all functions, the admin website, the
+landing and public websites, and the app to the *Early users* testers and the public download link. It was opened on an
+Android emulator, but the new pages were not yet tried on a real phone with the live server.
 
-**To do with build 18:** email and password, for members and staff. The order matters, and one step is in the Firebase
-Console: see [DEPLOYMENT.md](DEPLOYMENT.md#email-and-password). It needs **all** functions and the rules deployed. The setting
-*Email and password required* stays off until the last step. Not yet tried with real emails or on a real phone.
+**To do now, for email and password** (steps 2 to 7 in [DEPLOYMENT.md](DEPLOYMENT.md#email-and-password)). Rules, functions and
+the app are live. Email/Password still has to be turned on in the Firebase Console. Until then *Continue with email* does
+not work. The setting *Email and password required* stays off until the last step. Not yet tried with real emails.
 
-**To do soon:** raise the minimum build to 17 (admin website → Settings), once people have had a few days to update. Until
-then, on build 16 a message with a number or link only says "Not sent", and the privacy, terms and support links open
-example.com. On build 15, a family member's chat messages look like messages from the match.
+**To do now, for the experts:** open each scholar on the admin website, write their studies and work, and tick that they
+agree to show them. Until then their page shows neither. Lawyers and relationship advisors show *Nobody here yet* until
+one is added.
 
-**Waiting for the next release (build 18):** two addresses (permanent and current), partner states, and four new
-professions, what a scholar studied, and relaxed matching. Order: **rules and functions, then the admin website, then the app.** If the app goes first, saving a
-profile with a current address is refused. Functions to deploy: `updatePartnerPrefs`, `submitProfile`, `reviewProfile`
-and the other functions that publish a profile, `fetchIntroductions`, `countIntroductions`, `getProfiles` and the
-other functions that send cards, and the profile of the day. Someone who sets partner states on build 18 and later saves
-preferences on build 17 loses the states, as build 17 does not send them.
-For the scholars, the new Community tab and the relationship advisors also deploy every function in `qa.ts` (all `qa…`,
-`scholar…`, `adminQa…` and `adminScholar…`), and the functions that
-delete an account (`requestAccountDeletion`, `retryDeletions`, `resumeDeletion`, `adminDeleteMember`). Then open each scholar on
-the admin website, write their studies and work, and tick that they agree to show them. Until then their page shows neither. Lawyers and
-relationship advisors show *Nobody here yet* until one is added.
+**To do soon:** raise the minimum build (admin website → Settings), once people have had a few days to update. Until
+then:
+- On build 17, a member can tap the journey steps but cannot say yes or no. Someone who set partner states on build 18
+  and later saves preferences on build 17 loses the states.
+- On build 16, a message with a number or link only says "Not sent", and the privacy, terms and support links open
+  example.com.
+- On build 15, a family member's chat messages look like messages from the match.
 
-For the earlier uploads of a document deploy `submitDocument`, `reviewDocument`, `getDocumentUrl`, `listReviewQueue`,
-`adminListDocuments` and `adminGetMember`, then the admin website. The app needs nothing. Uploads replaced before that are not
-listed.
-
-For the new journey steps deploy the rules and **all** functions before the app: opening, closing and deleting a match changed
-too.
-A pair that talked before this gets the first tick with their next message.
+A pair that talked before build 18 gets the first tick of the journey with their next message. Uploads of a document that
+were replaced before build 18 are not listed.
 
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
@@ -89,8 +80,6 @@ become true.
 | [public/index.html](../public/index.html) | "Every profile is checked by our team before anyone can see it" | Same |
 | [landing how-it-works.html](../landing/src/pages/how-it-works.html), the review step | "Nothing goes live until it passes" | It goes live first |
 | Terms: [landing](../landing/src/pages/terms.html) and [public](../public/terms.html) | "checked by our team before other members see it" | True for edits, not for a new profile. A lawyer must see this one |
-| Privacy policy: [public](../public/privacy.html) | Signing in uses a phone number or a Google email | From build 18 also an email and a password. Add it before build 18 goes out |
-| Privacy policy: [public](../public/privacy.html) | Nothing about the journey | From build 18 the app keeps a member's istikhara and their yes or no about a match, privately. Add it before build 18 goes out |
 | [landing index.html](../landing/src/pages/index.html) | "every member signs in with a verified phone number" | Google sign-in works too, and the number is optional |
 
 ## 4. Small bugs

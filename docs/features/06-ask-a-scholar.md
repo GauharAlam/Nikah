@@ -7,7 +7,7 @@ psychologists). Answers of scholars and legal experts carry their references.
 > **Live since build 13** (13 December 2026). It needs at least one scholar before anyone gets an answer. The new look,
 > the pages of scholars, and legal experts are live since build 17 (20 December 2026).
 >
-> **Not live yet (build 18):** the simple tab with *Questions* and *Experts*, relationship advisors, and the new page of an
+> **Live since build 18** (23 December 2026): the simple tab with *Questions* and *Experts*, relationship advisors, and the new page of an
 > expert. In build 17 the tab has a large green card to ask, and the scholars side by side.
 
 ```mermaid
