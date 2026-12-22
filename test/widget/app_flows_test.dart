@@ -107,6 +107,9 @@ void main() {
     // Name and gender come from quick start.
     expect(find.text('Sara Khan'), findsOneWidget);
     expect(tester.widget<ChoicePill>(find.byKey(const Key('gender_Female'))).selected, isTrue);
+    // In plain words too, with what it means and that it is fixed once sent.
+    expect(find.text('Female · Ladki (bride)'), findsOneWidget);
+    expect(find.text('This profile is for a bride (ladki). You will see grooms (ladke).'), findsOneWidget);
     await tap(tester, find.byKey(const Key('who_self')));
     await tap(tester, find.byKey(const Key('pick_dob')));
     await tap(tester, find.text('OK'));
@@ -192,6 +195,7 @@ void main() {
     // Step 8 — review, in the three parts.
     expect(find.text('One last look'), findsOneWidget);
     expect(find.text('Needs a look'), findsNothing, reason: 'every step is complete');
+    expect(find.text('Profile of'), findsOneWidget, reason: 'checked once more before it is fixed');
     expect(store.profile!.brothers, '2');
     expect(store.profile!.currentState, 'Bihar');
     // A step opened from the review leads straight back to it.

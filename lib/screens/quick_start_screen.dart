@@ -14,6 +14,7 @@ import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/profile_form.dart';
 import '../widgets/app_inputs.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/arch.dart';
@@ -88,7 +89,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
     final String phone = store.verifiedPhone;
 
     // A tile with an icon over its label; the chosen one turns midnight.
-    Widget choice(String key, String label, IconData icon, bool selected, VoidCallback onTap) => Expanded(
+    Widget choice(String key, String label, IconData icon, bool selected, VoidCallback onTap, {String? sub}) => Expanded(
           child: Semantics(
             selected: selected,
             button: true,
@@ -127,6 +128,13 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                           textAlign: TextAlign.center,
                           style: AppTheme.ts(14, FontWeight.w700, color: selected ? AppTheme.gold : AppTheme.slate800),
                         ),
+                        if (sub != null)
+                          Text(
+                            sub,
+                            textAlign: TextAlign.center,
+                            style: AppTheme.ts(12.5, FontWeight.w600,
+                                color: selected ? Colors.white.withValues(alpha: 0.75) : AppTheme.slate500),
+                          ),
                       ],
                     ),
                   ),
@@ -201,11 +209,15 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  choice('quick_bride', tr('A bride'), Icons.face_3_outlined, _seeking == Gender.female, () => setState(() => _seeking = Gender.female)),
+                  choice('quick_bride', tr('A bride'), Icons.face_3_outlined, _seeking == Gender.female,
+                      () => setState(() => _seeking = Gender.female), sub: tr('Ladki · a woman')),
                   const SizedBox(width: 12),
-                  choice('quick_groom', tr('A groom'), Icons.face_6_outlined, _seeking == Gender.male, () => setState(() => _seeking = Gender.male)),
+                  choice('quick_groom', tr('A groom'), Icons.face_6_outlined, _seeking == Gender.male,
+                      () => setState(() => _seeking = Gender.male), sub: tr('Ladka · a man')),
                 ],
               ),
+              // Says it the other way round too: whose profile this is.
+              GenderNote(gender: _seeking == null ? null : (_seeking == Gender.female ? Gender.male : Gender.female)),
               if (_tried && _seeking == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),

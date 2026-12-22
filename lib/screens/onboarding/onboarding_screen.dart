@@ -504,9 +504,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               keyPrefix: 'gender',
               options: const <String>['Male', 'Female'],
               value: _d.hasGender ? _d.gender.title : '',
+              labels: <String, String>{
+                'Male': genderLabel(Gender.male),
+                'Female': genderLabel(Gender.female),
+              },
               onChanged: (String v) =>
                   _set(_d.copyWith(hasGender: true, gender: v == 'Male' ? Gender.male : Gender.female)),
             ),
+            GenderNote(gender: _d.hasGender ? _d.gender : null),
             FieldLabel(tr('Date of birth'), required: true),
             PickerField(
               key: const Key('pick_dob'),
@@ -1047,6 +1052,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         stepCard(1, <Widget>[
           row(Icons.edit_note_rounded, tr('Managed by'), d.managedBy == 'family' ? tr('A family Member') : tr('Myself')),
           row(Icons.person_outline_rounded, tr('Name'), d.displayName),
+          row(Icons.wc_rounded, tr('Profile of'), d.hasGender ? genderLabel(d.gender) : ''),
           row(Icons.height_rounded, tr('Height'), d.height),
           row(Icons.favorite_border_rounded, tr('Status'), tr(d.maritalStatus)),
           row(Icons.event_available_outlined, tr('Readiness'), tr(d.marriageReadiness)),

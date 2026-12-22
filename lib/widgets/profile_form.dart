@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
+import '../models/ward_profile.dart';
 import '../theme/app_theme.dart';
 
 /// The pieces the profile steps are made of: soft cards in place of a long
@@ -168,6 +169,7 @@ class ChoicePills extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.clearable = false,
+    this.labels = const <String, String>{},
   });
 
   final String keyPrefix;
@@ -175,6 +177,9 @@ class ChoicePills extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final bool clearable;
+
+  /// What a pill says, when it is not the option itself.
+  final Map<String, String> labels;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +190,7 @@ class ChoicePills extends StatelessWidget {
         for (final String option in options)
           ChoicePill(
             key: Key('${keyPrefix}_$option'),
-            label: tr(option),
+            label: labels[option] ?? tr(option),
             selected: value == option,
             onTap: () => onChanged(clearable && value == option ? '' : option),
           ),
@@ -494,6 +499,74 @@ class Shake extends StatelessWidget {
             child: child,
           ),
       child: child,
+    );
+  }
+}
+
+/// Whose profile it is, in plain words with the Hindi ones beside them, as
+/// many members do not know "bride" and "groom".
+String genderLabel(Gender g) =>
+    g == Gender.male ? tr('Male · Ladka (groom)') : tr('Female · Ladki (bride)');
+
+/// What the chosen gender means: whose profile it is and who will be shown,
+/// and that it is fixed once the profile is sent. Nothing until one is chosen.
+class GenderNote extends StatelessWidget {
+  const GenderNote({super.key, required this.gender});
+
+  /// The gender of the person the profile is for.
+  final Gender? gender;
+
+  @override
+  Widget build(BuildContext context) {
+    final Gender? g = gender;
+    return AnimatedSize(
+      duration: motion(context, 240),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: motion(context, 220),
+        child: g == null
+            ? const SizedBox(width: double.infinity)
+            : Container(
+                key: ValueKey<Gender>(g),
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.brandSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(Icons.info_outline_rounded, size: 18, color: AppTheme.brand),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            key: const Key('gender_meaning'),
+                            g == Gender.male
+                                ? tr('This profile is for a groom (ladka). You will see brides (ladkiyan).')
+                                : tr('This profile is for a bride (ladki). You will see grooms (ladke).'),
+                            style: AppTheme.ts(12.5, FontWeight.w700, color: AppTheme.slate800, height: 1.4),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tr('You can change this until you submit. After that it cannot be changed.'),
+                            style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
     );
   }
 }

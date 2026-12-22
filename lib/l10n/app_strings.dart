@@ -33,6 +33,31 @@ class AppStrings {
     'Where is home?': <String>['आपका घर कहाँ है?', 'Aapka ghar kahan hai?'],
     'Your permanent and current address. Members see the city and state only.': <String>['आपका स्थायी और मौजूदा पता। सदस्य सिर्फ़ शहर और राज्य देखते हैं।', 'Aapka permanent aur abhi ka address. Members sirf sheher aur state dekhte hain.'],
     'Address': <String>['पता', 'Address'],
+    'Male · Ladka (groom)': <String>['पुरुष · लड़का (दूल्हा)', 'Ladka (dulha)'],
+    'Female · Ladki (bride)': <String>['महिला · लड़की (दुल्हन)', 'Ladki (dulhan)'],
+    'Ladki · a woman': <String>['लड़की', 'Ladki'],
+    'Ladka · a man': <String>['लड़का', 'Ladka'],
+    'This profile is for a groom (ladka). You will see brides (ladkiyan).': <String>[
+      'यह प्रोफ़ाइल एक दूल्हे (लड़के) की है। आपको दुल्हनें (लड़कियाँ) दिखेंगी।',
+      'Ye profile ek dulhe (ladke) ki hai. Aapko dulhan (ladkiyan) dikhengi.',
+    ],
+    'This profile is for a bride (ladki). You will see grooms (ladke).': <String>[
+      'यह प्रोफ़ाइल एक दुल्हन (लड़की) की है। आपको दूल्हे (लड़के) दिखेंगे।',
+      'Ye profile ek dulhan (ladki) ki hai. Aapko dulhe (ladke) dikhenge.',
+    ],
+    'You can change this until you submit. After that it cannot be changed.': <String>[
+      'सबमिट करने तक आप इसे बदल सकते हैं। उसके बाद यह नहीं बदलेगा।',
+      'Submit karne tak aap ise badal sakte hain. Uske baad ye nahi badlega.',
+    ],
+    'Profile of': <String>['प्रोफ़ाइल किसकी', 'Profile kiski'],
+    'Cannot be changed here. If it is wrong, write to our team.': <String>[
+      'यहाँ नहीं बदलता। अगर गलत है, तो हमारी टीम को लिखें।',
+      'Yahan nahi badalta. Agar galat hai, to hamari team ko likhein.',
+    ],
+    'My profile says {now}, but it should be {other}. Please change it.': <String>[
+      'मेरी प्रोफ़ाइल में {now} लिखा है, पर {other} होना चाहिए। कृपया बदल दें।',
+      'Meri profile mein {now} likha hai, par {other} hona chahiye. Please badal dein.',
+    ],
     'Your deen and family': <String>['आपका दीन और परिवार', 'Aapka deen aur family'],
     'What you follow, and the family you come from.': <String>['आप किस राह पर चलते हैं, और आपका परिवार।', 'Aap kis raah par chalte hain, aur aapki family.'],
     'Deen and family': <String>['दीन और परिवार', 'Deen aur family'],

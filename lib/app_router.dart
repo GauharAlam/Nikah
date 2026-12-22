@@ -329,7 +329,10 @@ GoRouter buildRouter(AppStore store) {
         ),
       ),
       GoRoute(path: AppRoutes.safety, builder: (_, _) => const SafetyCenterScreen()),
-      GoRoute(path: AppRoutes.support, builder: (_, _) => const SupportScreen()),
+      GoRoute(
+        path: AppRoutes.support,
+        builder: (_, GoRouterState state) => SupportScreen(draft: state.extra is String ? state.extra! as String : ''),
+      ),
       GoRoute(
         path: '/journey/:id',
         builder: (_, GoRouterState state) =>

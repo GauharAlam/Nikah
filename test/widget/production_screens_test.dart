@@ -89,6 +89,7 @@ void main() {
       routes: <RouteBase>[
         GoRoute(path: '/x', builder: (_, _) => screen),
         GoRoute(path: AppRoutes.verifyPhone, builder: (_, _) => const Scaffold(body: Text('verify screen'))),
+        GoRoute(path: AppRoutes.support, builder: (_, GoRouterState s) => Scaffold(body: Text('support: ${s.extra}'))),
       ],
     );
     await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
@@ -216,6 +217,23 @@ void main() {
         await tester.pump();
         expect(find.text(value), findsOneWidget);
       }
+    });
+
+    testWidgets('shows whose profile it is, fixed, with a way to ask our team', (WidgetTester tester) async {
+      await signIn(tester, draft: approvedDraft);
+      await showRouted(tester, const EditProfileScreen());
+
+      await tester.scrollUntilVisible(find.byKey(const Key('fixed_gender')), 300, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
+      expect(find.text('Female · Ladki (bride)'), findsOneWidget);
+      expect(find.byKey(const Key('gender_Male')), findsNothing, reason: 'it cannot be changed here');
+
+      await tester.tap(find.byKey(const Key('gender_wrong')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('support: My profile says Female · Ladki (bride), but it should be Male · Ladka (groom). Please change it.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('saves the draft, then sends it for review', (WidgetTester tester) async {
@@ -1019,6 +1037,23 @@ void main() {
       await tester.tap(find.byKey(const Key('quick_groom')));
       await tester.pump();
     }
+
+    testWidgets('says bride and groom in plain words, and whose profile it makes', (WidgetTester tester) async {
+      await open(tester);
+      expect(find.text('Ladki · a woman'), findsOneWidget);
+      expect(find.text('Ladka · a man'), findsOneWidget);
+      // Looking for a groom: the profile is a bride's.
+      expect(find.text('This profile is for a bride (ladki). You will see grooms (ladke).'), findsOneWidget);
+      expect(find.text('You can change this until you submit. After that it cannot be changed.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('quick_bride')));
+      await tester.pumpAndSettle();
+      expect(find.text('This profile is for a groom (ladka). You will see brides (ladkiyan).'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('quick_continue')));
+      await tester.tap(find.byKey(const Key('quick_continue')));
+      await tester.pumpAndSettle();
+      expect(backend.savedDraft?['gender'], 'male');
+    });
 
     testWidgets('is optional, and the member goes on', (WidgetTester tester) async {
       await open(tester);

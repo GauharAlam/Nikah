@@ -28,7 +28,10 @@ const List<(IconData, String, String)> _topics = <(IconData, String, String)>[
 ];
 
 class SupportScreen extends StatefulWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.draft = ''});
+
+  /// Words already written in the box, ready to send or change.
+  final String draft;
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
@@ -37,7 +40,7 @@ class SupportScreen extends StatefulWidget {
 class _SupportScreenState extends State<SupportScreen> {
   late final AppStore _store = context.read<AppStore>();
   late Stream<List<SupportMessage>> _messages = _store.supportMessages();
-  final TextEditingController _text = TextEditingController();
+  late final TextEditingController _text = TextEditingController(text: widget.draft);
   final FocusNode _focus = FocusNode();
   bool _sending = false;
 

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.dart';
 import '../data/backend.dart';
 import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
@@ -18,6 +19,7 @@ import '../widgets/photo_manager.dart';
 import '../widgets/upload_progress.dart';
 import '../widgets/address_fields.dart';
 import '../widgets/picker_sheets.dart';
+import '../widgets/profile_form.dart';
 
 /// Lets an approved member change the profile they built in onboarding, with
 /// the same pickers and the same fields. Nothing here is published until a
@@ -230,6 +232,46 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         child: Text(text, style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
       );
 
+  /// Whose profile it is. Fixed once sent, as matches and chats depend on it;
+  /// a member who chose wrong writes to our team, with the words ready.
+  Widget _fixedGender() {
+    final String now = genderLabel(_d.gender);
+    final String other = genderLabel(_d.gender == Gender.male ? Gender.female : Gender.male);
+    return Container(
+      key: const Key('fixed_gender'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.slate100,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.lock_outline_rounded, size: 18, color: AppTheme.slate500),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(now, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+                const SizedBox(height: 2),
+                Text(tr('Cannot be changed here. If it is wrong, write to our team.'), style: AppTheme.bodySmall),
+              ],
+            ),
+          ),
+          TextButton(
+            key: const Key('gender_wrong'),
+            onPressed: () => context.push(
+              AppRoutes.support,
+              extra: trArgs('My profile says {now}, but it should be {other}. Please change it.',
+                  <String, String>{'now': now, 'other': other}),
+            ),
+            child: Text(tr('Write to our team')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _label(String text, {bool required = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 7, top: 12),
@@ -288,6 +330,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _heading(tr('Basics')),
       _label(tr('Full name'), required: true),
       _text('full_name', _name, tr('Enter your full name'), max: 20),
+      if (_d.hasGender) ...<Widget>[
+        _label(tr('Profile of')),
+        _fixedGender(),
+      ],
       _label(tr('Marital status'), required: true),
       PickerField(
         key: const Key('pick_marital'),
