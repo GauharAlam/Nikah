@@ -193,16 +193,23 @@ button opens the app.
 The staff website is in `admin/`. Setup, roles and deployment are in `admin/README.md`. Owners are
 set with `ADMIN_EMAILS` in `functions/.env.nikah-prod`, so no service account key is needed.
 
-**To switch on email and password** (once, and only **after** the new functions and rules are live, because they are
-what stops a password account from acting as a member):
+Staff can also use a password: see the next section. Until it is switched on, Google works as before, and the password
+form says it is not switched on.
 
-1. Firebase Console → Authentication → Sign-in method → **Email/Password** → on. Leave *Email link* off.
-2. Authentication → Settings → **User actions** → *Email enumeration protection* on. Do **not** untick *Enable create
+## Email and password
+
+For members and for staff. In this order:
+
+1. Deploy the **rules and all functions**. Every function checks the sign-in, so a function left behind would refuse members
+   who use a password. Do not skip this: the old rules and functions are safe, but they lock those members out.
+2. Firebase Console → Authentication → Sign-in method → **Email/Password** → on. Leave *Email link* off.
+3. Authentication → Settings → **User actions** → *Email enumeration protection* on. Do **not** untick *Enable create
    (sign-up)*: new app members need it.
-3. Authentication → Settings → **Password policy** → require at least 10 characters.
-4. Authentication → Templates → **Password reset** → check the sender name and the words.
-
-Until then, Google works as before, and the password form says it is not switched on.
+4. Authentication → Settings → **Password policy** → require at least 10 characters.
+5. Authentication → Templates → **Email address verification** and **Password reset** → check the sender name and the
+   words. Send one to yourself and see if it lands in spam.
+6. Release the app (build 18). Try it on a real phone: join with an email, and add an email to a phone account.
+7. Admin website → Settings → **Email and password required** → on. From now on every member on build 18 sets them once.
 
 ## Reviewers (without the admin website)
 

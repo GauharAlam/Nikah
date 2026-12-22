@@ -49,7 +49,7 @@ A member can turn each one off in Settings:
 | Suggestions | Profile of the day, weekly news, announcements from our team |
 
 Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar or
-legal expert, a reply from our team, and the reminder to finish a profile.
+another expert, a reply from our team, and the reminder to finish a profile.
 
 ## When the app sends by itself
 

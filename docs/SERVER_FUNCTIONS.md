@@ -26,11 +26,11 @@ limits, credits, Premium, who can see whom, and every staff action.
 |---|---|---|
 | `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue. After being taken down, always in the queue. A school of thought from the list is required |
 | `submitEdits` | Member | Sends changes of a live profile for review. Also needs a school of thought, so older members add one on their next edit |
-| `submitDocument` | Signed in | Saves an ID or other proof for review. 20 a day |
+| `submitDocument` | Signed in | Saves an ID or other proof for review, and keeps the upload before it. 20 a day |
 | `listReviewQueue` | Reviewer | Profiles and edits that wait |
 | `reviewProfile` | Reviewer | Approve, ask for changes, or reject |
-| `getDocumentUrl` | Reviewer | Opens a document for 5 minutes, and logs it |
-| `reviewDocument` | Reviewer | Approve, ask for a new one, or reject |
+| `getDocumentUrl` | Reviewer | Opens a document, or an earlier upload of it, for 5 minutes, and logs it |
+| `reviewDocument` | Reviewer | Approve, ask for a new one, or reject. An admin can also approve an earlier upload, or one that was turned down |
 | `savePersonality` | Member | Scores the 8 quiz answers and saves the result. The answers stay private; only the result goes on the profile card. 20 a day |
 
 ## Finding people · `discovery.ts`
@@ -99,12 +99,12 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `qaAsk`, `qaMine` | Member | Ask, and see own questions |
 | `qaList`, `qaGet` | Member | Read answers |
 | `qaHelpful`, `qaReport` | Member | Mark as helpful, or report |
-| `qaExperts`, `qaExpert` | Member | The scholars and legal experts, and the page of one |
-| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Scholar or legal expert | See, take and answer questions |
+| `qaExperts`, `qaExpert` | Member | The scholars, legal experts and relationship advisors, and the page of one. Advisors, and their answers in `qaList`, come only when the app sends `advisor: true` (build 18) |
+| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Any expert | See, take and answer questions |
 | `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
 | `adminQaCheck` | Admin | Publish an answer or send it back |
 | `adminQaRemove`, `adminQaSeed` | Admin | Take one down, or add a common question |
-| `adminScholars`, `adminScholarSave` | Owner | The list of scholars and legal experts |
+| `adminScholars`, `adminScholarSave` | Owner | The list of scholars, legal experts and relationship advisors |
 
 ## Chat with our team · `support.ts`
 
@@ -147,6 +147,8 @@ limits, credits, Premium, who can see whom, and every staff action.
 |---|---|---|
 | `findMyAccount` | Signed in | Looks for an older account of the same person |
 | `leaveEmptyAccount` | Signed in | Removes the new empty one |
+| `startLoginEmail` | Signed in | Before an email is added to an account: makes an empty account with it, so a link can prove it |
+| `setLoginPassword` | Signed in | Sets the password, and adds the email once its link was opened |
 | `setAccountPaused` | Member | Pause or return |
 | `exportMyData` | Signed in | A copy of their own data |
 | `requestAccountDeletion` | Signed in, in the last 10 minutes | Starts the deletion |

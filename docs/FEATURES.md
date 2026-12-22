@@ -13,7 +13,8 @@ it.
 |---|---|---|
 | Welcome animation | The logo opens when the app starts | ✅ |
 | Welcome pages | Two pages that explain Nikah, once per phone | ✅ |
-| Sign in | Google, or a phone number with an SMS code | ✅ |
+| Sign in | Google, a phone number with an SMS code, or an email and a password | ✅ |
+| Email and password for everyone | Set once, also by old members, when the setting is on | ✅ |
 | Finding an old account | No second account by mistake | ✅ |
 | Quick start | Name, email, looking for. One minute | ✅ |
 | Look around first | 15 profiles without photos, before making a profile | ✅ |
@@ -27,7 +28,7 @@ it.
 |---|---|---|
 | Six-step profile | Saves by itself | ✅ |
 | Photos | Up to 6, with order and main photo | ✅ |
-| Deen & Practice | Prayer, Quran, lifestyle | ✅ |
+| Deen & Practice | Prayer, Quran, lifestyle. Asked in step 3, changed from the Me tab | ✅ |
 | Documents and the Verified badge | ID and education checked by our team | ✅ |
 | Live at once | The team checks after. Risky profiles wait first | ✅ |
 | Pledge | A promise of good intention, once | ✅ |
@@ -71,15 +72,17 @@ it.
 | Five steps | From talking to a decision | ✅ |
 | Twelve questions | You see theirs after you answer | ✅ |
 | Meeting time | Agree a time, video, voice or in person | ✅ |
-| Activity | Visitors, timeline, alerts | ✅ |
+| Activity | Who visited you | ✅ |
 
 ## Community · [read more](features/06-ask-a-scholar.md)
 
 | Feature | In one line | State |
 |---|---|---|
-| Ask and read answers | Four madhabs, always with references | ✅ |
-| Page of a scholar | Who they are and what they answered | ✅ |
+| Ask and read answers | Questions and answers, and a pencil to ask. Four madhabs, with references | ✅ |
+| Experts | Scholars, lawyers and relationship advisors, each on a list | ✅ Build 18 |
+| Page of an expert | About, experience, education, and what they answered | ✅ |
 | Legal experts | Advocates answer on marriage law | ✅ Needs one to be added |
+| Relationship advisors | Counsellors answer on getting along | ✅ Build 18. Needs one to be added |
 | Scholar's desk | Scholars answer on the admin website | ✅ |
 
 ## Family · [read more](features/07-family.md)

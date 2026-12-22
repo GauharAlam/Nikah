@@ -142,7 +142,7 @@ A screen **never** talks to Firebase directly.
 
 `chat_message` · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
 `notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
-people) · `profile_report` · `proposal` · `qa` (questions, answers, scholars and legal experts) · `support` (the chat with our team) · `verification_doc` · `wallet` (credit balances and
+people) · `profile_report` · `proposal` · `qa` (questions, answers and the three kinds of experts) · `support` (the chat with our team) · `verification_doc` · `wallet` (credit balances and
 history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 
 ### `lib/services/`: small helpers
@@ -166,6 +166,8 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `landing_front_screen` | `/landing` (`/splash`, the waiting screen, is in `app_router`) | [1](features/01-start-and-sign-in.md) |
 | `welcome_screen` | Shown once, over the landing | [1](features/01-start-and-sign-in.md) |
 | `phone_signin_screen` | `/signin`, `/profile/phone` | [1](features/01-start-and-sign-in.md) |
+| `email_signin_screen` | `/signin/email`, `/signin/join` | [1](features/01-start-and-sign-in.md) |
+| `login_details_screen` | `/login-details`, `/settings/login` | [1](features/01-start-and-sign-in.md) |
 | `quick_start_screen` | `/quick-start` | [1](features/01-start-and-sign-in.md) |
 | `registered_screen` | `/quick-start/done` | [1](features/01-start-and-sign-in.md) |
 | `start_profile_screen` | `/start` | [1](features/01-start-and-sign-in.md) |
@@ -217,11 +219,11 @@ Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · 
 `app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset` · `tab_page` (a page inside a tab)
 
 One job each: `address_fields` (permanent and current address, in step 2 and Edit Biodata) · `app_intro` (welcome animation) · `chat_composer` (the box to write in, in every chat) ·
-`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `how_to_use_sheet` ·
+`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `google_logo` · `how_to_use_sheet` ·
 `family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 5 and
 Edit Biodata) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
-Premium mark) · `qa_parts` (question cards and the arch of a scholar) · `report_sheet` · `status_gate`
+Premium mark) · `qa_parts` (question cards, and the arch and name of an expert) · `report_sheet` · `status_gate`
 (update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet` · `wali_bubble` (a family
 member's message, and the line about their access) · `wali_sheet` (who of the family is in your chats)
 

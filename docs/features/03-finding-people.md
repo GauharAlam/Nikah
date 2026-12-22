@@ -37,8 +37,24 @@ The server decides this in `fetchIntroductions`
 - A **withdrawn** proposal does not remove anyone. Both people see each other again, until one of
   them taps **Not for me**. Waiting, accepted, declined and expired proposals still remove them.
 
-**Step 2: both sides must fit.** A person is shown only if **each** fits the other's partner
-preferences: age, marital status, sect, and caste when "only this caste" is on.
+**Step 2: partner preferences.** While there are few members, `relaxedMatching` is **on**, and preferences mostly
+change the order instead of hiding people:
+
+| | On (now) | Off |
+|---|---|---|
+| Sect, marital status | Others are shown after those who fit | Both people must fit |
+| Age | Up to 5 years outside the range, on both sides (`RELAXED_AGE_YEARS`) | Both must fit; up to 2 years outside the member's own range at the end |
+| *Only this caste*, *Only show these states* | Always as asked, both ways | Same |
+
+- So a new member with no filter and no preferences sees everyone of the other gender, except people whose age range
+  they are far from, or who insist on another caste or state.
+- When the member is not who the **other** person asked for, that profile comes lower (`NOT_THEIR_PREFERENCE`).
+  The app never says so, because preferences are private.
+- Filters the member sets on the Filters page are always strict.
+- The profile of the day and the Sunday digest still need both to fit.
+- Turn it off in the admin website → Settings → *Show people outside preferences too*, once there are many members.
+
+**Code.** `deckStanding` in [rules.ts](../../functions/src/rules.ts).
 
 **Step 3: the fit score** (`matchScore`), out of 100 points of things you have in common:
 
@@ -61,9 +77,8 @@ people must say yes. Looks, income and skin are never used.
 - Down for someone who lets proposals expire without answering. Saying no costs nothing.
 - Never three people in a row from the same town, when someone else is close behind.
 
-**Step 5: nearly a fit.** When nobody is left, the app shows people up to 2 years outside the
-member's age range, marked "A little outside your preferences". Everything else still fits, and what
-the other person asked for always holds.
+**Step 5: outside the member's preferences.** When nobody who fits is left, the app shows the others that step 2
+allows, marked "A little outside your preferences". Like anyone new, each uses one free view.
 
 More detail: the Discovery part of [ARCHITECTURE.md](../ARCHITECTURE.md).
 
@@ -105,7 +120,7 @@ may come from.
   server reads, like the rest of the ranking.
 
 - Private. Other members never see them.
-- They work both ways (see above).
+- They work both ways (see step 2 above).
 - They take effect at once, with no review.
 - They can be set on the "Your future partner" page during sign-up (step 3), from the Me tab, or from the filters page.
 
@@ -218,6 +233,11 @@ under Activity.
 ## How to use Nikah (help sheet)
 
 A small sheet that explains the three choices on a profile (hide, send proposal, ask for a number
-once a proposal is accepted) with the member's own limits. Open it from *Contact Details* on the Me tab.
+once a proposal is accepted) with the member's own limits. It opens once when a profile goes live, and from *Contact Details* on the Me tab.
+
+From build 18 the numbers are: free proposals daily (`proposalsPerDay`, with a boost), profiles to view
+(`freeProfileLimit`), and *Not for me* daily (`decisionsPerDay`). The profiles line says *Fresh profiles daily* only
+while `freeProfileWindow` is `day`; with `month` it says each month, and with `total` *Free profiles to view*. A Premium
+member sees *Unlimited* for the first two.
 
 **Code.** [how_to_use_sheet.dart](../../lib/widgets/how_to_use_sheet.dart).

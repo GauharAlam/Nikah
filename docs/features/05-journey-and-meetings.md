@@ -11,8 +11,8 @@ The home for everyone the member is talking to. From top to bottom:
 1. **Needs your attention.** New messages, a contact request, someone waiting for room, or a match who
    has moved to the next step. Each has one button.
 2. **Counts.** Talking, Numbers shared, Need you.
-3. **Activity.** Visitors and a timeline of what happened. Notifications are not repeated here; they
-   have one home, the bell at the top right of Today.
+3. **Activity.** Who visited the member's profile. Notifications are not repeated here; they have one home, the bell at
+   the top right of Today. Builds before 18 also had a *Timeline* here, which was the same list as the bell.
 4. **The matches.** Each card shows the step you are on, the step they are on, the next step, and two
    buttons: Message and Journey.
 5. **Pending** and **Closed** lists.

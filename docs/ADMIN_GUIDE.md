@@ -14,7 +14,7 @@ To run or deploy it, see [admin/README.md](../admin/README.md). To handle a repo
 - Staff sign in with **Google**, or with **email and password**. They are signed out when the browser closes.
 - **Nobody can register.** An admin adds people on the Team page. The role is given only after the person proves
   the email is theirs.
-- A password works for this website only. A member cannot use the app with one.
+- Members can have a password too, for the app. It gives nothing here: without a role the website says *Not on the team yet*.
 - **Staff never read chats.** The only exception is a legal record, which only the owner can make.
 - Nobody can act on their own account. The only exception: the owner can review their own profile and
   documents, and the log says so.
@@ -87,6 +87,11 @@ new one.
 IDs, education and work proofs. Open the file (the link works for 5 minutes, and opening it is logged), then
 **Approve**, ask for a **New upload**, or **Reject**. An approved ID **and** education proof give the Verified badge.
 
+**Earlier uploads.** After you ask for a new file and the member sends it, the old one stays under it, with what you wrote.
+Open both and compare. An admin can press **Approve this one** on the old file, for example when it was fine after all.
+On the member's page an admin can also press **Approve anyway** on a file that was turned down, without waiting for a new
+one. An approval cannot be taken back here, so look first.
+
 ### Reports `/reports`
 
 What members reported. The page shows the reason and the details, and how serious it is (High, Check,
@@ -119,7 +124,8 @@ for a password, an OTP or a UPI PIN. See [12-chat-with-our-team.md](features/12-
 
 ### Questions for you `/desk`
 
-Only for scholars and legal experts. They see the open questions of their madhab, or the legal questions, take one, and write the answer with its references.
+Only for scholars, legal experts and relationship advisors. They see the open questions of their madhab, the legal
+questions, or the relationship questions, take one, and write the answer with its references.
 A scholar who is not also a reviewer sees this page and nothing else.
 
 ---
@@ -181,9 +187,10 @@ apps show an update screen. Do this only after the new version is easy to get.
 
 ## For the owner
 
-### Scholars & legal experts `/scholars`
+### Scholars & experts `/scholars`
 
-Add, change, trust or switch off a scholar or an advocate, and write the page members see about them. Check an
+Add, change, trust or switch off a scholar, an advocate or a relationship advisor, and write the page members see about
+them: about, studies, work, city and languages. See the degree or certificate of an advisor first. Check an
 advocate's enrolment number on the bar council's own list first. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
 
 ### Legal records `/legal`

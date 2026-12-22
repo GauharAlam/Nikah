@@ -14,6 +14,14 @@ What changed in each build, newest first. The build is the number after `+` in t
   choices are pills you tap, every step is a set of cards that slide in, a small page marks each finished part, and the
   Next button names the next step. The review is grouped by part, and Edit brings you back to it. A profile started on
   an older build carries on near where it was. Edit Biodata asks in the same order.
+- **A simpler start.** The first screen has two buttons, *Create account* and *Sign in*. Each opens a page with Google,
+  phone and email, in that order. The email and password fields open only when email is chosen. Google's button has its
+  real logo.
+- **Email and password.** A third way in, *Continue with email*. The email is the username, and a link
+  proves it. *Forgot password?* emails a link. When the setting is on, everyone sets an email and a password once, also
+  members who joined with Google or a phone. After that, all their ways in open the same account.
+- *Settings → Email and password* sets them, or changes the password. Deleting an account asks for the password instead
+  of an SMS code, for those who have one.
 - **Bride and groom in plain words.** The first screen says *Ladki* and *Ladka* under *A bride* and *A groom*, and a
   line says whose profile it makes and who you will see. Step 1 says *Male · Ladka (groom)* and *Female · Ladki
   (bride)*. It can be changed until you submit; the review shows it once more. After that, Edit Biodata shows it
@@ -29,14 +37,52 @@ What changed in each build, newest first. The build is the number after `+` in t
   makes it strict.
 - **More professions:** HR / Human Resources, Manager / Management, Operations / Administration, and Product / Project
   Manager.
+- **Salah and Quran are asked while making the profile,** in step 3, with halal lifestyle. No answer is chosen for the
+  member.
+- **Fixed:** the app saved *Alhamdulillah, always* for everyone, also for people who were never asked, and showed it on
+  their profile. Now nothing shows until they answer. Someone whose saved answer may have been filled in by the app is
+  asked again.
+- *Deen and values* no longer asks about the marriage timeline (step 1 asks it) or relocation (it was never saved).
+- A profile cannot be sent while an earlier step still needs a look.
+- **How to use Nikah** shows the numbers that matter each day: free proposals, profiles to view, and *Not for me*. It
+  says *daily* for profiles only when Settings counts them by the day. Premium members see *Unlimited*.
+- **Activity shows only who visited you.** Its *Timeline* was the same list as the bell on Today, so it is gone.
+- **The chat with our team moved to the Me tab.** It is the headset at the top, next to the gear, and no longer a card
+  among the scholars in Community. The number of new replies shows there and on *Me* in the bottom bar.
+- **More people on Today.** Partner preferences now decide who comes first, and hide fewer people (see Server). The note
+  under the preferences says so.
+- **A simple Community tab.** It opens on questions and answers, and a pencil asks a question. The large green card, the
+  steps and the row of topics are gone: filters are inside the search box, and *My questions*, *Saved answers* and *How it
+  works* are under the three dots.
+- **Experts on their own side,** in three lists: scholars, lawyers and relationship advisors.
+- **Relationship advisors.** Counsellors and psychologists can answer on choosing a partner, talking to each other, the
+  first months, and disagreements. This opens once one is added.
+- **A full page for every expert:** a cover, where they work now, about, *Experience*, *Education*, details, and their
+  latest answers. A lawyer has no experience or count of answers, because of the Bar Council rules.
 - **Fixed:** a list to choose several from no longer runs off a small screen.
 
 **Admin website** (not live yet)
 - A member's page shows both addresses and the partner states.
+- Two new settings, *Show people outside preferences too* and *Email and password required*.
+- **Earlier uploads of a document stay,** under the new one, with the reason they were turned down. An admin can approve
+  an earlier one, or one that was turned down.
+- A scholar's studies are a list (what, where, year), in place of the one box *Where they studied ifta*. Work is a list too.
+- *Scholars & legal experts* is now *Scholars & experts*, with a third kind, relationship advisor.
 
 **Server** (not live yet)
 - New draft fields `currentState` and `currentCountry`, and partner preferences `partnerStates` (up to 10) and
   `partnerStatesStrict`. Today and the profile of the day put people from the chosen states first.
+- Members may sign in with a password, but only once the email is proved. Before that every function and rule refuses them.
+- New functions `startLoginEmail` and `setLoginPassword`, and the setting `requirePassword`, off until we turn it on.
+- `relaxedMatching`, on by default: sect and marital status no longer hide anyone, and ages up to 5 years outside a range
+  are shown. Those who fit still come first. *Only this caste* and *Only show these states* stay strict.
+- A document keeps up to five earlier uploads (`previous`). A decision names the file it is about, so a file sent in the
+  meantime is never approved unseen.
+- A scholar has `studies`, sent to members only when they agreed. Older builds get the places in one line.
+- Experts have `work`, sent like `studies`, but never for an advocate. An advocate's studies and a scholar's city are now
+  sent too.
+- A new desk, `advisor`. Its people and answers go only to an app that asks with `advisor: true`. References are not
+  required there.
 
 ## 1.0.0+17 · 20 December 2026
 

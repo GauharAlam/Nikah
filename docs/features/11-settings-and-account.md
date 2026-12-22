@@ -9,7 +9,9 @@ The **Me** tab, the settings page, and leaving Nikah.
 At the top right is the gear for Settings & Privacy. Then, from top to bottom: the member's card with
 their **round photo** (initials until they have one), name, city, a gold **Premium** mark for Premium
 members, and whether the team checked them; profile strength; membership; then groups of rows. The Me
-tab in the bottom bar shows the same round photo.
+tab in the bottom bar shows the same round photo, with a number when our team has replied.
+
+At the top right are the headset (the chat with our team) and the gear (Settings).
 
 | Row | Opens |
 |---|---|
@@ -30,7 +32,8 @@ tab in the bottom bar shows the same round photo.
 
 **One way into each page.** Notifications open only from the bell at the top right of Today
 ([10](10-notifications.md)). Privacy switches open only from the gear. Edit Biodata, Partner preferences,
-Safety Centre and About are only on the Me tab, not again in Settings.
+Safety Centre and About are only on the Me tab, not again in Settings. The one exception is the chat with our team: the
+headset at the top is quick to find, and the row under *Help* is where many people look.
 
 **Code.** [profile_screen.dart](../../lib/screens/profile_screen.dart),
 [about_screen.dart](../../lib/screens/about_screen.dart), the round photo is
@@ -45,7 +48,7 @@ From top to bottom:
 |---|---|
 | Notifications | One switch for each category ([10](10-notifications.md)) |
 | Privacy & modesty | Arabic lines, and all the switches in [09-safety-and-privacy.md](09-safety-and-privacy.md) |
-| Account | Language, blocked members, download my data, Delete Account |
+| Account | Language, email and password ([01](01-start-and-sign-in.md#email-and-password)), blocked members, download my data, Delete Account |
 
 **Code.** [settings_screen.dart](../../lib/screens/settings_screen.dart).
 

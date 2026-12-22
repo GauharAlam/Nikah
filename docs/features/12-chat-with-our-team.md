@@ -14,8 +14,13 @@ flowchart LR
 
 ## For the member
 
-**Where.** The *Chat with our team* card in Community, *Help* in the Me tab, and the review status page. A small number
-shows when there is a new reply.
+**Where** (from build 18)
+- The headset at the top of the **Me** tab, next to the gear.
+- *Help*, further down the Me tab.
+- The review status page.
+
+When there is a new reply, its number shows on the headset, on the row under *Help*, and on **Me** in the bottom bar, so
+it is seen from every tab. Build 17 has a card in Community instead of the headset, and no number in the bottom bar.
 
 **Rules**
 - Everyone who is signed in can write, also before they have a profile. That is when many people need help.

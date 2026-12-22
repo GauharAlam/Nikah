@@ -31,7 +31,7 @@ Each part has its own colour circle at the top, so it is always clear whose deta
 |---|---|---|
 | **About you** | 1. Basics | Who the profile is for, name, gender, date of birth, height, marital status, children, marriage readiness, phone number (optional) |
 | | 2. Address | Permanent address, current address, family location, language |
-| | 3. Deen and family | School of thought (required), sect and caste (optional), family type and values, total brothers and total sisters, family background |
+| | 3. Deen and family | School of thought (required), sect and caste (optional), salah and Quran (required), halal lifestyle (optional), family type and values, total brothers and total sisters, family background |
 | | 4. Studies and work | University, degree, graduation year, profession (including HR, management, operations, and product or project manager), employment, income range, company |
 | | 5. About you and photos | A few words, interests and lifestyle (optional), and at least one photo. The first is the main photo |
 | **Your future partner** | 6. Partner | Who they hope to marry: age, marital status, sect, caste, states. All optional; changed later from the Me tab |
@@ -64,7 +64,7 @@ Each part has its own colour circle at the top, so it is always clear whose deta
 - It saves by itself after every change, and when the app goes to the background. Leaving never
   loses anything.
 - Back goes to the previous step. On step 1 it saves and leaves.
-- A member who was part-way through on an older build carries on near where they were (`stepVersion` 4
+- A member who was part-way through on an older build carries on near where they were (`stepVersion` 5
   in the draft; `migrateStep` in [ward_profile.dart](../../lib/models/ward_profile.dart) moves older step
   numbers along). Nothing they typed is lost; at most they see one step again.
 - **Two addresses**, each as city, state and country, never a house address:
@@ -142,12 +142,21 @@ shown on the full profile under Religion and in the biodata PDF. It never hides 
 
 ## Deen & Practice
 
-**What it is.** An optional page about prayer, Quran and lifestyle, with cards, choices and a save
-button that stays on the screen.
+**What it is.** Three questions: **Salah** (how often you pray), **Quran** (how comfortable you are reciting) and
+**Halal lifestyle** (choose all that fit). From build 18 they are asked in step 3 of the profile, where salah and Quran
+must be answered. *Deen and values* on the Me tab has the same questions, to change them later.
 
-It has five cards: **Salah** (how often you pray), **Quran** (how comfortable you are reciting),
-**Halal lifestyle** (choose all that fit), **Marital timeline** (when you hope for nikah) and
-**Relocation** (would you move). Prayer and practices also help the match score.
+**Who sees it.** Salah and lifestyle show on the profile and count in the match score. The Quran answer is seen only by
+our team.
+
+**Nothing is chosen for the member.** Until they answer, the draft holds an empty text and the profile shows no prayer
+line. Builds before 18 saved *Alhamdulillah, always* and *Intermediate* for everyone, asked or not. So build 18 reads
+those two together, with no lifestyle chosen, as not answered (`_deenNotAsked` in
+[ward_profile.dart](../../lib/models/ward_profile.dart)), and asks again. A profile that is already live keeps the old
+line until the member's next change is approved.
+
+**Gone from the page:** *Marital timeline* repeated the marriage readiness of step 1, and *Relocation* was never saved
+on the server.
 
 **Code.** [islamic_practice_screen.dart](../../lib/screens/islamic_practice_screen.dart), route
 `/profile/practice`. The stored answers do not change when a label is reworded, so old profiles keep
@@ -171,6 +180,12 @@ working.
 - Documents are never shown to members. Only staff see them, through a link that works for 5
   minutes, and every look is written in the audit log.
 - An approved document cannot be replaced.
+- **Earlier uploads stay.** When a member sends a new file, the one before it is kept with its status and reason, up to
+  five of them (`previous` on the document). Staff see them under the new one. An **admin** can approve an earlier one
+  instead (*Approve this one*), or accept a file that was turned down without waiting for a new one (*Approve anyway*, on
+  the member's page). A reviewer can only look.
+- A decision names the file that was looked at. If the member sent another one meanwhile, the server refuses it and asks
+  to look again.
 - The badge stays when an edit is approved.
 - The badge means "we looked at the documents". It is not a background check, and the app says so.
 

@@ -36,7 +36,9 @@ Off hides it in the app, and the server refuses it too.
 | `minPhotos` | 1 | 0 to 6 | Photos needed to send a profile |
 | `requireIdProof` | on | on, off | A government ID must be uploaded |
 | `requirePhone` | off | on, off | A checked phone number is needed. Every SMS costs money |
+| `requirePassword` | off | on, off | On: every member sets an email and a password once. Turn it on only after *Email/Password* is on in Firebase ([steps](DEPLOYMENT.md#email-and-password)) |
 | `reviewBeforeLive` | off | on, off | On: nobody is shown until our team approves. Off: live at once, checked after |
+| `relaxedMatching` | on | on, off | On: people outside a partner preference are shown too, after those who fit. Off: both must fit |
 
 ## Daily limits (free members)
 

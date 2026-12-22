@@ -97,7 +97,8 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 
 ## Sign-up, looking around, and review
 
-1. **Sign in** with a phone OTP (India only) or Google.
+1. **Sign in** with a phone OTP (India only), Google, or an email and a password. With the admin setting
+   `requirePassword` on, everyone sets an email and a password once before anything else opens (`AppStore.loginStep`).
 2. **Quick start** (`/quick-start`): name, email (required), a mobile number (optional, unless the
    admin setting `requirePhone` is on), who they are looking for, and who the profile is for. Saved to
    the draft with `quickStart: true`, so the full profile form starts pre-filled.
@@ -132,8 +133,8 @@ since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
 | Today | `/home/discovery` | Daily introductions, swiped up for the next |
 | Proposals | `/home/proposals` | Proposals received and sent, contact requests. Badge: proposals waiting |
 | Journey | `/home/matches` | Each match with its journey step. Activity (`/home/matches/activity`) opens from here. Badge: visitors since last look |
-| Community | `/home/matches/qa` | Questions, scholars, legal experts and the chat with our team (called Scholars in build 14). The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
-| Me | `/home/profile` | Own card, membership at `/home/profile/membership`, grouped settings |
+| Community | `/home/matches/qa` | Questions, and the experts who answer (called Scholars in build 14). The path is from when it was inside Journey. It stays, because the server sends it in notifications and build 13 knows no other |
+| Me | `/home/profile` | Own card, membership at `/home/profile/membership`, the chat with our team, grouped settings. Badge: unread replies from our team |
 
 Tapping a tab opens its main page, not the page left open inside it (`_openTab` in `home_shell.dart`). Only
 `/home/matches/qa/ask` is kept, so a half-written question is not lost. A new page inside a tab needs
@@ -234,9 +235,10 @@ screen, swiped up for the next and down to go back, pulled down on the first car
      elsewhere is among the next few.
 6. **Page.** The cursor is `<window start>.<profiles served from it>`, so search pages through
    every ranked result once. A window with nobody to show moves on, up to 3 windows per call.
-7. **Near fits.** When the strict deck runs out (not in Nearby), it goes round once more for
-   profiles up to 2 years outside the member's own age range, everything else as asked. The
-   other person's preferences still hold in full. These cards carry `nearFit: true`, show
+7. **Near fits.** When those who fit run out (not in Nearby), it goes round once more for
+   profiles outside the member's own preferences. How far outside is decided by `deckStanding`
+   and the `relaxedMatching` setting (on while there are few members), see
+   [03-finding-people.md](features/03-finding-people.md). These cards carry `nearFit: true`, show
    "A little outside your preferences", rank 10 lower, and page with an `n` cursor
    (`n<window start>.<served>`).
 
@@ -293,14 +295,15 @@ stateDiagram-v2
   [*] --> review: qaAsk
   review --> declined: team declines, with a reason
   review --> open: team lets it through
-  open --> published: a trusted scholar or legal expert answers
+  open --> published: a trusted expert answers
   open --> answered: a new one answers
   answered --> published: admin publishes
   answered --> open: admin sends it back
   published --> removed: admin takes it down
 ```
 
-A question for a legal expert has `madhab: 'legal'`, so it goes through the same steps and only reaches them.
+A question for a legal expert has `madhab: 'legal'`, and one for a relationship advisor has `madhab: 'advisor'`, so they go
+through the same steps and only reach them. An app that does not know a kind never gets it.
 
 Who asked is kept only in `qaOwners`, so a question can never be shown with a name by mistake. Clients have no
 direct access to `qa`, `qaOwners` or `scholars`. The feature is described in

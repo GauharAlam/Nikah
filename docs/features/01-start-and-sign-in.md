@@ -7,9 +7,13 @@ flowchart TD
   A[Open the app] --> B[Welcome animation]
   B --> C{Signed in?}
   C -->|no| D[Two welcome pages, once per phone]
-  D --> E[Sign in: Google or phone number]
-  C -->|yes| F{Where are they?}
-  E --> F
+  D --> N[New, or coming back?]
+  N --> E[Google, phone number or email]
+  C -->|yes| P{Email and password set?}
+  E --> P
+  P -->|no| Q[Set them, once]
+  Q --> F
+  P -->|yes| F{Where are they?}
   F -->|new| G[Quick start]
   G --> H[Congratulations screen]
   H -->|Create now| I[Full profile form]
@@ -46,9 +50,15 @@ remembers that they were seen (`welcomeSeen` in the store).
 
 ## Sign in
 
-**What it is.** The first real screen. It has three buttons: *Continue with Google*, *Join with
-phone number*, and *Already have an account? Sign in*. It also has a "How it works" sheet, the
-language button, and links to the terms and the privacy policy.
+**What it is.** The first real screen asks one thing: *Create account* or *Sign in*. It also has the language button
+and links to the terms and the privacy policy.
+
+Both buttons open the same page, with the same order: *Continue with Google*, *Continue with phone number*, *Continue
+with email*. The email and password fields open only after *Continue with email* is tapped. *Sign in* also has *Forgot
+password?*. A link at the bottom changes from one to the other, and keeps what was typed.
+
+**A wrong button does no harm.** Google and a phone number open the old account if there is one, from either page. For an
+email that already has an account, *Create account* says so.
 
 **How phone sign-in works**
 1. The person types their number. India (+91) is already chosen, and needs 10 digits.
@@ -61,12 +71,59 @@ Google is listed first because it is free. Every SMS code costs money.
 
 | Part | File |
 |---|---|
-| Sign-in screen | [landing_front_screen.dart](../../lib/screens/landing_front_screen.dart) |
+| First screen | [landing_front_screen.dart](../../lib/screens/landing_front_screen.dart) |
+| Create account, and Sign in | [email_signin_screen.dart](../../lib/screens/email_signin_screen.dart) |
 | Phone number and code | [phone_signin_screen.dart](../../lib/screens/phone_signin_screen.dart) |
+| Google's logo | [google_logo.dart](../../lib/widgets/google_logo.dart) |
 | Firebase calls | [firebase_backend.dart](../../lib/data/firebase_backend.dart) |
 | Session state | [session_controller.dart](../../lib/features/session/session_controller.dart) |
 
 **Demo build.** The code is always `123456`. A release build never has this.
+
+## Email and password
+
+**What it is.** The email is the username. The password has at least 10 characters. Passwords are kept by Firebase; we
+never see or store them.
+
+**Joining with an email**
+1. The person types an email and a password.
+2. We email a link. The page *Check your email* waits, and checks again when they come back to the app.
+3. Until the link is opened, the account can do nothing: anyone can type any address.
+
+**Everyone sets them once.** With the admin setting `requirePassword` on, nothing else opens until the account has both.
+This is for old members too.
+
+| They joined with | What they do |
+|---|---|
+| Email | Nothing more |
+| Google | Choose a password. Google has already proved the email |
+| Phone number | Type an email and a password, then open the link we send |
+
+After that, every way they have used opens the **same** account. The page has *Chat with our team* and *Use another account*, so
+nobody is stuck.
+
+**Why the link comes first.** If a phone member mistypes their email and it is a stranger's, that stranger could sign in with
+Google and land in the member's account. So the address goes on the account only after the link is opened. Until then it
+sits on a separate, empty account (`startLoginEmail`), which is deleted when the proof is used.
+
+**Forgot password?** on the sign-in page emails a link. It also works for someone who only used Google. It never says if
+an email has an account.
+
+**Later changes.** *Settings → Email and password* sends a link to change the password. The email itself cannot be changed
+in the app.
+
+**Turning it on.** `requirePassword` is off at first. Follow the steps in
+[DEPLOYMENT.md](../DEPLOYMENT.md#email-and-password). If it is turned on before Firebase allows passwords, nobody can pass
+the page. Build 17 and older do not know the setting and carry on as before.
+
+**Code**
+
+| Part | File |
+|---|---|
+| The page everyone passes once | [login_details_screen.dart](../../lib/screens/login_details_screen.dart) |
+| What is still missing | `loginStep` in [remote_app_store.dart](../../lib/providers/remote_app_store.dart), used by `guardRoute` |
+| Proving an email, setting a password | `startLoginEmail`, `setLoginPassword` in [account.ts](../../functions/src/account.ts) |
+| Refusing an email nobody proved | `isUnprovedPassword` in [rules.ts](../../functions/src/rules.ts), and both rules files |
 
 ## Finding an old account
 
@@ -81,7 +138,7 @@ signs in with Google. That would make a second, empty account.
    old one. Google is then added to the old account, so both ways work from then on.
 
 **Rules**
-- Only an email proved by Google counts. A typed email is never enough.
+- Only a proved email counts, by Google or by our link. A typed email is never enough.
 - Only an empty account can be removed this way: no quick start, no profile, not under review.
 
 **Code.** [quick_start_screen.dart](../../lib/screens/quick_start_screen.dart),

@@ -14,7 +14,7 @@ Rules are the security boundary; route guards exist only for navigation.
 | Matched-user | Full name, employer, family details, meeting times | Active matches | `redactCard`, rules on `meetings` |
 | Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner, and staff through the admin website | Rules. Preferences are used by `fetchIntroductions` and never sent in a card |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
-| Verification documents | ID, degree files | Reviewers only | Five-minute signed URLs, each one logged |
+| Verification documents | ID, degree files, with the earlier uploads | Reviewers only | Five-minute signed URLs, each one logged, also for an earlier upload |
 | Questions to scholars | Text and answer. Who asked is apart, in `qaOwners` | Members read published public ones and their own; scholars and staff never learn who asked | `qa…` callables. No client rule |
 | Chat with our team | What the member and the team wrote | Owner and admins | Rules: the member reads their own `support/{uid}` and can only clear the unread number. Admins through functions, each reading logged |
 | Administrative | Audit log, reports, review notes | Console or reviewer callables | No client rule |
@@ -69,17 +69,24 @@ can set a claim.
 | Owner | Being listed in `ADMIN_EMAILS`, checked on every call | All of the above, plus scholars, legal records and holds, and reviewing their own profile |
 | Scholar | The owner, on the Scholars page | Only open questions of their madhab, and their own answers. `scholars/{uid}.active` is checked on every call |
 
-**Password sign-in is for staff alone.** Firebase's *Email/Password* switch is for the whole project, so with it on
-anyone could make an account with any address. That account can do nothing:
+**A password sign-in counts only once the email is proved.** Firebase's *Email/Password* switch is for the whole project,
+so anyone can make an account with any address. Until the emailed link is opened, that account can do nothing:
 
-- `uidOf` refuses a password sign-in without a staff role (`isPasswordOutsider` in `rules.ts`), so every member
-  function refuses it. Only `adminSession` answers, and says "no role".
-- The Firestore and Storage rules refuse every password sign-in.
+- `uidOf` refuses it (`isUnprovedPassword` in `rules.ts`), so every member and staff function does. Only `adminSession`
+  answers, and says "no role".
+- The Firestore and Storage rules refuse it: they need `email_verified` for a password sign-in.
+- **A typed email never goes on an existing account before it is proved.** If it did, its real owner could open that account
+  with Google or *Forgot password*. `startLoginEmail` puts it on a separate, empty account marked `proofFor`, and
+  `setLoginPassword` moves it only with a live sign-in to that account, for the same member, after the link was opened. If the
+  owner of the address has taken it meanwhile, the proof has ended.
+- `setLoginPassword` replaces an existing password only within 10 minutes of a sign-in. The password goes to the server
+  over HTTPS, is handed to Firebase, and is never stored or logged.
+- A proved password gives no role. Members and staff keep the same claims however they sign in.
 - A role never goes to an address nobody has proved. `adminSetRole` writes `staffInvites/{email}` instead, and
   `adminSession` gives the role once, when the person signs in with a **verified** email: by Google, or after
   choosing a password from the emailed link. Someone who registers the address first stays unverified and gets
   nothing, and the link replaces their password. An invitation lasts 14 days.
-- The sign-in page gives the same answer for a wrong email and a wrong password.
+- The sign-in pages give the same answer for a wrong email and a wrong password.
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is
 removed, and an owner cannot be demoted from the website. Removing a role revokes the person's
@@ -104,9 +111,10 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
 | Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
 | Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS`. `legal`: only the owner makes, opens or deletes legal records and holds, and may review their own profile, audited |
-| Scholar | `qa`: sees only open questions of their madhab (a legal expert, only legal ones), never who asked, and never which other scholar held one. A role needs a verified email |
+| Scholar | `qa`: sees only open questions of their madhab (a legal expert or relationship advisor, only their own kind), never who asked, and never which other scholar held one. A role needs a verified email |
 | Unauthorised admin impersonation | `flow`: a member cannot approve anything. `admin`: a member cannot call any staff function, an invitation goes only to a proved email, runs out and can be taken back |
-| Password account without a role | `admin`, `rules`: no member or staff function, and no data |
+| Password account, email not proved | `admin`, `rules`: no member or staff function, and no data |
+| Adding an email and a password | `account`: nothing before the link, a proof works for one account only, and the owner of an address wins over a typing mistake |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
 | Matched and non-matched user | `rules`, `connections`, `meetings`: messages (text only, and none with a number or link), meeting times and full details |
 
@@ -130,7 +138,7 @@ These are engineering defaults, and need legal review (see [OPEN_ITEMS.md](OPEN_
 | Bans (`bans`) set by staff | Kept, as a hash and a masked hint, so the person cannot join again |
 | Questions to scholars (`qa`, `qaOwners`) | The link to the member is deleted. An answered public question stays, because it never had a name. Everything else they asked is deleted |
 | Chat with our team (`support`) | Deleted |
-| Scholars and legal experts (`scholars`) | Email, institution and everything on their page deleted, and the right to answer ends. The name stays, because published answers carry it |
+| Scholars, legal experts and relationship advisors (`scholars`) | Email, studies, work and everything on their page deleted, and the right to answer ends. The name stays, because published answers carry it |
 | History (`events`) | The member's own deleted; lines in others' histories naming them deleted; their id removed from others' deck lines |
 | `deletionRequests/{uid}` | Status and timestamps only |
 
