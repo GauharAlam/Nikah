@@ -4,7 +4,9 @@ import { getAuth as adminAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { initializeApp } from 'firebase/app';
-import { confirmPasswordReset, connectAuthEmulator, getAuth, signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  applyActionCode, confirmPasswordReset, connectAuthEmulator, getAuth, signInWithCustomToken, sendEmailVerification, signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
 export const projectId = 'demo-nikah';
@@ -54,6 +56,24 @@ export async function withPassword(email: string, password: string) {
 export async function followResetLink(email: string, password: string) {
   const link = await adminAuth().generatePasswordResetLink(email);
   await confirmPasswordReset(client().auth, new URL(link).searchParams.get('oobCode')!, password);
+}
+
+/**
+ * What the app does to prove an email: signs in beside the real account and
+ * has the link sent. `open` opens it, on another phone. `token` is the proof.
+ */
+export async function proveEmail(email: string, key: string) {
+  const { auth } = client();
+  const { user } = await signInWithEmailAndPassword(auth, email, key);
+  await sendEmailVerification(user);
+  return {
+    open: async () => {
+      const res = await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/oobCodes`);
+      const { oobCodes } = await res.json() as { oobCodes: { email: string; oobCode: string }[] };
+      await applyActionCode(client().auth, oobCodes.filter((o) => o.email === email).pop()!.oobCode);
+    },
+    token: () => user.getIdToken(true),
+  };
 }
 
 export const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => e.code as string);

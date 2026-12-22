@@ -1,14 +1,15 @@
-import { getAuth } from 'firebase-admin/auth';
+import { getAuth, UserRecord } from 'firebase-admin/auth';
 import { FieldValue, Query, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { randomUUID } from 'node:crypto';
 import { dropGuardian } from './family';
 import { heldAmong, moveOldLegalHolds, recordChat } from './legal';
 import { forgetAsker, forgetScholar, questionsOf } from './qa';
 import { forgetSupport, supportOf } from './support';
 import * as R from './rules';
-import { accountRef, approvedUid, audit, db, logEvent, mustStand, rateLimit, reviewerUid, uidOf } from './shared';
+import { accountRef, approvedUid, audit, db, logEvent, mustStand, rateLimit, reviewerUid, stringArg, uidOf } from './shared';
 
 /** Deletes everything a query matches, a page at a time. */
 async function deleteAll(query: Query): Promise<void> {
@@ -246,6 +247,75 @@ export const leaveEmptyAccount = onCall(async (req) => {
   await db.doc(`rateLimits/findAccount_${uid}`).delete();
   await getAuth().deleteUser(uid).catch(ignoreMissingUser);
   return { ok: true };
+});
+
+/** Whether [user] was only made to prove an email for someone, and nobody has used it since. */
+async function isProofAccount(user: UserRecord): Promise<boolean> {
+  return typeof user.customClaims?.proofFor === 'string' && user.providerData.every((p) => p.providerId === 'password')
+    && isEmptyAccount(user.uid);
+}
+
+/**
+ * The first step of adding an email to an account made with a phone number.
+ * A typed address may be a stranger's, and whoever owns the address on an
+ * account can open it. So it never goes on the account before it is proved:
+ * a separate, empty account is made with it, and the app signs in to that one
+ * beside the real one, with [key], to have the link sent. `proved` when the
+ * address is on the caller's account already and only the password is missing.
+ */
+export const startLoginEmail = onCall(async (req) => {
+  const uid = uidOf(req);
+  await rateLimit(uid, 'loginEmail', 10, 3600000);
+  const email = R.cleanEmail(req.data?.email);
+  if (!email) throw new HttpsError('invalid-argument', 'Enter a valid email address.');
+  const me = await getAuth().getUser(uid);
+  if (me.email && me.emailVerified) {
+    if (me.email.toLowerCase() === email) return { proved: true };
+    throw new HttpsError('failed-precondition', 'This account already has an email.');
+  }
+  const owner = await getAuth().getUserByEmail(email).catch(ignoreMissingUser);
+  if (owner) {
+    if (!(await isProofAccount(owner))) {
+      throw new HttpsError('already-exists', 'This email already has another account. Use a different email, or sign in with that one.');
+    }
+    await getAuth().deleteUser(owner.uid).catch(ignoreMissingUser);
+  }
+  const key = `Aa1-${randomUUID()}`;
+  const proof = await getAuth().createUser({ email, password: key });
+  await getAuth().setCustomUserClaims(proof.uid, { proofFor: uid });
+  return { proved: false, key };
+});
+
+/**
+ * Sets the caller's password, so they can also sign in with their email. The
+ * email is proved by Google, or by [proof]: the sign-in to the account of
+ * [startLoginEmail], after its link was opened. Firebase ends every session
+ * when a password changes, so the app signs in with it straight after.
+ */
+export const setLoginPassword = onCall(async (req) => {
+  const uid = uidOf(req);
+  await rateLimit(uid, 'loginPassword', 20, 3600000);
+  const problem = R.passwordProblem(req.data?.password);
+  if (problem) throw new HttpsError('invalid-argument', problem);
+  const password = req.data.password as string;
+  const me = await getAuth().getUser(uid);
+  if (me.email && me.emailVerified) {
+    // Adding a first password is part of signing up. Replacing one needs a fresh sign-in.
+    const signedInAt = Number(req.auth?.token.auth_time ?? 0) * 1000;
+    if (me.providerData.some((p) => p.providerId === 'password') && !R.recentlySignedIn(signedInAt, Date.now())) {
+      throw new HttpsError('failed-precondition', 'Please verify it is you, then try again.', { reason: 'requires-recent-login' });
+    }
+    await getAuth().updateUser(uid, { password });
+    return { email: me.email };
+  }
+  const refuse = () => new HttpsError('failed-precondition', 'Open the link we emailed you first.');
+  // Checked against Firebase too: if the owner of the address has taken it since, this sign-in has ended.
+  const proof = await getAuth().verifyIdToken(stringArg(req.data?.proof, 'proof', 5000), true).catch(() => { throw refuse(); });
+  if (proof.proofFor !== uid || proof.email_verified !== true || !proof.email) throw refuse();
+  if (!(await isProofAccount(await getAuth().getUser(proof.uid)))) throw refuse();
+  await getAuth().deleteUser(proof.uid);
+  await getAuth().updateUser(uid, { email: proof.email, emailVerified: true, password });
+  return { email: proof.email };
 });
 
 /** Takes the profile out of every list without losing anything. */

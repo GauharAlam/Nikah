@@ -268,6 +268,26 @@ test('an expert has a page of their own: who they are and their public answers, 
   const agreed = await member('qaExpert', { id: mine.id });
   assert.deepEqual([agreed.institution, agreed.about], ['Darul Uloom X', 'Teaches fiqh.']);
 
+  // What they studied, where and when: shown with the same yes, and in one line for older builds.
+  const form = { email: 'sch10@scholar.test', name: 'Name sch10', title: 'Mufti', madhab: 'maliki' };
+  const studies = [{ course: 'Alim', place: 'Darul Uloom X', year: 2012 }, { course: 'Ifta', place: 'Nadwa', year: null }];
+  assert.equal(await code(own('adminScholarSave', { ...form, studies: [{ course: 'Alim', place: '' }] })), 'functions/invalid-argument');
+  await own('adminScholarSave', { ...form, studies, showInstitution: false });
+  const kept = await member('qaExpert', { id: mine.id });
+  assert.deepEqual([kept.studies, kept.institution], [[], ''], 'not shown without their yes');
+  await own('adminScholarSave', { ...form, showInstitution: true });
+  assert.deepEqual((await member('qaExpert', { id: mine.id })).studies, studies, 'studies left out stay as they were');
+  // Where they work follows the same yes.
+  const work = [{ role: 'Imam', place: 'Jama Masjid', from: 2016, to: null }];
+  assert.equal(await code(own('adminScholarSave', { ...form, work: [{ role: 'Imam', place: '' }] })), 'functions/invalid-argument');
+  await own('adminScholarSave', { ...form, work, showInstitution: false });
+  assert.deepEqual((await member('qaExpert', { id: mine.id })).work, []);
+  await own('adminScholarSave', { ...form, showInstitution: true });
+  assert.deepEqual((await member('qaExpert', { id: mine.id })).work, work);
+  await own('adminScholarSave', { ...form, studies, showInstitution: true });
+  assert.equal((await member('qaExpert', { id: mine.id })).institution, 'Darul Uloom X, Nadwa');
+  assert.deepEqual((await own('adminScholars')).scholars.find((s: any) => s.uid === 'sch10').studies, studies);
+
   await own('adminScholarSave', { email: 'sch10@scholar.test', name: 'Name sch10', title: 'Mufti', madhab: 'maliki', active: false });
   assert.equal(await code(member('qaExpert', { id: mine.id })), 'functions/not-found');
   assert.equal((await member('qaExperts')).items.some((e: any) => e.id === mine.id), false);
@@ -305,4 +325,36 @@ test('a legal question goes only to a legal expert, and an app that does not kno
   assert.equal(expert.answered, null, 'no count: advocates are not ranked');
   const page = await member('qaExpert', { id: expert.id });
   assert.deepEqual([page.enrolment, page.barCouncil, page.city], ['D/1/2010', 'Bar Council of Delhi', 'Delhi']);
+});
+
+test('a relationship advisor has a desk of their own, and an app that does not know them never sees one', async () => {
+  const member = await user('qvadv', { approved: true });
+  const own = await owner();
+  const text = 'We argue about small things every week. How do we talk calmly?';
+  assert.equal(await code(member('qaAsk', { category: 'conflict', madhab: 'advisor', text })), 'functions/failed-precondition', 'nobody to answer yet');
+
+  await getAuth().createUser({ uid: 'adv1', email: 'adv1@scholar.test', emailVerified: true });
+  const form = { email: 'adv1@scholar.test', name: 'Name adv1', title: 'Counsellor', madhab: 'advisor', trusted: true, city: 'Pune' };
+  const studies = [{ course: 'MA Psychology', place: 'Jamia Millia Islamia', year: 2014 }];
+  assert.equal(await code(own('adminScholarSave', form)), 'functions/invalid-argument', 'what they studied is needed');
+  assert.equal(await code(own('adminScholarSave', { ...form, title: 'Mufti', studies })), 'functions/invalid-argument');
+  await own('adminScholarSave', { ...form, studies, showInstitution: true });
+  const advisor = await user('adv1', { scholar: true });
+
+  assert.equal(await code(member('qaAsk', { category: 'nikah', madhab: 'advisor', text })), 'functions/invalid-argument');
+  const { id } = await member('qaAsk', { category: 'conflict', madhab: 'advisor', text });
+  await own('adminQaDecide', { id, action: 'accept' });
+  assert.equal((await own('adminQaQueue')).openByMadhab.advisor, 1);
+  await advisor('scholarAnswer', { id, body: BODY, references: [] });
+
+  const note = (await db.collection('accounts/qvadv/notifications').where('type', '==', 'qa').get()).docs[0].data();
+  assert.equal(note.body, 'A relationship advisor answered your question.');
+  assert.equal((await member('qaList', { legal: true })).items.some((i: any) => i.id === id), false, 'build 17 never gets one');
+  assert.ok((await member('qaList', { advisor: true })).items.some((i: any) => i.id === id));
+  assert.equal((await member('qaExperts')).items.some((e: any) => e.madhab === 'advisor'), false);
+
+  const expert = (await member('qaExperts', { advisor: true })).items.find((e: any) => e.madhab === 'advisor');
+  assert.equal(expert.city, 'Pune');
+  const page = await member('qaExpert', { id: expert.id });
+  assert.deepEqual([page.studies, page.answers.map((a: any) => a.id)], [studies, [id]]);
 });

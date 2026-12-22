@@ -161,15 +161,19 @@ test('an invitation runs out, and can be taken back', async () => {
   assert.equal(await auth.getUserByEmail('changed@nikah.test').catch(() => null), null, 'the empty account goes too');
 });
 
-test('a password account without a role can do nothing a member can', async () => {
-  await auth.createUser({ uid: 'pwmember', email: 'pw@nikah.test', emailVerified: true, password: 'a-long-password' }).catch(() => undefined);
+test('a password account does nothing until its email is proved, and is never staff', async () => {
+  await auth.createUser({ uid: 'pwmember', email: 'pw@nikah.test', emailVerified: false, password: 'a-long-password' }).catch(() => undefined);
   await auth.setCustomUserClaims('pwmember', { approved: true });
   await db.doc('accounts/pwmember').set({ stage: 'approved' });
-  const p = await withPassword('pw@nikah.test', 'a-long-password');
-  assert.equal((await p('adminSession')).role, 'none');
-  for (const name of ['submitProfile', 'fetchIntroductions', 'adminStats', 'adminListTeam']) {
-    assert.equal(await code(p(name)), 'functions/permission-denied', name);
+  const before = await withPassword('pw@nikah.test', 'a-long-password');
+  assert.equal((await before('adminSession')).role, 'none');
+  for (const name of ['submitProfile', 'fetchIntroductions', 'findMyAccount', 'adminStats', 'adminListTeam']) {
+    assert.equal(await code(before(name)), 'functions/permission-denied', name);
   }
+  await auth.updateUser('pwmember', { emailVerified: true });
+  const after = await withPassword('pw@nikah.test', 'a-long-password');
+  assert.equal(await code(after('findMyAccount')), 'ok', 'a member like any other');
+  for (const name of ['adminStats', 'adminListTeam']) assert.equal(await code(after(name)), 'functions/permission-denied', name);
 });
 
 test('limits are checked before they are saved, and every change is logged', async () => {

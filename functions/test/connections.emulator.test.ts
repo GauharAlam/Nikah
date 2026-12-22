@@ -249,7 +249,9 @@ async function deck(call: (n: string, d?: unknown) => Promise<any>, query: strin
   return profiles.map((p: any) => p.id);
 }
 
-test('partner preferences apply both ways, stay private, and take effect at once', async () => {
+test('with relaxed matching off, partner preferences apply both ways, stay private, and take effect at once', async (t) => {
+  await db.doc('config/app').set({ limits: { relaxedMatching: false } });
+  t.after(() => db.doc('config/app').delete());
   const [a, b] = await pair('m1', 'm2');
   await db.doc('profiles/m2').update({ university: 'pref-uni-m' });
   assert.deepEqual(await deck(a, 'pref-uni-m'), ['m2']);
@@ -272,6 +274,32 @@ test('partner preferences apply both ways, stay private, and take effect at once
   const { profiles } = await a('fetchIntroductions', { filters: { query: 'pref-uni-m' } });
   assert.equal(profiles.length, 1);
   for (const key of Object.keys(profiles[0])) assert.ok(!key.startsWith('partner'), `${key} must not leave the server`);
+});
+
+test('a new woman with no filter sees every man, those who asked for someone like her first', async () => {
+  await db.doc('profiles/nw').set(profile('nw', 'female', { sect: '', caste: 'Ansari' }));
+  await db.doc('accounts/nw').set({ stage: 'approved' });
+  const her = await user('nw', { approved: true });
+  const man = (id: string, more: object) => db.doc(`profiles/${id}`).set(profile(id, 'male', { university: 'new-uni', ...more }));
+  await man('nm1', {});
+  await man('nm2', { partnerSects: ['Sunni'] }); // she gave no sect
+  await man('nm3', { partnerMaritalStatuses: ['Widowed'] });
+  await man('nm4', { partnerMaxAge: 20 }); // far younger than her
+  await man('nm5', { partnerCaste: 'Syed', partnerCasteStrict: true }); // he said only this caste
+  const filters = { query: 'new-uni' };
+
+  const page = await her('fetchIntroductions', { filters });
+  assert.equal(page.profiles[0].id, 'nm1');
+  assert.deepEqual(page.profiles.map((p: any) => p.id).sort(), ['nm1', 'nm2', 'nm3']);
+  assert.ok(page.profiles.every((p: any) => p.nearFit === undefined), 'what a man asked for is never given away');
+  assert.deepEqual(await her('countIntroductions', { filters }), { count: 3, nearFit: 0, more: false });
+
+  await db.doc('config/app').set({ limits: { relaxedMatching: false } });
+  try {
+    assert.deepEqual(await deck(her, 'new-uni'), ['nm1'], 'switched off, both must fit in full');
+  } finally {
+    await db.doc('config/app').delete();
+  }
 });
 
 test('partner preferences are checked, and only for approved members', async () => {
@@ -329,7 +357,7 @@ test('the deck puts the best match first, and paging serves each profile once', 
   const seen: string[] = [];
   let cursor: string | null = null;
   for (let i = 0; i < 10; i++) {
-    const page: any = await a('fetchIntroductions', { limit: 2, cursor });
+    const page: any = await a('fetchIntroductions', { filters: { query: 'rank-uni' }, limit: 2, cursor });
     seen.push(...page.profiles.map((p: any) => p.id));
     cursor = page.cursor;
     if (cursor === null) break;

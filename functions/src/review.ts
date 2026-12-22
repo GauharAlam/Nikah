@@ -5,7 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
-  accountRef, audit, checkUpload, db, idArg, isOwnerRequest, ledger, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg,
+  accountRef, adminUid, audit, checkUpload, db, idArg, isOwnerRequest, ledger, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg,
 } from './shared';
 
 /**
@@ -143,7 +143,7 @@ export const listReviewQueue = onCall(async (req) => {
       holdReasons: (s.data().holdReasons as string[] | undefined) ?? [],
       photos: paths.map((path, i) => ({ path, url: photoUrls[i] })),
       documents: docs.docs.map((x) => ({
-        type: x.id, status: x.data().status, count: (x.data().paths ?? []).length,
+        type: x.id, status: x.data().status, count: (x.data().paths ?? []).length, ...R.uploadList(x.data()),
       })),
     };
   }));
@@ -153,6 +153,9 @@ export const listReviewQueue = onCall(async (req) => {
   };
 });
 
+const FILE_CHANGED = 'The member has changed this file. Refresh the page and look again.';
+
+/** Links to a document's files. With `upload`, to that upload, which may be an earlier one. */
 export const getDocumentUrl = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
@@ -161,11 +164,14 @@ export const getDocumentUrl = onCall(async (req) => {
   if (!R.DOC_TYPES.includes(type)) throw new HttpsError('invalid-argument', 'Unknown document type.');
   const ref = db.doc(`accounts/${uid}/documents/${type}`);
   const snap = await ref.get();
-  const paths: string[] = snap.data()?.paths ?? [];
+  const upload = req.data?.upload == null ? null : idArg(req.data.upload, 'upload');
+  const earlier = upload === null || upload === R.uploadId(snap.data()?.paths) ? null : R.earlierUpload(snap.data(), upload);
+  if (earlier === undefined) throw new HttpsError('failed-precondition', FILE_CHANGED);
+  const paths: string[] = earlier?.paths ?? snap.data()?.paths ?? [];
   const urls = await Promise.all(paths.map((p) => readUrl(p, 5)));
   const batch = db.batch();
-  audit(batch, reviewer, 'document_viewed', uid, type);
-  if (snap.data()?.status === 'pending') batch.update(ref, { status: 'under_review' });
+  audit(batch, reviewer, 'document_viewed', uid, earlier ? `${type} (earlier upload)` : type);
+  if (!earlier && snap.data()?.status === 'pending') batch.update(ref, { status: 'under_review' });
   await batch.commit();
   return { urls };
 });
@@ -307,6 +313,11 @@ async function rewardInviter(uid: string, rawCode: unknown): Promise<void> {
   });
 }
 
+/**
+ * Decides on a document. With `upload`, the decision is about that file and no
+ * other, so a file sent in the meantime is never approved unseen. An admin may
+ * also approve an earlier upload, or one that was turned down.
+ */
 export const reviewDocument = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
@@ -320,15 +331,32 @@ export const reviewDocument = onCall(async (req) => {
   const reason = approve ? '' : stringArg(req.data?.reason, 'reason', 300);
   const ref = db.doc(`accounts/${uid}/documents/${type}`);
 
+  const upload = req.data?.upload == null ? null : idArg(req.data.upload, 'upload');
+
   await db.runTransaction(async (tx) => {
-    if (!R.documentAwaitsReview((await tx.get(ref)).data()?.status)) {
+    const d = (await tx.get(ref)).data();
+    const isCurrent = upload === null || upload === R.uploadId(d?.paths);
+    const earlier = isCurrent ? undefined : R.earlierUpload(d, upload!);
+    if (!isCurrent && !earlier) throw new HttpsError('failed-precondition', FILE_CHANGED);
+    if (earlier) {
+      if (!approve) throw new HttpsError('failed-precondition', 'An earlier file can only be approved.');
+      if (d?.status === 'approved') throw new HttpsError('failed-precondition', 'This document is already approved.');
+      adminUid(req);
+    } else if (approve && upload !== null && R.documentTurnedDown(d?.status)) {
+      adminUid(req);
+    } else if (!R.documentAwaitsReview(d?.status)) {
       throw new HttpsError('failed-precondition', 'This document is not waiting for review.');
     }
     tx.set(ref, {
       status: outcome, reviewedBy: reviewer, reviewedAt: FieldValue.serverTimestamp(),
       rejectionReason: approve ? FieldValue.delete() : reason,
+      // The approved file becomes the document, and the newer one joins the earlier uploads.
+      ...(earlier ? { paths: earlier.paths, submittedAt: earlier.submittedAt, previous: R.uploadsAfter(d, earlier.paths) } : {}),
     }, { merge: true });
-    audit(tx, reviewer, `document_${decision}`, uid, self ? `${type} (owner, own document)` : type);
+    const notes = [
+      earlier ? 'earlier upload' : R.documentTurnedDown(d?.status) ? 'turned down before' : '', self ? 'owner, own document' : '',
+    ].filter(Boolean).join(', ');
+    audit(tx, reviewer, `document_${decision}`, uid, notes ? `${type} (${notes})` : type);
     notify(tx, uid, 'verification', approve ? 'Document approved' : 'Document needs attention',
       approve ? 'Your document passed review.' : reason, '/profile/verify');
   });

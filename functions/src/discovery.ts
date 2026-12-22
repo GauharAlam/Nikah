@@ -16,6 +16,7 @@ interface Deck {
   me: FirebaseFirestore.DocumentData;
   now: Date;
   staleDays: number;
+  relaxed: boolean;
   blocked: Set<string>;
   proposed: Set<string>;
   matched: Set<string>;
@@ -23,7 +24,7 @@ interface Deck {
   mine: { prefs: R.PartnerPrefs; seen: ReturnType<typeof seenOf> };
 }
 
-async function deckOf(uid: string, me: FirebaseFirestore.DocumentData, now: Date, staleDays: number): Promise<Deck> {
+async function deckOf(uid: string, me: FirebaseFirestore.DocumentData, now: Date, lim: R.Limits): Promise<Deck> {
   const [blocksOut, blocksIn, hidden, sent, received, matches] = await Promise.all([
     accountRef(uid).collection('blocks').get(),
     db.collectionGroup('blocks').where('target', '==', uid).get(),
@@ -35,7 +36,7 @@ async function deckOf(uid: string, me: FirebaseFirestore.DocumentData, now: Date
   // A withdrawn proposal puts both people back in each other's deck.
   const live = (d: FirebaseFirestore.QueryDocumentSnapshot) => R.proposalHidesFromDiscovery(d.data().status);
   return {
-    uid, me, now, staleDays,
+    uid, me, now, staleDays: lim.staleDays, relaxed: lim.relaxedMatching,
     blocked: new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]),
     proposed: new Set([
       ...sent.docs.filter(live).map((d) => d.data().to), ...received.docs.filter(live).map((d) => d.data().from),
@@ -55,14 +56,14 @@ function profileWindow(gender: string, at: number, size: number) {
 }
 
 /**
- * How a profile stands on Today: 'fit' (a full match), 'near' (fits except
- * for a little), or null when it is not shown at all. Today and the count on
- * the Filters page both use this, so their numbers always agree.
+ * How a profile stands on Today: 'fit', 'near' (outside the viewer's
+ * preferences), or null when it is not shown at all, by `deckStanding`. Today
+ * and the count on the Filters page both use this, so their numbers always agree.
  */
 function deckFit(
   doc: FirebaseFirestore.QueryDocumentSnapshot, deck: Deck, filters: R.Filters,
   where: { nearby: boolean; myCity: string },
-): { fit: 'fit' | 'near'; card: ReturnType<typeof toPublicCard> } | null {
+): { fit: 'fit' | 'near'; penalty: number; card: ReturnType<typeof toPublicCard> } | null {
   const d = doc.data();
   if (doc.id === deck.uid) return null;
   const visible = R.visibleInDiscovery({
@@ -73,11 +74,11 @@ function deckFit(
   if (!visible) return null;
   if (where.nearby && (d.nearbyOptIn !== true || R.cityOf(d.location) !== where.myCity)) return null;
   const theirs = { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, deck.now) };
-  const fit = R.mutuallyCompatible(deck.mine, theirs) ? 'fit' : R.nearlyCompatible(deck.mine, theirs) ? 'near' : null;
-  if (fit === null) return null;
+  const standing = R.deckStanding(deck.mine, theirs, deck.relaxed);
+  if (standing === null) return null;
   const card = toPublicCard(doc.id, d, deck.now, false, deck.me);
   if (!R.matchesFilters(card as unknown as R.Card, filters)) return null;
-  return { fit, card };
+  return { ...standing, card };
 }
 
 export const fetchIntroductions = onCall(async (req) => {
@@ -99,7 +100,7 @@ export const fetchIntroductions = onCall(async (req) => {
   const myCity = R.cityOf(me.location);
 
   const [deck, viewedSnap, accSnap] = await Promise.all([
-    deckOf(uid, me, now, lim.staleDays),
+    deckOf(uid, me, now, lim),
     accountRef(uid).collection('viewed').get(),
     accountRef(uid).get(),
   ]);
@@ -118,8 +119,8 @@ export const fetchIntroductions = onCall(async (req) => {
   // Reads one bounded window at a time, newest approval first, so one member
   // can never page the whole collection. Within a window the best matches come
   // first, and the cursor remembers how many of them were already served.
-  // Once the strict deck runs out, it goes round again for profiles that
-  // nearly fit (age a little outside the range), labelled as such.
+  // Once those who fit run out, it goes round again for the near-fits,
+  // labelled as outside the member's preferences.
   const out: { id: string; photos?: string[] }[] = [];
   const fresh: string[] = [];
   let at = cursor.at;
@@ -132,12 +133,12 @@ export const fetchIntroductions = onCall(async (req) => {
     const consider = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const d = doc.data();
       const found = deckFit(doc, deck, filters, { nearby, myCity });
-      // The strict round shows full matches; the loose round, after it, only near-fits.
+      // The first round shows who the member asked for; the loose round, after it, only near-fits.
       if (found === null || found.fit !== (loose ? 'near' : 'fit')) return;
       const card = { ...found.card, ...(loose ? { nearFit: true } : {}) };
       const approvedAt = (d.approvedAt as Timestamp).toMillis();
       ranked.push({
-        rank: rankOf(card.matchPercent ?? 0, d, now, deck.mine.prefs) - (loose ? 10 : 0),
+        rank: rankOf(card.matchPercent ?? 0, d, now, deck.mine.prefs) - (loose ? 10 : 0) - found.penalty,
         approvedAt, city: R.cityOf(d.location), card: card as { id: string; photos?: string[] },
       });
     };
@@ -244,7 +245,7 @@ export const countIntroductions = onCall(async (req) => {
   await rateLimit(uid, 'count_introductions', 300, 3600000);
   const [premium, lim] = await Promise.all([isPremium(uid), limits()]);
   const filters = R.allowedFilters((req.data?.filters ?? {}) as R.Filters, premium);
-  const deck = await deckOf(uid, me, now, lim.staleDays);
+  const deck = await deckOf(uid, me, now, lim);
   const where = { nearby: false, myCity: R.cityOf(me.location) };
   let fit = 0;
   let near = 0;

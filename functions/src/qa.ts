@@ -12,9 +12,10 @@
 // to read it first (`answered`). The team can decline a question with a
 // reason, return an answer to its scholar, or take a published one down.
 //
-// Legal questions use the same road: `madhab` holds 'legal' instead of a school,
-// and only the legal experts the owner added answer them. An app that does not
-// know about them never gets one, as `qaList` leaves them out unless asked.
+// Questions for legal experts and relationship advisors use the same road:
+// `madhab` holds 'legal' or 'advisor' instead of a school, and only the people
+// the owner added there answer them. An app that does not know a kind never
+// gets it: `qaList` and `qaExperts` leave it out unless asked.
 //
 // Everything here is read and written through these functions: the rules
 // give clients no access to `qa`, `qaOwners` or `scholars`.
@@ -61,12 +62,13 @@ function memberItem(d: DocumentSnapshot, mine: boolean, helpfulByMe = false) {
   };
 }
 
-/** A legal question is only taken while somebody is there to answer it. */
-async function needLegalExpert(): Promise<void> {
-  const experts = await db.collection('scholars').where('madhab', '==', R.QA_LEGAL).get();
-  if (!experts.docs.some((d) => d.data().active === true)) {
-    throw new HttpsError('failed-precondition', 'There is no legal expert here yet. Please check again later.');
-  }
+/** A question for a legal expert or an advisor is only taken while somebody is there to answer it. */
+async function needExpert(desk: typeof R.QA_LEGAL | typeof R.QA_ADVISOR): Promise<void> {
+  const experts = await db.collection('scholars').where('madhab', '==', desk).get();
+  if (experts.docs.some((d) => d.data().active === true)) return;
+  throw new HttpsError('failed-precondition', desk === R.QA_LEGAL
+    ? 'There is no legal expert here yet. Please check again later.'
+    : 'There is no relationship advisor here yet. Please check again later.');
 }
 
 // ─── Members ─────────────────────────────────────────────────────────────────
@@ -78,7 +80,7 @@ export const qaAsk = onCall(async (req) => {
   if (!R.isDeskCategory(madhab, category)) throw new HttpsError('invalid-argument', 'Choose what your question is about.');
   const problem = R.qaQuestionProblem(text);
   if (problem) throw new HttpsError('invalid-argument', problem);
-  if (madhab === R.QA_LEGAL) await needLegalExpert();
+  if (madhab === R.QA_LEGAL || madhab === R.QA_ADVISOR) await needExpert(madhab);
   const since = Date.now() - R.QA_WINDOW_DAYS * DAY;
   const ref = db.collection('qa').doc();
   // Counted inside the transaction, so parallel calls cannot pass the limit.
@@ -100,17 +102,20 @@ export const qaAsk = onCall(async (req) => {
 
 /**
  * Answered questions asked in public, newest first, narrowed by madhab, topic
- * or words. Legal answers come only to an app that asks for them.
+ * or words. Answers of legal experts and advisors come only to an app that
+ * asks for them.
  */
 export const qaList = onCall(async (req) => {
   approvedUid(req);
   const { madhab, category } = req.data ?? {};
   const legal = req.data?.legal === true || madhab === R.QA_LEGAL;
+  const advisor = req.data?.advisor === true || madhab === R.QA_ADVISOR;
   const query = typeof req.data?.query === 'string' ? req.data.query.trim().slice(0, 100) : '';
   const snap = await db.collection('qa').where('listed', '==', true).orderBy('publishedAt', 'desc').limit(500).get();
   const items = snap.docs.filter((d) => {
     const q = d.data();
     if (q.madhab === R.QA_LEGAL && !legal) return false;
+    if (q.madhab === R.QA_ADVISOR && !advisor) return false;
     if (R.isQaDesk(madhab) && q.madhab !== madhab) return false;
     if (typeof category === 'string' && category !== '' && q.category !== category) return false;
     return query === '' || R.qaMatches(`${q.text}\n${q.answer?.body ?? ''}`, query);
@@ -127,14 +132,14 @@ export const qaGet = onCall(async (req) => {
   return memberItem(q, mine, helpful.exists);
 });
 
-/** A scholar or legal expert as members see them in a list. */
+/** A scholar, legal expert or relationship advisor as members see them in a list. */
 function expertItem(uid: string, s: FirebaseFirestore.DocumentData) {
   const legal = s.madhab === R.QA_LEGAL;
   return {
     id: R.expertId(uid), name: s.name, title: s.title, madhab: s.madhab, languages: s.languages ?? [],
     // No count for a legal expert: advocates may not be ranked or promoted.
     answered: legal ? null : s.answered ?? 0,
-    city: legal ? s.city ?? '' : '',
+    city: s.city ?? '',
   };
 }
 
@@ -143,10 +148,11 @@ async function activeExperts(): Promise<FirebaseFirestore.QueryDocumentSnapshot[
   return snap.docs;
 }
 
-/** Everyone who answers, scholars and legal experts, by name. */
+/** Everyone who answers, by name. Relationship advisors come only to an app that knows them, from build 18. */
 export const qaExperts = onCall(async (req) => {
   approvedUid(req);
-  const experts = (await activeExperts()).map((d) => expertItem(d.id, d.data()));
+  const advisor = req.data?.advisor === true;
+  const experts = (await activeExperts()).map((d) => expertItem(d.id, d.data())).filter((e) => advisor || e.madhab !== R.QA_ADVISOR);
   return { items: experts.sort((a, b) => String(a.name).localeCompare(String(b.name))) };
 });
 
@@ -158,12 +164,17 @@ export const qaExpert = onCall(async (req) => {
   if (!doc) throw new HttpsError('not-found', 'This page is not available any more.');
   const s = doc.data();
   const legal = s.madhab === R.QA_LEGAL;
+  // Where they studied and work is theirs to show or keep.
+  const showPlaces = s.showInstitution === true;
   const answers = await db.collection('qa').where('answer.scholar', '==', doc.id).where('listed', '==', true).limit(200).get();
   return {
     ...expertItem(doc.id, s),
     about: s.about ?? '', since: millis(s.addedAt),
-    // Where they studied is theirs to show or keep.
-    institution: !legal && s.showInstitution === true ? s.institution ?? '' : '',
+    studies: showPlaces ? s.studies ?? [] : [],
+    // Never for an advocate: their qualifications may be listed, their career may not be advertised.
+    work: showPlaces && !legal ? s.work ?? [] : [],
+    // Builds before 18 know only this one line.
+    institution: showPlaces && !legal ? s.institution ?? '' : '',
     enrolment: legal ? s.enrolment ?? '' : '', barCouncil: legal ? s.barCouncil ?? '' : '',
     answers: answers.docs.map((d) => memberItem(d, false))
       .sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, 20),
@@ -294,7 +305,8 @@ export const scholarClaim = onCall(async (req) => {
 
 /** What the asker reads when their question is answered. */
 const answeredText = (desk: unknown): string =>
-  desk === R.QA_LEGAL ? 'A legal expert answered your question.' : 'A scholar answered your question with references.';
+  desk === R.QA_LEGAL ? 'A legal expert answered your question.'
+    : desk === R.QA_ADVISOR ? 'A relationship advisor answered your question.' : 'A scholar answered your question with references.';
 
 /** The asker learns their question was answered. Seeded questions have nobody to tell. */
 async function tellAsker(tx: FirebaseFirestore.Transaction, id: string, title: string, body: string): Promise<void> {
@@ -316,7 +328,7 @@ export const scholarAnswer = onCall(async (req) => {
   const body = typeof req.data?.body === 'string' ? req.data.body.trim() : '';
   if (body.length < R.QA_ANSWER_MIN) throw new HttpsError('invalid-argument', `Write at least ${R.QA_ANSWER_MIN} characters.`);
   if (body.length > R.QA_ANSWER_MAX) throw new HttpsError('invalid-argument', `Keep the answer under ${R.QA_ANSWER_MAX} characters.`);
-  const { refs, problem } = R.parseQaReferences(req.data?.references);
+  const { refs, problem } = R.parseQaReferences(req.data?.references, s.madhab);
   if (problem) throw new HttpsError('invalid-argument', problem);
   const trusted = s.trusted === true;
   await db.runTransaction(async (tx) => {
@@ -356,7 +368,7 @@ export const adminQaQueue = onCall(async (req) => {
     db.collection('qa').where('status', '==', 'open').limit(500).get(),
   ]);
   const oldestFirst = (a: { askedAt: number | null }, b: { askedAt: number | null }) => (a.askedAt ?? 0) - (b.askedAt ?? 0);
-  const openByMadhab = Object.fromEntries([...R.QA_MADHABS, R.QA_LEGAL].map((m) => [m, open.docs.filter((d) => d.data().madhab === m).length]));
+  const openByMadhab = Object.fromEntries(R.QA_DESKS.map((m) => [m, open.docs.filter((d) => d.data().madhab === m).length]));
   return {
     review: review.docs.map(teamItem).sort(oldestFirst),
     answered: answered.docs.map(teamItem).sort(oldestFirst),
@@ -469,7 +481,7 @@ export const adminScholars = onCall(async (req) => {
         uid: d.id, email: s.email ?? null, name: s.name, title: s.title, madhab: s.madhab, institution: s.institution ?? '',
         paid: s.paid === true, trusted: s.trusted === true, active: s.active === true, answered: s.answered ?? 0,
         addedAt: millis(s.addedAt), about: s.about ?? '', languages: s.languages ?? [],
-        showInstitution: s.showInstitution === true, enrolment: s.enrolment ?? '', barCouncil: s.barCouncil ?? '', city: s.city ?? '',
+        studies: s.studies ?? [], work: s.work ?? [], showInstitution: s.showInstitution === true, enrolment: s.enrolment ?? '', barCouncil: s.barCouncil ?? '', city: s.city ?? '',
       };
     }).sort((a, b) => a.name.localeCompare(b.name)),
   };
@@ -490,14 +502,26 @@ function pageFields(d: Record<string, unknown>): Record<string, unknown> {
     out.languages = [...new Set(langs)].slice(0, R.EXPERT_LANGUAGES_MAX);
   }
   if (typeof d.showInstitution === 'boolean') out.showInstitution = d.showInstitution;
+  if (d.studies !== undefined) {
+    const studies = R.expertStudies(d.studies, new Date());
+    if (typeof studies === 'string') throw new HttpsError('invalid-argument', studies);
+    out.studies = studies;
+    // The places in one line, for builds before 18.
+    if (studies.length > 0) out.institution = [...new Set(studies.map((s) => s.place))].join(', ').slice(0, 120);
+  }
+  if (d.work !== undefined) {
+    const work = R.expertWork(d.work, new Date());
+    if (typeof work === 'string') throw new HttpsError('invalid-argument', work);
+    out.work = work;
+  }
   return out;
 }
 
 /**
- * Adds a scholar or legal expert, or changes one. They sign in to the admin
+ * Adds a scholar, legal expert or relationship advisor, or changes one. They sign in to the admin
  * website with this email, where they see only their own queue. Members see
  * their page: name, title, madhab, languages and a few words about them, and
- * where they studied only if they agreed. Email and payment stay here.
+ * where they studied and work only if they agreed. Email and payment stay here.
  */
 export const adminScholarSave = onCall(async (req) => {
   const owner = ownerUid(req);
@@ -507,10 +531,14 @@ export const adminScholarSave = onCall(async (req) => {
   const institution = typeof d.institution === 'string' ? d.institution.trim().slice(0, 120) : '';
   if (!R.isQaDesk(d.madhab)) throw new HttpsError('invalid-argument', 'Choose a madhab.');
   const legal = d.madhab === R.QA_LEGAL;
-  if (legal ? d.title !== R.LEGAL_TITLE : !R.isQaTitle(d.title)) throw new HttpsError('invalid-argument', 'Choose a title.');
+  if (!R.isDeskTitle(d.madhab, d.title)) throw new HttpsError('invalid-argument', 'Choose a title.');
   const page = pageFields(d);
   if (legal && (!page.enrolment || !page.barCouncil)) {
     throw new HttpsError('invalid-argument', 'Write their bar council enrolment number and which bar council it is.');
+  }
+  // Anyone may call themselves an advisor, so what they studied is what the team checks.
+  if (d.madhab === R.QA_ADVISOR && !(Array.isArray(page.studies) && page.studies.length > 0)) {
+    throw new HttpsError('invalid-argument', 'Write what they studied, such as a degree in psychology or a course in counselling.');
   }
   const user = await getAuth().getUserByEmail(email).catch(() => null);
   if (!user) throw new HttpsError('not-found', 'Nobody has signed in with that email yet. Ask them to sign in to this website once.');
@@ -551,7 +579,7 @@ export async function forgetAsker(uid: string): Promise<void> {
  */
 export async function forgetScholar(uid: string): Promise<void> {
   if (!(await scholarRef(uid).get()).exists) return;
-  const gone = ['email', 'institution', 'about', 'languages', 'enrolment', 'barCouncil', 'city'];
+  const gone = ['email', 'institution', 'studies', 'work', 'about', 'languages', 'enrolment', 'barCouncil', 'city'];
   await scholarRef(uid).update({ active: false, ...Object.fromEntries(gone.map((f) => [f, FieldValue.delete()])) });
 }
 

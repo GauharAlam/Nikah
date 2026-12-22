@@ -297,7 +297,7 @@ export const adminGetMember = onCall(async (req) => {
     draft: draft.exists ? plain({ ...draft.data(), photos: undefined, photoCount: (draft.data()?.photos ?? []).length }) : null,
     documents: documents.docs.map((d) => ({
       type: d.id, status: d.data().status, count: (d.data().paths ?? []).length,
-      submittedAt: millis(d.data().submittedAt), rejectionReason: d.data().rejectionReason ?? null,
+      submittedAt: millis(d.data().submittedAt), rejectionReason: d.data().rejectionReason ?? null, ...R.uploadList(d.data()),
     })),
     // Who reported stays hidden, as in the app.
     reports: await Promise.all(reportsAbout.docs.map(async (d) => ({
@@ -650,7 +650,7 @@ export const adminListDocuments = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const snap = await db.collectionGroup('documents').where('status', 'in', ['pending', 'under_review']).limit(100).get();
   const docs = snap.docs
-    .map((d) => ({ uid: d.ref.parent.parent!.id, type: d.id, status: d.data().status, count: (d.data().paths ?? []).length, submittedAt: millis(d.data().submittedAt) }))
+    .map((d) => ({ uid: d.ref.parent.parent!.id, type: d.id, status: d.data().status, count: (d.data().paths ?? []).length, submittedAt: millis(d.data().submittedAt), ...R.uploadList(d.data()) }))
     .filter((d) => d.uid !== reviewer || isOwnerRequest(req))
     .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0));
   const names = await Promise.all(docs.map((d) => db.doc(`profiles/${d.uid}`).get()));

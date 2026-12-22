@@ -21,11 +21,11 @@ export function anyUid(req: CallableRequest): string {
   return req.auth.uid;
 }
 
-/** A signed-in member or staff. Refuses a password sign-in without a staff role. */
+/** A signed-in member or staff. Refuses a password sign-in whose email is not proved. */
 export function uidOf(req: CallableRequest): string {
   const uid = anyUid(req);
-  if (R.isPasswordOutsider(req.auth?.token)) {
-    throw new HttpsError('permission-denied', 'Please sign in with Google or your phone number.');
+  if (R.isUnprovedPassword(req.auth?.token)) {
+    throw new HttpsError('permission-denied', 'Open the link we emailed you first.');
   }
   return uid;
 }

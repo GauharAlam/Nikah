@@ -18,6 +18,7 @@ export interface Limits {
   requireIdProof: boolean;
   /** On: a verified mobile number (an SMS code) is needed to submit a profile. */
   requirePhone: boolean;
+  requirePassword: boolean;
   graduatesOnly: boolean;
   staleDays: number;
   reportHoldThreshold: number;
@@ -33,6 +34,11 @@ export interface Limits {
   suspiciousMessagesPerDay: number;
   /** On: nobody is visible until a reviewer approves. Off: live at once, reviewed after. */
   reviewBeforeLive: boolean;
+  /**
+   * On: Today shows people outside a partner preference too, after those who
+   * fit. For while there are few members. Off: both must fit in full.
+   */
+  relaxedMatching: boolean;
   /** Conversations a member may have open at once, so Nikah never feels like a dating app. */
   activeChatLimit: number;
   /** A conversation with no message for this long closes itself and frees its place. */
@@ -65,6 +71,8 @@ export const DEFAULT_LIMITS: Limits = {
   requireIdProof: true,
   // Off while SMS codes are paused; members may still add a number.
   requirePhone: false,
+  // Turned on once Email/Password is switched on in Firebase: before that, nobody could get past it.
+  requirePassword: false,
   graduatesOnly: true,
   staleDays: 45,
   reportHoldThreshold: 3,
@@ -78,6 +86,7 @@ export const DEFAULT_LIMITS: Limits = {
   firstMarriageOnly: false,
   suspiciousMessagesPerDay: 300,
   reviewBeforeLive: false,
+  relaxedMatching: true,
   activeChatLimit: 4,
   chatIdleDays: 30,
   chatWaitDays: 7,
@@ -226,6 +235,7 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "There was no room for this chat in time.": ["समय पर इस बातचीत के लिए जगह नहीं बनी।", "Waqt par is chat ke liye jagah nahi bani."],
   "The Nikah team replied": ["निकाह टीम ने जवाब दिया", "Nikah team ne jawab diya"],
   "Open the chat to read it.": ["पढ़ने के लिए चैट खोलें।", "Padhne ke liye chat kholein."],
+  "A relationship advisor answered your question.": ["रिश्ते के सलाहकार ने आपके सवाल का जवाब दिया।", "Rishte ke salahkaar ne aapke sawal ka jawab diya."],
   "A legal expert answered your question.": ["एक क़ानूनी जानकार ने आपके सवाल का जवाब दिया।", "Ek legal expert ne aapke sawal ka jawab diya."],
   "Your question was answered": ["आपके सवाल का जवाब आ गया", "Aapke sawal ka jawab aa gaya"],
   "A scholar answered your question with references.": [
@@ -283,6 +293,48 @@ export const documentAwaitsReview = (status: unknown): boolean =>
 
 /** An approved document stays approved until a reviewer says otherwise. */
 export const canUploadDocument = (status: unknown): boolean => status !== 'approved';
+
+/** A document a reviewer turned down. An admin may still change their mind. */
+export const documentTurnedDown = (status: unknown): boolean =>
+  status === 'rejected' || status === 'resubmission_required';
+
+/** Earlier uploads kept on a document, so staff can compare them with the new one. */
+export const MAX_EARLIER_UPLOADS = 5;
+
+/** One upload of a document. `replaced` means the member sent a new one before anyone decided. */
+export interface DocUpload { paths: string[]; status: string; reason: string | null; submittedAt: unknown; reviewedAt: unknown }
+
+/** What an upload is called: the name of its first file, which is never used twice. */
+export const uploadId = (paths: unknown): string =>
+  (Array.isArray(paths) && typeof paths[0] === 'string' ? paths[0].split('/').pop() ?? '' : '');
+
+const earlierOf = (d: Record<string, any> | undefined): DocUpload[] => (Array.isArray(d?.previous) ? d!.previous : []);
+
+/** The earlier upload of [d] called [id]. */
+export const earlierUpload = (d: Record<string, any> | undefined, id: string): DocUpload | undefined =>
+  earlierOf(d).find((u) => uploadId(u.paths) === id);
+
+/** The earlier uploads of [d] once [nextPaths] takes the place of its file, newest first. */
+export function uploadsAfter(d: Record<string, any> | undefined, nextPaths: string[]): DocUpload[] {
+  const now: DocUpload[] = uploadId(d?.paths) === '' ? [] : [{
+    paths: d!.paths, status: documentTurnedDown(d!.status) ? d!.status : 'replaced',
+    reason: d!.rejectionReason ?? null, submittedAt: d!.submittedAt ?? null,
+    reviewedAt: documentTurnedDown(d!.status) ? d!.reviewedAt ?? null : null,
+  }];
+  const next = uploadId(nextPaths);
+  return [...now, ...earlierOf(d)].filter((u) => uploadId(u.paths) !== next).slice(0, MAX_EARLIER_UPLOADS);
+}
+
+/** The uploads of a document as staff see them in a list. Never a path. */
+export function uploadList(d: Record<string, any>) {
+  const at = (v: any): number | null => (typeof v?.toMillis === 'function' ? v.toMillis() : null);
+  return {
+    upload: uploadId(d.paths) || null,
+    previous: earlierOf(d).map((u) => ({
+      upload: uploadId(u.paths), count: u.paths.length, status: u.status, reason: u.reason ?? null, submittedAt: at(u.submittedAt),
+    })),
+  };
+}
 
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const DOCUMENT_TYPES = [...PHOTO_TYPES, 'application/pdf'];
@@ -633,6 +685,37 @@ export function nearlyCompatible(a: { prefs: PartnerPrefs; seen: Seen }, b: { pr
 /** Both people fit what the other is looking for. */
 export function mutuallyCompatible(a: { prefs: PartnerPrefs; seen: Seen }, b: { prefs: PartnerPrefs; seen: Seen }): boolean {
   return fitsPrefs(a.prefs, b.seen) && fitsPrefs(b.prefs, a.seen);
+}
+
+/** How far outside an age range people are still shown while matching is relaxed. */
+export const RELAXED_AGE_YEARS = 5;
+/** How far down Today someone moves when the viewer is not who they asked for. */
+export const NOT_THEIR_PREFERENCE = 30;
+
+/**
+ * What still holds while matching is relaxed: an age near the range, and the
+ * "only this caste" and "only these states" a member switched on themselves.
+ * Sect and marital status then only change the order.
+ */
+export function fitsRelaxed(prefs: PartnerPrefs, them: Seen): boolean {
+  return fitsLoosely({ ...prefs, partnerMaritalStatuses: undefined, partnerSects: undefined }, them, RELAXED_AGE_YEARS);
+}
+
+/**
+ * How [b] stands on [a]'s Today. 'fit': who [a] asked for. 'near': shown after
+ * them, marked as outside [a]'s preferences. Null: not shown. [penalty] is how
+ * far down they go when [a] is not who [b] asked for. That is never said to
+ * [a], as preferences are private.
+ */
+export function deckStanding(
+  a: { prefs: PartnerPrefs; seen: Seen }, b: { prefs: PartnerPrefs; seen: Seen }, relaxed: boolean,
+): { fit: 'fit' | 'near'; penalty: number } | null {
+  if (!relaxed) {
+    if (mutuallyCompatible(a, b)) return { fit: 'fit', penalty: 0 };
+    return nearlyCompatible(a, b) ? { fit: 'near', penalty: 0 } : null;
+  }
+  if (!fitsRelaxed(a.prefs, b.seen) || !fitsRelaxed(b.prefs, a.seen)) return null;
+  return { fit: fitsPrefs(a.prefs, b.seen) ? 'fit' : 'near', penalty: fitsPrefs(b.prefs, a.seen) ? 0 : NOT_THEIR_PREFERENCE };
 }
 
 /**
@@ -1341,13 +1424,29 @@ export function isOwner(email: unknown, verified: unknown, owners: string[]): bo
 }
 
 /**
- * Email and password is for the admin website alone. The switch in Firebase is
- * for the whole project, so anyone could make such an account; without a staff
- * role it may do nothing. Members sign in with Google or their phone.
+ * Signed in with a password for an email nobody has proved. Anyone can make
+ * such an account with any address, so it may do nothing until the link we
+ * email is opened. The Firestore and Storage rules say the same.
  */
-export function isPasswordOutsider(token: Record<string, unknown> | undefined): boolean {
+export function isUnprovedPassword(token: Record<string, unknown> | undefined): boolean {
   const how = (token?.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
-  return how === 'password' && token?.reviewer !== true && token?.admin !== true && token?.scholar !== true;
+  return how === 'password' && token?.email_verified !== true;
+}
+
+/** The same number is in admin/src/authText.ts, lib/data/backend.dart and Firebase's password policy. */
+export const PASSWORD_MIN = 10;
+export const PASSWORD_MAX = 128;
+
+/** Why a password cannot be used, or null when it can. */
+export function passwordProblem(password: unknown): string | null {
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
+  return password.length > PASSWORD_MAX ? 'That password is too long.' : null;
+}
+
+/** An email in small letters, or null when it is not one. */
+export function cleanEmail(v: unknown): string | null {
+  const email = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? email : null;
 }
 
 /** How long an invitation to the team waits for its person. */
@@ -1371,6 +1470,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   minPhotos: { kind: 'int', min: 0, max: 6 },
   requireIdProof: { kind: 'bool' },
   requirePhone: { kind: 'bool' },
+  requirePassword: { kind: 'bool' },
   graduatesOnly: { kind: 'bool' },
   staleDays: { kind: 'int', min: 7, max: 3650 },
   reportHoldThreshold: { kind: 'int', min: 1, max: 50 },
@@ -1384,6 +1484,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   firstMarriageOnly: { kind: 'bool' },
   suspiciousMessagesPerDay: { kind: 'int', min: 10, max: 10000 },
   reviewBeforeLive: { kind: 'bool' },
+  relaxedMatching: { kind: 'bool' },
   activeChatLimit: { kind: 'int', min: 1, max: 20 },
   chatIdleDays: { kind: 'int', min: 7, max: 365 },
   chatWaitDays: { kind: 'int', min: 1, max: 30 },
@@ -1829,30 +1930,95 @@ export type QaMadhab = (typeof QA_MADHABS)[number];
 export const isQaMadhab = (v: unknown): v is QaMadhab => QA_MADHABS.includes(v as QaMadhab);
 
 /**
- * Where a question goes: the scholars of one madhab, or the legal experts. Kept
- * in the question's `madhab` field, so one queue serves both.
+ * Where a question goes: the scholars of one madhab, the legal experts, or the
+ * relationship advisors. Kept in the question's `madhab` field, so one queue
+ * serves them all.
  */
 export const QA_LEGAL = 'legal';
-export type QaDesk = QaMadhab | typeof QA_LEGAL;
-export const isQaDesk = (v: unknown): v is QaDesk => v === QA_LEGAL || isQaMadhab(v);
+export const QA_ADVISOR = 'advisor';
+export const QA_DESKS = [...QA_MADHABS, QA_LEGAL, QA_ADVISOR] as const;
+export type QaDesk = (typeof QA_DESKS)[number];
+export const isQaDesk = (v: unknown): v is QaDesk => QA_DESKS.includes(v as QaDesk);
 
 /** What a question to a legal expert can be about. */
 export const LEGAL_CATEGORIES = ['marriage_law', 'nikahnama', 'maintenance', 'divorce_law'] as const;
+/** What a question to a relationship advisor can be about. */
+export const ADVISOR_CATEGORIES = ['choosing', 'talking', 'new_marriage', 'conflict'] as const;
 
 export const QA_CATEGORIES = ['before_nikah', 'nikah', 'married_life', 'family', 'divorce', 'basics'] as const;
 export type QaCategory = (typeof QA_CATEGORIES)[number];
 export const isQaCategory = (v: unknown): v is QaCategory => QA_CATEGORIES.includes(v as QaCategory);
-/** Whether [v] is a topic [desk] answers: fiqh topics go to scholars, law to legal experts. */
-export const isDeskCategory = (desk: QaDesk, v: unknown): v is string =>
-  desk === QA_LEGAL ? (LEGAL_CATEGORIES as readonly unknown[]).includes(v) : isQaCategory(v);
+/** Whether [v] is a topic [desk] answers: fiqh topics go to scholars, law to legal experts, the rest to advisors. */
+export const isDeskCategory = (desk: QaDesk, v: unknown): v is string => {
+  const topics: readonly unknown[] = desk === QA_LEGAL ? LEGAL_CATEGORIES : desk === QA_ADVISOR ? ADVISOR_CATEGORIES : QA_CATEGORIES;
+  return topics.includes(v);
+};
 
 export const QA_TITLES = ['Mufti', 'Maulana', 'Alim', 'Alimah', 'Shaikh'] as const;
-export const isQaTitle = (v: unknown): boolean => QA_TITLES.includes(v as (typeof QA_TITLES)[number]);
 export const LEGAL_TITLE = 'Advocate';
+export const ADVISOR_TITLES = ['Counsellor', 'Psychologist', 'Dr'] as const;
+/** Whether [v] is a title somebody at [desk] may have. */
+export const isDeskTitle = (desk: QaDesk, v: unknown): v is string => {
+  const titles: readonly unknown[] = desk === QA_LEGAL ? [LEGAL_TITLE] : desk === QA_ADVISOR ? ADVISOR_TITLES : QA_TITLES;
+  return titles.includes(v);
+};
 
 /** What an expert's page may hold. */
 export const EXPERT_ABOUT_MAX = 600;
 export const EXPERT_LANGUAGES_MAX = 6;
+export const EXPERT_STUDIES_MAX = 6;
+export const EXPERT_WORK_MAX = 6;
+
+/** One thing a scholar studied: what, where, and the year they finished, if known. */
+export interface ExpertStudy { course: string; place: string; year: number | null }
+
+/** A scholar's studies as sent by the admin website, checked. Empty rows are dropped. A string says what is wrong. */
+export function expertStudies(v: unknown, now: Date): ExpertStudy[] | string {
+  if (!Array.isArray(v)) return 'Send the studies as a list.';
+  const out: ExpertStudy[] = [];
+  for (const row of v) {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const text = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 120) : '');
+    const course = text(r.course);
+    const place = text(r.place);
+    const blank = r.year === null || r.year === undefined || r.year === '';
+    if (!course && !place && blank) continue;
+    if (!course || !place) return 'For each study, write both what they studied and where.';
+    const year = blank ? null : Number(r.year);
+    if (year !== null && (!Number.isInteger(year) || year < 1940 || year > now.getFullYear())) {
+      return 'Write the year they finished in full, such as 2015, or leave it empty.';
+    }
+    out.push({ course, place, year });
+  }
+  return out.length > EXPERT_STUDIES_MAX ? `Write up to ${EXPERT_STUDIES_MAX} studies.` : out;
+}
+
+/** One place an expert works or worked. No [to] means they are still there; no [from], that the years are not known. */
+export interface ExpertWork { role: string; place: string; from: number | null; to: number | null }
+
+/** An expert's work as sent by the admin website, checked like [expertStudies]. */
+export function expertWork(v: unknown, now: Date): ExpertWork[] | string {
+  if (!Array.isArray(v)) return 'Send the work as a list.';
+  const out: ExpertWork[] = [];
+  for (const row of v) {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const text = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 120) : '');
+    const year = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x));
+    const role = text(r.role);
+    const place = text(r.place);
+    const from = year(r.from);
+    const to = year(r.to);
+    if (!role && !place && from === null && to === null) continue;
+    if (!role || !place) return 'For each work, write both what they do and where.';
+    if ([from, to].some((y) => y !== null && (!Number.isInteger(y) || y < 1940 || y > now.getFullYear()))) {
+      return 'Write the years of work in full, such as 2015, or leave them empty.';
+    }
+    if (to !== null && (from === null || to < from)) return 'The year a work ended needs an earlier year it started.';
+    out.push({ role, place, from, to });
+  }
+  return out.length > EXPERT_WORK_MAX ? `Write up to ${EXPERT_WORK_MAX} places of work.` : out;
+}
+
 /**
  * The id members see for a scholar or legal expert. Their account id stays
  * with the server, as members never need it.
@@ -1895,9 +2061,14 @@ export function qaQuestionProblem(text: unknown): string | null {
   return null;
 }
 
-/** The references of an answer, cleaned, or why they cannot be used. At least one is needed. */
-export function parseQaReferences(raw: unknown): { refs: QaReference[]; problem: string | null } {
+/**
+ * The references of an answer, cleaned, or why they cannot be used. At least
+ * one is needed, except from a relationship advisor, who speaks from their work.
+ */
+export function parseQaReferences(raw: unknown, desk?: unknown): { refs: QaReference[]; problem: string | null } {
   const refs: QaReference[] = [];
+  const needed = desk !== QA_ADVISOR;
+  if (!needed && (raw === undefined || raw === null)) return { refs, problem: null };
   if (!Array.isArray(raw)) return { refs, problem: 'Add at least one reference.' };
   if (raw.length > QA_REFERENCES_MAX) return { refs, problem: `Use at most ${QA_REFERENCES_MAX} references.` };
   for (const r of raw) {
@@ -1913,7 +2084,7 @@ export function parseQaReferences(raw: unknown): { refs: QaReference[]; problem:
     }
     refs.push({ type: type as QaReferenceType, source: source.trim(), detail: detail.trim() });
   }
-  if (refs.length === 0) return { refs, problem: 'Add at least one reference.' };
+  if (needed && refs.length === 0) return { refs, problem: 'Add at least one reference.' };
   return { refs, problem: null };
 }
 

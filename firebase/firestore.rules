@@ -1,9 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Email and password is for the admin website alone, which reads nothing here.
+    // A password sign-in counts only once the email is proved: anyone can make one with any address.
     function signedIn() {
-      return request.auth != null && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password';
+      return request.auth != null && (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password'
+          || request.auth.token.get('email_verified', false) == true);
     }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
     function isApproved() { return signedIn() && request.auth.token.approved == true; }

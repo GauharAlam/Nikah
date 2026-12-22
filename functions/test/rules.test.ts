@@ -721,6 +721,27 @@ test('matching is two-way', () => {
   assert.equal(r.mutuallyCompatible({ ...man, seen: { ...man.seen, age: 33 } }, woman), true);
 });
 
+test('relaxed matching hides nobody over sect or marital status, and keeps the limits a member insists on', () => {
+  const anyone = { prefs: {}, seen: { age: 27, maritalStatus: 'Never married' } };
+  const man = (prefs: r.PartnerPrefs, age = 29) => ({ prefs, seen: { age, maritalStatus: 'Never married', sect: 'Sunni', caste: 'Ansari', states: ['Bihar'] } });
+  // A new woman with no preferences and no sect sees everyone; those who asked for someone else come later.
+  assert.deepEqual(r.deckStanding(anyone, man({}), true), { fit: 'fit', penalty: 0 });
+  for (const prefs of [{ partnerSects: ['Sunni'] }, { partnerMaritalStatuses: ['Widowed'] }, { partnerMaxAge: 25 }]) {
+    assert.deepEqual(r.deckStanding(anyone, man(prefs), true), { fit: 'fit', penalty: r.NOT_THEIR_PREFERENCE }, JSON.stringify(prefs));
+    assert.equal(r.deckStanding(anyone, man(prefs), false), null, 'the switch brings the old rule back');
+  }
+  // Outside what the viewer asked for: shown, and marked.
+  assert.deepEqual(r.deckStanding(man({ partnerSects: ['Sunni'] }), anyone, true), { fit: 'near', penalty: 0 });
+  // Ages up to five years outside, on both sides.
+  assert.ok(r.deckStanding(anyone, man({ partnerMaxAge: 22 }), true));
+  assert.equal(r.deckStanding(anyone, man({ partnerMaxAge: 21 }), true), null);
+  assert.ok(r.deckStanding({ ...anyone, prefs: { partnerMaxAge: 30 } }, man({}, 35), true));
+  assert.equal(r.deckStanding({ ...anyone, prefs: { partnerMaxAge: 30 } }, man({}, 36), true), null);
+  // "Only this caste" and "only these states" stay as asked, both ways.
+  assert.equal(r.deckStanding(anyone, man({ partnerCaste: 'Syed', partnerCasteStrict: true }), true), null);
+  assert.equal(r.deckStanding({ ...anyone, prefs: { partnerStates: ['Goa'], partnerStatesStrict: true } }, man({}), true), null);
+});
+
 test('rank favours better matches, then new and recently active profiles', () => {
   const day = 86400000;
   const t = now.getTime();
@@ -756,13 +777,20 @@ test('only a verified owner email becomes an admin', () => {
   assert.deepEqual(r.parseAdminEmails(undefined), []);
 });
 
-test('a password sign-in is for staff alone', () => {
+test('a password sign-in counts only once the email is proved', () => {
   const by = (how: string, claims: object = {}) => ({ firebase: { sign_in_provider: how }, ...claims });
-  assert.equal(r.isPasswordOutsider(by('password')), true);
-  assert.equal(r.isPasswordOutsider(by('password', { approved: true })), true, 'an approved member is not staff');
-  for (const role of ['reviewer', 'admin', 'scholar']) assert.equal(r.isPasswordOutsider(by('password', { [role]: true })), false, role);
-  for (const how of ['phone', 'google.com', 'custom']) assert.equal(r.isPasswordOutsider(by(how)), false, how);
-  assert.equal(r.isPasswordOutsider(undefined), false);
+  assert.equal(r.isUnprovedPassword(by('password')), true);
+  assert.equal(r.isUnprovedPassword(by('password', { email_verified: false, approved: true, admin: true })), true, 'no role gets past it');
+  assert.equal(r.isUnprovedPassword(by('password', { email_verified: true })), false);
+  for (const how of ['phone', 'google.com', 'custom']) assert.equal(r.isUnprovedPassword(by(how)), false, how);
+  assert.equal(r.isUnprovedPassword(undefined), false);
+});
+
+test('a login email and password are checked', () => {
+  assert.equal(r.cleanEmail(' Sara@Gmail.com '), 'sara@gmail.com');
+  for (const bad of ['', 'sara', 'sara@gmail', 'a b@c.com', `${'x'.repeat(120)}@c.com`, 5, undefined]) assert.equal(r.cleanEmail(bad), null, String(bad));
+  assert.equal(r.passwordProblem('ten-chars!'), null);
+  for (const bad of ['nine-char', '', undefined, 1234567890, 'x'.repeat(129)]) assert.ok(r.passwordProblem(bad), String(bad));
 });
 
 test('an invitation gives only a staff role, and only in time', () => {
@@ -942,6 +970,7 @@ test('the email shared for contact is the one given, else the sign-in email, and
 test('a verified mobile number is optional by default and can be switched on', () => {
   assert.equal(r.DEFAULT_LIMITS.requirePhone, false);
   assert.deepEqual(r.LIMIT_RULES.requirePhone, { kind: 'bool' });
+  assert.equal(r.DEFAULT_LIMITS.requirePassword, false, 'on before Firebase allows passwords, it would lock everyone out');
 });
 
 test('a typed email is looked up the ways it may have been saved', () => {
@@ -1172,8 +1201,59 @@ test('a legal topic goes with the legal desk and a fiqh topic with a madhab, and
   assert.ok(r.isQaDesk('legal') && r.isQaDesk('hanafi') && !r.isQaDesk('jafari'));
   assert.ok(r.isDeskCategory('legal', 'maintenance') && !r.isDeskCategory('legal', 'nikah'));
   assert.ok(r.isDeskCategory('maliki', 'nikah') && !r.isDeskCategory('maliki', 'maintenance'));
+  assert.ok(r.isDeskCategory('advisor', 'conflict') && !r.isDeskCategory('advisor', 'nikah') && !r.isDeskCategory('hanafi', 'conflict'));
+  assert.ok(r.isDeskTitle('legal', 'Advocate') && r.isDeskTitle('advisor', 'Counsellor') && r.isDeskTitle('maliki', 'Mufti'));
+  assert.ok(!r.isDeskTitle('advisor', 'Mufti') && !r.isDeskTitle('legal', 'Dr') && !r.isDeskTitle('hanafi', 'Counsellor'));
   assert.equal(r.expertId('abc'), r.expertId('abc'));
   assert.ok(!r.expertId('abc').includes('abc') && r.expertId('abc').length === 24);
   assert.equal(r.NOTIFICATION_CATEGORIES.support, 'account');
-  for (const t of ['The Nikah team replied', 'Open the chat to read it.', 'A legal expert answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
+  for (const t of ['The Nikah team replied', 'Open the chat to read it.', 'A legal expert answered your question.', 'A relationship advisor answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
+});
+
+test('what a scholar studied: both what and where, a real year, and no empty rows', () => {
+  assert.deepEqual(
+    r.expertStudies([{ course: ' Alim ', place: 'Darul Uloom Deoband', year: '2012' }, { course: '', place: ' ', year: '' }, { course: 'Ifta', place: 'Nadwa' }], now),
+    [{ course: 'Alim', place: 'Darul Uloom Deoband', year: 2012 }, { course: 'Ifta', place: 'Nadwa', year: null }],
+  );
+  assert.deepEqual(r.expertStudies([], now), []);
+  assert.match(r.expertStudies([{ course: 'Ifta', place: '' }], now) as string, /both/);
+  assert.match(r.expertStudies([{ course: '', place: '', year: 2012 }], now) as string, /both/);
+  for (const year of [12, 2027, 2012.5, 'soon']) {
+    assert.match(r.expertStudies([{ course: 'Ifta', place: 'Nadwa', year }], now) as string, /year/, String(year));
+  }
+  const seven = Array.from({ length: r.EXPERT_STUDIES_MAX + 1 }, () => ({ course: 'Ifta', place: 'Nadwa' }));
+  assert.match(r.expertStudies(seven, now) as string, /up to/);
+  assert.equal(typeof r.expertStudies('Ifta', now), 'string');
+});
+
+test('where an expert works: what and where, years in order, and no end means still there', () => {
+  const imam = { role: 'Imam', place: 'Jama Masjid', from: 2015, to: null };
+  assert.deepEqual(r.expertWork([{ ...imam, role: ' Imam ', from: '2015', to: '' }, { role: '', place: '', from: null }], now), [imam]);
+  assert.deepEqual(r.expertWork([{ role: 'Teacher', place: 'Nadwa' }], now), [{ role: 'Teacher', place: 'Nadwa', from: null, to: null }]);
+  assert.match(r.expertWork([{ ...imam, place: '' }], now) as string, /both/);
+  assert.match(r.expertWork([{ ...imam, from: 15 }], now) as string, /in full/);
+  assert.match(r.expertWork([{ ...imam, to: 2010 }], now) as string, /earlier year/);
+  assert.match(r.expertWork([{ ...imam, from: null, to: 2010 }], now) as string, /earlier year/);
+  assert.match(r.expertWork(Array.from({ length: r.EXPERT_WORK_MAX + 1 }, () => imam), now) as string, /up to/);
+});
+
+test('an advisor may answer without a reference, a scholar may not', () => {
+  assert.deepEqual(r.parseQaReferences([], 'advisor'), { refs: [], problem: null });
+  assert.deepEqual(r.parseQaReferences(undefined, 'advisor'), { refs: [], problem: null });
+  assert.match(r.parseQaReferences([{ type: 'book', source: '', detail: '' }], 'advisor').problem ?? '', /source/);
+  for (const desk of ['hanafi', 'legal', undefined]) assert.match(r.parseQaReferences([], desk).problem ?? '', /at least one/);
+});
+
+test('a new upload keeps the earlier ones, newest first and at most five', () => {
+  const path = (n: number) => `verification/u/name-proof/${n}.jpg`;
+  assert.deepEqual(r.uploadsAfter(undefined, [path(1)]), []);
+  assert.deepEqual(r.uploadsAfter({ status: 'pending' }, [path(1)]), [], 'a document with no file has nothing to keep');
+  let d: any = { status: 'rejected', paths: [path(0)], rejectionReason: 'Too dark' };
+  for (let n = 1; n <= 7; n++) d = { status: 'pending', paths: [path(n)], previous: r.uploadsAfter(d, [path(n)]) };
+  assert.deepEqual(d.previous.map((u: any) => r.uploadId(u.paths)), ['6.jpg', '5.jpg', '4.jpg', '3.jpg', '2.jpg']);
+  assert.ok(d.previous.every((u: any) => u.status === 'replaced'));
+  // Sent twice, after a lost answer: it is not its own earlier upload.
+  assert.equal(r.uploadsAfter(d, [path(7)]).some((u) => r.uploadId(u.paths) === '7.jpg'), false);
+  const first = r.uploadsAfter({ status: 'rejected', paths: [path(0)], rejectionReason: 'Too dark' }, [path(1)])[0];
+  assert.deepEqual([first.status, first.reason], ['rejected', 'Too dark']);
 });

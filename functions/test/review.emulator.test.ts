@@ -136,6 +136,64 @@ test('document decisions follow the six states and viewing marks it under review
   assert.equal(await code(r('reviewDocument', { uid: 'docs', type: 'name-proof', decision: 'approve' })), 'functions/failed-precondition');
 });
 
+test('an earlier upload stays, and an admin may approve it after a new one came', async () => {
+  const u = await user('twice', {});
+  const { bucket } = admin();
+  const ref = db.doc('accounts/twice/documents/name-proof');
+  const send = async (name: string) => {
+    const path = `verification/twice/name-proof/${name}`;
+    await bucket.file(path).save(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]), { contentType: 'image/jpeg' });
+    await u('submitDocument', { type: 'name-proof', paths: [path] });
+  };
+  const of = { uid: 'twice', type: 'name-proof' };
+  const r = await user('rev2', { reviewer: true });
+  const a = await user('adm2', { reviewer: true, admin: true });
+
+  await send('1.jpg');
+  await r('reviewDocument', { ...of, decision: 'resubmit', reason: 'Too dark', upload: '1.jpg' });
+  await send('2.jpg');
+  const waiting = (await r('adminListDocuments')).documents.find((d: any) => d.uid === 'twice');
+  assert.equal(waiting.upload, '2.jpg');
+  assert.deepEqual(waiting.previous.map((p: any) => [p.upload, p.status, p.reason, p.count]), [['1.jpg', 'resubmission_required', 'Too dark', 1]]);
+  assert.equal(JSON.stringify(waiting).includes('verification/'), false, 'no path leaves the server');
+
+  // Looking at the earlier one leaves the new one waiting, and is logged as what it is.
+  const link = await r('getDocumentUrl', { ...of, upload: '1.jpg' });
+  assert.match(decodeURIComponent(link.urls[0]), /name-proof\/1\.jpg/);
+  assert.equal((await ref.get()).data()?.status, 'pending');
+  const views = await db.collection('auditLogs').where('target', '==', 'twice').where('action', '==', 'document_viewed').get();
+  assert.deepEqual(views.docs.map((x) => x.data().detail), ['name-proof (earlier upload)']);
+
+  // A file sent after the page was opened is never decided unseen.
+  assert.equal(await code(r('getDocumentUrl', { ...of, upload: '9.jpg' })), 'functions/failed-precondition');
+  assert.equal(await code(a('reviewDocument', { ...of, decision: 'approve', upload: '9.jpg' })), 'functions/failed-precondition');
+  // Only an admin, and only to approve.
+  assert.equal(await code(r('reviewDocument', { ...of, decision: 'approve', upload: '1.jpg' })), 'functions/permission-denied');
+  assert.equal(await code(a('reviewDocument', { ...of, decision: 'reject', reason: 'No', upload: '1.jpg' })), 'functions/failed-precondition');
+
+  await a('reviewDocument', { ...of, decision: 'approve', upload: '1.jpg' });
+  const d = (await ref.get()).data()!;
+  assert.equal(d.status, 'approved');
+  assert.deepEqual(d.paths, ['verification/twice/name-proof/1.jpg']);
+  assert.equal(d.rejectionReason, undefined);
+  assert.deepEqual(d.previous.map((p: any) => [p.paths[0].split('/').pop(), p.status]), [['2.jpg', 'replaced']]);
+  assert.equal(await code(a('reviewDocument', { ...of, decision: 'approve', upload: '2.jpg' })), 'functions/failed-precondition');
+  const told = await db.collection('accounts/twice/notifications').where('title', '==', 'Document approved').get();
+  assert.equal(told.size, 1);
+});
+
+test('an admin may approve a document that was turned down, a reviewer may not', async () => {
+  const ref = db.doc('accounts/mind/documents/name-proof');
+  await ref.set({ status: 'resubmission_required', paths: ['verification/mind/name-proof/1.jpg'], rejectionReason: 'Too dark' });
+  const of = { uid: 'mind', type: 'name-proof', decision: 'approve', upload: '1.jpg' };
+  const r = await user('rev3', { reviewer: true });
+  assert.equal(await code(r('reviewDocument', of)), 'functions/permission-denied');
+  const a = await user('adm3', { reviewer: true, admin: true });
+  assert.equal(await code(a('reviewDocument', { ...of, upload: undefined })), 'functions/failed-precondition', 'the file must be named');
+  await a('reviewDocument', of);
+  assert.equal((await ref.get()).data()?.status, 'approved');
+});
+
 test('SEC-15: a file whose bytes do not match its type is refused and removed', async () => {
   const u = await user('badfile', {});
   const { bucket } = admin();

@@ -140,9 +140,18 @@ export const submitDocument = onCall(async (req) => {
     throw new HttpsError('failed-precondition', 'This document is already approved.');
   }
   await Promise.all(paths.map((p: string) => checkUpload(p, R.DOCUMENT_TYPES)));
-  await ref.set({
-    status: 'pending', paths, submittedAt: FieldValue.serverTimestamp(), rejectionReason: FieldValue.delete(),
-  }, { merge: true });
+  // The upload before this one stays, so staff can compare the two. Read again
+  // here: a reviewer may have approved it while the file was being checked.
+  await db.runTransaction(async (tx) => {
+    const before = (await tx.get(ref)).data();
+    if (!R.canUploadDocument(before?.status)) {
+      throw new HttpsError('failed-precondition', 'This document is already approved.');
+    }
+    tx.set(ref, {
+      status: 'pending', paths, previous: R.uploadsAfter(before, paths), submittedAt: FieldValue.serverTimestamp(),
+      rejectionReason: FieldValue.delete(),
+    }, { merge: true });
+  });
   return { status: 'pending' };
 });
 

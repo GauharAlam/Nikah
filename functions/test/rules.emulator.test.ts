@@ -31,13 +31,16 @@ beforeEach(async () => {
   });
 });
 
-test('a password sign-in, which only the admin website uses, reads and writes nothing', async () => {
+test('a password sign-in reads and writes nothing until the email is proved', async () => {
   const ctx = env.authenticatedContext('a', { approved: true, firebase: { sign_in_provider: 'password', identities: {} } });
   const db = ctx.firestore();
   await assertFails(getDoc(doc(db, 'accounts/a')));
   await assertFails(getDoc(doc(db, 'matches/a_b')));
   await assertFails(setDoc(doc(db, 'drafts/a'), { fullName: 'A' }));
   await assertFails(uploadBytes(ref(ctx.storage(), 'photos/a/pw.jpg'), new Uint8Array([1]), { contentType: 'image/jpeg' }));
+  const proved = env.authenticatedContext('a', { approved: true, email_verified: true, firebase: { sign_in_provider: 'password', identities: {} } });
+  await assertSucceeds(getDoc(doc(proved.firestore(), 'accounts/a')));
+  await assertSucceeds(uploadBytes(ref(proved.storage(), 'photos/a/pw.jpg'), new Uint8Array([1]), { contentType: 'image/jpeg' }));
   // The same person by phone or Google is untouched.
   await assertSucceeds(getDoc(doc(member('a'), 'accounts/a')));
 });
