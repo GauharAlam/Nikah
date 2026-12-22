@@ -9,7 +9,7 @@ import { heldAmong, moveOldLegalHolds, recordChat } from './legal';
 import { forgetAsker, forgetScholar, questionsOf } from './qa';
 import { forgetSupport, supportOf } from './support';
 import * as R from './rules';
-import { accountRef, approvedUid, audit, db, logEvent, mustStand, rateLimit, reviewerUid, stringArg, uidOf } from './shared';
+import { accountRef, approvedUid, audit, db, journeyRef, logEvent, mustStand, rateLimit, reviewerUid, stringArg, uidOf } from './shared';
 
 /** Deletes everything a query matches, a page at a time. */
 async function deleteAll(query: Query): Promise<void> {
@@ -47,7 +47,11 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
       const caseRef = (m.data().users as string[]).map((u) => held.get(u)).find((c) => c !== undefined);
       if (caseRef !== undefined) await recordChat(m.ref, 'legal_hold', 'Kept under a legal hold when an account was deleted.', caseRef || 'legal hold');
     }
-    await Promise.all(matches.docs.map((m) => db.recursiveDelete(m.ref)));
+    await Promise.all(matches.docs.map(async (m) => {
+      const other = (m.data().users as string[]).find((u) => u !== uid);
+      if (other) await journeyRef(other, uid).delete();
+      await db.recursiveDelete(m.ref);
+    }));
   },
   family: async (uid) => {
     const circles = await db.collection(`familyLinks/${uid}/circles`).get();
@@ -350,10 +354,10 @@ export const exportMyData = onCall(async (req) => {
   // Notes the team keeps for itself stay out: who decided, and how many members reported.
   const { reviewedBy, suspendedBy, suspendedReason, legalHold, testData, ...ownAccount } = account.data() ?? {};
   const { reportCount, held, ...ownProfile } = profile.data() ?? {};
-  const [bookmarks, events, questions, support] = await Promise.all([
+  const [bookmarks, events, questions, support, journeys] = await Promise.all([
     accountRef(uid).collection('bookmarks').limit(200).get(),
     db.collection('events').where('uid', '==', uid).orderBy('at', 'desc').limit(2000).get(),
-    questionsOf(uid), supportOf(uid),
+    questionsOf(uid), supportOf(uid), accountRef(uid).collection('journeys').limit(500).get(),
   ]);
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
@@ -365,6 +369,8 @@ export const exportMyData = onCall(async (req) => {
       direction: d.data().from === uid ? 'sent' : 'received', status: d.data().status,
     })),
     savedProfiles: bookmarks.docs.map((d) => d.id),
+    // Your own istikhara and decisions, without who they were about.
+    journeys: journeys.docs.map((d) => ({ istikhara: d.data().istikhara === true, decision: d.data().decision ?? null })),
     questionsToScholars: questions, chatWithTheTeam: support,
     messages: messages.flatMap((q) => q.docs.map((d) => ({ text: d.data().text, sentAt: d.data().sentAt }))),
     // What happened and when, without who: other members' ids stay out, as above.

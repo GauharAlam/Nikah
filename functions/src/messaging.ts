@@ -30,8 +30,12 @@ export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}'
   }
   const other = (match.users as string[]).find((u) => u !== message.sender);
   if (!other) return;
+  // The first step of the journey is done once both have written. Looked up only until then.
+  const both = !match.talkedAt
+    && !(await ref.collection('messages').where('sender', '==', other).limit(1).get()).empty;
   await ref.update({
     lastMessage: String(message.text).slice(0, 80), lastMessageAt: message.sentAt, lastSender: message.sender,
+    ...(both ? { talkedAt: message.sentAt } : {}),
     [`unread.${other}`]: FieldValue.increment(1),
   });
   // That a message was sent and how long it was. Never its words.

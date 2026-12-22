@@ -121,6 +121,12 @@ service cloud.firestore {
         allow read: if isUser(uid);
         allow write: if false;
       }
+      // Istikhara and decision about a match. The other person must never read
+      // these, so they are here and not on the match. Written by saveJourney.
+      match /journeys/{other} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
       match /notifications/{id} {
         allow read: if isUser(uid);
         // Seen: when, and when the TTL policy on expireAt may delete it.

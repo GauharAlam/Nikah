@@ -10,6 +10,7 @@ export * from './safety';
 export * from './account';
 export * from './messaging';
 export * from './meetings';
+export * from './journey';
 export * from './purchases';
 export * from './admin';
 export * from './legal';

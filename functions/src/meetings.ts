@@ -16,6 +16,17 @@ async function activeMatch(tx: FirebaseFirestore.Transaction, uid: string, other
   return ref;
 }
 
+/** The first agreed time, kept on the match: once it has passed, the family step of the journey is done. */
+async function firstAgreed(
+  tx: FirebaseFirestore.Transaction, match: FirebaseFirestore.DocumentReference, id: string, action: R.MeetingAction, at: Timestamp,
+): Promise<Timestamp | FieldValue> {
+  const agreed = await tx.get(match.collection('meetings').where('status', '==', 'accepted'));
+  const times = agreed.docs.filter((d) => d.id !== id).map((d) => d.data().at as Timestamp);
+  if (action === 'accept') times.push(at);
+  times.sort((a, b) => a.toMillis() - b.toMillis());
+  return times[0] ?? FieldValue.delete();
+}
+
 function slot(data: any) {
   const problem = R.meetingProblem({ at: data?.at, mode: data?.mode, notes: data?.notes }, Date.now());
   if (problem) throw new HttpsError('invalid-argument', problem);
@@ -60,10 +71,14 @@ export const respondMeeting = onCall(async (req) => {
   return db.runTransaction(async (tx) => {
     const match = await activeMatch(tx, uid, other);
     const ref = match.collection('meetings').doc(meetingId);
-    const meeting = (await tx.get(ref)).data() as { proposedBy: string; status: R.MeetingStatus } | undefined;
+    const meeting = (await tx.get(ref)).data() as
+      { proposedBy: string; status: R.MeetingStatus; at: Timestamp } | undefined;
     if (!meeting) throw new HttpsError('not-found', 'That meeting was not found.');
     const status = R.meetingTransition(meeting, uid, action);
     if (!status) throw new HttpsError('failed-precondition', 'This meeting can no longer be changed that way.');
+    if (action === 'accept' || action === 'cancel') {
+      tx.update(match, { meetingAt: await firstAgreed(tx, match, meetingId, action, meeting.at) });
+    }
     tx.update(ref, { status, respondedBy: uid, respondedAt: FieldValue.serverTimestamp() });
     if (next) return { status, id: propose(tx, match, uid, other, next, meetingId) };
     notify(tx, other, 'meeting', 'Meeting update', 'A meeting time was answered.', `/match/${uid}`);

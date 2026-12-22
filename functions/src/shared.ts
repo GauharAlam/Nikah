@@ -182,6 +182,14 @@ export function countAttention(tx: Transaction, profile: FirebaseFirestore.Docum
   tx.update(profile.ref, Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, FieldValue.increment(v ?? 0)])));
 }
 
+/** What [uid] keeps to themselves about [other]: istikhara and decision. Only they can read it. */
+export const journeyRef = (uid: string, other: string) => accountRef(uid).collection('journeys').doc(other);
+
+/** Forgets both private notes, so a yes from an old conversation never counts in a new one. */
+export function forgetJourney(writer: Writer, a: string, b: string): void {
+  for (const ref of [journeyRef(a, b), journeyRef(b, a)]) (writer as FirebaseFirestore.WriteBatch).delete(ref);
+}
+
 /**
  * Opens the chat between [a] and [b]. With [waitingFor], that member has no
  * room yet: the match waits [waitDays] for them to end another conversation.
@@ -190,6 +198,7 @@ export function openMatch(tx: Transaction, a: string, b: string, waitingFor?: st
   const now = FieldValue.serverTimestamp();
   const base = { users: [a, b].sort(), createdAt: now, readAt: {}, unread: { [a]: 0, [b]: 0 } };
   const ref = db.doc(`matches/${R.pairId(a, b)}`);
+  forgetJourney(tx, a, b);
   if (waitingFor) {
     const other = waitingFor === a ? b : a;
     tx.set(ref, { ...base, status: 'waiting', waitingFor, waitUntil: Timestamp.fromMillis(Date.now() + waitDays * 86400000) });
@@ -316,6 +325,7 @@ export async function closeMatch(
   if (before !== undefined) {
     const batch = db.batch();
     batch.update(ref, { status, endedAt: FieldValue.serverTimestamp(), ...(endedBy ? { endedBy } : {}), ...extra });
+    forgetJourney(batch, a, b);
     logPair(batch, a, b, 'chat_closed', { reason: status, ...(endedBy ? { endedBy } : {}) });
     await batch.commit();
   }

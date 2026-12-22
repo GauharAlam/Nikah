@@ -2,7 +2,7 @@
 // waited too long for room lapse. Runs once a day with proposal expiry.
 import { FieldPath, FieldValue, QueryDocumentSnapshot, Timestamp } from 'firebase-admin/firestore';
 import * as R from './rules';
-import { db, limits, logPair, notify, openWaitingChats } from './shared';
+import { db, forgetJourney, limits, logPair, notify, openWaitingChats } from './shared';
 
 const PAGE = 300;
 
@@ -25,6 +25,7 @@ export async function tidyChats(nowMillis: number): Promise<void> {
         if ((await tx.get(db.doc(`contactShares/${doc.id}`))).exists) return false;
         tx.update(doc.ref, { status: 'closed', closedReason: 'idle', endedAt: FieldValue.serverTimestamp() });
         const [a, b] = m.users as string[];
+        forgetJourney(tx, a, b);
         const text = 'No messages for a long while, so it closed to make room.';
         notify(tx, a, 'match', 'A quiet conversation was closed', text, `/chat/${b}`);
         notify(tx, b, 'match', 'A quiet conversation was closed', text, `/chat/${a}`);
@@ -60,6 +61,8 @@ export async function tidyChats(nowMillis: number): Promise<void> {
 }
 
 function idle(m: Record<string, any>, nowMillis: number, days: number): boolean {
+  // Both said yes at the end of the journey: they are planning a nikah, not idle.
+  if (m.agreedAt) return false;
   const opened = (m.openedAt ?? m.createdAt) as Timestamp | undefined;
   return R.isChatIdle((m.lastMessageAt as Timestamp | undefined)?.toMillis(), opened?.toMillis(), nowMillis, days);
 }

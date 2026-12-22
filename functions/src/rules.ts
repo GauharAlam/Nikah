@@ -172,6 +172,7 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "You got free contact credits": ["आपको मुफ़्त संपर्क क्रेडिट मिले", "Aapko free contact credits mile"],
   "A gift for joining with a friend's invite.": ["दोस्त के बुलावे से जुड़ने का तोहफ़ा।", "Dost ke invite se judne ka tohfa."],
   "Family update": ["परिवार की जानकारी", "Family update"],
+  "Good news in your journey": ["आपके सफ़र में अच्छी ख़बर", "Aapke safar mein achchi khabar"],
   "New proposal": ["नया प्रस्ताव", "Naya proposal"],
   "Your profile of the day is ready": ["आज की प्रोफ़ाइल तैयार है", "Aaj ki profile taiyaar hai"],
   "Open Nikah to see who we picked for you.": ["देखें हमने आपके लिए किसे चुना।", "Dekhein humne aapke liye kise chuna."],
@@ -1302,6 +1303,21 @@ export function shouldHold(distinctReporters: number, limits: Limits): boolean {
 
 export const JOURNEY_STEPS = ['talking', 'questions', 'families', 'istikhara', 'decision'] as const;
 export const isJourneyStep = (v: unknown): boolean => JOURNEY_STEPS.includes(v as (typeof JOURNEY_STEPS)[number]);
+
+/** At least one of the Important Questions has an answer in it. */
+export const hasAnswer = (answers: unknown): boolean =>
+  typeof answers === 'object' && answers !== null
+  && Object.values(answers).some((a) => typeof a === 'string' && a.trim() !== '');
+
+export type JourneyDecision = 'yes' | 'no' | null;
+/** A private step, checked. A null decision takes back the one before. Null when it is not valid. */
+export function journeyInput(data: any): { istikhara?: boolean; decision?: JourneyDecision } | null {
+  const { istikhara, decision } = data ?? {};
+  if (istikhara === undefined && decision === undefined) return null;
+  if (istikhara !== undefined && typeof istikhara !== 'boolean') return null;
+  if (decision !== undefined && ![null, 'yes', 'no'].includes(decision)) return null;
+  return { istikhara, decision };
+}
 
 export const MEETING_MODES = ['video', 'audio', 'in_person'] as const;
 export type MeetingMode = (typeof MEETING_MODES)[number];

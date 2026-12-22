@@ -93,6 +93,17 @@ test('saved profiles are private, and no client can write them', async () => {
   await assertFails(deleteDoc(doc(member('a'), 'accounts/a/bookmarks/b')));
 });
 
+test('a decision about a match is readable by its owner only, and no client writes it', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'accounts/a/journeys/b'), { decision: 'yes', istikhara: true });
+  });
+  await assertSucceeds(getDoc(doc(member('a'), 'accounts/a/journeys/b')));
+  await assertFails(getDoc(doc(member('b'), 'accounts/a/journeys/b')));
+  await assertFails(setDoc(doc(member('a'), 'accounts/a/journeys/b'), { decision: 'no' }));
+  await assertFails(updateDoc(doc(member('a'), 'matches/a_b'), { agreedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(member('a'), 'matches/a_b'), { 'answered.b': true }));
+});
+
 test('published profiles cannot be read directly', async () => {
   await assertFails(getDoc(doc(member('a'), 'profiles/b')));
 });

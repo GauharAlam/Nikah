@@ -1257,3 +1257,12 @@ test('a new upload keeps the earlier ones, newest first and at most five', () =>
   const first = r.uploadsAfter({ status: 'rejected', paths: [path(0)], rejectionReason: 'Too dark' }, [path(1)])[0];
   assert.deepEqual([first.status, first.reason], ['rejected', 'Too dark']);
 });
+
+test('a private journey step is istikhara, or yes, no and not decided', () => {
+  assert.deepEqual(r.journeyInput({ istikhara: true }), { istikhara: true, decision: undefined });
+  assert.deepEqual(r.journeyInput({ decision: null }), { istikhara: undefined, decision: null });
+  for (const bad of [undefined, {}, { istikhara: 'yes' }, { decision: 'maybe' }, { decision: true }]) assert.equal(r.journeyInput(bad), null);
+  assert.equal(r.hasAnswer({ deen1: ' ' }), false);
+  assert.equal(r.hasAnswer(undefined), false);
+  assert.equal(r.hasAnswer({ deen1: '', money1: 'None' }), true);
+});
