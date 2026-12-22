@@ -13,6 +13,7 @@ Rules are the security boundary; route guards exist only for navigation.
 | Public profile | First name, age, education, city, profession, verified flag | Approved members allowed by `canViewProfile` | `fetchIntroductions`, `getProfiles` |
 | Matched-user | Full name, employer, family details, meeting times | Active matches | `redactCard`, rules on `meetings` |
 | Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner, and staff through the admin website | Rules. Preferences are used by `fetchIntroductions` and never sent in a card |
+| Private from the match too | Istikhara, and yes or no at the end of the journey | Owner only. The other person learns only of a yes from both | Rules on `accounts/{uid}/journeys`, written by `saveJourney` |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files, with the earlier uploads | Reviewers only | Five-minute signed URLs, each one logged, also for an earlier upload |
 | Questions to scholars | Text and answer. Who asked is apart, in `qaOwners` | Members read published public ones and their own; scholars and staff never learn who asked | `qa…` callables. No client rule |
@@ -116,6 +117,7 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Password account, email not proved | `admin`, `rules`: no member or staff function, and no data |
 | Adding an email and a password | `account`: nothing before the link, a proof works for one account only, and the owner of an address wins over a typing mistake |
 | Blocked user | `connections`, `flow`: proposals, contact and messages stop both ways |
+| The other person of a match | `journey`, `rules`: cannot see or guess a yes, a no or an istikhara |
 | Matched and non-matched user | `rules`, `connections`, `meetings`: messages (text only, and none with a number or link), meeting times and full details |
 
 ## Retention
@@ -127,6 +129,7 @@ These are engineering defaults, and need legal review (see [OPEN_ITEMS.md](OPEN_
 | Profile, draft, submission, account, consents, notifications, devices | Deleted |
 | Photos and verification files | Deleted |
 | Proposals, contact requests, shares | Deleted |
+| Private journey notes, their own and the other person's about them | Deleted |
 | Conversations | Deleted for both sides. Neither person can open a conversation after a match ends. If either person is under a legal hold, a legal record is made first |
 | Legal records (`legalRecords`, Storage `legal/`) | Kept until the owner deletes them when the case is over |
 | Family circle, memberships, history, invitations, shared summaries | Deleted |
@@ -156,7 +159,7 @@ then keeps only a hash of the id.
 `events` holds one line per thing that happened to a member: `{uid, type, other?, at, ...}`.
 Proposals, chats opening and closing, a message being sent (its length only), numbers being
 shared (never the numbers), contact requests, blocks, reports (only in the reporter's history),
-saves, passes, profiles opened, decks shown (the ids), meetings, purchases (product only),
+saves, passes, profiles opened, decks shown (the ids), meetings, a yes from both at the end of the journey (never one alone), purchases (product only),
 review decisions, invites, pausing, and opening the app (at most hourly). It never holds the
 words of a message, a phone number, an email or a payment detail: those stay where they were.
 

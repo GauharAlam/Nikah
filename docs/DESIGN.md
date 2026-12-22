@@ -62,7 +62,18 @@ python3 tool/brand/render_brand.py --sites   # also the landing and admin websit
 It needs Google Chrome. The drawings (SVG) go to `tool/brand/out/`, for a designer.
 
 In the app, use `NikahLogo`, `NikahLogoMark` or `NikahWordmark` from [app_brand.dart](../lib/widgets/app_brand.dart). The arch
-shape for photos and cards is in [arch.dart](../lib/widgets/arch.dart).
+is only in the logo: no photo, icon or card is cut to it.
+
+## Shapes
+
+| What | Shape | Use |
+|---|---|---|
+| A large photo (profile page) | A card with round corners of 26 | `ClipRRect` |
+| A person in a list, or an expert | A circle, with the first letter when there is no photo | `PersonCircle` |
+| An icon | A square with round corners | `IconTile` |
+
+A photo or a letter is never on a square, so people and icons are easy to tell apart. Small light green circles behind
+an icon, as on the welcome pages, are fine. Both widgets are in [frames.dart](../lib/widgets/frames.dart).
 
 ## Building blocks
 

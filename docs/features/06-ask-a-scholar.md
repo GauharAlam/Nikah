@@ -58,7 +58,7 @@ The chat with our team is not here from build 18. It is in the Me tab, so nobody
 starts with none.
 
 **The page of an expert** (from build 18), from the top
-1. A cover, the first letter of their name in the Nikah arch (there are no photos), their name, what they are, where they
+1. A cover, the first letter of their name in a circle (there are no photos), their name, what they are, where they
    work now, city and languages, and the button to ask.
 2. What our team checked before they could answer.
 3. **About**: a few words.

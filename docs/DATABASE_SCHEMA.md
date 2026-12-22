@@ -74,7 +74,8 @@ erDiagram
 | `proposals/{from}_{to}` | Proposal state machine | the two people | server | deleted with account |
 | `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took. `refunded` and `refundedAt` once the credit came back | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |
-| `matches/{pair}` | Match with counters | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
+| `accounts/{uid}/journeys/{other}` | The member's private steps with one match: `istikhara`, `decision` (yes or no), `updatedAt` | owner | server, through `saveJourney` | deleted when the conversation ends, and with either account |
+| `matches/{pair}` | Match with counters. For the journey: `talkedAt`, `answered.{uid}`, `meetingAt`, `agreedAt`, and `journey.{uid}`, the member's own step | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/messages/{id}` | Messages: `sender`, `text`, `sentAt`. From a family member also `waliOf` (whose family), `senderName`, `relationship`. A line about family access has `sender` 'system', `system` ('wali_on' or 'wali_off'), `waliOf`, `relationship` | the pair while active; family with `read_chats` through the server | sender (only the three plain fields), server | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/answers/{uid}` | Important Questions | participant after answering | owner | with the match |
 | `matches/{pair}/meetings/{id}` | Proposed and agreed meeting times: `at`, `mode`, `notes`, `proposedBy`, `status`, `replaces` | the pair while active | server | with the match |

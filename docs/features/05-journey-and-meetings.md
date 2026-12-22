@@ -9,15 +9,17 @@ What happens between a match and a decision. This is the third tab, **Journey**.
 The home for everyone the member is talking to. From top to bottom:
 
 1. **Needs your attention.** New messages, a contact request, someone waiting for room, or a match who
-   has moved to the next step. Each has one button.
+   has answered the Important Questions before you. Each has one button.
 2. **Counts.** Talking, Numbers shared, Need you.
 3. **Activity.** Who visited the member's profile. Notifications are not repeated here; they have one home, the bell at
    the top right of Today. Builds before 18 also had a *Timeline* here, which was the same list as the bell.
-4. **The matches.** Each card shows the step you are on, the step they are on, the next step, and two
+4. **The matches.** Each card shows the five steps, which are done, what to do next, and two
    buttons: Message and Journey.
 5. **Pending** and **Closed** lists.
 
-The chat icon at the top opens the plain list of conversations.
+The chat icon at the top opens the plain list of conversations. A green number on it (from build 18) says how many messages
+are not read yet, in all open chats together. It goes down as chats are opened, and is gone when all are read. Messages in
+a closed chat, or from someone blocked, are not counted.
 
 **Code**
 
@@ -29,23 +31,47 @@ The chat icon at the top opens the plain list of conversations.
 
 ## The five steps
 
-**What it is.** A simple guide from talking to a decision.
+**What it is.** A simple guide from talking to a decision (new in build 18). One step is open at a time, and it shows one
+clear button: what to do next. When a step is done, the next one opens.
 
-| Step | What the app says |
-|---|---|
-| 1. Getting to know each other | Talk respectfully and keep early chats on the app |
-| 2. Important Questions | Answer the questions, then compare |
-| 3. Families have spoken | Bring your families into the conversation |
-| 4. Istikhara | Take the time you need. Ask a scholar you trust if unsure |
-| 5. Decision | Decide together, with your families |
+| Step | How it is done | Who can see it |
+|---|---|---|
+| 1. Getting to know each other | By itself, once both have written a message. A guardian's message does not count | Both |
+| 2. Important Questions | By itself, once you save an answer | Both see *that* the other answered. The answers show after you give yours |
+| 3. Families talk | By itself, once the time of an agreed meeting has passed. If they talked outside the app: *Our families have already spoken* | A meeting: both. The button: it ticks only your own step |
+| 4. Istikhara | You tap *I have done istikhara* | Only you |
+| 5. Decision | *Yes, I want to go ahead* or *No* | Only you, until **both** say yes |
 
 **Rules**
-- **Each person sets their own step.** A small people icon shows how far the other one is.
-- It is only a guide. No step blocks anything.
+- It is only a guide. No step blocks anything, and any step can be opened in any order.
+- **One yes is never shown to the other.** They get no message and see no change, so nobody feels pressed. A no is not
+  shown either. The server's reply is the same in every case.
+- **When both say yes,** both see a page of good news with the next things to do: plan a family meeting, or open the
+  chat. The one who said yes first gets a notification.
+- *Yes* asks once more before it is saved, because it may reveal itself at once. Until both have said yes, the answer
+  can be changed. After that it cannot; the conversation can still be ended.
+- After *No*, the app offers to end the conversation. It uses the usual kind note, never a reason. Nothing ends by itself.
+- When a conversation ends, both private notes are deleted. An old yes never counts if the two match again.
+- A pair who both said yes keep their chat, also when it is quiet for 30 days.
+- The app cannot know that a meeting really took place. It only knows that the agreed time has passed. Cancelling the
+  meeting takes the tick away.
+- An istikhara or a family talk marked by mistake can be undone.
+
+**Where it is kept**
+
+| What | Where |
+|---|---|
+| Both have written, who answered, the first agreed meeting, both said yes | `matches/{pairId}`: `talkedAt`, `answered`, `meetingAt`, `agreedAt`. Written by the server |
+| "Our families have already spoken" | `matches/{pairId}.journey.{uid}`, written by the member |
+| Istikhara and the decision | `accounts/{uid}/journeys/{other}`. Only the owner can read it, and `saveJourney` writes it |
+
+**Older builds.** Until build 17 each person tapped their own step, and the other could see it. Both ways work side by
+side: a step tapped there counts here for *Families talk* only. Both need build 18 to say yes.
 
 **Code.** [journey_screen.dart](../../lib/screens/journey_screen.dart),
-[nikah_journey.dart](../../lib/models/nikah_journey.dart). The step is kept in
-`matches/{pairId}.journey.{uid}`.
+[journey_questions_screen.dart](../../lib/screens/journey_questions_screen.dart),
+[nikah_journey.dart](../../lib/models/nikah_journey.dart), [journey.ts](../../functions/src/journey.ts). Tests:
+[journey.emulator.test.ts](../../functions/test/journey.emulator.test.ts).
 
 ## The twelve questions
 

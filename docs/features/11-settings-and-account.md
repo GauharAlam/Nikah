@@ -22,6 +22,7 @@ At the top right are the headset (the chat with our team) and the gear (Settings
 | Verification | Documents and the badge |
 | Contact details | Their number, how it is shared, and the "How to use Nikah" help |
 | Biodata PDF | A page to send to families |
+| *What others see*: **Mask my profile**, **Show my caste** | Nothing: two switches, changed right there ([02](02-profile-and-review.md#photos)) |
 | Family Circle | [07](07-family.md) |
 | Refer and earn | [08](08-premium-and-credits.md) |
 | Safety Centre, Saved profiles | [09](09-safety-and-privacy.md), [03](03-finding-people.md) |
@@ -31,7 +32,8 @@ At the top right are the headset (the chat with our team) and the gear (Settings
 | Sign out | Goes back to the sign-in screen |
 
 **One way into each page.** Notifications open only from the bell at the top right of Today
-([10](10-notifications.md)). Privacy switches open only from the gear. Edit Biodata, Partner preferences,
+([10](10-notifications.md)). *Mask my profile* and *Show my caste* are on the Me tab, as members look for them there; the other
+privacy switches open only from the gear. Edit Biodata, Partner preferences,
 Safety Centre and About are only on the Me tab, not again in Settings. The one exception is the chat with our team: the
 headset at the top is quick to find, and the row under *Help* is where many people look.
 
@@ -47,7 +49,7 @@ From top to bottom:
 | Group | What is there |
 |---|---|
 | Notifications | One switch for each category ([10](10-notifications.md)) |
-| Privacy & modesty | Arabic lines, and all the switches in [09-safety-and-privacy.md](09-safety-and-privacy.md) |
+| Privacy & modesty | Arabic lines, and the switches in [09-safety-and-privacy.md](09-safety-and-privacy.md), except the photo mask and the caste, which are on the Me tab |
 | Account | Language, email and password ([01](01-start-and-sign-in.md#email-and-password)), blocked members, download my data, Delete Account |
 
 **Code.** [settings_screen.dart](../../lib/screens/settings_screen.dart).

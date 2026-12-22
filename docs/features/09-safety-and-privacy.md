@@ -66,7 +66,7 @@ itself.**
 
 ## Privacy switches
 
-All in Settings & Privacy:
+*Mask my profile* and *Show my caste* are on the Me tab, under *What others see*. The rest are in Settings & Privacy.
 
 | Switch | What it does |
 |---|---|
@@ -81,7 +81,8 @@ All in Settings & Privacy:
 | Browse privately | Visits are not shown, and the member cannot see their own visitors |
 | Show Arabic lines | Only changes how pages look |
 
-**Code.** [settings_screen.dart](../../lib/screens/settings_screen.dart), `updatePrivacy` in `safety.ts`,
+**Code.** [settings_screen.dart](../../lib/screens/settings_screen.dart),
+[profile_screen.dart](../../lib/screens/profile_screen.dart), `updatePrivacy` in `safety.ts`,
 [app_lock.dart](../../lib/services/app_lock.dart).
 
 The photo switch is enforced by the server: it sends no photo link at all. Hiding is never only on the screen.

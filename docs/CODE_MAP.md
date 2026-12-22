@@ -191,6 +191,7 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `matches_hub_screen` | `/home/matches` | [5](features/05-journey-and-meetings.md) |
 | `activities_screen` | `/home/matches/activity` | [5](features/05-journey-and-meetings.md) |
 | `journey_screen` | `/journey/:id` | [5](features/05-journey-and-meetings.md) |
+| `journey_questions_screen` | `/journey/:id/questions` | [5](features/05-journey-and-meetings.md) |
 | `schedule_meeting_screen` | `/schedule/:id` | [5](features/05-journey-and-meetings.md) |
 | `community_screen` (the Community tab) | `/home/matches/qa` | [6](features/06-ask-a-scholar.md) |
 | `qa_screens` | `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/saved`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
@@ -216,14 +217,14 @@ profile.
 ### `lib/widgets/`: parts used on many pages
 
 Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · `app_images` · `app_inputs` · `app_snacks` ·
-`app_switch` · `arch` · `empty_state` · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset` · `tab_page` (a page inside a tab)
+`app_switch` · `empty_state` · `frames` (a person in a circle, an icon on a square) · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset` · `tab_page` (a page inside a tab)
 
 One job each: `address_fields` (permanent and current address, in step 2 and Edit Biodata) · `app_intro` (welcome animation) · `chat_composer` (the box to write in, in every chat) ·
 `chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `google_logo` · `how_to_use_sheet` ·
 `family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 5 and
 Edit Biodata) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
-Premium mark) · `qa_parts` (question cards, and the arch and name of an expert) · `report_sheet` · `status_gate`
+Premium mark) · `qa_parts` (question cards, and the name of an expert) · `report_sheet` · `status_gate`
 (update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet` · `wali_bubble` (a family
 member's message, and the line about their access) · `wali_sheet` (who of the family is in your chats)
 

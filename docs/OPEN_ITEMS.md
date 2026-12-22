@@ -37,6 +37,10 @@ For the earlier uploads of a document deploy `submitDocument`, `reviewDocument`,
 `adminListDocuments` and `adminGetMember`, then the admin website. The app needs nothing. Uploads replaced before that are not
 listed.
 
+For the new journey steps deploy the rules and **all** functions before the app: opening, closing and deleting a match changed
+too.
+A pair that talked before this gets the first tick with their next message.
+
 **When something waits here, the order matters:** indexes → functions → websites → app. If the app goes first, the new
 pages show errors.
 
@@ -86,6 +90,7 @@ become true.
 | [landing how-it-works.html](../landing/src/pages/how-it-works.html), the review step | "Nothing goes live until it passes" | It goes live first |
 | Terms: [landing](../landing/src/pages/terms.html) and [public](../public/terms.html) | "checked by our team before other members see it" | True for edits, not for a new profile. A lawyer must see this one |
 | Privacy policy: [public](../public/privacy.html) | Signing in uses a phone number or a Google email | From build 18 also an email and a password. Add it before build 18 goes out |
+| Privacy policy: [public](../public/privacy.html) | Nothing about the journey | From build 18 the app keeps a member's istikhara and their yes or no about a match, privately. Add it before build 18 goes out |
 | [landing index.html](../landing/src/pages/index.html) | "every member signs in with a verified phone number" | Google sign-in works too, and the number is optional |
 
 ## 4. Small bugs

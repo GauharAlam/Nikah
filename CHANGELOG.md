@@ -8,12 +8,24 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
-**App** (for the next build, 18)
+---
+
+## 1.0.0+18 · 23 December 2026
+
+**App**
 - **A new way to make your profile.** Three parts: first *About you* (basics, address, deen and family, studies and
   work, about you and photos), then *Your future partner*, then *Finish* (verification and one last look). Short
   choices are pills you tap, every step is a set of cards that slide in, a small page marks each finished part, and the
   Next button names the next step. The review is grouped by part, and Edit brings you back to it. A profile started on
   an older build carries on near where it was. Edit Biodata asks in the same order.
+- **New shapes.** The pointed arch around photos and icons is gone, as it cut the corners of photos. The photo on a
+  profile is a card with round corners, people in lists are circles, and icons sit on rounded squares. The arch is now
+  only in the logo.
+- **One line for each photo on a profile.** There were always three lines, however many photos a member had, and dots on top
+  of them. Now the lines match the photos, and move as you swipe. The dots are gone.
+- ***Mask my profile* and *Show my caste* are on the Me tab,** under *What others see* just below *Your profile*, and no longer inside Settings.
+- **A clearer top on Proposals.** One green card with a ring for the proposals left today, and the credits, which open the
+  wallet. *Received* and *Sent* share one wide switch.
 - **A simpler start.** The first screen has two buttons, *Create account* and *Sign in*. Each opens a page with Google,
   phone and email, in that order. The email and password fields open only when email is chosen. Google's button has its
   real logo.
@@ -51,6 +63,13 @@ What changed in each build, newest first. The build is the number after `+` in t
   among the scholars in Community. The number of new replies shows there and on *Me* in the bottom bar.
 - **More people on Today.** Partner preferences now decide who comes first, and hide fewer people (see Server). The note
   under the preferences says so.
+- **Read before you answer.** A tap on a received proposal, a contact request or a sent one opens the full profile.
+- **Unread messages show on the chat icon in Journey,** as a number that goes once they are read.
+- **The five steps of the journey do themselves.** Talking, the Important Questions and the family meeting tick on their
+  own, and the open step shows one button: what to do next. The questions have their own page.
+- **Istikhara and the decision are private.** Each person says *Yes* or *No* on their own. Nobody sees one person's answer;
+  only when both say yes, both see the good news. After a *No*, the app offers to end the conversation kindly.
+- Journey tells you when a match has answered the Important Questions and is waiting for yours.
 - **A simple Community tab.** It opens on questions and answers, and a pencil asks a question. The large green card, the
   steps and the row of topics are gone: filters are inside the search box, and *My questions*, *Saved answers* and *How it
   works* are under the three dots.
@@ -61,7 +80,7 @@ What changed in each build, newest first. The build is the number after `+` in t
   latest answers. A lawyer has no experience or count of answers, because of the Bar Council rules.
 - **Fixed:** a list to choose several from no longer runs off a small screen.
 
-**Admin website** (not live yet)
+**Admin website**
 - A member's page shows both addresses and the partner states.
 - Two new settings, *Show people outside preferences too* and *Email and password required*.
 - **Earlier uploads of a document stay,** under the new one, with the reason they were turned down. An admin can approve
@@ -69,11 +88,14 @@ What changed in each build, newest first. The build is the number after `+` in t
 - A scholar's studies are a list (what, where, year), in place of the one box *Where they studied ifta*. Work is a list too.
 - *Scholars & legal experts* is now *Scholars & experts*, with a third kind, relationship advisor.
 
-**Server** (not live yet)
+**Server**
 - New draft fields `currentState` and `currentCountry`, and partner preferences `partnerStates` (up to 10) and
   `partnerStatesStrict`. Today and the profile of the day put people from the chosen states first.
 - Members may sign in with a password, but only once the email is proved. Before that every function and rule refuses them.
 - New functions `startLoginEmail` and `setLoginPassword`, and the setting `requirePassword`, off until we turn it on.
+- New functions `saveJourney` and `onAnswersWritten`, a rule for `accounts/{uid}/journeys`, and `talkedAt`, `answered`,
+  `meetingAt` and `agreedAt` on a match. Ending a conversation deletes both private notes. A pair who both said yes are
+  not closed for being quiet.
 - `relaxedMatching`, on by default: sect and marital status no longer hide anyone, and ages up to 5 years outside a range
   are shown. Those who fit still come first. *Only this caste* and *Only show these states* stay strict.
 - A document keeps up to five earlier uploads (`previous`). A decision names the file it is about, so a file sent in the

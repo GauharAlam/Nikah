@@ -42,6 +42,7 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `connections` | Discovery, preferences, proposals, blocks, contact requests |
 | `chats` | The limit of four conversations, waiting, quiet chats |
 | `meetings` | Meeting times |
+| `journey` | The five steps: what ticks by itself, a private yes or no, and the good news to both |
 | `family` | Invitations, permissions, a profile made by family |
 | `qa` | Questions, scholars, legal experts and relationship advisors |
 | `support` | The chat with our team |

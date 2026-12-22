@@ -30,7 +30,7 @@ the phone.
 **In the list**
 - At the top, the logo and how many are new, or *You are all caught up*.
 - Two groups: **New**, with a green dot, and **Earlier**. The new ones stay in New while the page is open.
-- Each kind has its own icon on an arch, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
+- Each kind has its own icon on a rounded square, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
   Payment, Review, Scholar) and the time. One from our team says *From Nikah* and wears the logo.
 - An arrow shows on those that open a page.
 
@@ -41,7 +41,7 @@ A member can turn each one off in Settings:
 | Category | What it covers |
 |---|---|
 | Proposals | New proposal, an answer, a reminder |
-| Matches | New match, chat opened or closed, meetings |
+| Matches | New match, chat opened or closed, meetings, a yes from both at the end of the journey |
 | Messages | New message |
 | Contacts | Contact request and its answer |
 | Family | Family Circle |

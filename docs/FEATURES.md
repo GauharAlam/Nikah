@@ -69,7 +69,7 @@ it.
 
 | Feature | In one line | State |
 |---|---|---|
-| Five steps | From talking to a decision | ✅ |
+| Five steps | From talking to a decision. Three tick by themselves; a yes shows only when both say it | ✅ |
 | Twelve questions | You see theirs after you answer | ✅ |
 | Meeting time | Agree a time, video, voice or in person | ✅ |
 | Activity | Who visited you | ✅ |

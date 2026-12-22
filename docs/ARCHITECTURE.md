@@ -124,8 +124,8 @@ since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
   green. Screens never hard-code colours.
 - **Type.** Plus Jakarta Sans for text, DM Serif Display (`AppTheme.serif`) for page titles
   and names. Both are bundled with their OFL licences.
-- **The arch.** `lib/widgets/arch.dart` draws the pointed arch of the logo. Photos, avatars
-  and badges use `ArchFrame`; section breaks use `StarRule`.
+- **Shapes.** People are circles (`PersonCircle`), icons are rounded squares (`IconTile`), and section breaks use
+  `StarRule`. All are in `lib/widgets/frames.dart`. The arch is only in the logo.
 - **Five tabs** on a floating frosted bar (`lib/screens/home_shell.dart`):
 
 | Tab | Route | Screen |

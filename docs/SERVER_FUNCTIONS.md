@@ -46,7 +46,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `recordVisit` | Member | Notes that a profile was opened |
 | `listVisitors` | Member | Who visited. Names only for Premium |
 
-## Proposals, contacts and meetings · `proposals.ts`, `contacts.ts`, `meetings.ts`
+## Proposals, contacts and meetings · `proposals.ts`, `contacts.ts`, `meetings.ts`, `journey.ts`
 
 | Function | Who | What it does |
 |---|---|---|
@@ -59,6 +59,8 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `expireContactRequests` | Automatic, daily | Ends old requests and gives credits back |
 | `proposeMeeting` | Member | Suggests a time |
 | `respondMeeting` | Member | Accept, decline, cancel, or suggest another time |
+| `saveJourney` | Member | Saves their istikhara or decision privately. Tells both only when both said yes |
+| `onAnswersWritten` | Automatic, when the Important Questions are answered | Marks on the match who has answered, never the answers |
 
 ## Messages and notifications · `messaging.ts`, `suggestions.ts`
 

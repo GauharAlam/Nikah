@@ -98,6 +98,8 @@ deen, Marriage plans, Family, Interests, Trust & safety. Empty sections are left
 - **Family, full name and employer** are shown only after a match. Before that, only the first name.
 - A gold **Premium** mark next to the name shows a Premium member. Everyone sees it. The end date is never shown.
 - **School of thought** is under Religion & deen.
+- On a full profile, the thin lines at the bottom of the photo show how many photos there are: one line for each photo.
+  The line of the open photo is bright. With only one photo there is no line.
 - A masked profile shows blurred photos and a note that they become clear after a match.
 - **Your next step** at the top shows what to do now: accept, chat, or plan a meeting.
 - **Send proposal** stays in a bar at the bottom.

@@ -45,8 +45,12 @@ flowchart TD
 
 - The person who was declined is told "One of your proposals was answered", never why.
 
-**The Proposals tab** has two lists, Received and Sent. The top shows how many proposals are left today
-and how many contact credits the member has. Contact requests are answered here too.
+**The Proposals tab** has two lists, Received and Sent. The green card at the top shows how many
+proposals are left today, as a ring that empties, and the contact credits, which open the wallet when tapped. Contact requests are answered here too.
+
+A tap on the person on any card opens their full profile (from build 18; before that only the small arrow in Sent did), so a
+member can read it first. *Accept* and *Decline* are on that page too. Opening a profile answers nothing, but it counts as a
+visit, as anywhere else.
 
 **Code**
 
@@ -71,7 +75,7 @@ and starts the nikah journey.
 - If the person who proposed is full when the other accepts, the match waits `chatWaitDays` (7) for
   them to make room. If they do not, it lapses and both are told.
 - A chat with no message for `chatIdleDays` (30) closes by itself. If the two shared numbers, it stays
-  open, because they probably moved to the phone.
+  open, because they probably moved to the phone. It also stays open once both said yes at the end of their journey.
 - When a chat closes, the oldest waiting match opens by itself.
 
 When someone is full, a sheet shows who they are talking to, who is waiting for room, and a button to
