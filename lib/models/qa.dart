@@ -19,6 +19,31 @@ const String qaLegal = 'legal';
 /// What a question to a legal expert can be about.
 const List<String> legalCategories = <String>['marriage_law', 'nikahnama', 'maintenance', 'divorce_law'];
 
+/// Where a question for a relationship advisor goes, in the same field.
+const String qaAdvisor = 'advisor';
+
+/// What a question to a relationship advisor can be about.
+const List<String> advisorCategories = <String>['choosing', 'talking', 'new_marriage', 'conflict'];
+
+/// The three kinds of people who answer, each on a list of their own.
+enum ExpertKind {
+  scholar(qaCategories),
+  legal(legalCategories),
+  advisor(advisorCategories);
+
+  const ExpertKind(this.topics);
+
+  /// What a question to them can be about.
+  final List<String> topics;
+
+  /// From the `madhab` field, which holds a school of fiqh for a scholar.
+  static ExpertKind of(String madhab) => switch (madhab) {
+        qaLegal => ExpertKind.legal,
+        qaAdvisor => ExpertKind.advisor,
+        _ => ExpertKind.scholar,
+      };
+}
+
 const List<String> qaCategories = <String>[
   'before_nikah',
   'nikah',
@@ -39,6 +64,10 @@ const Map<String, String> qaCategoryLabels = <String, String>{
   'nikahnama': 'Nikahnama and mahr',
   'maintenance': 'Maintenance',
   'divorce_law': 'Divorce law',
+  'choosing': 'Choosing a partner',
+  'talking': 'Talking to each other',
+  'new_marriage': 'Newly married',
+  'conflict': 'Disagreements at home',
 };
 
 /// What each topic covers, shown while asking.
@@ -53,12 +82,16 @@ const Map<String, String> qaCategoryHints = <String, String>{
   'nikahnama': 'Conditions in the nikahnama, recovering mahr',
   'maintenance': 'Support for a wife or children',
   'divorce_law': 'What the law says about talaq, khula and custody',
+  'choosing': 'What to look for, what to ask, saying no kindly',
+  'talking': 'Being heard, saying hard things gently',
+  'new_marriage': 'The first months together, a new home',
+  'conflict': 'Arguments, anger, making peace',
 };
 
 const Map<String, String> qaReferenceLabels = <String, String>{
   'quran': 'Quran',
   'hadith': 'Hadith',
-  'book': 'Fiqh book',
+  'book': 'Book',
   'fatwa': 'Fatwa',
   'law': 'Law',
 };
@@ -114,10 +147,10 @@ class QaAnswer {
   final String madhab;
   final DateTime? at;
 
-  /// The page of the scholar or legal expert who wrote it. Empty from an older server.
+  /// The page of the person who wrote it. Empty from an older server.
   final String expert;
 
-  bool get isLegal => madhab == qaLegal;
+  ExpertKind get kind => ExpertKind.of(madhab);
 
   String get scholar => <String>[title, name].where((String s) => s.isNotEmpty).join(' ');
 
@@ -170,7 +203,7 @@ class QaItem {
   final bool mine;
   final String? declineReason;
 
-  bool get isLegal => madhab == qaLegal;
+  ExpertKind get kind => ExpertKind.of(madhab);
 
   bool get isAnswered => status == QaStatus.published && answer != null;
 
@@ -207,7 +240,44 @@ class QaItem {
       );
 }
 
-/// A scholar or legal expert the team verified. A list holds the first fields;
+/// One thing an expert studied.
+class ExpertStudy {
+  const ExpertStudy({required this.course, required this.place, this.year});
+
+  /// What they studied, in the words our team wrote: "Ifta (Mufti course)".
+  final String course;
+  final String place;
+
+  /// The year they finished, if known.
+  final int? year;
+
+  factory ExpertStudy.fromJson(Map<dynamic, dynamic> j) => ExpertStudy(
+        course: j['course'] as String? ?? '',
+        place: j['place'] as String? ?? '',
+        year: (j['year'] as num?)?.toInt(),
+      );
+}
+
+/// One place an expert works or worked.
+class ExpertWork {
+  const ExpertWork({required this.role, required this.place, this.from, this.to});
+
+  final String role;
+  final String place;
+
+  /// The years, if known. No [to] means they are still there.
+  final int? from;
+  final int? to;
+
+  factory ExpertWork.fromJson(Map<dynamic, dynamic> j) => ExpertWork(
+        role: j['role'] as String? ?? '',
+        place: j['place'] as String? ?? '',
+        from: (j['from'] as num?)?.toInt(),
+        to: (j['to'] as num?)?.toInt(),
+      );
+}
+
+/// A scholar, legal expert or relationship advisor the team verified. A list holds the first fields;
 /// their own page also says who they are and what they answered.
 class QaExpert {
   const QaExpert({
@@ -220,6 +290,8 @@ class QaExpert {
     this.city = '',
     this.about = '',
     this.since,
+    this.studies = const <ExpertStudy>[],
+    this.work = const <ExpertWork>[],
     this.institution = '',
     this.enrolment = '',
     this.barCouncil = '',
@@ -230,7 +302,7 @@ class QaExpert {
   final String name;
   final String title;
 
-  /// Their school of fiqh, or [qaLegal].
+  /// Their school of fiqh, [qaLegal] or [qaAdvisor].
   final String madhab;
   final List<String> languages;
 
@@ -241,7 +313,15 @@ class QaExpert {
   final String about;
   final DateTime? since;
 
-  /// Where they studied, only when they agreed to show it.
+  /// What and where they studied, the highest first. Empty unless they agreed
+  /// to show it.
+  final List<ExpertStudy> studies;
+
+  /// Where they work or worked, the newest first. Empty unless they agreed to
+  /// show it, and always for an advocate.
+  final List<ExpertWork> work;
+
+  /// Only the places, from a server that does not send [studies] yet.
   final String institution;
 
   /// A legal expert's bar council number, and which council.
@@ -251,7 +331,7 @@ class QaExpert {
   /// Their latest public answers.
   final List<QaItem> answers;
 
-  bool get isLegal => madhab == qaLegal;
+  ExpertKind get kind => ExpertKind.of(madhab);
   String get fullName => <String>[title, name].where((String s) => s.isNotEmpty).join(' ');
 
   factory QaExpert.fromJson(Map<dynamic, dynamic> j) => QaExpert(
@@ -264,6 +344,12 @@ class QaExpert {
         city: j['city'] as String? ?? '',
         about: j['about'] as String? ?? '',
         since: _time(j['since']),
+        studies: <ExpertStudy>[
+          for (final dynamic s in j['studies'] as List? ?? const <dynamic>[]) ExpertStudy.fromJson(s as Map<dynamic, dynamic>),
+        ],
+        work: <ExpertWork>[
+          for (final dynamic w in j['work'] as List? ?? const <dynamic>[]) ExpertWork.fromJson(w as Map<dynamic, dynamic>),
+        ],
         institution: j['institution'] as String? ?? '',
         enrolment: j['enrolment'] as String? ?? '',
         barCouncil: j['barCouncil'] as String? ?? '',

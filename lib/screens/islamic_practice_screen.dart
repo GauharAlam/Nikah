@@ -1,10 +1,12 @@
-/// Onboarding step 2 — salah, Quran comfort, halal lifestyle and timeline.
+/// Deen and practice, from the Me tab: salah, Quran and halal lifestyle. Step 3
+/// of the profile asks the same.
 library;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/backend.dart';
+import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
@@ -12,6 +14,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/profile_form.dart';
 
 class IslamicPracticeStepScreen extends StatefulWidget {
   const IslamicPracticeStepScreen({super.key});
@@ -22,48 +25,18 @@ class IslamicPracticeStepScreen extends StatefulWidget {
 }
 
 class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
-  static const List<String> _lifestyleOptions = <String>[
-    'Strictly Halal & Zabiha',
-    'No riba / halal finance',
-    'Modest wardrobe policy',
-    'Avoids music & free mixing',
-    'Regular masjid attendance',
-    'Weekly halaqah',
-  ];
-
-  static const List<String> _timelineOptions = <String>[
-    'Nikah: 3-6 mos',
-    'Nikah: 6-12 mos',
-    'Nikah: 12 mos+',
-  ];
-
-  static const List<String> _relocationOptions = <String>[
-    'Open to discuss',
-    'Ready to relocate',
-    'Staying in my city',
-  ];
-
-  PrayerFrequency _prayer = PrayerFrequency.always;
-  QuranComfort _quran = QuranComfort.intermediate;
+  /// Null until answered. Nothing is chosen for the member.
+  PrayerFrequency? _prayer;
+  QuranComfort? _quran;
   Set<String> _lifestyle = <String>{};
-  String _timeline = 'Nikah: 6-12 mos';
-  String _relocation = 'Open to discuss';
 
   @override
   void initState() {
     super.initState();
     final WardProfile? draft = context.read<AppStore>().profile;
-    _prayer = draft?.prayerFrequency ?? PrayerFrequency.always;
-    _quran = draft?.quranComfort ?? QuranComfort.intermediate;
+    _prayer = draft?.prayerFrequency;
+    _quran = draft?.quranComfort;
     _lifestyle = Set<String>.from(draft?.halalLifestyle ?? const <String>[]);
-    final String? savedTimeline = draft?.timeline;
-    if (savedTimeline != null && savedTimeline.isNotEmpty) {
-      _timeline = savedTimeline;
-    }
-    final String? savedRelocation = draft?.relocation;
-    if (savedRelocation != null && savedRelocation.isNotEmpty) {
-      _relocation = savedRelocation;
-    }
   }
 
   void _toggleLifestyle(String option) {
@@ -82,6 +55,15 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
   /// once both calls have succeeded.
   Future<void> _submit() async {
     if (_saving) return;
+    final String? missing = _prayer == null
+        ? tr('Tell us how regularly you pray.')
+        : _quran == null
+            ? tr('Tell us how comfortable you are reciting the Quran.')
+            : null;
+    if (missing != null) {
+      showAppSnack(context, missing);
+      return;
+    }
     _saving = true;
     final AppStore store = context.read<AppStore>();
     try {
@@ -89,8 +71,6 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
         prayerFrequency: _prayer,
         quranComfort: _quran,
         halalLifestyle: _lifestyle.toList(growable: false),
-        timeline: _timeline,
-        relocation: _relocation,
       ));
       await store.submitEdits();
     } on Object catch (e) {
@@ -112,19 +92,6 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
     'Avoids music & free mixing': Icons.music_off_outlined,
     'Regular masjid attendance': Icons.mosque_outlined,
     'Weekly halaqah': Icons.groups_outlined,
-  };
-
-  /// What each saved timeline reads as. The saved value stays as it was.
-  static const Map<String, (String, IconData)> _timelineText = <String, (String, IconData)>{
-    'Nikah: 3-6 mos': ('In 3–6 months', Icons.bolt_rounded),
-    'Nikah: 6-12 mos': ('In 6–12 months', Icons.event_available_outlined),
-    'Nikah: 12 mos+': ('After a year', Icons.hourglass_empty_rounded),
-  };
-
-  static const Map<String, IconData> _relocationIcons = <String, IconData>{
-    'Open to discuss': Icons.forum_outlined,
-    'Ready to relocate': Icons.flight_takeoff_rounded,
-    'Staying in my city': Icons.home_outlined,
   };
 
   static int _quranLevel(QuranComfort c) => switch (c) {
@@ -230,14 +197,14 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
                     box.maxWidth >= MediaQuery.textScalerOf(context).scale(260) ? 2 : 1;
                 return Column(
                   children: <Widget>[
-                    for (int i = 0; i < _lifestyleOptions.length; i += perRow) ...<Widget>[
+                    for (int i = 0; i < OptionLists.halalLifestyle.length; i += perRow) ...<Widget>[
                       if (i > 0) const SizedBox(height: 8),
                       IntrinsicHeight(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
-                            for (final String option in _lifestyleOptions.skip(i).take(perRow)) ...<Widget>[
-                              if (option != _lifestyleOptions[i]) const SizedBox(width: 8),
+                            for (final String option in OptionLists.halalLifestyle.skip(i).take(perRow)) ...<Widget>[
+                              if (option != OptionLists.halalLifestyle[i]) const SizedBox(width: 8),
                               Expanded(
                                 child: _LifestyleTile(
                                   key: Key('lifestyle_$option'),
@@ -255,48 +222,6 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
                   ],
                 );
               },
-            ),
-          ),
-          const SizedBox(height: 14),
-          _QuestionCard(
-            icon: Icons.favorite_outline_rounded,
-            title: tr('Marital timeline'),
-            hint: tr('When are you hoping for nikah?'),
-            required: true,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                for (final String option in _timelineOptions)
-                  _ChoicePill(
-                    key: Key('timeline_$option'),
-                    label: tr(_timelineText[option]?.$1 ?? option),
-                    icon: _timelineText[option]?.$2,
-                    selected: _timeline == option,
-                    onTap: () => setState(() => _timeline = option),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _QuestionCard(
-            icon: Icons.luggage_outlined,
-            title: tr('Relocation'),
-            hint: tr('After nikah, would you move?'),
-            required: true,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                for (final String option in _relocationOptions)
-                  _ChoicePill(
-                    key: Key('relocation_$option'),
-                    label: tr(option),
-                    icon: _relocationIcons[option],
-                    selected: _relocation == option,
-                    onTap: () => setState(() => _relocation = option),
-                  ),
-              ],
             ),
           ),
         ],
@@ -458,14 +383,12 @@ class _ChoicePill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.icon,
     this.leading,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final IconData? icon;
   final Widget? leading;
 
   @override
@@ -492,10 +415,6 @@ class _ChoicePill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (leading != null) ...<Widget>[leading!, const SizedBox(width: 8)],
-                if (icon != null) ...<Widget>[
-                  Icon(icon, size: 16, color: selected ? AppTheme.moonlight : AppTheme.brand),
-                  const SizedBox(width: 7),
-                ],
                 Flexible(child: Text(label, style: AppTheme.ts(13, FontWeight.w700, color: fg))),
               ],
             ),
@@ -618,12 +537,6 @@ class _PrayerOption extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  IconData get _icon => switch (value) {
-    PrayerFrequency.always => Icons.notifications_active_outlined,
-    PrayerFrequency.mostly => Icons.schedule_outlined,
-    PrayerFrequency.growing => Icons.trending_up,
-  };
-
   @override
   Widget build(BuildContext context) {
     final String? detail = value.detail;
@@ -652,7 +565,7 @@ class _PrayerOption extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  _icon,
+                  prayerIcon(value),
                   size: 18,
                   color: selected ? Colors.white : AppTheme.slate600,
                 ),

@@ -219,6 +219,14 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           SettingsTile(
+            key: const Key('settings_login'),
+            icon: Icons.key_outlined,
+            title: tr('Email and password'),
+            subtitle: store.hasPassword ? store.loginEmail : tr('Not set yet'),
+            onTap: () => context.push(AppRoutes.settingsLogin),
+          ),
+          const SizedBox(height: 10),
+          SettingsTile(
             key: const Key('blocked_members'),
             icon: Icons.block_rounded,
             title: tr('Blocked members'),

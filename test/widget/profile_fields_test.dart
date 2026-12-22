@@ -11,8 +11,10 @@ import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/providers/app_store.dart';
 import 'package:nikah_app/screens/edit_profile_screen.dart';
 import 'package:nikah_app/screens/filters_screen.dart';
+import 'package:nikah_app/screens/islamic_practice_screen.dart';
 import 'package:nikah_app/screens/match_detail_screen.dart';
 import 'package:nikah_app/services/biodata_pdf.dart';
+import 'package:nikah_app/widgets/how_to_use_sheet.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,13 +39,21 @@ void main() {
     addTearDown(store.dispose);
   }
 
-  Future<void> show(WidgetTester tester, Widget screen) async {
+  /// With [canGoBack], there is a page under [screen] to return to.
+  Future<void> show(WidgetTester tester, Widget screen, {bool canGoBack = false}) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final GoRouter router = GoRouter(
-      initialLocation: '/x',
-      routes: <RouteBase>[GoRoute(path: '/x', builder: (_, _) => screen)],
+      initialLocation: canGoBack ? '/under/x' : '/x',
+      routes: <RouteBase>[
+        GoRoute(path: '/x', builder: (_, _) => screen),
+        GoRoute(
+          path: '/under',
+          builder: (_, _) => const Scaffold(body: Text('the page before')),
+          routes: <RouteBase>[GoRoute(path: 'x', builder: (_, _) => screen)],
+        ),
+      ],
     );
     await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
       value: store,
@@ -121,6 +131,93 @@ void main() {
       expect(backend.savedDraft!['interests'], OptionLists.interests.take(8).toList());
       expect(backend.savedDraft!['smoking'], 'Never');
       expect(backend.savedDraft!['fitness'], '');
+      expect(backend.calls, contains('submitEdits'));
+    });
+  });
+
+  testWidgets('How to use Nikah shows the live limits, and unlimited for Premium', (WidgetTester tester) async {
+    Future<void> open() async {
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> push(void Function() change) async {
+      await tester.runAsync(() async {
+        change();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await signIn(tester);
+    await show(tester, Scaffold(
+      body: Builder(builder: (BuildContext c) =>
+          TextButton(onPressed: () => showHowToUseSheet(c, store), child: const Text('open'))),
+    ));
+    await push(() => backend.limits.add(const AppLimits(proposalsPerDay: 7, decisionsPerDay: 12, freeProfileWindow: 'day')));
+    await open();
+    for (final String text in <String>['7', 'Free proposals daily', '15', 'Fresh profiles daily', '12', '"Not for me" daily']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    await tester.tap(find.byKey(const Key('how_to_got_it')));
+    await tester.pumpAndSettle();
+
+    await push(() => backend.account.add(AccountState(
+        stage: ReviewStage.approved, premiumUntil: DateTime.now().add(const Duration(days: 30)))));
+    await open();
+    expect(find.text('Unlimited'), findsNWidgets(2));
+    expect(find.text('Free proposals daily'), findsNothing);
+    expect(find.text('"Not for me" daily'), findsOneWidget, reason: 'the same for everyone');
+  });
+
+  group('salah and Quran', () {
+    Map<String, dynamic> draftWith(String prayer, String quran, int version, [List<String> lifestyle = const <String>[]]) =>
+        <String, dynamic>{'prayerFrequency': prayer, 'quranComfort': quran, 'halalLifestyle': lifestyle, 'stepVersion': version};
+
+    test('nothing is sent for a member who was never asked', () {
+      final Map<String, dynamic> sent = const WardProfile().toDraft(qualificationGraduate: true);
+      expect(<Object?>[sent['prayer'], sent['prayerFrequency'], sent['quranComfort']], everyElement(''));
+      expect(WardProfile.fromDraft(sent).prayerFrequency, isNull);
+    });
+
+    test('what older builds filled in by themselves is not an answer; a real answer stays', () {
+      final WardProfile guessed = WardProfile.fromDraft(draftWith('always', 'intermediate', 4));
+      expect(guessed.prayerFrequency, isNull);
+      expect(guessed.quranComfort, isNull);
+      for (final Map<String, dynamic> real in <Map<String, dynamic>>[
+        draftWith('always', 'beginner', 3),
+        draftWith('always', 'intermediate', 3, <String>['Weekly halaqah']),
+        draftWith('always', 'intermediate', 5),
+      ]) {
+        expect(WardProfile.fromDraft(real).prayerFrequency, PrayerFrequency.always, reason: '$real');
+      }
+    });
+
+    testWidgets('the page chooses nothing, and saves only what was answered', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{'fullName': 'Ayesha Khan', 'gender': 'female', ...draftWith('always', 'intermediate', 3)});
+      await show(tester, const IslamicPracticeStepScreen(), canGoBack: true);
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+      await tester.tap(find.byKey(const Key('practice_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tell us how regularly you pray.'), findsOneWidget);
+      expect(backend.calls, isNot(contains('submitEdits')));
+
+      // The message goes away by itself before the answer under it is tapped.
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Growing commitment'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Growing commitment'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, 'quran_beginner');
+      await tester.tap(find.byKey(const Key('quran_beginner')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('practice_save')));
+      await tester.pumpAndSettle();
+      expect(find.text('the page before'), findsOneWidget);
+      expect(backend.savedDraft!['prayerFrequency'], 'growing');
+      expect(backend.savedDraft!['prayer'], 'Growing commitment');
+      expect(backend.savedDraft!['quranComfort'], 'beginner');
       expect(backend.calls, contains('submitEdits'));
     });
   });

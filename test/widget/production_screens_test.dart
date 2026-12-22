@@ -743,8 +743,8 @@ void main() {
       expect(find.byKey(const Key('qa_ask')), findsNothing);
       expect(backend.calls.where((String c) => c.startsWith('qa') || c == 'listExperts'), isEmpty);
       expect(find.text('Your profile has not been approved yet.'), findsNothing);
-      await tester.scrollUntilVisible(find.byKey(const Key('open_support')), 200, scrollable: find.byType(Scrollable).first);
-      expect(find.byKey(const Key('open_support')), findsOneWidget, reason: 'the team is there for everyone');
+      await showRouted(tester, const ProfileScreen());
+      expect(find.byKey(const Key('me_support')), findsOneWidget, reason: 'the team is there for everyone');
     });
 
     testWidgets('once live, the proposal they tried to send is offered', (WidgetTester tester) async {
@@ -930,17 +930,12 @@ void main() {
   });
 
   group('landing and sign-in', () {
-    testWidgets('landing offers phone sign-in', (WidgetTester tester) async {
+    testWidgets('landing asks one thing: new here, or coming back', (WidgetTester tester) async {
       await signIn(tester);
       await show(tester, const LandingScreen());
-      expect(find.byKey(const Key('continue_phone')), findsOneWidget);
-    });
-
-    testWidgets('landing offers an account and a way back in', (WidgetTester tester) async {
-      await signIn(tester);
-      await show(tester, const LandingScreen());
-      expect(find.text('Join with phone number'), findsOneWidget);
-      expect(find.byKey(const Key('landing_sign_in')), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Create account'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNWidgets(2));
     });
 
     testWidgets('a code is sent only for a valid number, and a wrong code shows why', (WidgetTester tester) async {
@@ -1316,6 +1311,27 @@ void main() {
       await tester.tap(find.byKey(const Key('delete_confirm')));
       await tester.pumpAndSettle();
       expect(find.text('verify screen'), findsOneWidget);
+    });
+
+    testWidgets('someone with a password types it instead of getting an SMS', (WidgetTester tester) async {
+      await signIn(tester);
+      await tester.runAsync(() async {
+        backend.auth.add(const AuthUser(uid: 'me', isApproved: true, email: 'a@x.com', emailProved: true, hasPassword: true));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await showRouted(tester, const DeleteAccountScreen());
+      backend.failNext = const BackendException('verify', code: 'requires-recent-login');
+      await tester.tap(find.byKey(const Key('delete_agree')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('delete_confirm')));
+      // The button is busy behind the dialog, so nothing settles.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byKey(const Key('confirm_password')), 'a-long-password');
+      await tester.tap(find.byKey(const Key('confirm_password_go')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('signInWithEmail:a@x.com'));
+      expect(find.text('Thank you. Tap Delete once more to finish.'), findsOneWidget);
+      expect(backend.calls.where((String c) => c == 'deleteAccount'), hasLength(1), reason: 'only the first, refused try');
     });
 
     testWidgets('a failure is shown and can be tried again', (WidgetTester tester) async {

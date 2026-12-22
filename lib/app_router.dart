@@ -35,6 +35,8 @@ import 'screens/home_shell.dart';
 import 'screens/islamic_practice_screen.dart';
 import 'screens/journey_screen.dart';
 import 'screens/landing_front_screen.dart';
+import 'screens/login_details_screen.dart';
+import 'screens/email_signin_screen.dart';
 import 'screens/match_detail_screen.dart';
 import 'screens/matches_hub_screen.dart';
 import 'screens/notifications_screen.dart';
@@ -63,6 +65,16 @@ class AppRoutes {
   static const String splash = '/splash';
   static const String landing = '/landing';
   static const String signIn = '/signin';
+
+  /// With an email and password: signing in, and making an account.
+  static const String emailSignIn = '/signin/email';
+  static const String emailJoin = '/signin/join';
+
+  /// Where everyone sets their email and password once. See [LoginStep].
+  static const String loginDetails = '/login-details';
+
+  /// The same page, opened from Settings.
+  static const String settingsLogin = '/settings/login';
   static const String startProfile = '/start';
 
   /// Name, email and who they look for, before looking around.
@@ -84,7 +96,7 @@ class AppRoutes {
   static const String membership = '/home/profile/membership';
   static const String wallet = '/home/profile/wallet';
 
-  /// Activity (visitors, timeline, alerts), inside the Journey tab.
+  /// Activity (who visited), inside the Journey tab.
   static const String journeyActivity = '/home/matches/activity';
 
   /// Ask a scholar, its own tab. It began inside Journey, and the path stays:
@@ -204,14 +216,22 @@ String? guardRoute(AppStore store, String location) {
   bool at(String path) => location == path;
   if (store.isRestoring) return at(AppRoutes.splash) ? null : AppRoutes.splash;
 
-  final bool public = at(AppRoutes.landing) || at(AppRoutes.signIn);
+  final bool public = at(AppRoutes.landing) || at(AppRoutes.signIn) || at(AppRoutes.emailSignIn) || at(AppRoutes.emailJoin);
   if (!store.isSignedIn) return public ? null : AppRoutes.landing;
+
+  if (store.loginStep != LoginStep.none) {
+    final bool allowed = at(AppRoutes.loginDetails) ||
+        // Help. The server answers nobody whose email is not proved.
+        (store.loginStep == LoginStep.setPassword && at(AppRoutes.support));
+    return allowed ? null : AppRoutes.loginDetails;
+  }
 
   if (store.isLoggedIn) {
     if (!store.pledgeAccepted) {
       return at(AppRoutes.approved) ? null : AppRoutes.approved;
     }
     final bool entry = public ||
+        at(AppRoutes.loginDetails) ||
         location == '/' ||
         at(AppRoutes.splash) ||
         at(AppRoutes.startProfile) ||
@@ -268,6 +288,7 @@ String? _draftRoute(AppStore store, String location) {
       at(AppRoutes.onboarding) ||
       at(AppRoutes.notifications) ||
       at(AppRoutes.settings) ||
+      at(AppRoutes.settingsLogin) ||
       at(AppRoutes.about) ||
       at(AppRoutes.quickStart) ||
       at(AppRoutes.registered);
@@ -285,6 +306,10 @@ GoRouter buildRouter(AppStore store) {
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const _SplashScreen()),
       GoRoute(path: AppRoutes.landing, builder: (_, _) => const LandingScreen()),
       GoRoute(path: AppRoutes.signIn, builder: (_, _) => const PhoneSignInScreen()),
+      GoRoute(path: AppRoutes.emailSignIn, builder: (_, _) => const EmailSignInScreen()),
+      GoRoute(path: AppRoutes.emailJoin, builder: (_, _) => const EmailSignInScreen(join: true)),
+      GoRoute(path: AppRoutes.loginDetails, builder: (_, _) => const LoginDetailsScreen()),
+      GoRoute(path: AppRoutes.settingsLogin, builder: (_, _) => const LoginDetailsScreen(fromSettings: true)),
       GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
       GoRoute(path: AppRoutes.registered, builder: (_, _) => const RegisteredScreen()),
       GoRoute(

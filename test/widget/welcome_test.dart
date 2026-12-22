@@ -16,7 +16,7 @@ void main() {
   testWidgets('a new phone sees two welcome pages, then sign-in, and only once', (WidgetTester tester) async {
     final (AppStore store, _) = await pumpApp(tester, prefs: newPhone);
     expect(find.byKey(const Key('welcome_purpose')), findsOneWidget);
-    expect(find.byKey(const Key('continue_phone')), findsNothing);
+    expect(find.byKey(const Key('landing_join')), findsNothing);
 
     await tap(tester, find.byKey(const Key('welcome_next')));
     expect(find.byKey(const Key('welcome_why')), findsOneWidget);
@@ -24,7 +24,7 @@ void main() {
     expect(find.text('Invite your family to help. They never see your chats.'), findsOneWidget);
 
     await tap(tester, find.byKey(const Key('welcome_next')));
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
     expect(store.welcomeSeen, isTrue);
     expect(store.prefs.getBool(AppStore.kWelcomeSeen), isTrue);
   });
@@ -32,7 +32,7 @@ void main() {
   testWidgets('Skip goes straight to sign-in', (WidgetTester tester) async {
     await pumpApp(tester, prefs: newPhone);
     await tap(tester, find.byKey(const Key('welcome_skip')));
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
   });
 
   testWidgets('back on the second page returns to the first', (WidgetTester tester) async {

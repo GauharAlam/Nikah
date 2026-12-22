@@ -50,12 +50,12 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
     );
   }
 
-  Widget stat(int value, String label) => Padding(
+  Widget stat(String value, String label) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Text('$value', style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.brand)),
+            Text(value, style: AppTheme.ts(24, FontWeight.w800, color: AppTheme.brand)),
             const SizedBox(width: 10),
             Flexible(
               child: Text(label, style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate700)),
@@ -95,9 +95,19 @@ Future<void> showHowToUseSheet(BuildContext context, AppStore store) {
             action(Icons.call_rounded, AppTheme.goldAccent,
                 tr('**Requests their contact number** to connect.'), tr('Once they accept your proposal. Sends a notification.')),
             const SizedBox(height: 6),
-            stat(store.decisionsPerDay, tr('Decisions you can take')),
-            stat(store.pendingLimit, tr('Profiles in waiting you can have')),
-            stat(store.freeProfileAllowance, tr('Free profiles to view')),
+            if (store.isPremium) ...<Widget>[
+              stat(tr('Unlimited'), tr('Proposals')),
+              stat(tr('Unlimited'), tr('Profiles to view')),
+            ] else ...<Widget>[
+              stat('${store.dailyProposalLimit}', tr('Free proposals daily')),
+              // "Daily" only while admin Settings counts them by the day.
+              stat('${store.freeProfileAllowance}', switch (store.freeProfileWindow) {
+                'day' => tr('Fresh profiles daily'),
+                'month' => tr('Fresh profiles each month'),
+                _ => tr('Free profiles to view'),
+              }),
+            ],
+            stat('${store.decisionsPerDay}', tr('"Not for me" daily')),
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('how_to_got_it'),

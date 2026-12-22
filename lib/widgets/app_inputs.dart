@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
 /// Consistent TextField wrapper; validator + icon support.
@@ -21,6 +22,7 @@ class AppTextField extends StatelessWidget {
     this.inputFormatters,
     this.minLines = 1,
     this.maxLines = 1,
+    this.autofillHints,
   });
 
   final String label;
@@ -37,6 +39,7 @@ class AppTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final int minLines;
   final int maxLines;
+  final Iterable<String>? autofillHints;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +59,7 @@ class AppTextField extends StatelessWidget {
           maxLength: maxLength,
           minLines: minLines,
           maxLines: maxLines,
+          autofillHints: autofillHints,
           inputFormatters: inputFormatters,
           autovalidateMode: AutovalidateMode.disabled,
           style: AppTheme.ts(14.5, FontWeight.w600, color: AppTheme.slate900),
@@ -70,6 +74,11 @@ class AppTextField extends StatelessWidget {
   }
 }
 
+final RegExp _emailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
+
+/// For the validator of an email field.
+String? emailProblem(String? v) => _emailShape.hasMatch((v ?? '').trim()) ? null : tr('Enter a valid email address.');
+
 /// Password field with built-in visibility toggle (extracted from the
 /// three duplicated implementations).
 class PasswordField extends StatefulWidget {
@@ -80,6 +89,8 @@ class PasswordField extends StatefulWidget {
     this.validator,
     this.hint,
     this.textInputAction,
+    this.autofillHints,
+    this.onSubmitted,
   });
 
   final String label;
@@ -87,6 +98,8 @@ class PasswordField extends StatefulWidget {
   final String? Function(String?)? validator;
   final String? hint;
   final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final VoidCallback? onSubmitted;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -108,6 +121,8 @@ class _PasswordFieldState extends State<PasswordField> {
           obscureText: _obscure,
           validator: widget.validator,
           textInputAction: widget.textInputAction,
+          autofillHints: widget.autofillHints,
+          onFieldSubmitted: (_) => widget.onSubmitted?.call(),
           autovalidateMode: AutovalidateMode.disabled,
           style: AppTheme.ts(14.5, FontWeight.w600, color: AppTheme.slate900),
           decoration: InputDecoration(

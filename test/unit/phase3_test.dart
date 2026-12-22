@@ -39,8 +39,9 @@ void main() {
     test('a current draft keeps its step', () {
       expect(WardProfile.migrateStep(3, 4), 3);
       expect(WardProfile.migrateStep(8, 4), 8);
+      expect(WardProfile.migrateStep(3, 5), 3);
       expect(WardProfile.migrateStep(null, null), 1);
-      expect(const WardProfile(onboardingStep: 3).toDraft(qualificationGraduate: true)['stepVersion'], 4);
+      expect(const WardProfile(onboardingStep: 3).toDraft(qualificationGraduate: true)['stepVersion'], 5);
       // Saved on the phone: the step survives, and an older save is moved along.
       expect(WardProfile.decode(WardProfile.encode(const WardProfile(onboardingStep: 6)))!.onboardingStep, 6);
       expect(WardProfile.fromJson(<String, dynamic>{'onboardingStep': 3}).onboardingStep, 4);

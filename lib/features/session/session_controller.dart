@@ -8,6 +8,17 @@ import '../core/feature_controller.dart';
 /// Where a signed-in member is in the app.
 enum AuthStage { guest, onboarding, active }
 
+/// What someone signed in still has to do before the app opens.
+enum LoginStep {
+  none,
+
+  /// They joined with an email: open the link we sent.
+  proveEmail,
+
+  /// They joined with Google or a phone: choose an email and a password.
+  setPassword,
+}
+
 /// Auth user, server-owned account state and limits.
 class SessionController extends FeatureController {
   SessionController(super.backend, super.report, this._prefs);

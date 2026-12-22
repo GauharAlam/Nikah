@@ -145,6 +145,12 @@ class RemoteAppStore extends AppStore {
 
   Future<void> _onAuth(AuthUser? user) async {
     if (user != null && user.uid == session.uid) {
+      if ((session.user?.mustProveEmail ?? false) && !user.mustProveEmail) {
+        // They opened the link: now there is something to load.
+        session.begin(user);
+        await _startSession(user);
+        return;
+      }
       if (session.refresh(user)) unawaited(discovery.refresh());
       return;
     }
@@ -155,6 +161,11 @@ class RemoteAppStore extends AppStore {
       return;
     }
     session.begin(user);
+    if (user.mustProveEmail) {
+      // The server would refuse every read.
+      session.restored();
+      return;
+    }
     await _startSession(user);
   }
 
@@ -179,13 +190,15 @@ class RemoteAppStore extends AppStore {
       _send(_backend.touchActive);
       unawaited(visitorsController.refresh());
     }
+    _looking = !(drafts.profile?.quickStart ?? false) && user.email.isNotEmpty;
     session.restored();
-    if (!(drafts.profile?.quickStart ?? false) && user.email.isNotEmpty) {
-      unawaited(_lookForExistingAccount(user.uid));
-    }
+    if (_looking) unawaited(_lookForExistingAccount(user.uid));
   }
 
   ExistingAccount? _existing;
+
+  /// While [_existing] is being looked for.
+  bool _looking = false;
 
   @override
   ExistingAccount? get existingAccount => _existing;
@@ -195,11 +208,14 @@ class RemoteAppStore extends AppStore {
   Future<void> _lookForExistingAccount(String uid) async {
     try {
       final ExistingAccount? found = await _backend.findMyAccount();
-      if (found == null || session.uid != uid) return;
-      _existing = found;
-      _areaChanged(StoreArea.session);
+      if (session.uid == uid) _existing = found;
     } on Object {
       // Only a help: without it they simply carry on with a new account.
+    } finally {
+      if (session.uid == uid) {
+        _looking = false;
+        _areaChanged(StoreArea.session);
+      }
     }
   }
 
@@ -257,6 +273,40 @@ class RemoteAppStore extends AppStore {
   @override
   Future<void> signInWithGoogle() => _backend.signInWithGoogle();
   @override
+  Future<void> signInWithEmail(String email, String password) => _backend.signInWithEmail(email, password);
+  @override
+  Future<void> joinWithEmail(String email, String password) => _backend.joinWithEmail(email, password);
+  @override
+  Future<void> sendPasswordLink(String email) => _backend.sendPasswordLink(email);
+
+  @override
+  LoginStep get loginStep {
+    final AuthUser? user = session.user;
+    if (user == null) return LoginStep.none;
+    if (user.mustProveEmail) return LoginStep.proveEmail;
+    if (!session.limits.requirePassword || user.hasPassword) return LoginStep.none;
+    // A second account made by mistake is left behind, so it needs no password.
+    // They choose at quick start.
+    final bool started = drafts.profile?.quickStart ?? false;
+    if (!started && (_looking || _existing != null)) return LoginStep.none;
+    return LoginStep.setPassword;
+  }
+
+  @override
+  String get loginEmail => (session.user?.emailProved ?? false) ? session.user!.email : '';
+  @override
+  String get unprovedEmail => (session.user?.mustProveEmail ?? false) ? session.user!.email : '';
+  @override
+  bool get hasPassword => session.user?.hasPassword ?? false;
+  @override
+  Future<void> sendEmailProof() => _backend.sendEmailProof();
+  @override
+  Future<bool> checkEmailProof() => _backend.checkEmailProof();
+  @override
+  Future<bool> sendLoginEmailLink(String email) => _backend.sendLoginEmailLink(email);
+  @override
+  Future<bool> setLoginPassword(String password) => _backend.setLoginPassword(password);
+  @override
   void signOut() => _send(_backend.signOut);
   @override
   void enterOnboarding() {}
@@ -303,6 +353,8 @@ class RemoteAppStore extends AppStore {
   bool get reachedProfileLimit => discovery.limitReached;
   @override
   int get freeProfileAllowance => discovery.freeLimit;
+  @override
+  String get freeProfileWindow => session.limits.freeProfileWindow;
 
   // ─── Draft and verification ───────────────────────────────────────────────
   @override

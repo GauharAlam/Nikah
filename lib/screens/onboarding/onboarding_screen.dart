@@ -190,6 +190,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!d.workSameAsHome && d.workCity.isEmpty) return tr('Choose your current address.');
       case 3:
         if (d.madhab.isEmpty) return tr('Select your school of thought.');
+        if (d.prayerFrequency == null) return tr('Tell us how regularly you pray.');
+        if (d.quranComfort == null) return tr('Tell us how comfortable you are reciting the Quran.');
       case 4:
         if (d.almaMaters.isEmpty) return tr('Select your alma mater.');
         if (d.qualification.isEmpty) return tr('Select your qualification.');
@@ -209,6 +211,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           return tr('Upload your ID to continue.');
         }
       case 8:
+        // A draft from an older build may have skipped a question asked since.
+        for (int earlier = 1; earlier < 8; earlier++) {
+          final String? missing = _problemAt(earlier, d);
+          if (missing != null) return missing;
+        }
         if (!d.intentConfirmed) return tr('Confirm that you are here for marriage.');
         if (!d.dataConsent) return tr('Agree to how your details are used.');
     }
@@ -636,7 +643,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// Step 3: what they follow, and their family.
+  void _toggleLifestyle(String option) {
+    final List<String> now = _d.halalLifestyle;
+    _set(_d.copyWith(
+      halalLifestyle: now.contains(option)
+          ? now.where((String o) => o != option).toList()
+          : <String>[...now, option],
+    ));
+  }
+
+  /// Step 3: what they follow, how they practise, and their family.
   Widget _deenFamilyStep() {
     return StaggerIn(
       children: <Widget>[
@@ -675,6 +691,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 value: _d.showCaste,
                 onChanged: (bool v) => _set(_d.copyWith(showCaste: v)),
               ),
+          ],
+        ),
+        FormCard(
+          icon: Icons.menu_book_rounded,
+          title: tr('Salah and Quran'),
+          subtitle: tr('Answer honestly. Members see your salah and lifestyle on your profile.'),
+          children: <Widget>[
+            FieldLabel(tr('How regularly do you pray?'), required: true),
+            for (final PrayerFrequency f in PrayerFrequency.values)
+              ChoiceTile(
+                key: Key('prayer_${f.name}'),
+                icon: prayerIcon(f),
+                title: tr(f.label),
+                body: tr(f.detail ?? ''),
+                selected: _d.prayerFrequency == f,
+                onTap: () => _set(_d.copyWith(prayerFrequency: f)),
+              ),
+            FieldLabel(tr('How comfortable are you reciting the Quran?'), required: true),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final QuranComfort c in QuranComfort.values)
+                  ChoicePill(
+                    key: Key('quran_${c.name}'),
+                    label: tr(c.label),
+                    selected: _d.quranComfort == c,
+                    onTap: () => _set(_d.copyWith(quranComfort: c)),
+                  ),
+              ],
+            ),
+            FieldLabel(tr('Halal lifestyle (optional)')),
+            Text(tr('Choose all that describe you.'), style: AppTheme.bodySmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final String option in OptionLists.halalLifestyle)
+                  ChoicePill(
+                    key: Key('lifestyle_$option'),
+                    label: tr(option),
+                    selected: _d.halalLifestyle.contains(option),
+                    onTap: () => _toggleLifestyle(option),
+                  ),
+              ],
+            ),
           ],
         ),
         FormCard(
@@ -1066,6 +1129,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           row(Icons.menu_book_outlined, tr('School of thought'), tr(d.madhab)),
           row(Icons.mosque_outlined, tr('Sect'), tr(d.sect)),
           row(Icons.groups_outlined, tr('Caste'), d.caste),
+          row(Icons.schedule_rounded, tr('Salah'), tr(d.prayerFrequency?.label ?? '')),
+          row(Icons.auto_stories_outlined, tr('Quran'), tr(d.quranComfort?.label ?? '')),
+          row(Icons.eco_outlined, tr('Halal lifestyle'), d.halalLifestyle.map(tr).join(', ')),
           row(Icons.family_restroom_outlined, tr('Family type'), tr(d.familyType)),
         ]),
         stepCard(4, <Widget>[
@@ -1092,22 +1158,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           icon: Icons.task_alt_rounded,
           title: tr('Before you send'),
           children: <Widget>[
-            ListTile(
-              key: const Key('add_deen'),
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.auto_awesome_outlined, color: AppTheme.brand),
-              title: Text(tr('Deen and values (optional)'), style: AppTheme.ts(14.5, FontWeight.w700, color: AppTheme.slate900)),
-              subtitle: Text(tr('Prayer, Quran and lifestyle'), style: AppTheme.bodySmall),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () async {
-                final AppStore s = context.read<AppStore>();
-                await s.saveDraft(_withTyped());
-                if (!mounted) return;
-                await context.push(AppRoutes.practice);
-                if (mounted && s.profile != null) _set(s.profile!);
-              },
-            ),
-            const SizedBox(height: 4),
             TextField(
               key: const Key('invite_code_input'),
               controller: _invite,

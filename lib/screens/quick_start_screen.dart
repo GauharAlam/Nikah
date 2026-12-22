@@ -35,8 +35,6 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
   bool _saving = false;
   bool _tried = false;
 
-  static final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
-
   @override
   void initState() {
     super.initState();
@@ -200,7 +198,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 icon: Icons.mail_outline_rounded,
                 keyboardType: TextInputType.emailAddress,
                 inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(120)],
-                validator: (String? v) => _emailPattern.hasMatch((v ?? '').trim()) ? null : tr('Enter a valid email address.'),
+                validator: emailProblem,
               ),
               const SizedBox(height: 12),
               _PhoneRow(phone: phone, required: store.requirePhone, missing: _tried && store.requirePhone && phone.isEmpty),

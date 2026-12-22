@@ -88,6 +88,10 @@ class DemoAppStore extends AppStore {
 
   @override
   Future<void> signInWithGoogle() async => _startDemoSession();
+  @override
+  Future<void> signInWithEmail(String email, String password) async => _startDemoSession();
+  @override
+  Future<void> joinWithEmail(String email, String password) async => _startDemoSession();
 
   void _startDemoSession() {
     if (_onboarded) {
@@ -1349,6 +1353,14 @@ class DemoAppStore extends AppStore {
     QaExpert(
       id: 'demo-mufti', name: 'Sample', title: 'Mufti', madhab: 'hanafi', answered: 12,
       languages: <String>['Hindi', 'Urdu'], about: 'A sample page for the demo app. In the app, the team verifies every scholar.',
+      studies: <ExpertStudy>[
+        ExpertStudy(course: 'Ifta (Mufti course)', place: 'Sample Darul Uloom', year: 2015),
+        ExpertStudy(course: 'Alim (Dars-e-Nizami)', place: 'Sample Madrasa', year: 2013),
+      ],
+      work: <ExpertWork>[
+        ExpertWork(role: 'Imam', place: 'Sample Masjid', from: 2018),
+        ExpertWork(role: 'Teacher of fiqh', place: 'Sample Madrasa', from: 2015, to: 2018),
+      ],
     ),
     QaExpert(
       id: 'demo-shaikh', name: 'Sample', title: 'Shaikh', madhab: 'shafii', answered: 4,
@@ -1358,6 +1370,12 @@ class DemoAppStore extends AppStore {
       id: 'demo-legal', name: 'Sample', title: 'Advocate', madhab: qaLegal, city: 'Delhi',
       languages: <String>['Hindi', 'English'], about: 'A sample page for the demo app.',
       enrolment: 'D/0000/2010', barCouncil: 'Bar Council of Delhi',
+    ),
+    QaExpert(
+      id: 'demo-advisor', name: 'Sample', title: 'Counsellor', madhab: qaAdvisor, city: 'Pune',
+      languages: <String>['Hindi', 'English'], about: 'A sample page for the demo app.',
+      studies: <ExpertStudy>[ExpertStudy(course: 'MA Psychology', place: 'Sample University', year: 2014)],
+      work: <ExpertWork>[ExpertWork(role: 'Family counsellor', place: 'Sample Counselling Centre', from: 2016)],
     ),
   ];
 
@@ -1370,7 +1388,7 @@ class DemoAppStore extends AppStore {
         orElse: () => throw const BackendException('This page is not available any more.', code: 'not-found'));
     return QaExpert(
       id: e.id, name: e.name, title: e.title, madhab: e.madhab, answered: e.answered, languages: e.languages,
-      about: e.about, city: e.city, enrolment: e.enrolment, barCouncil: e.barCouncil,
+      about: e.about, city: e.city, studies: e.studies, work: e.work, enrolment: e.enrolment, barCouncil: e.barCouncil,
       answers: _qa.where((QaItem q) => q.answer?.expert == id).toList(),
     );
   }

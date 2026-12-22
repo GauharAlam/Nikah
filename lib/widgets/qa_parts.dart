@@ -14,14 +14,27 @@ import '../theme/app_theme.dart';
 import 'app_snacks.dart';
 import 'arch.dart';
 
-/// The school, or "Legal" for a legal expert's answer.
-String madhabName(String key) => key == qaLegal ? tr('Legal') : tr(qaMadhabLabels[key] ?? key);
+/// The school, or the field of a legal expert or relationship advisor.
+String madhabName(String key) => switch (ExpertKind.of(key)) {
+      ExpertKind.legal => tr('Legal'),
+      ExpertKind.advisor => tr('Relationships'),
+      ExpertKind.scholar => tr(qaMadhabLabels[key] ?? key),
+    };
 String categoryName(String key) => tr(qaCategoryLabels[key] ?? key);
 String qaFailure(Object e) => e is BackendException ? tr(e.message) : tr('Something went wrong. Please try again.');
 
-/// "Hanafi scholar", or "Legal expert".
-String expertRole(String madhab) =>
-    madhab == qaLegal ? tr('Legal expert') : trArgs('{madhab} scholar', <String, Object>{'madhab': madhabName(madhab)});
+/// "Hanafi scholar", "Lawyer" or "Relationship advisor".
+String expertRole(String madhab) => switch (ExpertKind.of(madhab)) {
+      ExpertKind.legal => tr('Lawyer'),
+      ExpertKind.advisor => tr('Relationship advisor'),
+      ExpertKind.scholar => trArgs('{madhab} scholar', <String, Object>{'madhab': madhabName(madhab)}),
+    };
+
+IconData expertKindIcon(ExpertKind kind) => switch (kind) {
+      ExpertKind.scholar => Icons.menu_book_rounded,
+      ExpertKind.legal => Icons.balance_rounded,
+      ExpertKind.advisor => Icons.diversity_1_rounded,
+    };
 
 IconData categoryIcon(String key) => switch (key) {
       'before_nikah' => Icons.handshake_outlined,
@@ -33,6 +46,10 @@ IconData categoryIcon(String key) => switch (key) {
       'marriage_law' => Icons.assignment_outlined,
       'nikahnama' => Icons.description_outlined,
       'maintenance' => Icons.volunteer_activism_outlined,
+      'choosing' => Icons.person_search_outlined,
+      'talking' => Icons.forum_outlined,
+      'new_marriage' => Icons.home_outlined,
+      'conflict' => Icons.healing_outlined,
       _ => Icons.gavel_rounded,
     };
 
@@ -109,14 +126,13 @@ class SavedAnswers {
   }
 }
 
-/// A scholar's or legal expert's first letter in the Nikah arch. There are no
+/// An expert's first letter in the Nikah arch. There are no
 /// photos of them, so the arch is the picture.
 class ExpertArch extends StatelessWidget {
-  const ExpertArch({super.key, required this.name, this.width = 56, this.legal = false, this.onDark = false});
+  const ExpertArch({super.key, required this.name, this.width = 56, this.onDark = false});
 
   final String name;
   final double width;
-  final bool legal;
   final bool onDark;
 
   @override
@@ -137,12 +153,10 @@ class ExpertArch extends StatelessWidget {
               : AppTheme.brandWash,
         ),
         alignment: const Alignment(0, 0.3),
-        child: legal
-            ? Icon(Icons.balance_rounded, size: width * 0.42, color: onDark ? AppTheme.night : AppTheme.gold)
-            : Text(
-                n.isEmpty ? '?' : n.characters.first.toUpperCase(),
-                style: AppTheme.serif(width * 0.46, color: onDark ? AppTheme.night : AppTheme.gold, height: 1),
-              ),
+        child: Text(
+          n.isEmpty ? '?' : n.characters.first.toUpperCase(),
+          style: AppTheme.serif(width * 0.46, color: onDark ? AppTheme.night : AppTheme.gold, height: 1),
+        ),
       ),
     );
   }
@@ -169,8 +183,8 @@ class QaPill extends StatelessWidget {
   }
 }
 
-/// One answered question: what it is about, the question, the start of the
-/// answer, and who gave it.
+/// One answered question: the question, the start of the answer, and who gave
+/// it. Nothing else, so the page reads as questions and answers.
 class QaPostCard extends StatelessWidget {
   const QaPostCard({
     super.key,
@@ -194,115 +208,122 @@ class QaPostCard extends StatelessWidget {
     return Material(
       key: Key('qa_${item.id}'),
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppTheme.slate200),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.slate200),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 6, 6),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                padding: const EdgeInsets.only(right: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Flexible(child: QaPill(categoryName(item.category), icon: categoryIcon(item.category))),
-                        const SizedBox(width: 8),
-                        Text(when, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500)),
-                      ],
+                    Text(
+                      <String>[categoryName(item.category), when].where((String s) => s.isNotEmpty).join(' · '),
+                      style: AppTheme.ts(12, FontWeight.w600, color: AppTheme.slate500),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 5),
                     Text(
                       item.text,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.ts(15.5, FontWeight.w800, color: AppTheme.slate900, height: 1.35),
+                      style: AppTheme.ts(16, FontWeight.w800, color: AppTheme.slate900, height: 1.35),
                     ),
                     if (a != null) ...<Widget>[
                       const SizedBox(height: 6),
                       Text(
                         a.body.replaceAll(RegExp(r'\s+'), ' '),
-                        maxLines: 2,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
+                        style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
                       ),
                     ],
                   ],
                 ),
               ),
-              Container(
-                color: AppTheme.paper,
-                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                child: Row(
-                  children: <Widget>[
-                    if (a == null)
-                      Expanded(
-                        child: Text(tr('Waiting for a scholar'), style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500)),
-                      )
-                    else ...<Widget>[
-                      ExpertArch(name: a.name, width: 28, legal: a.isLegal),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Flexible(
-                                  child: Text(
-                                    a.scholar,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.slate900),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, size: 14, color: AppTheme.brand),
-                              ],
-                            ),
-                            Text(
-                              expertRole(a.madhab.isEmpty ? item.madhab : a.madhab),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.ts(11.5, FontWeight.w500, color: AppTheme.slate500),
-                            ),
-                          ],
-                        ),
+              const SizedBox(height: 6),
+              Row(
+                children: <Widget>[
+                  if (a == null)
+                    Expanded(
+                      child: Text(tr('Waiting for an answer'), style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500)),
+                    )
+                  else ...<Widget>[
+                    ExpertArch(name: a.name, width: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          VerifiedName(a.scholar, size: 13),
+                          Text(
+                            expertRole(a.madhab.isEmpty ? item.madhab : a.madhab),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.ts(11.5, FontWeight.w500, color: AppTheme.slate500),
+                          ),
+                        ],
                       ),
-                      TextButton.icon(
-                        key: Key('qa_like_${item.id}'),
-                        onPressed: onHelpful,
-                        style: TextButton.styleFrom(
-                          foregroundColor: item.helpfulByMe ? AppTheme.brand : AppTheme.slate600,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(48, 44),
-                        ),
-                        icon: Icon(item.helpfulByMe ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
-                            size: 19, semanticLabel: tr('Helpful')),
-                        label: Text('${item.helpful}', style: AppTheme.ts(13, FontWeight.w700)),
+                    ),
+                    TextButton.icon(
+                      key: Key('qa_like_${item.id}'),
+                      onPressed: onHelpful,
+                      style: TextButton.styleFrom(
+                        foregroundColor: item.helpfulByMe ? AppTheme.brand : AppTheme.slate600,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(48, 44),
                       ),
-                    ],
-                    IconButton(
-                      key: Key('qa_save_${item.id}'),
-                      tooltip: saved ? tr('Remove from saved') : tr('Save'),
-                      onPressed: onSave,
-                      icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                          size: 21, color: saved ? AppTheme.brand : AppTheme.slate600),
+                      icon: Icon(item.helpfulByMe ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
+                          size: 19, semanticLabel: tr('Helpful')),
+                      label: Text('${item.helpful}', style: AppTheme.ts(13, FontWeight.w700)),
                     ),
                   ],
-                ),
+                  IconButton(
+                    key: Key('qa_save_${item.id}'),
+                    tooltip: saved ? tr('Remove from saved') : tr('Save'),
+                    onPressed: onSave,
+                    icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                        size: 21, color: saved ? AppTheme.brand : AppTheme.slate600),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// An expert's name on one line, with the mark that our team checked them.
+class VerifiedName extends StatelessWidget {
+  const VerifiedName(this.name, {super.key, this.size = 15});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.ts(size, FontWeight.w800, color: AppTheme.slate900),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Icon(Icons.verified_rounded, size: size + 1, color: AppTheme.brand),
+      ],
     );
   }
 }

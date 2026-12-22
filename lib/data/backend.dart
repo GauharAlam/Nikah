@@ -47,11 +47,27 @@ class AuthUser {
     this.email = '',
     this.isApproved = false,
     this.isReviewer = false,
+    this.emailProved = false,
+    this.byPassword = false,
+    this.hasPassword = false,
   });
 
   final String uid;
   final String phone;
   final String email;
+
+  /// By Google, or by opening the link we emailed.
+  final bool emailProved;
+
+  /// This sign-in was made with the email and password.
+  final bool byPassword;
+
+  /// Whether the account has a password at all.
+  final bool hasPassword;
+
+  /// Anyone can make a password account with any address, so the server
+  /// answers nothing until the link is opened.
+  bool get mustProveEmail => byPassword && !emailProved;
   final bool isApproved;
   final bool isReviewer;
 }
@@ -131,10 +147,12 @@ class AppLimits {
     this.proposalsPerDay = 5,
     this.decisionsPerDay = 10,
     this.pendingLimit = 15,
+    this.freeProfileWindow = 'total',
     this.monthlyContactCredits = 30,
     this.premiumMonthlyContactCredits = 60,
     this.requireIdProof = true,
     this.requirePhone = false,
+    this.requirePassword = false,
     this.graduatesOnly = true,
     this.activeChatLimit = 4,
     this.chatIdleDays = 30,
@@ -153,6 +171,10 @@ class AppLimits {
   final int proposalsPerDay;
   final int decisionsPerDay;
   final int pendingLimit;
+
+  /// When a free member's profiles to view start again: `day`, `month`, or
+  /// `total` for never.
+  final String freeProfileWindow;
   final int monthlyContactCredits;
 
   /// The monthly allowance while Premium. Never below [monthlyContactCredits].
@@ -166,6 +188,9 @@ class AppLimits {
 
   /// A verified mobile number is needed to submit. Off while SMS codes are paused.
   final bool requirePhone;
+
+  /// Everyone sets an email and a password once, however they joined.
+  final bool requirePassword;
   final bool graduatesOnly;
 
   /// Conversations open at once. See `activeChatLimit` in `functions/src/rules.ts`.
@@ -591,6 +616,9 @@ class FamilyState {
 /// What a screen should do about a failure.
 enum FailureKind { offline, notAllowed, notFound, limitReached, recentSignInNeeded, invalid, other }
 
+/// The same number is in functions/src/rules.ts and Firebase's password policy.
+const int kPasswordMin = 10;
+
 /// Server failure with text that is safe to show a member.
 class BackendException implements Exception {
   const BackendException(this.message, {this.code = ''});
@@ -627,6 +655,29 @@ abstract class Backend {
   /// Signs in, or links the number when already signed in another way.
   Future<void> confirmOtp(String verificationId, String code);
   Future<void> signInWithGoogle();
+
+  /// Also proves it is them again, before something like account deletion.
+  Future<void> signInWithEmail(String email, String password);
+
+  /// Makes a new account. It can do nothing until the email is proved.
+  Future<void> joinWithEmail(String email, String password);
+
+  /// Emails a link to choose a new password. Never says whether anyone has [email].
+  Future<void> sendPasswordLink(String email);
+
+  /// Emails the link that proves the address of the signed-in password account.
+  Future<void> sendEmailProof();
+
+  /// Whether that link was opened. When it was, [authChanges] says so too.
+  Future<bool> checkEmailProof();
+
+  /// Emails a link that adds [email] to the signed-in account once opened.
+  /// False when no link is needed, because the address is proved already.
+  Future<bool> sendLoginEmailLink(String email);
+
+  /// Sets the password and signs in with it. False, and nothing changes, while
+  /// the link of [sendLoginEmailLink] has not been opened.
+  Future<bool> setLoginPassword(String password);
   Future<void> refreshClaims();
   Future<void> signOut();
 

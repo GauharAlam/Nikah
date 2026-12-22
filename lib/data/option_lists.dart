@@ -38,6 +38,15 @@ class OptionLists {
   static const List<String> smokingHabits = <String>['Never', 'Sometimes', 'Regularly'];
   static const List<String> fitnessHabits = <String>['Gym regularly', 'Sometimes', 'Not really'];
 
+  static const List<String> halalLifestyle = <String>[
+    'Strictly Halal & Zabiha',
+    'No riba / halal finance',
+    'Modest wardrobe policy',
+    'Avoids music & free mixing',
+    'Regular masjid attendance',
+    'Weekly halaqah',
+  ];
+
   static const List<String> educationStatuses = <String>['Completed', 'Currently studying'];
 
   static const List<String> employmentStatuses = <String>[

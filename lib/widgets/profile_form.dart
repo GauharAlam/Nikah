@@ -17,6 +17,13 @@ Duration motion(BuildContext context, int milliseconds) =>
     ? Duration.zero
     : Duration(milliseconds: milliseconds);
 
+/// The picture beside each answer about salah.
+IconData prayerIcon(PrayerFrequency f) => switch (f) {
+  PrayerFrequency.always => Icons.notifications_active_outlined,
+  PrayerFrequency.mostly => Icons.schedule_outlined,
+  PrayerFrequency.growing => Icons.trending_up,
+};
+
 /// A white card that holds one group of questions, with an icon and a title.
 class FormCard extends StatelessWidget {
   const FormCard({

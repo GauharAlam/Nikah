@@ -19,7 +19,8 @@ import '../widgets/tab_page.dart';
 ///
 /// Proposals carries a badge with the proposals waiting for an answer, and
 /// Journey one with the visitors since the member last looked (Activity is
-/// inside Journey). Membership lives inside Me.
+/// inside Journey). Me carries one with unread replies from the Nikah team.
+/// Membership lives inside Me.
 ///
 /// A profile shared by link opens here, on top of the tabs, once the member
 /// is approved; before that they are told it will.
@@ -156,7 +157,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
-      StoreArea.connections, StoreArea.profile, StoreArea.session, StoreArea.visitors,
+      StoreArea.connections, StoreArea.inbox, StoreArea.profile, StoreArea.session, StoreArea.visitors,
     });
     final int pending = store.pendingRequestCount;
     final String name = store.profile?.displayName ?? tr('Member');
@@ -168,7 +169,9 @@ class _HomeShellState extends State<HomeShell> {
       _Tab('tab_journey', tr('Journey'), Icons.route_outlined, Icons.route_rounded, badge: store.newVisitorCount),
       // Questions answered by verified scholars.
       _Tab('tab_community', tr('Community'), Icons.groups_outlined, Icons.groups_rounded),
-      _Tab('tab_me', tr('Me'), null, null, name: name, photo: store.profile?.photos.firstOrNull),
+      // The chat with our team opens from Me, so its unread replies show here.
+      _Tab('tab_me', tr('Me'), null, null,
+          badge: store.supportUnread, name: name, photo: store.profile?.photos.firstOrNull),
     ];
     // Only reached when the open tab is on its first page: screens opened from
     // a tab are popped by their own navigator first.

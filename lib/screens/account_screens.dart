@@ -10,6 +10,7 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
+import '../widgets/app_inputs.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
@@ -39,8 +40,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       // The auth stream takes the app back to the landing page.
     } on BackendException catch (e) {
       if (e.kind == FailureKind.recentSignInNeeded && mounted) {
-        await context.push(AppRoutes.verifyPhone);
-        if (mounted) setState(() => _error = tr('Thank you. Tap Delete once more to finish.'));
+        // Someone with a password may have no number on their account.
+        final bool proved = store.hasPassword ? await _askPassword(store) : await context.push(AppRoutes.verifyPhone).then((_) => true);
+        if (mounted && proved) setState(() => _error = tr('Thank you. Tap Delete once more to finish.'));
       } else if (mounted) {
         setState(() => _error = e.message);
       }
@@ -48,6 +50,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Proves it is them again with their password. False when they gave up.
+  Future<bool> _askPassword(AppStore store) async =>
+      await showDialog<bool>(context: context, builder: (_) => _PasswordDialog(store: store)) ?? false;
 
   Widget _point(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -97,6 +103,78 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog({required this.store});
+
+  final AppStore store;
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  final TextEditingController _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    if (_busy || _password.text.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.store.signInWithEmail(widget.store.loginEmail, _password.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on BackendException catch (e) {
+      if (mounted) setState(() => _error = tr(e.message));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Is it you?')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(widget.store.loginEmail, style: AppTheme.bodySmall),
+          const SizedBox(height: 14),
+          PasswordField(
+            key: const Key('confirm_password'),
+            label: tr('Password'),
+            controller: _password,
+            autofillHints: const <String>[AutofillHints.password],
+            onSubmitted: () => unawaited(_go()),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.danger)),
+            ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+        FilledButton(
+          key: const Key('confirm_password_go'),
+          onPressed: _busy ? null : () => unawaited(_go()),
+          child: Text(_busy ? tr('Please wait…') : tr('Continue')),
+        ),
+      ],
     );
   }
 }

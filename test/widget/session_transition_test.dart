@@ -35,7 +35,7 @@ void main() {
 
     backend.auth.add(null);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
 
     backend.auth.add(const AuthUser(uid: 'me', isApproved: true, phone: '+911'));
     await tester.pumpAndSettle();
@@ -54,7 +54,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(store.isSignedIn, isFalse);
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     expect(duringBuild, isEmpty, reason: 'notifying during a build breaks routing');
   });

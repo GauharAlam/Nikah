@@ -13,6 +13,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/google_logo.dart';
 
 /// Phone number entry, then the SMS code. The router moves on once signed in.
 class PhoneSignInScreen extends StatefulWidget {
@@ -217,7 +218,7 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
                   shape: const StadiumBorder(),
                 ),
                 onPressed: _busy ? null : () => _run(context.read<AppStore>().signInWithGoogle),
-                icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                icon: const GoogleLogo(),
                 label: Text(tr('Continue with Google')),
               ),
             ],

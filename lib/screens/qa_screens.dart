@@ -154,7 +154,7 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
               onTap: a.expert.isEmpty ? null : () => context.push(AppRoutes.expert(a.expert)),
               child: Row(
                 children: <Widget>[
-                  ExpertArch(name: a.name, width: 40, legal: a.isLegal),
+                  ExpertArch(name: a.name, width: 40),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -184,49 +184,55 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 14),
-      Text(tr('References'), style: AppTheme.ts(14, FontWeight.w800, color: AppTheme.slate900)),
-      const SizedBox(height: 8),
-      AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Column(
-          children: <Widget>[
-            for (final QaReference r in a.references)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(_referenceIcon(r.type), size: 18, color: AppTheme.brand),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(tr(qaReferenceLabels[r.type] ?? r.type),
-                              style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate500)),
-                          SelectableText('${r.source}, ${r.detail}',
-                              style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800, height: 1.35)),
-                        ],
+      if (a.references.isNotEmpty) ...<Widget>[
+        const SizedBox(height: 14),
+        Text(tr('References'), style: AppTheme.ts(14, FontWeight.w800, color: AppTheme.slate900)),
+        const SizedBox(height: 8),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: <Widget>[
+              for (final QaReference r in a.references)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(_referenceIcon(r.type), size: 18, color: AppTheme.brand),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(tr(qaReferenceLabels[r.type] ?? r.type),
+                                style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate500)),
+                            SelectableText('${r.source}, ${r.detail}',
+                                style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800, height: 1.35)),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
       const SizedBox(height: 14),
       Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: AppTheme.slate100, borderRadius: BorderRadius.circular(12)),
         child: Text(
-          a.isLegal
-              ? tr('This is general information, not legal advice. For your own case, please speak to a lawyer.')
-              : trArgs(
-                  'This is the answer of the scholar named above, in the {madhab} madhab. For your own situation, please speak to a local mufti.',
-                  <String, Object>{'madhab': madhabName(a.madhab)},
-                ),
+          switch (a.kind) {
+            ExpertKind.legal =>
+              tr('This is general information, not legal advice. For your own case, please speak to a lawyer.'),
+            ExpertKind.advisor =>
+              tr("This is general guidance, not counselling or treatment. If you feel unsafe at home, call the women's helpline 181 or the police at 112."),
+            ExpertKind.scholar => trArgs(
+                'This is the answer of the scholar named above, in the {madhab} madhab. For your own situation, please speak to a local mufti.',
+                <String, Object>{'madhab': madhabName(a.madhab)},
+              ),
+          },
           style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate600, height: 1.4),
         ),
       ),
@@ -268,14 +274,20 @@ class _Status extends StatelessWidget {
       QaStatus.review => (
           Icons.hourglass_top_rounded,
           'Our team is checking your question',
-          item.isLegal
-              ? 'Then a legal expert answers it. We will tell you when the answer is here.'
-              : 'Then a scholar of your madhab answers it. We will tell you when the answer is here.',
+          switch (item.kind) {
+            ExpertKind.legal => 'Then a lawyer answers it. We will tell you when the answer is here.',
+            ExpertKind.advisor => 'Then a relationship advisor answers it. We will tell you when the answer is here.',
+            ExpertKind.scholar => 'Then a scholar of your madhab answers it. We will tell you when the answer is here.',
+          },
           AppTheme.infoBg,
         ),
       QaStatus.open || QaStatus.answered || QaStatus.published => (
           Icons.edit_note_rounded,
-          item.isLegal ? 'A legal expert is answering' : 'A scholar is answering',
+          switch (item.kind) {
+            ExpertKind.legal => 'A lawyer is answering',
+            ExpertKind.advisor => 'A relationship advisor is answering',
+            ExpertKind.scholar => 'A scholar is answering',
+          },
           'We will tell you when the answer is here, in shaa Allah.',
           AppTheme.infoBg,
         ),
@@ -324,7 +336,7 @@ class _Status extends StatelessWidget {
 class QaAskScreen extends StatefulWidget {
   const QaAskScreen({super.key, this.madhab});
 
-  /// Chosen already, when they came from a scholar's page.
+  /// Chosen already, when they came from an expert's page.
   final String? madhab;
 
   @override
@@ -336,11 +348,11 @@ class _QaAskScreenState extends State<QaAskScreen> {
   String? _topic;
   late String _madhab;
 
-  /// A legal question, which goes to a legal expert and has no madhab.
-  bool _legal = false;
+  /// Who should answer. Only a question to a scholar has a madhab.
+  late ExpertKind _kind;
 
-  /// Only while somebody is there to answer one.
-  bool _legalOpen = false;
+  /// The kinds somebody is there for. Scholars always.
+  late Set<ExpertKind> _open;
   bool _public = true;
   bool _sending = false;
   String? _problem;
@@ -350,12 +362,13 @@ class _QaAskScreenState extends State<QaAskScreen> {
     super.initState();
     final AppStore store = context.read<AppStore>();
     _madhab = qaMadhabs.contains(widget.madhab) ? widget.madhab! : store.qaMadhab;
-    // Only a legal expert's page opens this with it.
-    _legal = _legalOpen = widget.madhab == qaLegal;
+    // The page of a lawyer or an advisor opens this with their kind.
+    _kind = ExpertKind.of(widget.madhab ?? '');
+    _open = <ExpertKind>{ExpertKind.scholar, _kind};
     unawaited(() async {
       try {
         final List<QaExpert> experts = await store.qaExperts();
-        if (mounted) setState(() => _legalOpen = experts.any((QaExpert e) => e.isLegal));
+        if (mounted) setState(() => _open.addAll(experts.map((QaExpert e) => e.kind)));
       } on Object {
         // Without the list, questions still go to the scholars.
       }
@@ -368,9 +381,9 @@ class _QaAskScreenState extends State<QaAskScreen> {
     super.dispose();
   }
 
-  void _setLegal(bool legal) => setState(() {
-        if (_legal != legal) _topic = null;
-        _legal = legal;
+  void _setKind(ExpertKind kind) => setState(() {
+        if (_kind != kind) _topic = null;
+        _kind = kind;
       });
 
   Future<void> _send() async {
@@ -380,14 +393,21 @@ class _QaAskScreenState extends State<QaAskScreen> {
     setState(() => _sending = true);
     final AppStore store = context.read<AppStore>();
     try {
-      await store.qaAsk(category: _topic!, madhab: _legal ? qaLegal : _madhab, text: _text.text, public: _public);
-      if (!_legal) await store.rememberQaMadhab(_madhab);
+      final String desk = switch (_kind) {
+        ExpertKind.legal => qaLegal,
+        ExpertKind.advisor => qaAdvisor,
+        ExpertKind.scholar => _madhab,
+      };
+      await store.qaAsk(category: _topic!, madhab: desk, text: _text.text, public: _public);
+      if (_kind == ExpertKind.scholar) await store.rememberQaMadhab(_madhab);
       if (!mounted) return;
       showSuccessSnack(
         context,
-        _legal
-            ? tr('Question sent. Our team checks it first, then a legal expert answers.')
-            : tr('Question sent. Our team checks it first, then a scholar answers.'),
+        switch (_kind) {
+          ExpertKind.legal => tr('Question sent. Our team checks it first, then a lawyer answers.'),
+          ExpertKind.advisor => tr('Question sent. Our team checks it first, then a relationship advisor answers.'),
+          ExpertKind.scholar => tr('Question sent. Our team checks it first, then a scholar answers.'),
+        },
       );
       context.pushReplacement(AppRoutes.qaMine);
     } on Object catch (e) {
@@ -423,36 +443,30 @@ class _QaAskScreenState extends State<QaAskScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_legalOpen)
+          if (_open.length > 1)
             _AskStep(
               number: ++step,
               title: 'Who should answer?',
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: _Tile(
-                      key: const Key('qa_ask_scholar'),
-                      icon: Icons.menu_book_rounded,
-                      label: tr('A scholar'),
-                      note: tr('Deen and marriage'),
-                      selected: !_legal,
-                      onTap: () => _setLegal(false),
+              child: _grid(<Widget>[
+                for (final ExpertKind k in ExpertKind.values)
+                  if (_open.contains(k))
+                    _Tile(
+                      key: Key('qa_ask_${k.name}'),
+                      icon: expertKindIcon(k),
+                      label: switch (k) {
+                        ExpertKind.scholar => tr('A scholar'),
+                        ExpertKind.legal => tr('A lawyer'),
+                        ExpertKind.advisor => tr('A relationship advisor'),
+                      },
+                      note: switch (k) {
+                        ExpertKind.scholar => tr('Deen and marriage'),
+                        ExpertKind.legal => tr('Indian marriage law'),
+                        ExpertKind.advisor => tr('Getting along'),
+                      },
+                      selected: _kind == k,
+                      onTap: () => _setKind(k),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _Tile(
-                      key: const Key('qa_ask_legal'),
-                      icon: Icons.balance_rounded,
-                      label: tr('A legal expert'),
-                      note: tr('Indian marriage law'),
-                      selected: _legal,
-                      onTap: () => _setLegal(true),
-                    ),
-                  ),
-                ],
-              ),
+              ]),
             ),
           _AskStep(
             number: ++step,
@@ -461,7 +475,7 @@ class _QaAskScreenState extends State<QaAskScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 _grid(<Widget>[
-                  for (final String c in _legal ? legalCategories : qaCategories)
+                  for (final String c in _kind.topics)
                     _Tile(
                       key: Key('qa_ask_topic_$c'),
                       icon: categoryIcon(c),
@@ -483,7 +497,7 @@ class _QaAskScreenState extends State<QaAskScreen> {
                           ),
                         ),
                 ),
-                if (!_legal) ...<Widget>[
+                if (_kind == ExpertKind.scholar) ...<Widget>[
                   const SizedBox(height: 16),
                   Text(tr('Your madhab'), style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.slate900)),
                   const SizedBox(height: 8),
@@ -558,15 +572,17 @@ class _QaAskScreenState extends State<QaAskScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            _legal
-                ? trArgs(
-                    'Legal experts here explain the law in general. It is not legal advice; for your own case, please speak to a lawyer. You can ask {count} questions a week.',
-                    <String, Object>{'count': qaPerWeek},
-                  )
-                : trArgs(
-                    'Scholars here answer general questions. For your own talaq or khula case, please meet a local mufti or Darul Qaza. You can ask {count} questions a week.',
-                    <String, Object>{'count': qaPerWeek},
-                  ),
+            trArgs(
+              switch (_kind) {
+                ExpertKind.legal =>
+                  'Lawyers here explain the law in general. It is not legal advice; for your own case, please speak to a lawyer. You can ask {count} questions a week.',
+                ExpertKind.advisor =>
+                  "Advisors here give general guidance, not counselling or treatment. If you feel unsafe at home, call the women's helpline 181 or the police at 112. You can ask {count} questions a week.",
+                ExpertKind.scholar =>
+                  'Scholars here answer general questions. For your own talaq or khula case, please meet a local mufti or Darul Qaza. You can ask {count} questions a week.',
+              },
+              <String, Object>{'count': qaPerWeek},
+            ),
             textAlign: TextAlign.center,
             style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
           ),

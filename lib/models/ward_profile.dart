@@ -74,12 +74,14 @@ class WardProfile {
   final String country;
   final String education;
   final String profession;
-  final PrayerFrequency prayerFrequency;
+  /// How often they pray. Null until they answer: it is shown to others, so it
+  /// is never filled in for them.
+  final PrayerFrequency? prayerFrequency;
   final List<String> extraPractices;
-  final QuranComfort quranComfort;
+
+  /// Null until they answer, like [prayerFrequency].
+  final QuranComfort? quranComfort;
   final List<String> halalLifestyle;
-  final String timeline;
-  final String relocation;
   final String aboutMe;
   final AccountFor mode;
   final Guardian? guardian;
@@ -162,12 +164,10 @@ class WardProfile {
     this.country = '',
     this.education = '',
     this.profession = '',
-    this.prayerFrequency = PrayerFrequency.always,
+    this.prayerFrequency,
     this.extraPractices = const [],
-    this.quranComfort = QuranComfort.intermediate,
+    this.quranComfort,
     this.halalLifestyle = const [],
-    this.timeline = 'Nikah: 6-12 mos',
-    this.relocation = 'Open to discuss',
     this.aboutMe = '',
     this.mode = AccountFor.myself,
     this.guardian,
@@ -238,8 +238,6 @@ class WardProfile {
     List<String>? extraPractices,
     QuranComfort? quranComfort,
     List<String>? halalLifestyle,
-    String? timeline,
-    String? relocation,
     String? aboutMe,
     AccountFor? mode,
     Guardian? guardian,
@@ -309,8 +307,6 @@ class WardProfile {
       extraPractices: extraPractices ?? this.extraPractices,
       quranComfort: quranComfort ?? this.quranComfort,
       halalLifestyle: halalLifestyle ?? this.halalLifestyle,
-      timeline: timeline ?? this.timeline,
-      relocation: relocation ?? this.relocation,
       aboutMe: aboutMe ?? this.aboutMe,
       mode: mode ?? this.mode,
       guardian: guardian ?? this.guardian,
@@ -393,12 +389,10 @@ class WardProfile {
     'country': country,
     'education': education,
     'profession': profession,
-    'prayerFrequency': prayerFrequency.name,
+    'prayerFrequency': prayerFrequency?.name,
     'extraPractices': extraPractices,
-    'quranComfort': quranComfort.name,
+    'quranComfort': quranComfort?.name,
     'halalLifestyle': halalLifestyle,
-    'timeline': timeline,
-    'relocation': relocation,
     'aboutMe': aboutMe,
     'mode': mode.name,
     'guardian': guardian?.toJson(),
@@ -465,17 +459,12 @@ class WardProfile {
     country: json['country'] as String? ?? '',
     education: json['education'] as String? ?? '',
     profession: json['profession'] as String? ?? '',
-    prayerFrequency:
-        PrayerFrequency.values.asNameMap()[json['prayerFrequency']] ??
-        PrayerFrequency.always,
+    prayerFrequency: _prayerIn(json),
     extraPractices:
         (json['extraPractices'] as List?)?.cast<String>() ?? const [],
-    quranComfort: QuranComfort.values.asNameMap()[json['quranComfort']] ??
-        QuranComfort.intermediate,
+    quranComfort: _quranIn(json),
     halalLifestyle:
         (json['halalLifestyle'] as List?)?.cast<String>() ?? const [],
-    timeline: json['timeline'] as String? ?? 'Nikah: 6-12 mos',
-    relocation: json['relocation'] as String? ?? 'Open to discuss',
     aboutMe: json['aboutMe'] as String? ?? '',
     mode: AccountFor.values.asNameMap()[json['mode']] ?? AccountFor.myself,
     guardian: json['guardian'] == null
@@ -612,9 +601,10 @@ class WardProfile {
         'educationStatus': educationStatus,
         'employmentStatus': employmentStatus,
         'careerDescription': careerDescription,
-        'prayer': prayerFrequency.label,
-        'prayerFrequency': prayerFrequency.name,
-        'quranComfort': quranComfort.name,
+        // Empty while not answered.
+        'prayer': prayerFrequency?.label ?? '',
+        'prayerFrequency': prayerFrequency?.name ?? '',
+        'quranComfort': quranComfort?.name ?? '',
         'practices': <String>[...extraPractices, ...halalLifestyle],
         'extraPractices': extraPractices,
         'halalLifestyle': halalLifestyle,
@@ -622,14 +612,30 @@ class WardProfile {
 
   /// The numbering of the steps today. Saved with the draft, so a change to
   /// the steps can move a member who was part-way through to the right one.
-  static const int stepVersion = 4;
+  /// Version 5 has the same steps as 4, and asks about salah and the Quran.
+  static const int stepVersion = 5;
+
+  /// Before version 5 the app saved "always" and "intermediate" for everyone,
+  /// asked or not. With exactly those two and no lifestyle chosen, nobody can
+  /// tell an answer from the default, so it counts as not answered.
+  static bool _deenNotAsked(Map<String, dynamic> saved) =>
+      ((saved['stepVersion'] as int?) ?? 0) < 5 &&
+      saved['prayerFrequency'] == PrayerFrequency.always.name &&
+      saved['quranComfort'] == QuranComfort.intermediate.name &&
+      ((saved['halalLifestyle'] as List?) ?? const <Object?>[]).isEmpty;
+
+  static PrayerFrequency? _prayerIn(Map<String, dynamic> saved) =>
+      _deenNotAsked(saved) ? null : PrayerFrequency.values.asNameMap()[saved['prayerFrequency']];
+
+  static QuranComfort? _quranIn(Map<String, dynamic> saved) =>
+      _deenNotAsked(saved) ? null : QuranComfort.values.asNameMap()[saved['quranComfort']];
 
   /// Drafts saved under an older numbering resume at the matching step.
   /// Version 4 puts everything about the member first (steps 1 to 5), then the
   /// future partner (6), then verification (7) and review (8).
   static int migrateStep(int? step, int? version) {
     if (step == null) return 1;
-    if (version == stepVersion) return step;
+    if (version == stepVersion || version == 4) return step;
     // Version 3: 1 basics, 2 personal and family, 3 partner, 4 education,
     // 5 photos, 6 verification, 7 review. Height and who the profile is for
     // moved to step 1, so someone on the old step 2 starts there again; the
@@ -722,10 +728,8 @@ class WardProfile {
         educationStatus: d['educationStatus'] as String? ?? '',
         employmentStatus: d['employmentStatus'] as String? ?? '',
         careerDescription: d['careerDescription'] as String? ?? '',
-        prayerFrequency: PrayerFrequency.values.asNameMap()[d['prayerFrequency']] ??
-            PrayerFrequency.always,
-        quranComfort: QuranComfort.values.asNameMap()[d['quranComfort']] ??
-            QuranComfort.intermediate,
+        prayerFrequency: _prayerIn(d),
+        quranComfort: _quranIn(d),
         extraPractices: (d['extraPractices'] as List?)?.cast<String>() ?? const <String>[],
         halalLifestyle: (d['halalLifestyle'] as List?)?.cast<String>() ?? const <String>[],
       );

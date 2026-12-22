@@ -83,6 +83,38 @@ class FakeBackend implements Backend {
   @override
   Future<void> signInWithGoogle() => _record('google');
   @override
+  Future<void> signInWithEmail(String email, String password) => _record('signInWithEmail:$email');
+  @override
+  Future<void> joinWithEmail(String email, String password) => _record('joinWithEmail:$email');
+  @override
+  Future<void> sendPasswordLink(String email) => _record('sendPasswordLink:$email');
+  @override
+  Future<void> sendEmailProof() => _record('sendEmailProof');
+
+  /// Whether the person has opened the emailed link.
+  bool linkOpened = false;
+
+  /// Whether Google proved the address already, so no link is needed.
+  bool emailProved = false;
+  @override
+  Future<bool> checkEmailProof() async {
+    await _record('checkEmailProof');
+    return linkOpened;
+  }
+
+  @override
+  Future<bool> sendLoginEmailLink(String email) async {
+    await _record('sendLoginEmailLink:$email');
+    return !emailProved;
+  }
+
+  @override
+  Future<bool> setLoginPassword(String password) async {
+    await _record('setLoginPassword');
+    return linkOpened || emailProved;
+  }
+
+  @override
   Future<void> refreshClaims() => _record('refreshClaims');
   @override
   Future<void> signOut() => _record('signOut');

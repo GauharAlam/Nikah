@@ -185,7 +185,7 @@ class PartnerPrefsFields extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  tr('Private. Nobody sees your preferences. You see people who fit them, and only if you fit theirs too.'),
+                  tr('Private. Nobody sees your preferences. People who fit them come first. Others may be shown after them.'),
                   style: AppTheme.bodySmall,
                 ),
               ),

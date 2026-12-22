@@ -548,7 +548,7 @@ class _Stat extends StatelessWidget {
 }
 
 /// How many of the member's conversation places are in use.
-/// The way into Activity: who visited, the timeline and alerts.
+/// The way into Activity: who visited.
 class _ActivityEntry extends StatelessWidget {
   const _ActivityEntry({required this.newVisitors, required this.onTap});
 
@@ -580,7 +580,7 @@ class _ActivityEntry extends StatelessWidget {
                     Text(tr('Activity'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.night)),
                     const SizedBox(height: 2),
                     Text(
-                      tr('Who visited you, your timeline and alerts'),
+                      tr('Who visited your profile'),
                       style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500, height: 1.3),
                     ),
                   ],

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/backend.dart';
+import '../features/session/session_controller.dart' show LoginStep;
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
 import '../models/filters.dart';
@@ -23,7 +24,7 @@ import '../models/wali.dart';
 import '../models/wallet.dart';
 import '../models/ward_profile.dart';
 
-export '../features/session/session_controller.dart' show AuthStage;
+export '../features/session/session_controller.dart' show AuthStage, LoginStep;
 export 'remote_app_store.dart';
 
 /// The parts of the store that change independently. A screen names the ones
@@ -158,6 +159,26 @@ abstract class AppStore extends ChangeNotifier {
   Future<String?> sendOtp(String e164Phone);
   Future<void> confirmOtp(String verificationId, String code);
   Future<void> signInWithGoogle();
+  Future<void> signInWithEmail(String email, String password);
+  Future<void> joinWithEmail(String email, String password);
+  Future<void> sendPasswordLink(String email) async {}
+
+  /// What is still missing for signing in with an email and a password.
+  /// Nothing else opens until it is done.
+  LoginStep get loginStep => LoginStep.none;
+
+  /// The proved email of this account, empty when there is none.
+  String get loginEmail => '';
+
+  /// The email someone just joined with, while its link is not opened.
+  String get unprovedEmail => '';
+  bool get hasPassword => false;
+
+  /// See the same names in [Backend].
+  Future<void> sendEmailProof() async {}
+  Future<bool> checkEmailProof() async => true;
+  Future<bool> sendLoginEmailLink(String email) async => false;
+  Future<bool> setLoginPassword(String password) async => true;
   void signOut();
 
   /// A new, empty account made by mistake: the account this person already
@@ -196,6 +217,9 @@ abstract class AppStore extends ChangeNotifier {
   int? get freeProfilesLeft;
   bool get reachedProfileLimit;
   int get freeProfileAllowance;
+
+  /// `day`, `month` or `total`: when [freeProfileAllowance] starts again.
+  String get freeProfileWindow => 'total';
 
   // ─── Draft and verification ───────────────────────────────────────────────
   WardProfile? get profile;
@@ -525,7 +549,7 @@ abstract class AppStore extends ChangeNotifier {
   Future<int> qaHelpful(String id, {required bool on}) async => 0;
   Future<void> qaReport(String id, String reason) async {}
 
-  /// The scholars and legal experts who answer, by name.
+  /// The scholars, legal experts and relationship advisors who answer, by name.
   Future<List<QaExpert>> qaExperts() async => const <QaExpert>[];
 
   /// One of them, with their page and latest public answers.

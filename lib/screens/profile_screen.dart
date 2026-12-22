@@ -43,6 +43,19 @@ class ProfileScreen extends StatelessWidget {
               children: <Widget>[
                 Expanded(child: Text(tr('Me'), style: AppTheme.serif(32, color: AppTheme.night, height: 1.15))),
                 IconButton(
+                  key: const Key('me_support'),
+                  tooltip: tr('Chat with our team'),
+                  onPressed: () => context.push(AppRoutes.support),
+                  icon: Badge(
+                    key: const Key('me_support_unread'),
+                    isLabelVisible: store.supportUnread > 0,
+                    label: Text('${store.supportUnread}'),
+                    backgroundColor: AppTheme.rose,
+                    textColor: Colors.white,
+                    child: const Icon(Icons.support_agent_rounded, color: AppTheme.night),
+                  ),
+                ),
+                IconButton(
                   key: const Key('me_settings'),
                   tooltip: tr('Settings'),
                   onPressed: () => context.push(AppRoutes.settings),

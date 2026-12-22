@@ -1,5 +1,6 @@
-// The Community tab: ask a question without a name, read what scholars and
-// legal experts answered, see who they are, or write to the Nikah team.
+// The Community tab: questions and answers on one side, the people who answer
+// on the other. Asking is one pencil. The chat with the Nikah team is in the Me
+// tab.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,12 +12,11 @@ import '../l10n/app_strings.dart';
 import '../models/qa.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_brand.dart';
+import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/load_states.dart';
 import '../widgets/qa_parts.dart';
-import '../widgets/skyline.dart';
 import '../widgets/tab_bar_inset.dart';
 
 class CommunityScreen extends StatelessWidget {
@@ -27,28 +27,35 @@ class CommunityScreen extends StatelessWidget {
     final bool explorer = context.watchStore(const <StoreArea>{StoreArea.profile, StoreArea.session}).isExplorer;
     if (!explorer) return const _Community();
     // Answers are for approved members, as on the server. Someone looking
-    // around sees what this is, how to join, and can already write to the team.
+    // around sees what this is and how to join.
     return Scaffold(
       backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + tabBarInset(context)),
+          padding: EdgeInsets.fromLTRB(16, 18, 16, 32 + tabBarInset(context)),
           children: <Widget>[
             const _Title(),
+            const SizedBox(height: 16),
             CreateProfileBanner(
               title: tr('Answers from verified scholars'),
               body: tr('Ask about nikah, married life and deen. A scholar of your madhab answers with references from the Quran, Hadith and fiqh. Your name is never shown.'),
             ),
             const SizedBox(height: 14),
             const AppCard(radius: 20, child: _HowSteps()),
-            const SizedBox(height: 14),
-            const _TeamCard(),
           ],
         ),
       ),
     );
   }
+}
+
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(tr('Community'), style: AppTheme.serif(30, color: AppTheme.night, height: 1.1));
 }
 
 class _Community extends StatefulWidget {
@@ -59,13 +66,19 @@ class _Community extends StatefulWidget {
 }
 
 class _CommunityState extends State<_Community> {
+  /// The people who answer, instead of the questions.
+  bool _people = false;
+  ExpertKind _kind = ExpertKind.scholar;
+
   final TextEditingController _search = TextEditingController();
   String? _madhab;
   String? _topic;
   List<QaItem>? _items;
-  List<QaExpert> _experts = const <QaExpert>[];
   String? _error;
   int _request = 0;
+
+  List<QaExpert>? _experts;
+  String? _expertsError;
 
   @override
   void initState() {
@@ -95,15 +108,14 @@ class _CommunityState extends State<_Community> {
   }
 
   Future<void> _loadExperts() async {
+    setState(() => _expertsError = null);
     try {
       final List<QaExpert> experts = await context.read<AppStore>().qaExperts();
       if (mounted) setState(() => _experts = experts);
-    } on Object {
-      // The answers below still show, with their own message if they fail too.
+    } on Object catch (e) {
+      if (mounted) setState(() => _expertsError = qaFailure(e));
     }
   }
-
-  Future<void> _refresh() => Future.wait(<Future<void>>[_load(), _loadExperts()]);
 
   void _filter(VoidCallback change) {
     setState(() {
@@ -113,148 +125,194 @@ class _CommunityState extends State<_Community> {
     unawaited(_load());
   }
 
+  /// The kinds somebody is there for. Scholars always.
+  Set<ExpertKind> get _present =>
+      <ExpertKind>{ExpertKind.scholar, for (final QaExpert e in _experts ?? const <QaExpert>[]) e.kind};
+
+  Future<void> _openFilters() async {
+    final _Chosen? chosen = await showModalBottomSheet<_Chosen>(
+      context: context,
+      // Over the tab bar, not behind it.
+      useRootNavigator: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _FilterSheet(topic: _topic, madhab: _madhab, kinds: _present),
+    );
+    if (chosen == null || !mounted || (chosen.topic == _topic && chosen.madhab == _madhab)) return;
+    _filter(() {
+      _topic = chosen.topic;
+      _madhab = chosen.madhab;
+    });
+  }
+
+  void _openMenu(String choice) {
+    switch (choice) {
+      case 'mine':
+        unawaited(context.push(AppRoutes.qaMine));
+      case 'saved':
+        unawaited(context.push(AppRoutes.qaSaved));
+      default:
+        unawaited(showModalBottomSheet<void>(
+          context: context,
+          useRootNavigator: true,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => const SafeArea(
+            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(20, 0, 20, 24), child: _HowSteps()),
+          ),
+        ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final List<QaExpert> scholars = _experts.where((QaExpert e) => !e.isLegal).toList();
-    final List<QaExpert> legal = _experts.where((QaExpert e) => e.isLegal).toList();
     return Scaffold(
       backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(0, 0, 0, 40 + tabBarInset(context)),
-            children: <Widget>[
-              _pad(const _Title()),
-              _pad(_AskCard(onAsk: () => context.push(AppRoutes.qaAsk))),
-              const SizedBox(height: 12),
-              _pad(IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Expanded(
-                      child: _Shortcut(
-                        key: const Key('qa_mine'),
-                        icon: Icons.chat_outlined,
-                        label: tr('My questions'),
-                        onTap: () => context.push(AppRoutes.qaMine),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Shortcut(
-                        key: const Key('qa_tile_saved'),
-                        icon: Icons.bookmark_border_rounded,
-                        label: tr('Saved answers'),
-                        onTap: () => context.push(AppRoutes.qaSaved),
-                      ),
-                    ),
-                  ],
-                ),
-              )),
-              if (scholars.isNotEmpty) _ExpertRow(title: tr('Our scholars'), note: tr('Verified by our team'), experts: scholars),
-              if (legal.isNotEmpty) _ExpertRow(title: tr('Legal experts'), note: tr('Marriage law in India'), experts: legal),
-              const SizedBox(height: 22),
-              _pad(const _TeamCard()),
-              const SizedBox(height: 26),
-              _pad(_Heading(tr('Questions and answers'))),
-              const SizedBox(height: 12),
-              _pad(TextField(
-                key: const Key('qa_search'),
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _filter(() {}),
-                decoration: InputDecoration(
-                  hintText: tr('Search answers, e.g. mahr'),
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: ListenableBuilder(
-                    listenable: _search,
-                    builder: (_, _) => _search.text.isEmpty
-                        ? const SizedBox.shrink()
-                        : IconButton(
-                            key: const Key('qa_search_clear'),
-                            tooltip: tr('Clear'),
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () => _filter(_search.clear),
-                          ),
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 6, 6),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(child: _Title()),
+                  PopupMenuButton<String>(
+                    key: const Key('qa_menu'),
+                    tooltip: tr('More'),
+                    icon: const Icon(Icons.more_vert_rounded, color: AppTheme.slate800),
+                    onSelected: _openMenu,
+                    itemBuilder: (_) => <PopupMenuEntry<String>>[
+                      _menuItem('mine', Icons.chat_outlined, tr('My questions')),
+                      _menuItem('saved', Icons.bookmark_border_rounded, tr('Saved answers')),
+                      _menuItem('how', Icons.help_outline_rounded, tr('How it works')),
+                    ],
                   ),
-                ),
-              )),
-              const SizedBox(height: 12),
-              _filters(showLegal: legal.isNotEmpty),
-              const SizedBox(height: 14),
-              _pad(_list()),
-            ],
-          ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _Switch(people: _people, onChanged: (bool people) => setState(() => _people = people)),
+            ),
+            Expanded(child: _people ? _peoplePage() : _questionsPage()),
+          ],
         ),
       ),
     );
   }
 
-  Widget _pad(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+  PopupMenuItem<String> _menuItem(String value, IconData icon, String label) => PopupMenuItem<String>(
+        key: Key('qa_menu_$value'),
+        value: value,
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20, color: AppTheme.brand),
+            const SizedBox(width: 12),
+            Flexible(child: Text(label, style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.slate900))),
+          ],
+        ),
+      );
 
-  /// One line: the madhab, then the topics.
-  Widget _filters({required bool showLegal}) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: <Widget>[
-          PopupMenuButton<String>(
-            key: const Key('qa_madhab_menu'),
-            tooltip: tr('Madhab'),
-            onSelected: (String m) => _filter(() => _madhab = m.isEmpty ? null : m),
-            itemBuilder: (_) => <PopupMenuEntry<String>>[
-              for (final String m in <String>['', ...qaMadhabs])
-                CheckedPopupMenuItem<String>(
-                  key: Key('qa_madhab_${m.isEmpty ? 'all' : m}'),
-                  value: m,
-                  checked: (_madhab ?? '') == m,
-                  child: Text(m.isEmpty ? tr('All madhabs') : madhabName(m)),
-                ),
+  // ─── Questions ─────────────────────────────────────────────────────────────
+
+  Widget _questionsPage() {
+    return Stack(
+      children: <Widget>[
+        RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            key: const PageStorageKey<String>('qa_questions'),
+            // The last card scrolls clear of the pencil.
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 96 + tabBarInset(context)),
+            children: <Widget>[
+              _searchBox(),
+              if (_topic != null || _madhab != null) _chosen(),
+              const SizedBox(height: 14),
+              _list(),
             ],
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-              decoration: BoxDecoration(
-                color: _madhab == null ? Colors.white : AppTheme.brandSoft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _madhab == null ? AppTheme.slate300 : AppTheme.brand),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Text(_madhab == null ? tr('All madhabs') : madhabName(_madhab!),
-                      style: AppTheme.ts(13, FontWeight.w700, color: AppTheme.slate900)),
-                  const Icon(Icons.arrow_drop_down_rounded, color: AppTheme.slate600),
-                ],
-              ),
-            ),
           ),
-          for (final String c in <String>[...qaCategories, if (showLegal) ...legalCategories])
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: ChoiceChip(
-                key: Key('qa_topic_$c'),
-                label: Text(categoryName(c)),
-                selected: _topic == c,
-                showCheckmark: false,
-                onSelected: (_) => _filter(() => _topic = _topic == c ? null : c),
-              ),
-            ),
-        ],
-      ),
+        ),
+        Positioned(
+          right: 16,
+          bottom: 16 + tabBarInset(context),
+          child: FloatingActionButton(
+            key: const Key('qa_ask'),
+            heroTag: 'qa_ask',
+            tooltip: tr('Ask a question'),
+            backgroundColor: AppTheme.brand,
+            foregroundColor: Colors.white,
+            shape: const CircleBorder(),
+            onPressed: () => context.push(AppRoutes.qaAsk),
+            child: const Icon(Icons.edit_rounded, size: 26),
+          ),
+        ),
+      ],
     );
   }
+
+  Widget _searchBox() => TextField(
+        key: const Key('qa_search'),
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _filter(() {}),
+        decoration: InputDecoration(
+          hintText: tr('Search answers, e.g. mahr'),
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListenableBuilder(
+                listenable: _search,
+                builder: (_, _) => _search.text.isEmpty
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        key: const Key('qa_search_clear'),
+                        tooltip: tr('Clear'),
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => _filter(_search.clear),
+                      ),
+              ),
+              IconButton(
+                key: const Key('qa_filter'),
+                tooltip: tr('Filters'),
+                icon: const Icon(Icons.tune_rounded, color: AppTheme.brand),
+                onPressed: _openFilters,
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// What the answers are narrowed to. The cross takes one away.
+  Widget _chosen() => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: <Widget>[
+            if (_topic != null)
+              InputChip(
+                key: const Key('qa_chosen_topic'),
+                label: Text(categoryName(_topic!)),
+                onDeleted: () => _filter(() => _topic = null),
+              ),
+            if (_madhab != null)
+              InputChip(
+                key: const Key('qa_chosen_madhab'),
+                label: Text(madhabName(_madhab!)),
+                onDeleted: () => _filter(() => _madhab = null),
+              ),
+          ],
+        ),
+      );
 
   Widget _list() {
     if (_error != null) {
       return ErrorState(message: _error!, onRetry: () => _filter(() {}));
     }
     final List<QaItem>? items = _items;
-    if (items == null) {
-      return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-    }
+    if (items == null) return const _Waiting();
     if (items.isEmpty) {
       final bool filtered = _topic != null || _madhab != null || _search.text.trim().isNotEmpty;
       return QaEmpty(
@@ -262,114 +320,219 @@ class _CommunityState extends State<_Community> {
         icon: Icons.forum_outlined,
         text: filtered
             ? tr('Nothing found. Try another topic, or ask this question yourself.')
-            : tr('No answers here yet. Be the first to ask.'),
+            : tr('No answers here yet. Tap the pencil to ask the first question.'),
       );
     }
     return QaPostList(items: items, onOpen: (QaItem q) => context.push(AppRoutes.qaItem(q.id)));
   }
-}
 
-class _Title extends StatelessWidget {
-  const _Title();
+  // ─── Experts ───────────────────────────────────────────────────────────────
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 18, 0, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  static (String, String) _kindText(ExpertKind kind) => switch (kind) {
+        ExpertKind.scholar => ('Scholars', 'They answer on deen and marriage, with references.'),
+        ExpertKind.legal => ('Lawyers', 'They explain marriage law in India.'),
+        ExpertKind.advisor => ('Relationship advisors', 'They help with choosing a partner and living well together.'),
+      };
+
+  Widget _peoplePage() {
+    final List<QaExpert> shown =
+        <QaExpert>[for (final QaExpert e in _experts ?? const <QaExpert>[]) if (e.kind == _kind) e];
+    return RefreshIndicator(
+      onRefresh: _loadExperts,
+      child: ListView(
+        key: const PageStorageKey<String>('qa_people'),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + tabBarInset(context)),
         children: <Widget>[
-          Text(tr('Community'), style: AppTheme.serif(32, color: AppTheme.night, height: 1.1)),
-          const SizedBox(height: 4),
-          Text(
-            tr('Trusted answers on deen, marriage and family'),
-            style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate600, height: 1.4),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final ExpertKind k in ExpertKind.values) ...<Widget>[
+                  if (k.index > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _KindTile(
+                      key: Key('qa_kind_${k.name}'),
+                      icon: expertKindIcon(k),
+                      label: tr(_kindText(k).$1),
+                      selected: _kind == k,
+                      onTap: () => setState(() => _kind = k),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
+          const SizedBox(height: 16),
+          Text(
+            tr(_kindText(_kind).$2),
+            style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate600, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          if (_expertsError != null && _experts == null)
+            ErrorState(message: _expertsError!, onRetry: _loadExperts)
+          else if (_experts == null)
+            const _Waiting()
+          else if (shown.isEmpty)
+            QaEmpty(
+              key: const Key('qa_kind_empty'),
+              icon: expertKindIcon(_kind),
+              text: tr('Nobody here yet. We add people only after our team has checked them.'),
+            )
+          else
+            AppCard(
+              radius: 20,
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: <Widget>[
+                  for (int i = 0; i < shown.length; i++) ...<Widget>[
+                    if (i > 0) const Divider(height: 1, indent: 76, color: AppTheme.slate200),
+                    _ExpertTile(expert: shown[i]),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.note});
+class _Waiting extends StatelessWidget {
+  const _Waiting();
 
-  final String text;
-  final String? note;
+  @override
+  Widget build(BuildContext context) =>
+      const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+}
+
+/// Questions or Experts.
+class _Switch extends StatelessWidget {
+  const _Switch({required this.people, required this.onChanged});
+
+  final bool people;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(text, style: AppTheme.ts(18, FontWeight.w800, color: AppTheme.slate900)),
-        if (note != null) Text(note!, style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500)),
-      ],
+    Widget side(bool value, String key, String label) => Expanded(
+          child: Semantics(
+            button: true,
+            selected: people == value,
+            child: GestureDetector(
+              key: Key(key),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                constraints: const BoxConstraints(minHeight: 44),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: people == value ? AppTheme.brand : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.ts(14.5, FontWeight.w800, color: people == value ? Colors.white : AppTheme.slate600),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.slate200),
+      ),
+      child: Row(
+        children: <Widget>[
+          side(false, 'qa_tab_questions', tr('Questions')),
+          side(true, 'qa_tab_experts', tr('Experts')),
+        ],
+      ),
     );
   }
 }
 
-/// The one thing this page is for, with how it goes.
-class _AskCard extends StatelessWidget {
-  const _AskCard({required this.onAsk});
+typedef _Chosen = ({String? topic, String? madhab});
 
-  final VoidCallback onAsk;
+/// The topic and the madhab to read answers of.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.topic, required this.madhab, required this.kinds});
+
+  final String? topic;
+  final String? madhab;
+  final Set<ExpertKind> kinds;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late String? _topic = widget.topic;
+  late String? _madhab = widget.madhab;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppTheme.brandWash),
-        child: Stack(
+    Widget chips(List<Widget> children) => Wrap(spacing: 8, runSpacing: 4, children: children);
+    Text heading(String text) => Text(text, style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900));
+    // The choices scroll; the button to use them always shows.
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Positioned(
-              right: -30,
-              top: 8,
-              width: 210,
-              child: ExcludeSemantics(child: MosqueSkyline(color: AppTheme.gold.withValues(alpha: 0.1))),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(tr('Have a question?'), style: AppTheme.serif(25, color: Colors.white, height: 1.15)),
-                  const SizedBox(height: 4),
-                  Text(
-                    tr('Ask without your name. Get an answer you can trust.'),
-                    style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.moonlight, height: 1.4),
-                  ),
-                  const SizedBox(height: 18),
-                  const _MiniSteps(),
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    key: const Key('qa_ask'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.gold,
-                      foregroundColor: AppTheme.night,
-                      minimumSize: const Size.fromHeight(50),
-                      textStyle: AppTheme.ts(15, FontWeight.w800),
-                    ),
-                    onPressed: onAsk,
-                    icon: const Icon(Icons.edit_rounded, size: 19),
-                    label: Text(tr('Ask a question')),
-                  ),
-                  TextButton(
-                    key: const Key('qa_how'),
-                    style: TextButton.styleFrom(foregroundColor: AppTheme.moonlight, minimumSize: const Size(48, 44)),
-                    onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      showDragHandle: true,
-                      isScrollControlled: true,
-                      builder: (_) => const SafeArea(
-                        child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(20, 0, 20, 24), child: _HowSteps()),
-                      ),
-                    ),
-                    child: Text(tr('How it works'), style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.moonlight)),
-                  ),
-                ],
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    heading(tr('What is it about?')),
+                    const SizedBox(height: 8),
+                    chips(<Widget>[
+                      for (final ExpertKind k in ExpertKind.values)
+                        if (widget.kinds.contains(k))
+                          for (final String c in k.topics)
+                            ChoiceChip(
+                              key: Key('qa_topic_$c'),
+                              label: Text(categoryName(c)),
+                              selected: _topic == c,
+                              showCheckmark: false,
+                              onSelected: (_) => setState(() => _topic = _topic == c ? null : c),
+                            ),
+                    ]),
+                    const SizedBox(height: 18),
+                    heading(tr('Madhab')),
+                    const SizedBox(height: 8),
+                    chips(<Widget>[
+                      for (final String m in qaMadhabs)
+                        ChoiceChip(
+                          key: Key('qa_madhab_$m'),
+                          label: Text(madhabName(m)),
+                          selected: _madhab == m,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _madhab = _madhab == m ? null : m),
+                        ),
+                    ]),
+                  ],
+                ),
               ),
+            ),
+            const SizedBox(height: 14),
+            PrimaryButton(
+              key: const Key('qa_filter_apply'),
+              label: tr('Show answers'),
+              onPressed: () => Navigator.of(context).pop((topic: _topic, madhab: _madhab)),
+            ),
+            TextButton(
+              key: const Key('qa_filter_clear'),
+              onPressed: () => Navigator.of(context).pop((topic: null, madhab: null)),
+              child: Text(tr('Clear')),
             ),
           ],
         ),
@@ -378,51 +541,101 @@ class _AskCard extends StatelessWidget {
   }
 }
 
-/// You ask, the team checks, a scholar answers.
-class _MiniSteps extends StatelessWidget {
-  const _MiniSteps();
+/// One of the three kinds of people.
+class _KindTile extends StatelessWidget {
+  const _KindTile({super.key, required this.icon, required this.label, required this.selected, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const List<(IconData, String)> steps = <(IconData, String)>[
-      (Icons.edit_note_rounded, 'You ask'),
-      (Icons.fact_check_outlined, 'Our team checks'),
-      (Icons.verified_outlined, 'A scholar answers'),
-    ];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (int i = 0; i < steps.length; i++) ...<Widget>[
-          if (i > 0)
-            const Padding(
-              padding: EdgeInsets.only(top: 11),
-              child: Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.goldAccent),
-            ),
-          Expanded(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppTheme.brandSoft : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: selected ? AppTheme.brand : AppTheme.slate200, width: selected ? 1.6 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 14, 6, 12),
             child: Column(
               children: <Widget>[
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.14)),
-                  child: Icon(steps[i].$1, size: 20, color: AppTheme.gold),
-                ),
-                const SizedBox(height: 7),
+                Icon(icon, size: 26, color: selected ? AppTheme.brand : AppTheme.slate500),
+                const SizedBox(height: 8),
                 Text(
-                  tr(steps[i].$2),
+                  label,
                   textAlign: TextAlign.center,
-                  style: AppTheme.ts(12, FontWeight.w700, color: Colors.white, height: 1.25),
+                  style: AppTheme.ts(12.5, FontWeight.w700, color: selected ? AppTheme.slate900 : AppTheme.slate600, height: 1.25),
                 ),
               ],
             ),
           ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
 
-/// The same steps in full.
+/// One person on the list. A tap opens their page.
+class _ExpertTile extends StatelessWidget {
+  const _ExpertTile({required this.expert});
+
+  final QaExpert expert;
+
+  @override
+  Widget build(BuildContext context) {
+    final QaExpert e = expert;
+    final String under = <String>[
+      if (e.city.isNotEmpty) e.city,
+      if (e.languages.isNotEmpty) e.languages.take(3).map((String l) => tr(l)).join(', '),
+    ].join(' · ');
+    return Material(
+      key: Key('qa_expert_${e.id}'),
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => context.push(AppRoutes.expert(e.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 8, 13),
+          child: Row(
+            children: <Widget>[
+              ExpertArch(name: e.name, width: 48),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    VerifiedName(e.fullName, size: 15.5),
+                    const SizedBox(height: 2),
+                    Text(expertRole(e.madhab), style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.brand)),
+                    if (under.isNotEmpty)
+                      Text(
+                        under,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
+                      ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// You ask, the team checks, somebody answers.
 class _HowSteps extends StatelessWidget {
   const _HowSteps();
 
@@ -431,7 +644,7 @@ class _HowSteps extends StatelessWidget {
     const List<(String, String)> steps = <(String, String)>[
       ('You write your question', 'Pick a topic and your madhab. Your name is never shown to anyone.'),
       ('Our team checks it', 'We make sure it has no names or numbers and fits the topic.'),
-      ('A verified scholar answers', 'The answer comes with references from the Quran, Hadith and fiqh. Questions on marriage law go to a legal expert, when one is available.'),
+      ('A verified scholar answers', 'The answer comes with references from the Quran, Hadith and fiqh. Questions on law go to a lawyer, and on getting along to a relationship advisor, when one is here.'),
       ('You get a notification', 'You choose if others can read the answer, or only you.'),
     ];
     return Column(
@@ -476,199 +689,6 @@ class _HowSteps extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _Shortcut extends StatelessWidget {
-  const _Shortcut({super.key, required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.slate200),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 20, color: AppTheme.brand),
-              const SizedBox(width: 10),
-              Expanded(child: Text(label, style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.slate900, height: 1.25))),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The people who answer, side by side.
-class _ExpertRow extends StatelessWidget {
-  const _ExpertRow({required this.title, required this.note, required this.experts});
-
-  final String title;
-  final String note;
-  final List<QaExpert> experts;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _Heading(title, note: note)),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  for (int i = 0; i < experts.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(left: i == 0 ? 0 : 12),
-                      child: _ExpertCard(expert: experts[i]),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExpertCard extends StatelessWidget {
-  const _ExpertCard({required this.expert});
-
-  final QaExpert expert;
-
-  @override
-  Widget build(BuildContext context) {
-    final QaExpert e = expert;
-    final String under = e.isLegal ? e.city : e.languages.take(2).map((String l) => tr(l)).join(', ');
-    return SizedBox(
-      width: 168,
-      child: Material(
-        key: Key('qa_expert_${e.id}'),
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: AppTheme.slate200),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push(AppRoutes.expert(e.id)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-            child: Column(
-              children: <Widget>[
-                ExpertArch(name: e.name, width: 62, legal: e.isLegal),
-                const SizedBox(height: 10),
-                Text.rich(
-                  TextSpan(
-                    children: <InlineSpan>[
-                      TextSpan(text: e.fullName),
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Icon(Icons.verified_rounded, size: 14, color: AppTheme.brand),
-                        ),
-                      ),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.slate900, height: 1.3),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  expertRole(e.madhab),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.ts(12, FontWeight.w600, color: AppTheme.brand),
-                ),
-                if (under.isNotEmpty)
-                  Text(
-                    under,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Straight to the Nikah team, with a number when they have replied.
-class _TeamCard extends StatelessWidget {
-  const _TeamCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final int unread = context.watchStore(const <StoreArea>{StoreArea.inbox}).supportUnread;
-    return Material(
-      key: const Key('open_support'),
-      color: AppTheme.brandSoft,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push(AppRoutes.support),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: <Widget>[
-              const NikahLogoMark(size: 46),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(tr('Chat with our team'), style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.night)),
-                    const SizedBox(height: 2),
-                    Text(
-                      unread > 0 ? tr('You have a new reply') : tr('Help with the app, your profile or a problem'),
-                      style: AppTheme.ts(12.5, unread > 0 ? FontWeight.w700 : FontWeight.w500,
-                          color: unread > 0 ? AppTheme.brand : AppTheme.slate600, height: 1.35),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (unread > 0)
-                Container(
-                  key: const Key('support_unread'),
-                  constraints: const BoxConstraints(minWidth: 24),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(color: AppTheme.brand, borderRadius: BorderRadius.circular(99)),
-                  child: Text('$unread', textAlign: TextAlign.center, style: AppTheme.ts(12, FontWeight.w800, color: Colors.white)),
-                )
-              else
-                const Icon(Icons.chevron_right_rounded, color: AppTheme.goldDeep),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

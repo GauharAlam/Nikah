@@ -19,6 +19,7 @@ import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
+import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/theme/app_theme.dart';
 import 'package:nikah_app/widgets/app_switch.dart';
@@ -62,8 +63,8 @@ void main() {
 
     final (AppStore store, _) = await pumpApp(tester);
 
-    expect(find.text('Join with phone number'), findsOneWidget);
-    await tap(tester, find.byKey(const Key('continue_phone')));
+    await tap(tester, find.byKey(const Key('landing_join')));
+    await tap(tester, find.byKey(const Key('signin_phone')));
     await tester.enterText(find.byKey(const Key('phone_input')), '9876543210');
     await tester.pump();
     await tap(tester, find.byKey(const Key('auth_submit')));
@@ -148,10 +149,21 @@ void main() {
     expect(find.text('Patna, Bihar, India'), findsOneWidget);
     await tap(tester, next);
 
-    // Step 3 — deen and family: only the school of thought is required.
+    // Step 3 — deen and family: school of thought, salah and Quran are asked,
+    // and none of them is chosen for the member.
+    for (final String key in <String>['prayer_always', 'prayer_mostly', 'prayer_growing']) {
+      expect(tester.widget<ChoiceTile>(find.byKey(Key(key))).selected, isFalse, reason: key);
+    }
     await tap(tester, next);
     expect(find.text('Select your school of thought.'), findsOneWidget);
     await tap(tester, find.byKey(const Key('madhab_Hanafi')));
+    await tap(tester, next);
+    expect(find.text('Tell us how regularly you pray.'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('prayer_mostly')));
+    await tap(tester, next);
+    expect(find.text('Tell us how comfortable you are reciting the Quran.'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('quran_beginner')));
+    await tap(tester, find.byKey(const Key('lifestyle_Weekly halaqah')));
     await tap(tester, find.byKey(const Key('brothers_2')));
     expect(find.byKey(const Key('partner_age')), findsNothing, reason: 'the partner comes after all about you');
     await tap(tester, next);
@@ -198,6 +210,10 @@ void main() {
     expect(find.text('Profile of'), findsOneWidget, reason: 'checked once more before it is fixed');
     expect(store.profile!.brothers, '2');
     expect(store.profile!.currentState, 'Bihar');
+    expect(store.profile!.prayerFrequency, PrayerFrequency.mostly);
+    expect(store.profile!.quranComfort, QuranComfort.beginner);
+    expect(store.profile!.halalLifestyle, <String>['Weekly halaqah']);
+    expect(find.text('Most days, striving better'), findsOneWidget);
     // A step opened from the review leads straight back to it.
     await tap(tester, find.byKey(const Key('edit_step_6')));
     expect(find.byKey(const Key('partner_step_note')), findsOneWidget);
@@ -213,6 +229,10 @@ void main() {
     expect(store.isLoggedIn, isTrue);
     expect(find.text('Your profile is live!'), findsOneWidget);
     await tap(tester, find.byKey(const Key('start_bismillah')));
+    // The daily numbers, as the server counts them.
+    expect(find.text('Free proposals daily'), findsOneWidget);
+    expect(find.text('Free profiles to view'), findsOneWidget, reason: 'not daily unless Settings says so');
+    expect(find.text('"Not for me" daily'), findsOneWidget);
     await tap(tester, find.byKey(const Key('how_to_got_it')));
     expect(find.byKey(const Key('tab_today')), findsOneWidget);
     await drain(tester);
@@ -291,7 +311,7 @@ void main() {
     final (_, GoRouter router) = await pumpApp(tester);
     router.go(AppRoutes.homeDiscovery);
     await tester.pumpAndSettle();
-    expect(find.text('Join with phone number'), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
     await drain(tester);
   });
 
@@ -701,8 +721,8 @@ void main() {
     await pumpApp(tester);
     await tap(tester, find.byKey(const Key('landing_language')));
     await tap(tester, find.text('हिन्दी'));
-    expect(find.text('फ़ोन नंबर से जुड़ें'), findsOneWidget);
-    expect(find.text('Join with phone number'), findsNothing);
+    expect(find.text('खाता बनाएं'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
     await drain(tester);
   });
 
@@ -867,10 +887,11 @@ void main() {
 
     router.go(AppRoutes.journeyActivity);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
-    expect(find.byKey(const Key('activity_tab_timeline')), findsOneWidget);
-    expect(find.byKey(const Key('activity_tab_alerts')), findsNothing, reason: 'the bell on Today is the one place');
-    expect(find.textContaining('Alerts'), findsNothing);
+    expect(find.byKey(const Key('activity_page')), findsOneWidget);
+    for (final String title in store.notifications.map((NotificationItem n) => n.title)) {
+      expect(find.text(title), findsNothing, reason: 'the bell on Today is the one place');
+    }
+    expect(find.textContaining('Timeline'), findsNothing);
     expect(store.unreadNotificationCount, unread, reason: 'still waiting behind the bell');
     await drain(tester);
   });
@@ -1028,7 +1049,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
     expect(router.state.uri.path, AppRoutes.homeMatches);
-    expect(find.byKey(const Key('activity_tab_visitors')), findsNothing, reason: 'gone at once, never seen closing');
+    expect(find.byKey(const Key('activity_page')), findsNothing, reason: 'gone at once, never seen closing');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('journey_activity')).hitTestable(), findsOneWidget);
 
@@ -1038,9 +1059,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    expect(find.byKey(const Key('activity_page')), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('activity_tab_visitors')), findsNothing);
+    expect(find.byKey(const Key('activity_page')), findsNothing);
 
     // The same in every other tab that opens pages inside it.
     for (final (String tab, String inside, String main) in <(String, String, String)>[
@@ -1166,7 +1187,7 @@ void main() {
     router.go(AppRoutes.homeActivities);
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.journeyActivity);
-    expect(find.byKey(const Key('activity_tab_visitors')), findsOneWidget);
+    expect(find.byKey(const Key('activity_page')), findsOneWidget);
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.homeMatches);
@@ -1226,7 +1247,8 @@ void main() {
     }
 
     // Who answers, with their own page.
-    await show('qa_expert_demo-mufti');
+    await tester.tap(find.byKey(const Key('qa_tab_experts')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('qa_expert_demo-mufti')));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.expert('demo-mufti'));
@@ -1235,18 +1257,18 @@ void main() {
     await tester.pumpAndSettle();
 
     // Narrowing to a madhab shows only its answers.
-    await show('qa_madhab_menu');
-    await tester.tap(find.byKey(const Key('qa_madhab_menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('qa_madhab_shafii')));
-    await tester.pumpAndSettle();
+    for (final String key in <String>['qa_tab_questions', 'qa_filter', 'qa_madhab_shafii', 'qa_filter_apply']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
     expect(find.byKey(const Key('qa_demo-qa-1')), findsNothing);
-    await show('qa_demo-qa-2');
-    await show('qa_madhab_menu');
-    await tester.tap(find.byKey(const Key('qa_madhab_menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('qa_madhab_all')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('qa_demo-qa-2')), findsOneWidget);
+    for (final String key in <String>['qa_filter', 'qa_filter_clear']) {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
 
     // An answer shows its scholar, madhab and references, and can be marked helpful.
     await show('qa_demo-qa-1');

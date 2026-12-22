@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -27,7 +28,7 @@ import 'backend.dart';
 /// [Backend] on Firebase. Reads Firestore directly where rules allow it; every
 /// decision with consequences goes through a Cloud Function.
 class FirebaseBackend implements Backend {
-  FirebaseBackend({this.pushAvailable = true})
+  FirebaseBackend({this.pushAvailable = true, this._emulatorHost})
       : _auth = FirebaseAuth.instance,
         _db = FirebaseFirestore.instance,
         _storage = FirebaseStorage.instance,
@@ -44,10 +45,11 @@ class FirebaseBackend implements Backend {
     FirebaseFunctions.instanceFor(region: 'asia-south1').useFunctionsEmulator(host, 5001);
     FirebaseStorage.instance.useStorageEmulator(host, 9199);
     unawaited(FirebaseAuth.instance.useAuthEmulator(host, 9099));
-    return FirebaseBackend(pushAvailable: false);
+    return FirebaseBackend(pushAvailable: false, emulatorHost: host);
   }
 
   final bool pushAvailable;
+  final String? _emulatorHost;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
@@ -94,6 +96,16 @@ class FirebaseBackend implements Backend {
         'credential-already-in-use' || 'account-exists-with-different-credential' =>
           'This number already has an account. Sign in with it instead.',
         'requires-recent-login' => 'Please verify it is you, then try again.',
+        // One answer for a wrong email and a wrong password, so nobody can
+        // find out who is a member.
+        'invalid-credential' || 'wrong-password' || 'user-not-found' || 'invalid-login-credentials' =>
+          'That email and password do not match.',
+        'email-already-in-use' => 'This email already has an account. Sign in instead.',
+        'invalid-email' => 'Enter a valid email address.',
+        'weak-password' || 'password-does-not-meet-requirements' => 'Choose a stronger password.',
+        'operation-not-allowed' => 'Email sign-in is not available yet. Use Google or your phone number.',
+        'user-disabled' => 'This account has been switched off. Please write to our team.',
+        'user-token-expired' => 'Please sign in again.',
         _ => _generic,
       };
 
@@ -117,6 +129,10 @@ class FirebaseBackend implements Backend {
           email: user.email ?? '',
           isApproved: token.claims?['approved'] == true,
           isReviewer: token.claims?['reviewer'] == true,
+          // From the token, not the user: it is what the server goes by.
+          emailProved: token.claims?['email_verified'] == true,
+          byPassword: token.signInProvider == 'password',
+          hasPassword: user.providerData.any((UserInfo p) => p.providerId == 'password'),
         );
       });
 
@@ -196,6 +212,78 @@ class FirebaseBackend implements Backend {
         await _auth.signInWithCredential(credential);
       });
 
+  @override
+  Future<void> signInWithEmail(String email, String password) => _guard(
+        () => _auth.signInWithEmailAndPassword(email: email, password: password),
+      );
+
+  @override
+  Future<void> joinWithEmail(String email, String password) => _guard(
+        () => _auth.createUserWithEmailAndPassword(email: email, password: password),
+      );
+
+  @override
+  Future<void> sendPasswordLink(String email) => _guard(() async {
+        try {
+          await _auth.sendPasswordResetEmail(email: email);
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'user-not-found') rethrow;
+        }
+      });
+
+  @override
+  Future<void> sendEmailProof() => _guard(() async => _auth.currentUser?.sendEmailVerification());
+
+  @override
+  Future<bool> checkEmailProof() => _guard(() async {
+        await _auth.currentUser?.reload();
+        if (!(_auth.currentUser?.emailVerified ?? false)) return false;
+        // The server goes by the token, which still says "not proved".
+        await _auth.currentUser?.getIdToken(true);
+        return true;
+      });
+
+  @override
+  Future<bool> sendLoginEmailLink(String email) => _guard(() async {
+        final Map<String, dynamic> res = await _call('startLoginEmail', <String, dynamic>{'email': email});
+        if (res['proved'] == true) return false;
+        // Signed in beside the real account, which stays as it is.
+        final FirebaseAuth proof = _proof ??= await _proofAuth();
+        final UserCredential c = await proof.signInWithEmailAndPassword(email: email, password: res['key'] as String);
+        await c.user?.sendEmailVerification();
+        return true;
+      });
+
+  /// A second Firebase sign-in, only to prove an email. See `startLoginEmail`
+  /// in functions/src/account.ts.
+  FirebaseAuth? _proof;
+
+  Future<FirebaseAuth> _proofAuth() async {
+    const String name = 'email-proof';
+    final FirebaseApp app = Firebase.apps.where((FirebaseApp a) => a.name == name).firstOrNull ??
+        await Firebase.initializeApp(name: name, options: Firebase.app().options);
+    final FirebaseAuth auth = FirebaseAuth.instanceFor(app: app);
+    final String? emulator = _emulatorHost;
+    if (emulator != null) await auth.useAuthEmulator(emulator, 9099);
+    return auth;
+  }
+
+  @override
+  Future<bool> setLoginPassword(String password) => _guard(() async {
+        final User? proof = _proof?.currentUser;
+        await proof?.reload();
+        if (proof != null && !(_proof?.currentUser?.emailVerified ?? false)) return false;
+        final Map<String, dynamic> res = await _call('setLoginPassword', <String, dynamic>{
+          'password': password,
+          'proof': ?await proof?.getIdToken(true),
+        });
+        // The proof account is gone on the server.
+        await _proof?.signOut();
+        // A new password ends every session, this one too.
+        await _auth.signInWithEmailAndPassword(email: res['email'] as String, password: password);
+        return true;
+      });
+
   /// The Google sign-in that made a second, empty account by mistake. Added
   /// to the real account once they sign in to it with their number.
   OAuthCredential? _lastGoogle;
@@ -255,7 +343,13 @@ class FirebaseBackend implements Backend {
       // ignore: deprecated_member_use
       final String? token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
-        await _db.doc('accounts/$uid/devices/$token').delete();
+        try {
+          await _db.doc('accounts/$uid/devices/$token').delete();
+        } on FirebaseException catch (e) {
+          // An account whose email is not proved may write nothing, and has no
+          // record of this phone. It must still be able to leave.
+          if (e.code != 'permission-denied') rethrow;
+        }
       }
     }
     // The next Google sign-in asks which account, rather than reusing this one.
@@ -323,10 +417,12 @@ class FirebaseBackend implements Backend {
           proposalsPerDay: l['proposalsPerDay'] as int? ?? 5,
           decisionsPerDay: l['decisionsPerDay'] as int? ?? 10,
           pendingLimit: l['pendingLimit'] as int? ?? 15,
+          freeProfileWindow: l['freeProfileWindow'] as String? ?? 'total',
           monthlyContactCredits: l['monthlyContactCredits'] as int? ?? 30,
           premiumMonthlyContactCredits: l['premiumMonthlyContactCredits'] as int? ?? 60,
           requireIdProof: l['requireIdProof'] as bool? ?? true,
           requirePhone: l['requirePhone'] as bool? ?? false,
+          requirePassword: l['requirePassword'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
           activeChatLimit: l['activeChatLimit'] as int? ?? 4,
           chatIdleDays: l['chatIdleDays'] as int? ?? 30,
@@ -766,8 +862,9 @@ class FirebaseBackend implements Backend {
           'madhab': ?madhab,
           'category': ?category,
           'query': query,
-          // This app knows legal answers. An older one never gets them.
+          // This app knows these. An older one never gets them.
           'legal': true,
+          'advisor': true,
         }),
       );
 
@@ -795,7 +892,7 @@ class FirebaseBackend implements Backend {
 
   @override
   Future<List<QaExpert>> listExperts() async => <QaExpert>[
-        for (final dynamic i in (await _call('qaExperts'))['items'] as List? ?? const <dynamic>[])
+        for (final dynamic i in (await _call('qaExperts', <String, dynamic>{'advisor': true}))['items'] as List? ?? const <dynamic>[])
           QaExpert.fromJson(i as Map<dynamic, dynamic>),
       ];
 
