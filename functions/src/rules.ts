@@ -489,11 +489,16 @@ export interface PartnerPrefs {
   partnerMinAge?: number; partnerMaxAge?: number;
   partnerMaritalStatuses?: string[]; partnerSects?: string[];
   partnerCaste?: string; partnerCasteStrict?: boolean;
+  /** States the member would like a partner from, matched against both their addresses. */
+  partnerStates?: string[]; partnerStatesStrict?: boolean;
 }
 
 export const PARTNER_PREF_KEYS: (keyof PartnerPrefs)[] = [
   'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCaste', 'partnerCasteStrict',
+  'partnerStates', 'partnerStatesStrict',
 ];
+/** How far up Today a profile from a state the viewer asked for moves. More than recency and activity together. */
+export const PREFERRED_STATE_BONUS = 15;
 export const PREF_AGE_MIN = 18;
 export const PREF_AGE_MAX = 70;
 const PREF_LIST_MAX = 10;
@@ -529,7 +534,7 @@ export function parsePartnerPrefs(raw: unknown): { prefs: PartnerPrefs; problems
     delete prefs.partnerMinAge;
     delete prefs.partnerMaxAge;
   }
-  const list = (key: 'partnerMaritalStatuses' | 'partnerSects') => {
+  const list = (key: 'partnerMaritalStatuses' | 'partnerSects' | 'partnerStates') => {
     const v = d[key];
     if (v === undefined || v === null) return;
     const ok = Array.isArray(v) && v.length <= PREF_LIST_MAX &&
@@ -543,6 +548,7 @@ export function parsePartnerPrefs(raw: unknown): { prefs: PartnerPrefs; problems
   };
   list('partnerMaritalStatuses');
   list('partnerSects');
+  list('partnerStates');
   const caste = d.partnerCaste;
   if (caste !== undefined && caste !== null) {
     if (typeof caste === 'string' && caste.length <= PREF_TEXT_MAX) {
@@ -551,19 +557,38 @@ export function parsePartnerPrefs(raw: unknown): { prefs: PartnerPrefs; problems
       problems.push(`partnerCaste must be up to ${PREF_TEXT_MAX} characters`);
     }
   }
-  const strict = d.partnerCasteStrict;
-  if (strict !== undefined && strict !== null) {
-    if (typeof strict === 'boolean') {
-      if (strict) prefs.partnerCasteStrict = true;
+  const flag = (key: 'partnerCasteStrict' | 'partnerStatesStrict') => {
+    const v = d[key];
+    if (v === undefined || v === null) return;
+    if (typeof v === 'boolean') {
+      if (v) prefs[key] = true;
     } else {
-      problems.push('partnerCasteStrict must be true or false');
+      problems.push(`${key} must be true or false`);
     }
-  }
+  };
+  flag('partnerCasteStrict');
+  flag('partnerStatesStrict');
+  // "Only these states" means nothing without states.
+  if (!prefs.partnerStates) delete prefs.partnerStatesStrict;
   return { prefs, problems };
 }
 
-/** What one member can see of another for matching. Caste is blank when hidden. */
-export interface Seen { age: number; maritalStatus?: string; sect?: string; caste?: string }
+/**
+ * What one member can see of another for matching. Caste is blank when hidden.
+ * [states] holds the state of their permanent address and of their current one.
+ */
+export interface Seen { age: number; maritalStatus?: string; sect?: string; caste?: string; states?: string[] }
+
+/** Whether one of [states] is one the member asked for. False when they asked for none. */
+export function inWantedState(prefs: PartnerPrefs, states: string[] | undefined): boolean {
+  if (!prefs.partnerStates?.length || !states?.length) return false;
+  const wanted = new Set(prefs.partnerStates.map((s) => s.trim().toLowerCase()));
+  return states.some((s) => wanted.has(s.trim().toLowerCase()));
+}
+
+/** The lift on Today for a profile from a state the viewer asked for. */
+export const stateBonus = (prefs: PartnerPrefs | undefined, states: string[] | undefined): number =>
+  prefs && inWantedState(prefs, states) ? PREFERRED_STATE_BONUS : 0;
 
 export const seenCaste = (d: { caste?: unknown; showCaste?: unknown }): string =>
   d.showCaste === false || typeof d.caste !== 'string' ? '' : d.caste;
@@ -581,6 +606,7 @@ export function fitsPrefs(prefs: PartnerPrefs, them: Seen): boolean {
   if (prefs.partnerSects?.length && !prefs.partnerSects.includes(them.sect ?? '')) return false;
   const caste = wantedCaste(prefs);
   if (prefs.partnerCasteStrict === true && caste !== undefined && them.caste !== caste) return false;
+  if (prefs.partnerStatesStrict === true && prefs.partnerStates?.length && !inWantedState(prefs, them.states)) return false;
   return true;
 }
 
@@ -737,7 +763,7 @@ export const DRAFT_TEXT: Record<string, number> = {
   familyBackground: 1000, familyValues: 500, familyLocation: 120, partnerCaste: 40,
   ...Object.fromEntries([
     'managedBy', 'gender', 'maritalStatus', 'marriageReadiness', 'homeCity', 'homeState', 'homeCountry', 'workCity',
-    'caste', 'height', 'phoneCode', 'phoneNumber', 'phone', 'qualification', 'profession', 'incomeRange', 'sect',
+    'currentState', 'currentCountry', 'caste', 'height', 'phoneCode', 'phoneNumber', 'phone', 'qualification', 'profession', 'incomeRange', 'sect',
     'children', 'photoPrivacy', 'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'preferredLanguage',
     'familyType', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus', 'subjectName', 'subjectPhone',
     'relationship', 'madhab', 'brothers', 'sisters', 'smoking', 'fitness',
@@ -1606,7 +1632,7 @@ const HOLD_MONEY = /\b(invest(ment|ing)?|crypto|bitcoin|btc|usdt|forex|trading|l
 const HOLD_LONG_TEXT = ['aboutMe', 'careerDescription', 'familyBackground', 'familyValues', 'company', 'familyLocation'];
 /** Everything else members can read. The app offers lists for most of these, but a script could write anything. */
 const HOLD_SHORT_TEXT = [
-  'fullName', 'profession', 'homeCity', 'homeState', 'homeCountry', 'workCity', 'caste', 'sect', 'height', 'siblings', 'children',
+  'fullName', 'profession', 'homeCity', 'homeState', 'homeCountry', 'workCity', 'currentState', 'currentCountry', 'caste', 'sect', 'height', 'siblings', 'children',
   'qualification', 'maritalStatus', 'marriageReadiness', 'preferredLanguage', 'familyType', 'educationStatus',
   'employmentStatus', 'graduationYear', 'prayer', 'madhab',
 ];

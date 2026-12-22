@@ -137,7 +137,7 @@ export const fetchIntroductions = onCall(async (req) => {
       const card = { ...found.card, ...(loose ? { nearFit: true } : {}) };
       const approvedAt = (d.approvedAt as Timestamp).toMillis();
       ranked.push({
-        rank: rankOf(card.matchPercent ?? 0, d, now) - (loose ? 10 : 0),
+        rank: rankOf(card.matchPercent ?? 0, d, now, deck.mine.prefs) - (loose ? 10 : 0),
         approvedAt, city: R.cityOf(d.location), card: card as { id: string; photos?: string[] },
       });
     };

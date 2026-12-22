@@ -295,6 +295,27 @@ test('a strict caste shows only that caste, and never a hidden one', async () =>
   assert.deepEqual(await deck(a, 'caste-uni'), ['k4']);
 });
 
+test('partner states come first, or alone when strict, by either address', async () => {
+  const [a] = await pair('st1', 'st2');
+  // st2 is the newest and from elsewhere; st3 grew up in Bihar; st4 lives in Delhi now.
+  const old = Timestamp.fromMillis(Date.now() - 5000);
+  await db.doc('profiles/st2').update({ university: 'state-uni', location: 'Pune, Maharashtra', currentState: 'Maharashtra' });
+  await db.doc('profiles/st3').set(profile('st3', 'female', { university: 'state-uni', location: 'Patna, Bihar', approvedAt: old }));
+  await db.doc('profiles/st4').set(profile('st4', 'female', {
+    university: 'state-uni', location: 'Kochi, Kerala', currentState: 'Delhi', approvedAt: old,
+  }));
+
+  await a('updatePartnerPrefs', { partnerStates: ['Delhi', 'Bihar'] });
+  const soft = await deck(a, 'state-uni');
+  assert.deepEqual(soft.slice(2), ['st2'], 'the others come first, and nobody is hidden');
+  assert.deepEqual(soft.slice(0, 2).sort(), ['st3', 'st4']);
+  await a('updatePartnerPrefs', { partnerStates: ['Delhi', 'Bihar'], partnerStatesStrict: true });
+  assert.deepEqual((await deck(a, 'state-uni')).sort(), ['st3', 'st4']);
+  const { profiles } = await a('fetchIntroductions', { filters: { query: 'state-uni' } });
+  for (const key of Object.keys(profiles[0])) assert.ok(!key.startsWith('partner'), `${key} must not leave the server`);
+  assert.equal(profiles.find((p: any) => p.id === 'st4')?.currentState, 'Delhi', 'the current state is on the card');
+});
+
 test('the deck puts the best match first, and paging serves each profile once', async () => {
   const [a] = await pair('r1', 'r2');
   await a('updatePartnerPrefs', { partnerSects: ['RankSect'] });

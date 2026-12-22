@@ -168,9 +168,9 @@ test('a draft with the wrong kind of value is refused, by the rules and by the s
 test('a complete draft still saves, with room to spare in the rules', async () => {
   const keys = /hasOnly\(\[([\s\S]*?)\]\)/.exec(readFileSync('../firebase/firestore.rules', 'utf8'))![1].match(/'(\w+)'/g)!.map((k) => k.slice(1, -1));
   const bools = ['workSameAsHome', 'qualificationGraduate', 'showCaste', 'allowFamilyShare', 'showOnline', 'intentConfirmed', 'dataConsent',
-    'candidateConsent', 'nearbyOptIn', 'allowContactRequests', 'partnerCasteStrict', 'quickStart'];
+    'candidateConsent', 'nearbyOptIn', 'allowContactRequests', 'partnerCasteStrict', 'partnerStatesStrict', 'quickStart'];
   const lists = ['almaMaters', 'photos', 'practices', 'extraPractices', 'halalLifestyle', 'partnerMaritalStatuses', 'partnerSects',
-    'interests'];
+    'partnerStates', 'interests'];
   const numbers: Record<string, number> = { dateOfBirth: 883612800000, step: 5, stepVersion: 2, partnerMinAge: 25, partnerMaxAge: 35 };
   const full = Object.fromEntries(keys.map((k) => [k, bools.includes(k) ? true : lists.includes(k) ? ['a'] : numbers[k] ?? 'text']));
   const ref = doc(client('sc12', false), 'drafts/sc12');

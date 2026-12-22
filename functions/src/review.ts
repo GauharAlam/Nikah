@@ -40,6 +40,9 @@ function cardFrom(
     sect: d.sect ?? '', madhab: d.madhab ?? '', prayer: d.prayer ?? '', practices: d.practices ?? [], children: d.children ?? '',
     languages: d.preferredLanguage ?? '', graduationYear: d.graduationYear ?? '', educationStatus: d.educationStatus ?? '',
     employmentStatus: d.employmentStatus ?? '', workCity: d.workCity ?? '', careerDescription: d.careerDescription ?? '',
+    // The current address. An older draft has no state for it: then it is the permanent one, unless they said otherwise.
+    currentState: d.currentState ?? (d.workSameAsHome === false ? '' : d.homeState ?? ''),
+    currentCountry: d.currentCountry ?? (d.workSameAsHome === false ? '' : d.homeCountry ?? ''),
     family: {
       type: d.familyType ?? '', background: d.familyBackground ?? '', values: d.familyValues ?? '',
       location: d.familyLocation ?? '', siblings: d.siblings ?? '',

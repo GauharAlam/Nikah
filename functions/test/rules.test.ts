@@ -687,6 +687,30 @@ test('caste is a soft preference unless the member makes it strict', () => {
   assert.equal(r.fitsPrefs({ partnerCaste: 'Syed', partnerCasteStrict: true }, { age: 29, caste: hidden }), false);
 });
 
+test('partner states come first, or are the only ones shown when made strict', () => {
+  const ok = r.parsePartnerPrefs({ partnerStates: ['Delhi', ' Bihar ', 'Delhi'], partnerStatesStrict: true });
+  assert.deepEqual(ok, { prefs: { partnerStates: ['Delhi', 'Bihar'], partnerStatesStrict: true }, problems: [] });
+  // "Only these states" without states means nothing.
+  assert.deepEqual(r.parsePartnerPrefs({ partnerStatesStrict: true }).prefs, {});
+  assert.equal(r.parsePartnerPrefs({ partnerStates: 'Delhi', partnerStatesStrict: 'yes' }).problems.length, 2);
+  assert.equal(r.parsePartnerPrefs({ partnerStates: new Array(11).fill('Delhi') }).problems.length, 1);
+
+  // From Bihar, living in Delhi: both states count.
+  const them: r.Seen = { age: 29, states: ['Bihar', 'Delhi'] };
+  assert.equal(r.inWantedState({ partnerStates: ['delhi'] }, them.states), true);
+  assert.equal(r.inWantedState({ partnerStates: ['Kerala'] }, them.states), false);
+  assert.equal(r.inWantedState({}, them.states), false);
+  assert.equal(r.fitsPrefs({ partnerStates: ['Kerala'] }, them), true);
+  assert.equal(r.fitsPrefs({ partnerStates: ['Kerala'], partnerStatesStrict: true }, them), false);
+  assert.equal(r.fitsPrefs({ partnerStates: ['Kerala', 'Bihar'], partnerStatesStrict: true }, them), true);
+  assert.equal(r.fitsPrefs({ partnerStates: ['Bihar'], partnerStatesStrict: true }, { age: 29 }), false);
+  assert.equal(r.stateBonus({ partnerStates: ['Bihar'] }, them.states), r.PREFERRED_STATE_BONUS);
+  assert.equal(r.stateBonus({ partnerStates: ['Goa'] }, them.states), 0);
+  assert.equal(r.stateBonus(undefined, them.states), 0);
+  // A wanted state outranks a newer, more active profile from elsewhere.
+  assert.ok(r.PREFERRED_STATE_BONUS > 6 + 6);
+});
+
 test('matching is two-way', () => {
   const man = { prefs: { partnerMaxAge: 30 }, seen: { age: 45, maritalStatus: 'Divorced' } };
   const woman = { prefs: { partnerMaxAge: 35 }, seen: { age: 28, maritalStatus: 'Never married' } };

@@ -14,12 +14,12 @@ export async function withPhotos<T extends { photos?: string[] }>(card: T, prima
 export function toPublicCard(
   id: string, d: Record<string, any>, now: Date, viewerMatched: boolean, viewer?: Record<string, any>,
 ) {
-  // Partner preferences are private, so they never reach another member.
   const {
     dateOfBirth, live, approvedAt, gender, lastActiveAt, held, reportCount, nearbyOptIn, paused, showOnline,
-    partnerCaste, partnerCasteStrict, partnerMinAge, partnerMaxAge, partnerMaritalStatuses, partnerSects,
-    pendingIn, answeredIn, expiredIn, premiumUntil, ...rest
+    pendingIn, answeredIn, expiredIn, premiumUntil, ...all
   } = d;
+  // Partner preferences are private, so they never reach another member.
+  const rest = Object.fromEntries(Object.entries(all).filter(([k]) => !(R.PARTNER_PREF_KEYS as string[]).includes(k)));
   const active = (lastActiveAt as Timestamp | undefined)?.toMillis();
   const age = R.ageOn(dateOfBirth, now);
   const score = viewer ? R.mutualScore(scoreInputOf(viewer, now), scoreInputOf(d, now)) : undefined;
@@ -46,9 +46,12 @@ export function scoreInputOf(d: Record<string, any>, now: Date): R.ScoreInput {
   };
 }
 
-/** How a profile ranks in a deck, from the fit the viewer already has. */
-export function rankOf(match: number, d: Record<string, any>, now: Date): number {
-  return R.deckRank(match, {
+/**
+ * How a profile ranks in a deck, from the fit the viewer already has. A profile
+ * from a state in the viewer's [prefs] comes first.
+ */
+export function rankOf(match: number, d: Record<string, any>, now: Date, prefs?: R.PartnerPrefs): number {
+  return R.stateBonus(prefs, statesOf(d)) + R.deckRank(match, {
     approvedAt: (d.approvedAt as Timestamp | undefined)?.toMillis(),
     lastActiveAt: (d.lastActiveAt as Timestamp | undefined)?.toMillis(),
     aboutMe: d.aboutMe, photoCount: (d.photoPaths ?? []).length, verifiedDocs: d.verifiedDocs,
@@ -59,7 +62,14 @@ export function rankOf(match: number, d: Record<string, any>, now: Date): number
 export function seenOf(d: Record<string, any>, now: Date): R.Seen {
   return {
     age: typeof d.dateOfBirth === 'number' ? R.ageOn(d.dateOfBirth, now) : 0,
-    maritalStatus: d.maritalStatus, sect: d.sect, caste: R.seenCaste(d),
+    maritalStatus: d.maritalStatus, sect: d.sect, caste: R.seenCaste(d), states: statesOf(d),
   };
+}
+
+/** The states of a profile's permanent and current addresses, for partner preferences. */
+export function statesOf(d: Record<string, any>): string[] {
+  const home = typeof d.location === 'string' ? (d.location.split(',')[1] ?? '').trim() : '';
+  const current = typeof d.currentState === 'string' ? d.currentState.trim() : '';
+  return [...new Set([home, current].filter(Boolean))];
 }
 

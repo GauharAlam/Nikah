@@ -25,6 +25,7 @@ service cloud.firestore {
     function shortTexts(d) {
       return ('' + d.get('managedBy', '') + d.get('gender', '') + d.get('maritalStatus', '') + d.get('marriageReadiness', '')
         + d.get('homeCity', '') + d.get('homeState', '') + d.get('homeCountry', '') + d.get('workCity', '')
+        + d.get('currentState', '') + d.get('currentCountry', '')
         + d.get('caste', '') + d.get('height', '') + d.get('phoneCode', '') + d.get('phoneNumber', '') + d.get('phone', '')
         + d.get('qualification', '') + d.get('profession', '') + d.get('incomeRange', '') + d.get('sect', '')
         + d.get('children', '') + d.get('photoPrivacy', '') + d.get('inviteCode', '') + d.get('prayer', '')
@@ -49,7 +50,7 @@ service cloud.firestore {
     function validDraft(d) {
       return d.keys().hasOnly([
           'managedBy', 'fullName', 'gender', 'maritalStatus', 'marriageReadiness', 'homeCity', 'homeState',
-          'homeCountry', 'workCity', 'workSameAsHome', 'dateOfBirth', 'caste', 'partnerCaste', 'height',
+          'homeCountry', 'workCity', 'currentState', 'currentCountry', 'workSameAsHome', 'dateOfBirth', 'caste', 'partnerCaste', 'height',
           'phoneCode', 'phoneNumber', 'phone', 'almaMaters', 'qualification', 'qualificationGraduate',
           'profession', 'incomeRange', 'company', 'photos', 'aboutMe', 'step', 'stepVersion', 'sect', 'children',
           'photoPrivacy', 'showCaste', 'allowFamilyShare', 'showOnline', 'intentConfirmed', 'dataConsent', 'candidateConsent',
@@ -58,6 +59,7 @@ service cloud.firestore {
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',
           'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests',
           'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict',
+          'partnerStates', 'partnerStatesStrict',
           'email', 'quickStart', 'madhab', 'brothers', 'sisters', 'interests', 'smoking', 'fitness'
         ])
         && under(d, 'fullName', 80) && under(d, 'email', 120)
@@ -70,8 +72,9 @@ service cloud.firestore {
         && shortTexts(d)
         && under(d, 'partnerCaste', 40)
         && prefAge(d, 'partnerMinAge') && prefAge(d, 'partnerMaxAge')
-        && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects')
-        && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool);
+        && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects') && prefList(d, 'partnerStates')
+        && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool)
+        && (!('partnerStatesStrict' in d) || d.partnerStatesStrict == null || d.partnerStatesStrict is bool);
     }
 
     // The update and maintenance switches, read before anyone signs in.

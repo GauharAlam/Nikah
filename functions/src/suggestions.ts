@@ -82,7 +82,7 @@ export async function offerProfileOfDay(uid: string, me: Record<string, any>, no
     if (lastActive !== undefined && t - lastActive > lim.staleDays * 86400000) return [];
     if (!R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(d).prefs, seen: seenOf(d, now) })) return [];
     const score = R.mutualScore(viewer, scoreInputOf(d, now));
-    return [{ id: doc.id, score, rank: rankOf(score, d, now) }];
+    return [{ id: doc.id, score, rank: rankOf(score, d, now, mine.prefs) }];
   });
   const pick = R.pickProfileOfDay(candidates, new Set(picked.docs.map((d) => d.id)));
   if (!pick) return null;
