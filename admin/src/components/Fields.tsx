@@ -12,8 +12,14 @@ const GROUPS: { title: string; fields: [string, string][] }[] = [
     ],
   },
   {
-    title: 'Location',
-    fields: [['homeCity', 'Home city'], ['homeState', 'State'], ['homeCountry', 'Country'], ['location', 'Location'], ['country', 'Country'], ['workCity', 'Works in'], ['familyLocation', 'Family lives in']],
+    title: 'Address',
+    fields: [
+      ['homeCity', 'Permanent: city'], ['homeState', 'Permanent: state'], ['homeCountry', 'Permanent: country'],
+      ['location', 'Permanent address'], ['country', 'Country'],
+      ['workSameAsHome', 'Current same as permanent'],
+      ['workCity', 'Current: city'], ['currentState', 'Current: state'], ['currentCountry', 'Current: country'],
+      ['familyLocation', 'Family lives in'],
+    ],
   },
   {
     title: 'Education and work',
@@ -43,6 +49,7 @@ const GROUPS: { title: string; fields: [string, string][] }[] = [
     fields: [
       ['partnerMinAge', 'Youngest'], ['partnerMaxAge', 'Oldest'], ['partnerMaritalStatuses', 'Marital status'],
       ['partnerSects', 'Sects'], ['partnerCaste', 'Caste'], ['partnerCasteStrict', 'Caste is strict'],
+      ['partnerStates', 'States'], ['partnerStatesStrict', 'Only these states'],
     ],
   },
   {
