@@ -14,23 +14,36 @@ void main() {
       expect(<int>[1, 2, 3, 4].map((int s) => WardProfile.migrateStep(s, null)), everyElement(1));
       expect(WardProfile.migrateStep(5, null), 4, reason: 'education');
       expect(WardProfile.migrateStep(6, null), 5, reason: 'photos');
-      expect(WardProfile.migrateStep(7, null), 6, reason: 'verification');
+      expect(WardProfile.migrateStep(7, null), 7, reason: 'verification');
     });
 
-    test('a draft from the six-step flow skips past the new partner page', () {
+    test('a draft from the six-step flow resumes at the matching step', () {
       expect(WardProfile.migrateStep(1, 2), 1);
-      expect(WardProfile.migrateStep(2, 2), 2);
+      expect(WardProfile.migrateStep(2, 2), 1, reason: 'height and who it is for moved to step 1');
       expect(WardProfile.migrateStep(3, 2), 4, reason: 'education');
       expect(WardProfile.migrateStep(4, 2), 5, reason: 'photos');
-      expect(WardProfile.migrateStep(5, 2), 6, reason: 'verification');
-      expect(WardProfile.migrateStep(6, 2), 7, reason: 'review');
+      expect(WardProfile.migrateStep(5, 2), 7, reason: 'verification');
+      expect(WardProfile.migrateStep(6, 2), 8, reason: 'review');
+    });
+
+    test('a draft with the partner on step 3 moves the partner after everything about the member', () {
+      expect(WardProfile.migrateStep(1, 3), 1);
+      expect(WardProfile.migrateStep(2, 3), 1, reason: 'height and who it is for moved to step 1');
+      expect(WardProfile.migrateStep(3, 3), 4, reason: 'the partner, all optional, now comes later');
+      expect(WardProfile.migrateStep(4, 3), 4, reason: 'education');
+      expect(WardProfile.migrateStep(5, 3), 5, reason: 'photos');
+      expect(WardProfile.migrateStep(6, 3), 7, reason: 'verification');
+      expect(WardProfile.migrateStep(7, 3), 8, reason: 'review');
     });
 
     test('a current draft keeps its step', () {
-      expect(WardProfile.migrateStep(3, 3), 3);
-      expect(WardProfile.migrateStep(7, 3), 7);
+      expect(WardProfile.migrateStep(3, 4), 3);
+      expect(WardProfile.migrateStep(8, 4), 8);
       expect(WardProfile.migrateStep(null, null), 1);
-      expect(const WardProfile(onboardingStep: 3).toDraft(qualificationGraduate: true)['stepVersion'], 3);
+      expect(const WardProfile(onboardingStep: 3).toDraft(qualificationGraduate: true)['stepVersion'], 4);
+      // Saved on the phone: the step survives, and an older save is moved along.
+      expect(WardProfile.decode(WardProfile.encode(const WardProfile(onboardingStep: 6)))!.onboardingStep, 6);
+      expect(WardProfile.fromJson(<String, dynamic>{'onboardingStep': 3}).onboardingStep, 4);
     });
   });
 

@@ -83,15 +83,15 @@ void main() {
     final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: _at(2));
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
-    expect(find.text('Personal and family'), findsOneWidget);
+    expect(find.text('Where is home?'), findsOneWidget);
     expect(find.byKey(const Key('onboarding_back')), findsOneWidget);
 
-    await tap(tester, find.byKey(const Key('who_family')));
+    await tap(tester, find.byKey(const Key('current_same_as_home')));
     await tap(tester, find.byKey(const Key('onboarding_back')));
-    expect(find.text('Basic information'), findsOneWidget);
+    expect(find.text("Let's start with you"), findsOneWidget);
     expect(find.byKey(const Key('onboarding_back')), findsNothing, reason: 'nothing before the first step');
     expect(store.profile!.onboardingStep, 1);
-    expect(store.profile!.managedBy, 'family', reason: 'the choice on step 2 is kept');
+    expect(store.profile!.workSameAsHome, isFalse, reason: 'the choice on step 2 is kept');
 
     await drain(tester);
   });
@@ -102,25 +102,25 @@ void main() {
     final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: _at(4));
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
-    expect(find.text('Education & profession'), findsOneWidget);
+    expect(find.text('Your studies and work'), findsOneWidget);
 
     await systemBack(tester);
-    expect(find.byKey(const Key('partner_step_note')), findsOneWidget, reason: 'the partner page');
+    expect(find.text('Your deen and family'), findsOneWidget);
     await systemBack(tester);
-    expect(find.text('Personal and family'), findsOneWidget);
+    expect(find.text('Where is home?'), findsOneWidget);
     await systemBack(tester);
-    expect(find.text('Basic information'), findsOneWidget);
+    expect(find.text("Let's start with you"), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('full_name')), 'Sara Begum');
     await systemBack(tester);
-    expect(find.text('Basic information'), findsNothing, reason: 'it left the form');
+    expect(find.text("Let's start with you"), findsNothing, reason: 'it left the form');
     expect(router.routerDelegate.currentConfiguration.uri.path, AppRoutes.homeDiscovery);
     expect(store.profile!.displayName, 'Sara Begum', reason: 'saved on the way out');
 
     // Coming back opens the same step with the same details.
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
-    expect(find.text('Basic information'), findsOneWidget);
+    expect(find.text("Let's start with you"), findsOneWidget);
     expect(find.text('Sara Begum'), findsOneWidget);
     await drain(tester);
   });
@@ -138,7 +138,7 @@ void main() {
   });
 
   testWidgets('from the documents screen, a button leads back to the profile steps', (WidgetTester tester) async {
-    final (_, GoRouter router) = await pumpApp(tester, prefs: _at(6));
+    final (_, GoRouter router) = await pumpApp(tester, prefs: _at(7));
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
     await tap(tester, find.byKey(const Key('step_doc_name-proof')));
@@ -148,7 +148,7 @@ void main() {
     expect(leave, findsOneWidget);
     await tap(tester, leave);
     expect(router.state.uri.path, AppRoutes.onboarding);
-    expect(find.byKey(const Key('onboarding_next')), findsOneWidget, reason: 'back on step 6, ready to go on');
+    expect(find.byKey(const Key('onboarding_next')), findsOneWidget, reason: 'back on step 7, ready to go on');
     await drain(tester);
   });
 

@@ -109,8 +109,8 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       expect(tester.widget<PrimaryButton>(find.byKey(const Key('partner_prefs_save'))).onPressed, isNull,
           reason: 'nothing to save yet');
-      await tester.scrollUntilVisible(find.byKey(const Key('partner_sect_Sunni')), -200,
-          scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(tester.element(find.byKey(const Key('partner_sect_Sunni'))), alignment: 0.5);
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('partner_sect_Sunni')));
       await tester.pump();
@@ -129,13 +129,47 @@ void main() {
       expect(find.textContaining('Preferences saved'), findsOneWidget);
     });
 
+    testWidgets('several states can be chosen, and made the only ones', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const PartnerPreferencesScreen());
+      expect(find.byKey(const Key('partner_states_strict')), findsNothing, reason: 'no states yet');
+      await tester.scrollUntilVisible(find.byKey(const Key('pick_partner_states')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('pick_partner_states')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('partner_state_search')), 'del');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('partner_state_Delhi')));
+      await tester.enterText(find.byKey(const Key('partner_state_search')), 'bih');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('partner_state_Bihar')));
+      await tester.pump();
+      expect(find.text('2/10 selected'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('partner_state_done')));
+      await tester.pumpAndSettle();
+      expect(find.text('Delhi, Bihar'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_states_strict')), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('People from these states come first. Others are still shown.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('partner_states_strict')));
+      await tester.pump();
+      expect(find.text('Only members from these states will appear.'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      expect(backend.partnerPrefs, const PartnerPrefs(states: <String>['Delhi', 'Bihar'], statesStrict: true));
+    });
+
     testWidgets('a refused save says why and keeps the screen open', (WidgetTester tester) async {
       await signIn(tester);
       await showRouted(tester, const PartnerPreferencesScreen());
       await tester.tap(find.byKey(const Key('partner_marital_Divorced')));
       await tester.pump();
       backend.failOn = 'partnerPrefs';
-      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_prefs_save')), 200,
+          scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('partner_prefs_save')));
       await tester.pumpAndSettle();
@@ -178,6 +212,8 @@ void main() {
         'Lucknow, Uttar Pradesh, India', 'Aligarh Muslim University', 'B.Tech / BE', 'Software Engineer / Developer',
       ]) {
         await tester.scrollUntilVisible(find.text(value), 300, scrollable: find.byType(Scrollable).first);
+        // The jump needs a frame before the next value is looked for.
+        await tester.pump();
         expect(find.text(value), findsOneWidget);
       }
     });
@@ -214,6 +250,7 @@ void main() {
       expect(backend.calls, isNot(contains('submitEdits')));
 
       await tester.scrollUntilVisible(find.byKey(const Key('pick_madhab')), 300, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.tap(find.byKey(const Key('pick_madhab')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Salafi').last);

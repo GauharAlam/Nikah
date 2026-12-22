@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
+import 'package:nikah_app/widgets/profile_form.dart';
 import 'package:nikah_app/config/app_config.dart';
 import 'package:nikah_app/app_router.dart';
 import 'package:nikah_app/l10n/app_strings.dart';
@@ -98,18 +99,30 @@ void main() {
     await tap(tester, find.byKey(const Key('start_profile')));
     final Finder next = find.byKey(const Key('onboarding_next'));
 
-    // 1 — basic information: empty fields are refused.
+    // Part 1, step 1 — the basics: empty fields are refused.
     await tap(tester, next);
-    expect(find.text('Basic information'), findsOneWidget);
+    expect(find.text("Let's start with you"), findsOneWidget);
+    expect(find.byKey(const Key('onboarding_error')), findsOneWidget);
+    expect(find.text('About you · Step 1 of 5'), findsOneWidget);
     // Name and gender come from quick start.
     expect(find.text('Sara Khan'), findsOneWidget);
-    expect(find.text('Female'), findsOneWidget);
+    expect(tester.widget<ChoicePill>(find.byKey(const Key('gender_Female'))).selected, isTrue);
+    await tap(tester, find.byKey(const Key('who_self')));
     await tap(tester, find.byKey(const Key('pick_dob')));
     await tap(tester, find.text('OK'));
-    await tap(tester, find.byKey(const Key('pick_marital')));
-    await tap(tester, find.text('Never married'));
-    await tap(tester, find.byKey(const Key('pick_readiness')));
-    await tap(tester, find.text('Ready within 1 year'));
+    await tap(tester, find.byKey(const Key('pick_height')));
+    await sheetTap(tester, find.text('5\'4"'));
+    await tap(tester, find.byKey(const Key('marital_Never married')));
+    expect(find.byKey(const Key('children_No children')), findsNothing, reason: 'only asked after a marriage');
+    await tap(tester, find.byKey(const Key('readiness_Ready within 1 year')));
+    expect(find.byKey(const Key('phone_verified')), findsOneWidget);
+    expect(find.text('Next: Address'), findsOneWidget);
+    await tap(tester, next);
+
+    // Step 2 — both addresses.
+    expect(find.text('Where is home?'), findsOneWidget);
+    await tap(tester, next);
+    expect(find.text('Choose your permanent address.'), findsOneWidget);
     await tap(tester, find.byKey(const Key('pick_home')));
     await tap(tester, find.text('Select country'));
     await tap(tester, find.text('India'));
@@ -118,28 +131,29 @@ void main() {
     await tap(tester, find.text('Select city'));
     await tap(tester, find.text('Rohini'));
     await tap(tester, find.widgetWithText(FilledButton, 'Done'));
-    expect(find.byKey(const Key('phone_verified')), findsOneWidget);
+    expect(find.text('Rohini, Delhi, India'), findsOneWidget);
+    // Living somewhere else now needs that address too.
+    await tap(tester, find.byKey(const Key('current_same_as_home')));
+    await tap(tester, next);
+    expect(find.text('Choose your current address.'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('pick_work')));
+    await tap(tester, find.text('Select state or region'));
+    await tap(tester, find.text('Bihar').last);
+    await tap(tester, find.text('Select city'));
+    await sheetTap(tester, find.text('Patna'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Done'));
+    expect(find.text('Patna, Bihar, India'), findsOneWidget);
     await tap(tester, next);
 
-    // 2 — personal and family: caste and family details are optional.
-    await tap(tester, find.byKey(const Key('who_self')));
-    await tap(tester, find.byKey(const Key('pick_height')));
-    await sheetTap(tester, find.text('5\'4"'));
-    // The school of thought is required.
+    // Step 3 — deen and family: only the school of thought is required.
     await tap(tester, next);
     expect(find.text('Select your school of thought.'), findsOneWidget);
-    await tap(tester, find.byKey(const Key('pick_madhab')));
-    await sheetTap(tester, find.text('Hanafi'));
-    expect(find.byKey(const Key('partner_age')), findsNothing, reason: 'the partner has a page of its own');
+    await tap(tester, find.byKey(const Key('madhab_Hanafi')));
+    await tap(tester, find.byKey(const Key('brothers_2')));
+    expect(find.byKey(const Key('partner_age')), findsNothing, reason: 'the partner comes after all about you');
     await tap(tester, next);
 
-    // 3 — your future partner, on its own page. All of it is optional.
-    expect(find.text('Your future partner'), findsWidgets);
-    expect(find.byKey(const Key('partner_step_note')), findsOneWidget);
-    expect(find.byKey(const Key('pick_height')), findsNothing, reason: 'nothing about yourself here');
-    await tap(tester, next);
-
-    // 4 — education: non-graduates cannot continue.
+    // Step 4 — studies and work: non-graduates cannot continue.
     await tap(tester, find.byKey(const Key('pick_alma')));
     await tap(tester, find.text('Aligarh Muslim University'));
     await tap(tester, find.byKey(const Key('alma_done')));
@@ -150,27 +164,43 @@ void main() {
     await tap(tester, find.byKey(const Key('pick_qualification')));
     await sheetTap(tester, find.text('MBA'));
     await tap(tester, find.byKey(const Key('pick_profession')));
-    await sheetTap(tester, find.text('Doctor'));
+    await sheetTap(tester, find.text('HR / Human Resources'));
     await tap(tester, next);
 
-    // 5 — photos
+    // Step 5 — about you and photos. Next asks for a photo first.
     await tap(tester, next);
     expect(store.profile!.photos, <String>[photo]);
     await tap(tester, next);
 
-    // 6 — verification
+    // Part 1 is done: a page of its own says so, and what comes next.
+    expect(find.byKey(const Key('part_break')), findsOneWidget);
+    expect(find.text('About you: done'), findsOneWidget);
+    await tap(tester, next);
+
+    // Part 2, step 6 — your future partner, on its own page. All of it is optional.
+    expect(find.text('Who are you hoping to marry?'), findsOneWidget);
+    expect(find.byKey(const Key('partner_step_note')), findsOneWidget);
+    expect(find.byKey(const Key('pick_height')), findsNothing, reason: 'nothing about yourself here');
+    await tap(tester, next);
+    expect(find.text('Your future partner: done'), findsOneWidget);
+    await tap(tester, next);
+
+    // Part 3, step 7 — verification
     expect(find.byKey(const Key('step_doc_name-proof')), findsOneWidget);
     await tap(tester, next);
 
-    // 7 — review
-    expect(find.text('Review and submit'), findsOneWidget);
-    // The partner page can be reopened from the review, and leads back here.
-    await tap(tester, find.byKey(const Key('edit_step_3')));
+    // Step 8 — review, in the three parts.
+    expect(find.text('One last look'), findsOneWidget);
+    expect(find.text('Needs a look'), findsNothing, reason: 'every step is complete');
+    expect(store.profile!.brothers, '2');
+    expect(store.profile!.currentState, 'Bihar');
+    // A step opened from the review leads straight back to it.
+    await tap(tester, find.byKey(const Key('edit_step_6')));
     expect(find.byKey(const Key('partner_step_note')), findsOneWidget);
-    for (int i = 0; i < 4; i++) {
-      await tap(tester, next);
-    }
-    expect(find.text('Review and submit'), findsOneWidget);
+    expect(find.text('Save and back to review'), findsOneWidget);
+    await tap(tester, next);
+    expect(find.text('One last look'), findsOneWidget);
+    await tap(tester, next);
     expect(store.isLoggedIn, isFalse, reason: 'intent and consent are required');
     await tap(tester, find.byKey(const Key('confirm_intent')));
     await tap(tester, find.byKey(const Key('confirm_consent')));
@@ -247,7 +277,7 @@ void main() {
     expect(store.isSignedIn, isTrue);
     router.go(AppRoutes.onboarding);
     await tester.pumpAndSettle();
-    expect(find.text('Add your photos'), findsOneWidget);
+    expect(find.text('Show who you are'), findsOneWidget);
     await drain(tester);
   });
 
@@ -733,7 +763,11 @@ void main() {
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
         'bk_profile': WardProfile.encode(
-          const WardProfile(onboardingStep: 2, height: '5\'4"', madhab: 'Hanafi', quickStart: true),
+          WardProfile(
+            onboardingStep: 1, displayName: 'Sara', hasGender: true, height: '5\'4"', madhab: 'Hanafi',
+            dateOfBirth: DateTime(1998), maritalStatus: 'Never married', marriageReadiness: 'Ready within 1 year',
+            quickStart: true,
+          ),
         ),
       },
     );
@@ -747,7 +781,7 @@ void main() {
     expect(find.byKey(const Key('onboarding_error')), findsOneWidget, reason: 'their phone is required');
     await tester.enterText(find.byKey(const Key('subject_phone')), '+919876543210');
     await tap(tester, find.byKey(const Key('onboarding_next')));
-    expect(find.byKey(const Key('partner_step_note')), findsOneWidget, reason: 'on to the partner page');
+    expect(find.text('Where is home?'), findsOneWidget, reason: 'on to the address');
     await drain(tester);
   });
 

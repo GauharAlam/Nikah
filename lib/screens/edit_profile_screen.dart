@@ -16,6 +16,7 @@ import '../widgets/interests_fields.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/photo_manager.dart';
 import '../widgets/upload_progress.dart';
+import '../widgets/address_fields.dart';
 import '../widgets/picker_sheets.dart';
 
 /// Lets an approved member change the profile they built in onboarding, with
@@ -178,7 +179,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       tr('Marital status'): _d.maritalStatus,
       tr('Marriage readiness'): _d.marriageReadiness,
       tr('Height'): _d.height,
-      tr('Home city'): _d.city,
+      tr('Permanent address'): _d.city,
+      if (!_d.workSameAsHome) tr('Current address'): _d.workCity,
       tr('Alma mater'): _d.almaMaters.join(),
       tr('Education'): _d.qualification,
       tr('Profession'): _d.profession,
@@ -282,10 +284,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   List<Widget> _basics() {
-    final String home = <String>[_d.city, _d.homeState, _d.country]
-        .where((String s) => s.isNotEmpty)
-        .join(', ');
     return <Widget>[
+      _heading(tr('Basics')),
       _label(tr('Full name'), required: true),
       _text('full_name', _name, tr('Enter your full name'), max: 20),
       _label(tr('Marital status'), required: true),
@@ -327,23 +327,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose(tr('Height'), OptionLists.heights,
             (String v) => _set(_d.copyWith(height: v))),
       ),
-      _label(tr('Home city'), required: true),
-      PickerField(
-        key: const Key('pick_home'),
-        icon: Icons.home_outlined,
-        value: home,
-        hint: tr('Choose home city'),
-        onTap: () async {
-          final PickedLocation? p = await showLocationSheet(
-            context,
-            title: tr('Your home city'),
-            initial: PickedLocation(_d.country, _d.homeState, _d.city),
-          );
-          if (p != null) {
-            _set(_d.copyWith(country: p.country, homeState: p.region, city: p.city));
-          }
-        },
+      _heading(tr('Address')),
+      AddressFields(
+        value: _d,
+        onChanged: _set,
+        label: (String text, bool required) => _label(text, required: required),
       ),
+      _heading(tr('Deen and family')),
       _label(tr('Caste (optional)')),
       PickerField(
         key: const Key('pick_caste'),
@@ -371,8 +361,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose(tr('School of thought'), OptionLists.madhabs,
             (String v) => _set(_d.copyWith(madhab: v))),
       ),
-      _label(tr('About you')),
-      _text('about_me', _about, tr('A few lines in your own words'), lines: 4, max: 1000),
     ];
   }
 
@@ -431,7 +419,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   List<Widget> _family() {
     return <Widget>[
-      _heading(tr('Your family')),
       _label(tr('Family type')),
       PickerField(
         key: const Key('pick_family_type'),
@@ -468,6 +455,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose(tr('Total number of sisters'), OptionLists.siblingNumbers,
             (String v) => _set(_d.copyWith(sisters: v))),
       ),
+    ];
+  }
+
+  /// In their own words, and what they enjoy: the last part of "about you",
+  /// as in the profile steps.
+  List<Widget> _aboutYou() {
+    return <Widget>[
+      _heading(tr('About you')),
+      _label(tr('In your own words')),
+      _text('about_me', _about, tr('A few lines in your own words'), lines: 4, max: 1000),
       InterestsFields(draft: _d, onChanged: _set),
     ];
   }
@@ -494,9 +491,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
         children: <Widget>[
           ..._photos(),
+          // In the order of the profile steps: everything about the member.
           ..._basics(),
-          ..._education(),
           ..._family(),
+          ..._education(),
+          ..._aboutYou(),
           const SizedBox(height: 26),
           PrimaryButton(
             key: const Key('edit_save'),

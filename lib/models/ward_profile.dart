@@ -61,7 +61,7 @@ extension QuranComfortX on QuranComfort {
   };
 }
 
-/// The ward account — built through the 4-step onboarding and shown in
+/// The ward account — built through the 8-step onboarding and shown in
 /// profile / edit screens.
 class WardProfile {
   final String displayName;
@@ -90,7 +90,12 @@ class WardProfile {
   final String maritalStatus;
   final String marriageReadiness;
   final String homeState;
+
+  /// The current address: city, state and country. The city keeps its old
+  /// name, `workCity`. When [workSameAsHome] is on, it is the permanent one.
   final String workCity;
+  final String currentState;
+  final String currentCountry;
   final bool workSameAsHome;
   final String caste;
   final PartnerPrefs partnerPrefs;
@@ -174,6 +179,8 @@ class WardProfile {
     this.marriageReadiness = '',
     this.homeState = '',
     this.workCity = '',
+    this.currentState = '',
+    this.currentCountry = '',
     this.workSameAsHome = true,
     this.caste = '',
     this.partnerPrefs = const PartnerPrefs(),
@@ -244,6 +251,8 @@ class WardProfile {
     String? marriageReadiness,
     String? homeState,
     String? workCity,
+    String? currentState,
+    String? currentCountry,
     bool? workSameAsHome,
     String? caste,
     PartnerPrefs? partnerPrefs,
@@ -313,6 +322,8 @@ class WardProfile {
       marriageReadiness: marriageReadiness ?? this.marriageReadiness,
       homeState: homeState ?? this.homeState,
       workCity: workCity ?? this.workCity,
+      currentState: currentState ?? this.currentState,
+      currentCountry: currentCountry ?? this.currentCountry,
       workSameAsHome: workSameAsHome ?? this.workSameAsHome,
       caste: caste ?? this.caste,
       partnerPrefs: partnerPrefs ?? this.partnerPrefs,
@@ -399,6 +410,8 @@ class WardProfile {
     'marriageReadiness': marriageReadiness,
     'homeState': homeState,
     'workCity': workCity,
+    'currentState': currentState,
+    'currentCountry': currentCountry,
     'workSameAsHome': workSameAsHome,
     'caste': caste,
     'partnerPrefs': partnerPrefs.toWire(),
@@ -409,6 +422,7 @@ class WardProfile {
     'company': company,
     'photos': photos,
     'onboardingStep': onboardingStep,
+    'stepVersion': stepVersion,
     'sect': sect,
     'madhab': madhab,
     'children': children,
@@ -477,6 +491,8 @@ class WardProfile {
     marriageReadiness: json['marriageReadiness'] as String? ?? '',
     homeState: json['homeState'] as String? ?? '',
     workCity: json['workCity'] as String? ?? '',
+    currentState: json['currentState'] as String? ?? '',
+    currentCountry: json['currentCountry'] as String? ?? '',
     workSameAsHome: json['workSameAsHome'] as bool? ?? true,
     caste: json['caste'] as String? ?? '',
     partnerPrefs: json['partnerPrefs'] is Map
@@ -488,7 +504,8 @@ class WardProfile {
     incomeRange: json['incomeRange'] as String? ?? '',
     company: json['company'] as String? ?? '',
     photos: (json['photos'] as List?)?.cast<String>() ?? const <String>[],
-    onboardingStep: json['onboardingStep'] as int? ?? 1,
+    // Saved on the phone before version 4, the steps were numbered as in version 3.
+    onboardingStep: migrateStep(json['onboardingStep'] as int?, json['stepVersion'] as int? ?? 3),
     sect: json['sect'] as String? ?? '',
     madhab: json['madhab'] as String? ?? '',
     children: json['children'] as String? ?? '',
@@ -518,6 +535,15 @@ class WardProfile {
     careerDescription: json['careerDescription'] as String? ?? '',
   );
 
+  /// The permanent address as one line, such as "Patna, Bihar, India".
+  String get permanentAddress =>
+      <String>[city, homeState, country].where((String s) => s.isNotEmpty).join(', ');
+
+  /// The current address as one line. The permanent one while they are the same.
+  String get currentAddress => workSameAsHome
+      ? permanentAddress
+      : <String>[workCity, currentState, currentCountry].where((String s) => s.isNotEmpty).join(', ');
+
   /// Full E.164 number, or empty when unset.
   String get e164Phone {
     final String digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
@@ -537,6 +563,8 @@ class WardProfile {
         'homeState': homeState,
         'homeCountry': country,
         'workCity': workSameAsHome ? city : workCity,
+        'currentState': workSameAsHome ? homeState : currentState,
+        'currentCountry': workSameAsHome ? country : currentCountry,
         'workSameAsHome': workSameAsHome,
         'dateOfBirth': dateOfBirth?.millisecondsSinceEpoch,
         'caste': caste,
@@ -554,7 +582,7 @@ class WardProfile {
         'photos': photos,
         'aboutMe': aboutMe,
         'step': onboardingStep,
-        'stepVersion': 3,
+        'stepVersion': stepVersion,
         'subjectPhone': subjectPhone,
         'sect': sect,
         'madhab': madhab,
@@ -592,10 +620,32 @@ class WardProfile {
         'halalLifestyle': halalLifestyle,
       };
 
+  /// The numbering of the steps today. Saved with the draft, so a change to
+  /// the steps can move a member who was part-way through to the right one.
+  static const int stepVersion = 4;
+
   /// Drafts saved under an older numbering resume at the matching step.
-  /// Version 3 gave "Your future partner" its own page, step 3.
+  /// Version 4 puts everything about the member first (steps 1 to 5), then the
+  /// future partner (6), then verification (7) and review (8).
   static int migrateStep(int? step, int? version) {
     if (step == null) return 1;
+    if (version == stepVersion) return step;
+    // Version 3: 1 basics, 2 personal and family, 3 partner, 4 education,
+    // 5 photos, 6 verification, 7 review. Height and who the profile is for
+    // moved to step 1, so someone on the old step 2 starts there again; the
+    // partner page, all optional, now comes after their own details.
+    final int v3 = _migrateToV3(step, version);
+    return switch (v3) {
+      <= 2 => 1,
+      3 || 4 => 4,
+      5 => 5,
+      6 => 7,
+      _ => 8,
+    };
+  }
+
+  /// Version 3 gave "Your future partner" its own page, step 3.
+  static int _migrateToV3(int step, int? version) {
     if (version == 3) return step;
     // Version 2: 1 basics, 2 personal and family, 3 education, 4 photos,
     // 5 verification, 6 review.
@@ -622,6 +672,8 @@ class WardProfile {
         homeState: d['homeState'] as String? ?? '',
         country: d['homeCountry'] as String? ?? '',
         workCity: d['workCity'] as String? ?? '',
+        currentState: d['currentState'] as String? ?? '',
+        currentCountry: d['currentCountry'] as String? ?? '',
         workSameAsHome: d['workSameAsHome'] as bool? ?? true,
         dateOfBirth: d['dateOfBirth'] == null
             ? null

@@ -216,7 +216,9 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
             _row('Managed by', d['managedBy']),
             _row('Status', d['maritalStatus']),
             _row('Readiness', d['marriageReadiness']),
-            _row('Home', d['homeCity']),
+            _row('Permanent', <Object?>[d['homeCity'], d['homeState'], d['homeCountry']].whereType<String>().where((String v) => v.isNotEmpty).join(', ')),
+            if (d['workSameAsHome'] == false)
+              _row('Current', <Object?>[d['workCity'], d['currentState'], d['currentCountry']].whereType<String>().where((String v) => v.isNotEmpty).join(', ')),
             _row('Education', d['qualification']),
             _row('Alma mater', d['almaMaters']),
             _row('Profession', d['profession']),

@@ -81,7 +81,19 @@ class MatchProfile {
 
   // Shown on the full profile, section by section.
   final String prayer;
+  /// The city of the current address. Its old name stays, for older builds.
   final String workCity;
+
+  /// The state of the current address. Empty on profiles made before it was asked.
+  final String currentState;
+
+  /// Where they live now, such as "Delhi, Delhi", or empty when it is the
+  /// same city as [location], the permanent address.
+  String get currentAddress {
+    final String now = <String>[workCity, currentState].where((String s) => s.isNotEmpty).join(', ');
+    final String home = location.split(',').first.trim().toLowerCase();
+    return workCity.trim().isEmpty || workCity.trim().toLowerCase() == home ? '' : now;
+  }
   final String employmentStatus;
   final String educationStatus;
   final String graduationYear;
@@ -153,6 +165,7 @@ class MatchProfile {
     this.gender = 'male',
     this.prayer = '',
     this.workCity = '',
+    this.currentState = '',
     this.employmentStatus = '',
     this.educationStatus = '',
     this.graduationYear = '',
@@ -240,6 +253,7 @@ class MatchProfile {
       replyRate: 0,
       prayer: c['prayer'] as String? ?? '',
       workCity: c['workCity'] as String? ?? '',
+      currentState: c['currentState'] as String? ?? '',
       employmentStatus: c['employmentStatus'] as String? ?? '',
       educationStatus: c['educationStatus'] as String? ?? '',
       graduationYear: '${c['graduationYear'] ?? ''}',
@@ -300,6 +314,7 @@ class MatchProfile {
     'professionField': professionField,
     'prayer': prayer,
     'workCity': workCity,
+    'currentState': currentState,
     'employmentStatus': employmentStatus,
     'educationStatus': educationStatus,
     'graduationYear': graduationYear,
@@ -358,6 +373,7 @@ class MatchProfile {
     professionField: json['professionField'] as String? ?? '',
     prayer: json['prayer'] as String? ?? '',
     workCity: json['workCity'] as String? ?? '',
+    currentState: json['currentState'] as String? ?? '',
     employmentStatus: json['employmentStatus'] as String? ?? '',
     educationStatus: json['educationStatus'] as String? ?? '',
     graduationYear: json['graduationYear'] as String? ?? '',

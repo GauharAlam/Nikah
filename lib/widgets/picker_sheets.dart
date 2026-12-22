@@ -67,15 +67,19 @@ class PickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool filled = value.isNotEmpty;
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) == true;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        // Turns a little green once answered.
+        duration: still ? Duration.zero : const Duration(milliseconds: 260),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.slate200),
+          border: Border.all(color: filled ? AppTheme.brand.withValues(alpha: 0.45) : AppTheme.slate200),
         ),
         child: Row(
           children: <Widget>[
@@ -93,7 +97,13 @@ class PickerField extends StatelessWidget {
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
+            AnimatedSwitcher(
+              duration: still ? Duration.zero : const Duration(milliseconds: 220),
+              transitionBuilder: (Widget c, Animation<double> a) => ScaleTransition(scale: a, child: c),
+              child: filled
+                  ? const Icon(Icons.check_circle_rounded, key: ValueKey<bool>(true), size: 20, color: AppTheme.brand)
+                  : const Icon(Icons.chevron_right_rounded, key: ValueKey<bool>(false), color: AppTheme.slate400),
+            ),
           ],
         ),
       ),
@@ -503,6 +513,128 @@ class _LocationSheetState extends State<_LocationSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A searchable list to choose several from, up to [max]. Null when closed
+/// without Done.
+Future<List<String>?> showMultiOptionSheet(
+  BuildContext context, {
+  required String title,
+  required List<String> options,
+  required List<String> selected,
+  required int max,
+  String keyPrefix = 'multi',
+}) {
+  return showModalBottomSheet<List<String>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    builder: (_) => _MultiOptionSheet(
+      title: title, options: options, selected: selected, max: max, keyPrefix: keyPrefix,
+    ),
+  );
+}
+
+class _MultiOptionSheet extends StatefulWidget {
+  const _MultiOptionSheet({
+    required this.title,
+    required this.options,
+    required this.selected,
+    required this.max,
+    required this.keyPrefix,
+  });
+  final String title;
+  final List<String> options;
+  final List<String> selected;
+  final int max;
+  final String keyPrefix;
+
+  @override
+  State<_MultiOptionSheet> createState() => _MultiOptionSheetState();
+}
+
+class _MultiOptionSheetState extends State<_MultiOptionSheet> {
+  late final List<String> _picked = <String>[...widget.selected];
+  String _query = '';
+
+  void _toggle(String option) {
+    setState(() {
+      if (_picked.remove(option)) return;
+      if (_picked.length < widget.max) _picked.add(option);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String q = _query.trim().toLowerCase();
+    final List<String> shown = widget.options
+        .where((String o) => o.toLowerCase().contains(q) || tr(o).toLowerCase().contains(q))
+        .toList();
+    final bool full = _picked.length >= widget.max;
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.82,
+      child: SafeArea(
+        child: Column(
+          children: <Widget>[
+            _SheetHeader(widget.title),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                key: Key('${widget.keyPrefix}_search'),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: tr('Search'),
+                ),
+                onChanged: (String v) => setState(() => _query = v),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: <Widget>[
+                  for (final String o in shown)
+                    CheckboxListTile(
+                      key: Key('${widget.keyPrefix}_$o'),
+                      value: _picked.contains(o),
+                      activeColor: AppTheme.brand,
+                      title: Text(tr(o)),
+                      // A full list still lets one be taken off.
+                      enabled: _picked.contains(o) || !full,
+                      onChanged: (_) => _toggle(o),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      trArgs('{count}/{max} selected', <String, Object>{'count': _picked.length, 'max': widget.max}),
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.bodySmall,
+                    ),
+                  ),
+                  if (_picked.isNotEmpty)
+                    TextButton(
+                      key: Key('${widget.keyPrefix}_clear'),
+                      onPressed: () => setState(_picked.clear),
+                      child: Text(tr('Clear')),
+                    ),
+                  FilledButton(
+                    key: Key('${widget.keyPrefix}_done'),
+                    onPressed: () => Navigator.of(context).pop(_picked),
+                    child: Text(tr('Done')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
