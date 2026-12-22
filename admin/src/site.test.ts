@@ -14,7 +14,7 @@ describe('menu', () => {
     expect(admin).toContain('Settings');
     expect(admin).toContain('Chat with members');
     expect(admin).not.toContain('Legal records');
-    expect(labels({ role: 'admin', owner: true, scholar: false })).toEqual(expect.arrayContaining(['Legal records', 'Scholars & legal experts']));
+    expect(labels({ role: 'admin', owner: true, scholar: false })).toEqual(expect.arrayContaining(['Legal records', 'Scholars & experts']));
     expect(labels({ role: 'reviewer', owner: false, scholar: true })).toContain('Questions for you');
   });
   it('gives every page its own icon', () => {

@@ -34,7 +34,7 @@ prove the email is theirs, with Google or with the link we email.
 ## Signing in
 
 Google, or email and password. There is no sign-up. Password sign-in needs the Email/Password
-switch in Firebase, see [DEPLOYMENT.md](../docs/DEPLOYMENT.md#admin-website). How it is kept safe:
+switch in Firebase, see [DEPLOYMENT.md](../docs/DEPLOYMENT.md#email-and-password). How it is kept safe:
 [FIREBASE_SECURITY.md](../docs/FIREBASE_SECURITY.md#roles).
 
 ## Run it

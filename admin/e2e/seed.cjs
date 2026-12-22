@@ -77,7 +77,9 @@ async function main() {
   }
   const doc = 'verification/newsara/name-proof/id.jpg';
   await bucket.file(doc).save(img, { contentType: 'image/png' });
-  await db.doc('accounts/newsara/documents/name-proof').set({ status: 'pending', paths: [doc], submittedAt: Timestamp.fromMillis(now - 3000000) });
+  await bucket.file('verification/newsara/name-proof/old.jpg').save(img, { contentType: 'image/png' });
+  await db.doc('accounts/newsara/documents/name-proof').set({ status: 'pending', paths: [doc], submittedAt: Timestamp.fromMillis(now - 3000000),
+    previous: [{ paths: ['verification/newsara/name-proof/old.jpg'], status: 'resubmission_required', reason: 'This document type is not accepted. Please upload a government ID.', submittedAt: Timestamp.fromMillis(now - 90000000), reviewedAt: null }] });
   await db.doc('accounts/ayesha/documents/education-proof').set({ status: 'pending', paths: [doc], submittedAt: Timestamp.fromMillis(now - 7200000) });
 
   // Reports: Zoya is held after three, Farhan has two, plus a system flag.
@@ -108,6 +110,7 @@ async function main() {
     askedAt: Timestamp.fromMillis(now - 3600000), helpful: 0, reports: 0, listed: false,
   });
   await user('lawyer', { email: 'lawyer@nikah.test', emailVerified: true, password: 'test-pass-123' });
+  await user('advisor', { email: 'advisor@nikah.test', emailVerified: true, password: 'test-pass-123' });
   console.log('seeded');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

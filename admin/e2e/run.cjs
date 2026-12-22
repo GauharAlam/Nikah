@@ -87,6 +87,10 @@ async function passwordLink(email) {
   await row.getByRole('button', { name: 'Approve' }).click();
   await page.getByText('Document approved.').waitFor();
   check('document approve works', true);
+  // The file sent before the one that waits: an admin accepts it instead.
+  await page.getByRole('button', { name: 'Approve this one' }).click();
+  await page.getByText('Earlier upload approved.').waitFor();
+  check('an earlier upload can be approved', true);
 
   // Reports.
   await menu.getByRole('link', { name: /Reports/ }).click();
@@ -198,6 +202,19 @@ async function passwordLink(email) {
   await page.getByRole('button', { name: 'Add legal expert' }).click();
   await page.getByRole('cell', { name: /Advocate Nasreen Ali/ }).waitFor();
   check('a legal expert is added with their enrolment', await page.getByText('Bar Council of Delhi D/123/2015').isVisible());
+  await page.getByLabel('Relationship advisor').check();
+  await page.getByLabel('Their Google email').fill('advisor@nikah.test');
+  await page.getByLabel('Name members see').fill('Sana Khan');
+  check('an advisor cannot be added without what they studied', await page.getByText(/what our team checks for an advisor/).isVisible());
+  await page.getByLabel('Study 1: what').fill('MA Psychology');
+  await page.getByLabel('Study 1: where').fill('Jamia Millia Islamia');
+  await page.getByLabel('Work 1: what').fill('Family counsellor');
+  await page.getByLabel('Work 1: where').fill('City Counselling Centre');
+  await page.getByLabel('Work 1: year started').fill('2016');
+  await shot('11b-advisor');
+  await page.getByRole('button', { name: 'Add relationship advisor' }).click();
+  await page.getByRole('cell', { name: /Counsellor Sana Khan/ }).waitFor();
+  check('a relationship advisor is added', true);
   await menu.getByRole('link', { name: /Community questions/ }).click();
   await page.getByLabel('Who answers').first().selectOption('legal');
   await page.getByLabel('Topic').first().selectOption('nikahnama');

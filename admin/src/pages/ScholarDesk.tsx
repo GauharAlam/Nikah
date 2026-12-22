@@ -3,7 +3,7 @@ import { api, type QaAnswer, type QaReference, type ReferenceType, type ScholarQ
 import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkCards, ago, useAction, useLoad } from '../components/ui';
 import {
   ANSWER_MAX, CATEGORY_LABEL, DESK_LABEL, REFERENCE_HINT, REFERENCE_LABEL, STATUS_LABEL,
-  answerProblem, cleanReferences, referenceTypesOf,
+  answerProblem, cleanReferences, isScholarDesk, referenceTypesOf,
 } from '../qa';
 
 /**
@@ -32,7 +32,7 @@ export function ScholarDesk() {
     <div className="stack">
       <PageHead
         title="Questions for you"
-        intro={d ? `${d.me.title} ${d.me.name} · ${DESK_LABEL[d.me.madhab]}. You see ${d.me.madhab === 'legal' ? 'legal questions' : 'questions of your madhab'} only, never who asked.` : undefined}
+        intro={d ? `${d.me.title} ${d.me.name} · ${DESK_LABEL[d.me.madhab]}. You see ${isScholarDesk(d.me.madhab) ? 'questions of your madhab' : d.me.madhab === 'legal' ? 'legal questions' : 'questions for relationship advisors'} only, never who asked.` : undefined}
         actions={<Button small busy={desk.loading && !!d} onClick={() => void desk.reload()}>Refresh</Button>}
       />
       {desk.error && <ErrorBox error={desk.error} onRetry={() => void desk.reload()} />}
@@ -42,12 +42,16 @@ export function ScholarDesk() {
           <div className="card card-pad muted">
             {d.me.madhab === 'legal'
               ? 'Every answer needs at least one reference: the Act and section, or the judgment.'
+              : d.me.madhab === 'advisor'
+              ? 'Answer in simple words, from your training and work. A reference helps, but is not needed. For fiqh or law, ask them to send the question to a scholar or a legal expert.'
               : 'Every answer needs at least one reference: Quran, Hadith, a fiqh book or a Darul Ifta fatwa.'}{' '}
             {d.me.trusted
               ? 'Your answers go to members as soon as you send them.'
               : 'Your answers are read by the team before members see them.'}{' '}
             {d.me.madhab === 'legal'
               ? 'Explain the law in general. Do not advise on one case, offer your services or give your number: the Bar Council does not allow advocates to find work this way.'
+              : d.me.madhab === 'advisor'
+              ? "Give general guidance, not treatment, and do not offer your services or give your number. If somebody may be in danger, write the women's helpline 181 and the police 112 in your answer."
               : "For someone's own talaq or khula case, ask them to meet a local mufti or Darul Qaza."}
           </div>
 
@@ -107,12 +111,14 @@ export function AnswerView({ answer }: { answer: QaAnswer }) {
     <div className="stack" style={{ gap: 8 }}>
       <div className="muted">{answer.title} {answer.name}{answer.madhab ? ` · ${DESK_LABEL[answer.madhab]}` : ''}</div>
       <div style={{ whiteSpace: 'pre-wrap' }}>{answer.body}</div>
-      <div>
-        <b>References</b>
-        <ol style={{ margin: '6px 0 0', paddingLeft: 20 }}>
-          {answer.references.map((r, i) => <li key={i}>{REFERENCE_LABEL[r.type]}: {r.source}, {r.detail}</li>)}
-        </ol>
-      </div>
+      {answer.references.length > 0 && (
+        <div>
+          <b>References</b>
+          <ol style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+            {answer.references.map((r, i) => <li key={i}>{REFERENCE_LABEL[r.type]}: {r.source}, {r.detail}</li>)}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }
@@ -126,7 +132,7 @@ function AnswerEditor({ q, onSent, onCancel }: {
   const [body, setBody] = useState(q.draft?.body ?? '');
   const [refs, setRefs] = useState<QaReference[]>(q.draft?.references.length ? q.draft.references : [emptyRef(referenceTypesOf(q.madhab)[0])]);
   const [tried, setTried] = useState(false);
-  const problem = answerProblem(body, refs);
+  const problem = answerProblem(body, refs, q.madhab);
   const setRef = (i: number, change: Partial<QaReference>) => setRefs(refs.map((r, j) => (j === i ? { ...r, ...change } : r)));
 
   const send = async () => {
@@ -145,7 +151,7 @@ function AnswerEditor({ q, onSent, onCancel }: {
         <textarea className="input" style={{ minHeight: 180 }} value={body} maxLength={ANSWER_MAX} onChange={(e) => setBody(e.target.value)} />
       </label>
       <div className="stack" style={{ gap: 8 }}>
-        <b>References</b>
+        <b>{q.madhab === 'advisor' ? 'References, if you have any' : 'References'}</b>
         {refs.map((r, i) => (
           <div key={i} className="actions" style={{ alignItems: 'flex-end' }}>
             <label className="field"><span>Kind</span>

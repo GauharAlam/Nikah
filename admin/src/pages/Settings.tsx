@@ -29,6 +29,8 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
       ['minPhotos', 'Photos required', 'At submission.'],
       ['requireIdProof', 'Government ID required', ''],
       ['requirePhone', 'Mobile number verification required', 'Each SMS code costs money. Off: the number is optional, and an email is shared instead when there is none.'],
+      ['requirePassword', 'Email and password required', 'On: every member, old and new, sets them once before the app opens. First switch on Email/Password in Firebase, and wait until most members have build 18.'],
+      ['relaxedMatching', 'Show people outside preferences too', 'On: those who fit come first, then others, with ages up to 5 years outside the range. Good while there are few members. Off: both must fit each other\'s preferences.'],
       ['reviewBeforeLive', 'Review before profiles go live', 'Off: new profiles go live at once and your team checks them after. On: nobody is visible until approved.'],
     ],
   },

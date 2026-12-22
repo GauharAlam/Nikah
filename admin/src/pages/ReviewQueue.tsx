@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type QueueItem } from '../api';
 import { useStats } from '../App';
 import { profileFlags } from '../checks';
+import { EarlierUploads } from '../components/EarlierUploads';
 import { ProfileFacts } from '../components/Fields';
 import { Icon } from '../components/icons';
 import {
@@ -119,10 +120,11 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
   });
 
   // Shown beside the profile, so a name and face can be compared with the ID.
-  const openDocument = (type: string) => run(`doc-${type}`, async () => {
-    const { urls } = await api.documentUrls(item.uid, type);
+  const showUpload = async (type: string, upload?: string | null) => {
+    const { urls } = await api.documentUrls(item.uid, type, upload);
     setPreview({ type, urls });
-  });
+  };
+  const openDocument = (type: string) => run(`doc-${type}`, () => showUpload(type));
 
   const decide = async (decision: 'approve' | 'changes' | 'reject') => {
     let reason: string | undefined;
@@ -216,10 +218,14 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
           {item.documents.length === 0 ? <p className="muted" style={{ margin: 0 }}>None uploaded.</p> : (
             <div className="stack" style={{ gap: 8 }}>
               {item.documents.map((doc) => (
-                <span key={doc.type} className="chips" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Fragment key={doc.type}>
+                <span className="chips" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
                   <Badge tone={DOC_STATUS_TONE[doc.status] ?? 'plain'}>{DOC_LABEL[doc.type] ?? doc.type}: {doc.status.replace('_', ' ')}</Badge>
                   {doc.count > 0 && <Button small busy={busy === `doc-${doc.type}`} onClick={() => void openDocument(doc.type)}>View</Button>}
                 </span>
+                <EarlierUploads uid={item.uid} type={doc.type} previous={doc.previous} approved={doc.status === 'approved'}
+                  onView={(upload) => showUpload(doc.type, upload)} />
+                </Fragment>
               ))}
             </div>
           )}

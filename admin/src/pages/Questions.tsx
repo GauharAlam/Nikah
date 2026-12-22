@@ -44,7 +44,7 @@ export function Questions() {
     <div className="stack">
       <PageHead
         title="Community questions"
-        intro="Members ask about deen and marriage; scholars and legal experts the owner added answer with references. Questions never show who asked."
+        intro="Members ask about deen and marriage; the scholars, legal experts and relationship advisors the owner added answer. Questions never show who asked."
         actions={<Button small busy={queue.loading && !!q} onClick={() => void queue.reload()}>Refresh</Button>}
       />
       {queue.error && <ErrorBox error={queue.error} onRetry={() => void queue.reload()} />}

@@ -30,7 +30,7 @@ export interface QueueItem {
   holdReasons?: string[];
   draft: Record<string, unknown>;
   photos: { path: string; url: string }[];
-  documents: { type: string; status: string; count: number }[];
+  documents: ({ type: string; status: string; count: number } & Uploads)[];
 }
 export interface HeldProfile { uid: string; name: string; reports: number }
 
@@ -39,7 +39,14 @@ export interface ReportItem {
   context: string; held: boolean; count: number;
 }
 
-export interface DocumentItem {
+/** A file sent before the one now on the document. `replaced`: nobody had decided on it. */
+export interface EarlierUpload {
+  upload: string; count: number; status: string; reason: string | null; submittedAt: Millis;
+}
+/** The name of the file now on a document, and the earlier ones. Missing until the functions are deployed. */
+export interface Uploads { upload?: string | null; previous?: EarlierUpload[] }
+
+export interface DocumentItem extends Uploads {
   uid: string; type: string; status: string; count: number; submittedAt: Millis; name: string | null;
 }
 
@@ -74,7 +81,7 @@ export interface MemberFile {
   };
   profile: Record<string, unknown> | null;
   draft: Record<string, unknown> | null;
-  documents: { type: string; status: string; count: number; submittedAt: Millis; rejectionReason: string | null }[];
+  documents: ({ type: string; status: string; count: number; submittedAt: Millis; rejectionReason: string | null } & Uploads)[];
   reports: { id: string; reason: string; details: string; context: string; status: string; system: boolean; createdAt: Millis }[];
   activity: {
     reportsMade: number; proposalsSent: number; proposalsReceived: number; matches: number; activeMatches: number;
@@ -163,10 +170,11 @@ export interface LegalRecord {
 // ─── Ask a scholar ───────────────────────────────────────────────────────────
 
 export type Madhab = 'hanafi' | 'shafii' | 'maliki' | 'hanbali';
-/** Who a question goes to: the scholars of a madhab, or the legal experts. */
-export type Desk = Madhab | 'legal';
+/** Who a question goes to: the scholars of a madhab, the legal experts, or the relationship advisors. */
+export type Desk = Madhab | 'legal' | 'advisor';
 export type QaCategory = 'before_nikah' | 'nikah' | 'married_life' | 'family' | 'divorce' | 'basics'
-  | 'marriage_law' | 'nikahnama' | 'maintenance' | 'divorce_law';
+  | 'marriage_law' | 'nikahnama' | 'maintenance' | 'divorce_law'
+  | 'choosing' | 'talking' | 'new_marriage' | 'conflict';
 export type QaStatus = 'review' | 'open' | 'answered' | 'published' | 'declined' | 'removed';
 export type ReferenceType = 'quran' | 'hadith' | 'book' | 'fatwa' | 'law';
 export interface QaReference { type: ReferenceType; source: string; detail: string }
@@ -187,13 +195,22 @@ export interface ScholarDesk {
   me: { name: string; title: string; madhab: Desk; trusted: boolean; answered: number };
   open: ScholarQuestion[]; answered: ScholarQuestion[];
 }
+/** One thing an expert studied: what, where, and the year they finished, if known. */
+export interface Study { course: string; place: string; year: number | null }
+/** One place an expert works or worked. No `to` means they are still there. */
+export interface Work { role: string; place: string; from: number | null; to: number | null }
 export interface Scholar {
   uid: string; email: string | null; name: string; title: string; madhab: Desk; institution: string;
   paid: boolean; trusted: boolean; active: boolean; answered: number; addedAt: Millis;
+  /** Missing until the server that knows it is live. */
+  studies?: Study[];
+  work?: Work[];
   about: string; languages: string[]; showInstitution: boolean; enrolment: string; barCouncil: string; city: string;
 }
 export interface ScholarInput {
   email: string; name: string; title: string; madhab: Desk; institution: string; paid: boolean; trusted: boolean; active: boolean;
+  studies: Study[];
+  work: Work[];
   about: string; languages: string[]; showInstitution: boolean; enrolment: string; barCouncil: string; city: string;
 }
 
@@ -211,9 +228,11 @@ export const api = {
   reviewQueue: () => call<{ items: QueueItem[]; held: HeldProfile[] }>('listReviewQueue'),
   reviewProfile: (uid: string, version: number, decision: ReviewDecision, reason?: string, rejectedPhotos?: string[]) =>
     call<{ ok: true }>('reviewProfile', { uid, version, decision, reason, rejectedPhotos }),
-  documentUrls: (uid: string, type: string) => call<{ urls: string[] }>('getDocumentUrl', { uid, type }),
-  reviewDocument: (uid: string, type: string, decision: DocDecision, reason?: string) =>
-    call<{ ok: true }>('reviewDocument', { uid, type, decision, reason }),
+  documentUrls: (uid: string, type: string, upload?: string | null) =>
+    call<{ urls: string[] }>('getDocumentUrl', { uid, type, upload: upload ?? undefined }),
+  /** [upload] names the file that was looked at, so another one is never decided by mistake. */
+  reviewDocument: (uid: string, type: string, decision: DocDecision, reason?: string, upload?: string | null) =>
+    call<{ ok: true }>('reviewDocument', { uid, type, decision, reason, upload: upload ?? undefined }),
   documents: () => call<{ documents: DocumentItem[] }>('adminListDocuments'),
 
   reports: () => call<{ reports: ReportItem[] }>('listReports'),

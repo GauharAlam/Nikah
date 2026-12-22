@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, type MemberFile, type PhotoItem } from '../api';
 import { describeEvent, eventGroup, type HistoryEvent } from '../history';
 import { useStats } from '../App';
+import { EarlierUploads, openUpload } from '../components/EarlierUploads';
 import { ProfileFacts } from '../components/Fields';
 import { Icon } from '../components/icons';
 import {
@@ -76,7 +77,7 @@ export function MemberDetail() {
           <RiskCard m={m} />
           <Actions m={m} onDone={refresh} />
           <ReportsCard m={m} />
-          <Documents m={m} />
+          <Documents m={m} onDone={file.reload} />
           <SignInCard m={m} />
           <AccountCard m={m} />
         </div>
@@ -405,23 +406,32 @@ function ClearText({ m, onDone }: { m: MemberFile; onDone: () => Promise<void> }
   );
 }
 
-function Documents({ m }: { m: MemberFile }) {
+function Documents({ m, onDone }: { m: MemberFile; onDone: () => Promise<unknown> }) {
   const { busy, run } = useAction();
+  const isAdmin = useStaff().role === 'admin';
   return (
     <div className="card card-pad">
       <h2 style={{ marginBottom: 12 }}>Documents</h2>
       {m.documents.length === 0 ? <p className="muted">None uploaded.</p> : (
         <div className="stack" style={{ gap: 10 }}>
           {m.documents.map((d) => (
-            <div key={d.type} className="actions" style={{ justifyContent: 'space-between' }}>
+            <div key={d.type} className="stack" style={{ gap: 10 }}>
+            <div className="actions" style={{ justifyContent: 'space-between' }}>
               <span>{DOC_LABEL[d.type] ?? d.type} <Badge tone={DOC_STATUS_TONE[d.status] ?? 'plain'}>{d.status.replace('_', ' ')}</Badge>
                 {d.rejectionReason && <div className="faint">{d.rejectionReason}</div>}</span>
               {d.count > 0 && (
-                <Button small busy={busy === d.type} onClick={() => void run(d.type, async () => {
-                  const { urls } = await api.documentUrls(m.uid, d.type);
-                  urls.forEach((u) => window.open(u, '_blank', 'noopener,noreferrer'));
-                })}>View</Button>
+                <span className="actions">
+                  <Button small busy={busy === d.type} onClick={() => void run(d.type, () => openUpload(m.uid, d.type, d.upload))}>View</Button>
+                  {/* Turned down before, and the member has sent nothing new: an admin can still accept it. */}
+                  {isAdmin && d.upload && ['rejected', 'resubmission_required'].includes(d.status) && (
+                    <Button small variant="primary" busy={busy === `approve-${d.type}`} disabled={!!busy}
+                      onClick={() => void run(`approve-${d.type}`, () => api.reviewDocument(m.uid, d.type, 'approve', undefined, d.upload),
+                        'Document approved.').then((ok) => (ok ? onDone() : undefined))}>Approve anyway</Button>
+                  )}
+                </span>
               )}
+            </div>
+            <EarlierUploads uid={m.uid} type={d.type} previous={d.previous} approved={d.status === 'approved'} onDone={onDone} />
             </div>
           ))}
         </div>
