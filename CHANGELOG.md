@@ -14,6 +14,10 @@ What changed in each build, newest first. The build is the number after `+` in t
   choices are pills you tap, every step is a set of cards that slide in, a small page marks each finished part, and the
   Next button names the next step. The review is grouped by part, and Edit brings you back to it. A profile started on
   an older build carries on near where it was. Edit Biodata asks in the same order.
+- **Bride and groom in plain words.** The first screen says *Ladki* and *Ladka* under *A bride* and *A groom*, and a
+  line says whose profile it makes and who you will see. Step 1 says *Male · Ladka (groom)* and *Female · Ladki
+  (bride)*. It can be changed until you submit; the review shows it once more. After that, Edit Biodata shows it
+  locked, with a button that writes to our team with the words ready.
 - **Fixed:** the round knob of a switch that is on (such as *Same as permanent address* and the partner switches) was
   green on green and could not be seen. It is white now.
 - **Two addresses.** *Permanent address* (where the family home is) and *Current address* (where you live now, for

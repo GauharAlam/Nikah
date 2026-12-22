@@ -51,6 +51,15 @@ Each part has its own colour circle at the top, so it is always clear whose deta
   says "Save and back to review".
 - A phone set to reduce motion gets no animation.
 
+**Bride and groom, in plain words.** Many members do not know the English words, so:
+- The first screen says *A bride* with *Ladki · a woman* under it, and *A groom* with *Ladka · a man*. Once one is
+  chosen, a line says it the other way round: "This profile is for a bride (ladki). You will see grooms (ladke)."
+- Step 1 says *Male · Ladka (groom)* and *Female · Ladki (bride)*, with the same line.
+- Both say it can be changed until the profile is sent, and not after. The review shows it once more (*Profile of*).
+- After that, Edit Biodata shows it locked, with *Write to our team*. That opens the chat with our team with the
+  words ready: "My profile says …, but it should be …". The admin website cannot change it yet; it is done by hand
+  in the database.
+
 **Rules**
 - It saves by itself after every change, and when the app goes to the background. Leaving never
   loses anything.

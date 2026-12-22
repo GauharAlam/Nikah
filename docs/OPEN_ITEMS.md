@@ -80,6 +80,11 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 
 ## 5. Content that needs a person
 
+- **A wrong gender.** After a profile is sent, the member cannot change it; Edit Biodata has *Write to our team*
+  for it. The admin website has no way to change it yet, so today it is changed by hand in the database (the
+  `gender` field in `drafts/{uid}` and `profiles/{uid}`), after checking the member has no matches or chats.
+  A proper tool on the admin website is still to build.
+
 - **Hindi and Hinglish** were written by AI. A native speaker should read them, first of all the texts about consent,
   deleting, payment and safety.
 - **The twelve questions** and the journey texts: a scholar should read them.
