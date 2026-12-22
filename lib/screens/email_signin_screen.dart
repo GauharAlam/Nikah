@@ -15,14 +15,14 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_inputs.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/google_logo.dart';
 
 /// For the validator of a field where a new password is chosen.
 String? newPasswordProblem(String? v) =>
     (v ?? '').length < kPasswordMin ? trArgs('Use at least {n} characters.', <String, Object>{'n': kPasswordMin}) : null;
 
-/// The small arch, title and line at the top of the pages about signing in.
+/// The icon, title and line at the top of the pages about signing in.
 class LoginHeader extends StatelessWidget {
   const LoginHeader({super.key, required this.icon, required this.title, required this.text});
 
@@ -35,17 +35,7 @@ class LoginHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ArchFrame(
-          point: 0.3,
-          borderColor: AppTheme.goldAccent,
-          child: Container(
-            width: 52,
-            height: 66,
-            color: AppTheme.night,
-            alignment: const Alignment(0, 0.4),
-            child: Icon(icon, size: 23, color: AppTheme.goldAccent),
-          ),
-        ),
+        IconTile(icon, size: 52, dark: true),
         const SizedBox(height: 16),
         Text(title, style: AppTheme.serif(30, color: AppTheme.night, height: 1.15)),
         const SizedBox(height: 6),

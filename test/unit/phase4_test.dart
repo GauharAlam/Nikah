@@ -83,6 +83,16 @@ void main() {
       expect(store.totalUnread, 3);
     });
 
+    test('a closed chat adds nothing to the total, as nobody could open it to clear it', () async {
+      backend.matches.add(<MatchThread>[
+        thread(open: false, unread: 2, lastAt: DateTime(2026)),
+        MatchThread(pairId: 'b_me', otherId: 'b', isOpen: true, unread: 4, lastMessage: 'Salam', lastMessageAt: DateTime(2026)),
+        MatchThread(pairId: 'c_me', otherId: 'c', isOpen: true, unread: 1, lastMessage: 'Salam', lastMessageAt: DateTime(2026)),
+      ]);
+      await settle();
+      expect(store.totalUnread, 5);
+    });
+
     test('marking read tells the server only when something is unread', () async {
       backend.matches.add(<MatchThread>[thread()]);
       await settle();

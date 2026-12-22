@@ -11,7 +11,7 @@ import '../models/match_profile.dart';
 import '../models/wallet.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/tab_bar_inset.dart';
 
 /// The wallet page. Balances come from the server with the history, so the
@@ -128,17 +128,7 @@ class _BalanceHero extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              ArchFrame(
-                point: 0.3,
-                borderColor: AppTheme.goldAccent,
-                child: Container(
-                  width: 44,
-                  height: 54,
-                  color: AppTheme.midnight,
-                  alignment: const Alignment(0, 0.4),
-                  child: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.goldAccent, size: 22),
-                ),
-              ),
+              const IconTile(Icons.account_balance_wallet_rounded),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

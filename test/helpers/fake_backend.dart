@@ -5,6 +5,7 @@ import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/filters.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
+import 'package:nikah_app/models/nikah_journey.dart';
 import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/personality.dart';
@@ -441,6 +442,12 @@ class FakeBackend implements Backend {
   final Map<String, Map<String, String>> answers = <String, Map<String, String>>{};
   @override
   Future<void> setJourneyStep(String pairId, String uid, String step) => _record('journey:$step');
+  final StreamController<Map<String, JourneyNote>> journeyNotes = StreamController<Map<String, JourneyNote>>.broadcast();
+  @override
+  Stream<Map<String, JourneyNote>> watchJourneyNotes(String uid) => journeyNotes.stream;
+  @override
+  Future<void> saveJourney(String other, {bool? istikhara, bool decide = false, JourneyDecision? decision}) =>
+      _record('saveJourney:$other:${decide ? decision?.name : 'istikhara $istikhara'}');
   @override
   Future<void> saveAnswers(String pairId, String uid, Map<String, String> a) async {
     answers[uid] = a;

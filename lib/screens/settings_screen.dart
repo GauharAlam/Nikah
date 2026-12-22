@@ -53,8 +53,9 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
         children: <Widget>[
-          // Partner preferences, Edit Biodata, Safety Centre and About live
-          // on the Me tab only, so each page has one way in.
+          // Partner preferences, Edit Biodata, Safety Centre and About, and the
+          // switches for the photo and the caste, live on the Me tab only, so
+          // each has one place.
           const SectionLabel('Notifications'),
           const SizedBox(height: 10),
           AppCard(
@@ -86,16 +87,6 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: tr('Display original Arabic verses & du\'a'),
                   value: store.showArabic,
                   onChanged: store.setShowArabic,
-                ),
-                const Divider(height: 20),
-                SwitchTile(
-                  key: const Key('photos_after_match_setting'),
-                  icon: Icons.blur_on_rounded,
-                  title: tr('Mask my profile'),
-                  subtitle: tr('Others see a blurred photo until you match'),
-                  value: store.profile?.photoPrivacy == 'matches',
-                  onChanged: (bool v) =>
-                      store.updatePrivacy(photoPrivacy: v ? 'matches' : 'everyone'),
                 ),
                 const Divider(height: 20),
                 SwitchTile(
@@ -135,14 +126,6 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: (bool v) => store.updatePrivacy(nearbyOptIn: v),
                   ),
                 ],
-                const Divider(height: 20),
-                SwitchTile(
-                  icon: Icons.groups_outlined,
-                  title: tr('Show my caste'),
-                  subtitle: tr('Turn off to keep it private'),
-                  value: store.profile?.showCaste ?? true,
-                  onChanged: (bool v) => store.updatePrivacy(showCaste: v),
-                ),
                 const Divider(height: 20),
                 SwitchTile(
                   key: const Key('show_online'),

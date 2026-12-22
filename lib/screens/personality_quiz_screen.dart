@@ -7,7 +7,7 @@ import '../l10n/app_strings.dart';
 import '../models/personality.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 
 /// The quiz page. Opens on the member's result if they took it before.
 class PersonalityQuizScreen extends StatefulWidget {
@@ -388,17 +388,7 @@ class _Result extends StatelessWidget {
             decoration: BoxDecoration(gradient: AppTheme.brandWash, borderRadius: BorderRadius.circular(28)),
             child: Column(
               children: <Widget>[
-                ArchFrame(
-                  point: 0.3,
-                  borderColor: AppTheme.goldAccent,
-                  child: Container(
-                    width: 64,
-                    height: 80,
-                    color: AppTheme.midnight,
-                    alignment: const Alignment(0, 0.4),
-                    child: Icon(result.type.icon, color: AppTheme.goldAccent, size: 30),
-                  ),
-                ),
+                IconTile(result.type.icon, size: 66),
                 const SizedBox(height: 14),
                 Text(tr('You are a'), style: AppTheme.ts(13, FontWeight.w700, color: AppTheme.moonlight)),
                 const SizedBox(height: 2),

@@ -9,7 +9,6 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_brand.dart';
 import '../widgets/app_card.dart';
-import '../widgets/arch.dart';
 import '../widgets/empty_state.dart';
 
 /// Full notification feed with deep links. Opening it counts as seeing every
@@ -158,7 +157,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// What it is about, on the arch of the Nikah mark.
+/// What it is about.
 class _Badge extends StatelessWidget {
   const _Badge(this.type);
 
@@ -167,16 +166,12 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = _look(type);
-    return ArchFrame(
-      bottomRadius: 10,
-      child: Container(
-        width: 44,
-        height: 52,
-        color: look.bg,
-        padding: const EdgeInsets.only(top: 8),
-        alignment: Alignment.center,
-        child: look.icon == null ? const NikahWordmark(size: 28) : Icon(look.icon, size: 21, color: look.fg),
-      ),
+    return Container(
+      width: 46,
+      height: 46,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: look.bg, borderRadius: BorderRadius.circular(13)),
+      child: look.icon == null ? const NikahWordmark(size: 28) : Icon(look.icon, size: 22, color: look.fg),
     );
   }
 }

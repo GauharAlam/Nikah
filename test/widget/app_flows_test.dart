@@ -388,7 +388,7 @@ void main() {
     expect(find.byKey(const Key('journey_needs_you')), findsOneWidget);
     expect(find.text('Zayd sent you a message.'), findsOneWidget);
     expect(find.byKey(const Key('journey_steps_zayd-1')), findsOneWidget);
-    expect(find.text('Next: Important Questions'), findsOneWidget);
+    expect(find.textContaining('of 5: '), findsOneWidget);
     await tap(tester, find.text('Reply'));
     expect(find.byKey(const Key('journey_needs_you')), findsNothing, reason: 'opened the chat');
     await drain(tester);
@@ -405,6 +405,7 @@ void main() {
     // The Received tab used to be permanently empty: the store never
     // populated it, so this UI was unreachable (G-02).
     expect(find.textContaining('Received (2)'), findsOneWidget);
+    expect(find.text('5 of 5 left today'), findsOneWidget);
     await tap(tester, find.textContaining('Received (2)'));
 
     expect(find.byKey(const Key('accept_proposal_farhan-2')), findsOneWidget);
@@ -415,6 +416,28 @@ void main() {
 
     expect(store.isApproved('farhan-2'), isTrue);
     expect(store.pendingRequestCount, 1);
+    await drain(tester);
+  });
+
+  testWidgets('a received proposal opens the full profile, to read before answering', (WidgetTester tester) async {
+    final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
+    await tester.tap(find.byKey(const Key('tab_proposals')));
+    await tester.pumpAndSettle();
+    await tap(tester, find.textContaining('Received (2)'));
+
+    await tap(tester, find.byKey(const Key('open_profile_farhan-2')));
+    expect(router.state.uri.path, AppRoutes.matchDetail('farhan-2'));
+    expect(store.isApproved('farhan-2'), isFalse, reason: 'looking is not answering');
+    expect(store.pendingRequestCount, 2);
+    expect(find.byKey(const Key('detail_decline'), skipOffstage: false), findsOneWidget);
+
+    // Back to the list, with the proposal still waiting; then in again to accept.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('accept_proposal_farhan-2')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('open_profile_farhan-2')));
+    await tap(tester, find.byKey(const Key('detail_accept')));
+    expect(store.isApproved('farhan-2'), isTrue);
     await drain(tester);
   });
 
@@ -672,14 +695,18 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('a match can open the journey and save answers', (WidgetTester tester) async {
+  testWidgets('the journey: answer, families, istikhara, and a private decision', (WidgetTester tester) async {
     final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
-    router.go(AppRoutes.journey('zayd-1'));
+    router.go(AppRoutes.homeMatches);
     await tester.pumpAndSettle();
+    unawaited(router.push(AppRoutes.journey('zayd-1')));
+    await tester.pumpAndSettle();
+    NikahJourney now() => store.journey('zayd-1');
 
-    await tap(tester, find.byKey(const Key('journey_families')));
-    expect(store.journeyStep('zayd-1'), JourneyStep.families);
-
+    // Any step opens, and only one is open at a time.
+    await tap(tester, find.byKey(const Key('journey_questions')));
+    expect(find.byKey(const Key('journey_open_chat')), findsNothing);
+    await tap(tester, find.byKey(const Key('journey_answers')));
     await tester.enterText(find.byKey(const Key('answer_deen1')), 'Five prayers');
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -690,9 +717,34 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('save_answers')));
     await tester.pumpAndSettle();
-
     expect((await store.myAnswers('zayd-1'))['deen1'], 'Five prayers');
-    expect(await store.theirAnswers('zayd-1'), isNull);
+    expect(router.state.uri.path, AppRoutes.journey('zayd-1'), reason: 'back on the journey');
+    expect(find.byKey(const Key('done_questions')), findsOneWidget);
+
+    // The next step opens by itself.
+    expect(find.byKey(const Key('journey_meeting')), findsOneWidget);
+    await tap(tester, find.byKey(const Key('journey_families_spoke')));
+    expect(now().isDone(JourneyStep.families), isTrue);
+
+    await tap(tester, find.byKey(const Key('journey_istikhara_done')));
+    expect(now().note.istikhara, isTrue);
+
+    // A yes is asked twice, can be taken back, and is not an end by itself.
+    await tap(tester, find.byKey(const Key('journey_yes')));
+    expect(now().note.decision, isNull);
+    await tester.tap(find.byKey(const Key('confirm_yes')));
+    await tester.pumpAndSettle();
+    expect(now().note.decision, JourneyDecision.yes);
+    expect(find.byKey(const Key('journey_agreed')), findsNothing);
+    await tap(tester, find.byKey(const Key('journey_change')));
+    expect(now().note.decision, isNull);
+
+    // A no leads kindly to the end of the conversation.
+    await tap(tester, find.byKey(const Key('journey_no')));
+    await tap(tester, find.byKey(const Key('journey_end')));
+    await tester.tap(find.byKey(const Key('confirm_unmatch')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.homeMatches);
     await drain(tester);
   });
 

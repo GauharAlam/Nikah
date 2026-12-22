@@ -16,7 +16,7 @@ import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
 import '../services/profile_strength.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/chat_limit_sheet.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/app_images.dart';
@@ -553,12 +553,12 @@ class _TodayStrip extends StatelessWidget {
             for (int i = 0; i < quota.clamp(0, 10); i++)
               Padding(
                 padding: const EdgeInsets.only(right: 3),
-                child: ArchFrame(
-                  point: 0.3,
-                  child: Container(
-                    width: 9,
-                    height: 13,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
                     color: i < left ? AppTheme.rose : AppTheme.slate300,
+                    shape: BoxShape.circle,
                   ),
                 ),
               ),
@@ -627,7 +627,12 @@ class _DeckSkeleton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
-                child: ArchFrame(child: Container(color: AppTheme.slate100)),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.slate100,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               Container(height: 22, width: 170, color: AppTheme.slate100),
@@ -662,20 +667,7 @@ class _UnlockMoreCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            ArchFrame(
-              point: 0.3,
-              child: Container(
-                width: 74,
-                height: 92,
-                color: AppTheme.night,
-                alignment: const Alignment(0, 0.3),
-                child: const Icon(
-                  Icons.lock_outline_rounded,
-                  size: 30,
-                  color: AppTheme.goldAccent,
-                ),
-              ),
-            ),
+            const IconTile(Icons.lock_outline_rounded, size: 72, dark: true),
             const SizedBox(height: 16),
             Text(
               '${tr('You have seen your free profiles')} ($limit)',
@@ -920,196 +912,193 @@ class _IntroCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(26),
                       border: Border.all(color: Colors.white, width: 1.5),
                     ),
-                    child: CustomPaint(
-                      painter: _ArchWatermark(),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      // First name, as on a card; the age always shows.
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    // First name, as on a card; the age always shows.
+                                    Row(
+                                      children: <Widget>[
+                                        Flexible(
+                                          child: Text(
+                                            profile.firstName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.serif(29, color: AppTheme.ink, height: 1.1),
+                                          ),
+                                        ),
+                                        Text(
+                                          ', ${profile.age}',
+                                          style: AppTheme.serif(29, color: AppTheme.ink, height: 1.1),
+                                        ),
+                                      ],
+                                    ),
+                                    if (active != null) ...<Widget>[
+                                      const SizedBox(height: 6),
                                       Row(
                                         children: <Widget>[
-                                          Flexible(
-                                            child: Text(
-                                              profile.firstName,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTheme.serif(29, color: AppTheme.ink, height: 1.1),
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: const BoxDecoration(
+                                              color: AppTheme.goldAccent,
+                                              shape: BoxShape.circle,
                                             ),
                                           ),
-                                          Text(
-                                            ', ${profile.age}',
-                                            style: AppTheme.serif(29, color: AppTheme.ink, height: 1.1),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              active,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate500),
+                                            ),
                                           ),
                                         ],
                                       ),
-                                      if (active != null) ...<Widget>[
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: <Widget>[
-                                            Container(
-                                              width: 8,
-                                              height: 8,
-                                              decoration: const BoxDecoration(
-                                                color: AppTheme.goldAccent,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Flexible(
-                                              child: Text(
-                                                active,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate500),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
                                     ],
-                                  ),
+                                  ],
                                 ),
-                                if (profile.matchPercent > 0) _FitRing(percent: profile.matchPercent),
-                              ],
+                              ),
+                              if (profile.matchPercent > 0) _FitRing(percent: profile.matchPercent),
+                            ],
+                          ),
+                          const Divider(height: 18, color: AppTheme.slate200),
+                          for (final (IconData icon, String label) in lines.take(shown))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 5),
+                              child: Row(
+                                children: <Widget>[
+                                  Icon(icon, size: 20, color: AppTheme.slate700),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.ts(15, FontWeight.w500, color: AppTheme.ink),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const Divider(height: 18, color: AppTheme.slate200),
-                            for (final (IconData icon, String label) in lines.take(shown))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 5),
+                          if (withChips) ...<Widget>[
+                            const SizedBox(height: 3),
+                            // One row; a chip that does not fit fades out at the edge.
+                            ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (Rect r) => const LinearGradient(
+                                colors: <Color>[Colors.black, Colors.black, Colors.transparent],
+                                stops: <double>[0, 0.9, 1],
+                              ).createShader(r),
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const NeverScrollableScrollPhysics(),
                                 child: Row(
                                   children: <Widget>[
-                                    Icon(icon, size: 20, color: AppTheme.slate700),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTheme.ts(15, FontWeight.w500, color: AppTheme.ink),
-                                      ),
-                                    ),
+                                    for (final (IconData icon, String label) in chips)
+                                      _FactChip(icon: icon, label: label),
                                   ],
                                 ),
                               ),
-                            if (withChips) ...<Widget>[
-                              const SizedBox(height: 3),
-                              // One row; a chip that does not fit fades out at the edge.
-                              ShaderMask(
-                                blendMode: BlendMode.dstIn,
-                                shaderCallback: (Rect r) => const LinearGradient(
-                                  colors: <Color>[Colors.black, Colors.black, Colors.transparent],
-                                  stops: <double>[0, 0.9, 1],
-                                ).createShader(r),
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  child: Row(
-                                    children: <Widget>[
-                                      for (final (IconData icon, String label) in chips)
-                                        _FactChip(icon: icon, label: label),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (withReady) ...<Widget>[
-                              const SizedBox(height: 12),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.brandSoft,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Row(
-                                  children: <Widget>[
-                                    const Icon(Icons.calendar_month_outlined, size: 20, color: AppTheme.brand),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        // "Ready within 6 months" reads best as a sentence; other
-                                        // answers ("Just exploring") are shown as they are.
-                                        profile.marriageReadiness.startsWith('Ready within')
-                                            ? trArgs('Hoping to marry {when}', <String, Object>{'when': readiness.toLowerCase()})
-                                            : tr(profile.marriageReadiness.trim()),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.night),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 14),
-                            Row(
-                              children: <Widget>[
-                                _RoundAction(
-                                  key: Key('discovery_save_${profile.id}'),
-                                  tooltip: saved ? tr('Saved') : tr('Save'),
-                                  icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                                  color: AppTheme.ink,
-                                  background: Colors.white,
-                                  onTap: onSave,
-                                ),
-                                const SizedBox(width: 8),
-                                _RoundAction(
-                                  key: Key('discovery_pass_${profile.id}'),
-                                  tooltip: tr('Not for me'),
-                                  icon: Icons.close_rounded,
-                                  color: AppTheme.danger,
-                                  background: AppTheme.dangerBg,
-                                  onTap: onPass,
-                                ),
-                                const SizedBox(width: 8),
-                                _RoundAction(
-                                  key: Key('discovery_intro_${profile.id}'),
-                                  tooltip: tr('Send proposal'),
-                                  icon: Icons.favorite_rounded,
-                                  color: AppTheme.brand,
-                                  background: AppTheme.brandSoft,
-                                  onTap: onProposal,
-                                ),
-                                const SizedBox(width: 10),
-                                // As wide as its words, at the end of the row.
-                                Expanded(
-                                  child: Align(
-                                    alignment: Alignment.centerRight,
-                                    child: FilledButton.icon(
-                                      key: Key('card_view_${profile.id}'),
-                                      style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 52),
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        backgroundColor: AppTheme.brand,
-                                        foregroundColor: Colors.white,
-                                        shape: const StadiumBorder(),
-                                        elevation: 3,
-                                        shadowColor: AppTheme.brand.withValues(alpha: 0.4),
-                                        textStyle: AppTheme.ts(15, FontWeight.w700),
-                                      ),
-                                      onPressed: onOpen,
-                                      icon: const Icon(Icons.person_search_rounded, size: 19),
-                                      label: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(tr('View profile'), maxLines: 1),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ),
                           ],
-                        ),
+                          if (withReady) ...<Widget>[
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: AppTheme.brandSoft,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  const Icon(Icons.calendar_month_outlined, size: 20, color: AppTheme.brand),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      // "Ready within 6 months" reads best as a sentence; other
+                                      // answers ("Just exploring") are shown as they are.
+                                      profile.marriageReadiness.startsWith('Ready within')
+                                          ? trArgs('Hoping to marry {when}', <String, Object>{'when': readiness.toLowerCase()})
+                                          : tr(profile.marriageReadiness.trim()),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.night),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          Row(
+                            children: <Widget>[
+                              _RoundAction(
+                                key: Key('discovery_save_${profile.id}'),
+                                tooltip: saved ? tr('Saved') : tr('Save'),
+                                icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                color: AppTheme.ink,
+                                background: Colors.white,
+                                onTap: onSave,
+                              ),
+                              const SizedBox(width: 8),
+                              _RoundAction(
+                                key: Key('discovery_pass_${profile.id}'),
+                                tooltip: tr('Not for me'),
+                                icon: Icons.close_rounded,
+                                color: AppTheme.danger,
+                                background: AppTheme.dangerBg,
+                                onTap: onPass,
+                              ),
+                              const SizedBox(width: 8),
+                              _RoundAction(
+                                key: Key('discovery_intro_${profile.id}'),
+                                tooltip: tr('Send proposal'),
+                                icon: Icons.favorite_rounded,
+                                color: AppTheme.brand,
+                                background: AppTheme.brandSoft,
+                                onTap: onProposal,
+                              ),
+                              const SizedBox(width: 10),
+                              // As wide as its words, at the end of the row.
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FilledButton.icon(
+                                    key: Key('card_view_${profile.id}'),
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 52),
+                                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                                      backgroundColor: AppTheme.brand,
+                                      foregroundColor: Colors.white,
+                                      shape: const StadiumBorder(),
+                                      elevation: 3,
+                                      shadowColor: AppTheme.brand.withValues(alpha: 0.4),
+                                      textStyle: AppTheme.ts(15, FontWeight.w700),
+                                    ),
+                                    onPressed: onOpen,
+                                    icon: const Icon(Icons.person_search_rounded, size: 19),
+                                    label: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(tr('View profile'), maxLines: 1),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1474,29 +1463,6 @@ class _RoundAction extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Faint arch outlines in the details sheet's corner, from the Nikah mark.
-class _ArchWatermark extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = AppTheme.goldAccent.withValues(alpha: 0.08);
-    for (final (double x, double y, double w) in <(double, double, double)>[
-      (size.width * 0.5, 4, size.width * 0.3),
-      (size.width * 0.8, size.height * 0.45, size.width * 0.26),
-    ]) {
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.drawPath(archPath(Size(w, w * 1.3), point: 0.3), line);
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ArchWatermark old) => false;
 }
 
 /// "Swipe up for the next profile", shown on the first card until the member

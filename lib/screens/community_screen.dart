@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/create_profile_gate.dart';
+import '../widgets/frames.dart';
 import '../widgets/load_states.dart';
 import '../widgets/qa_parts.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -607,7 +608,7 @@ class _ExpertTile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 13, 8, 13),
           child: Row(
             children: <Widget>[
-              ExpertArch(name: e.name, width: 48),
+              PersonCircle(name: e.name, size: 50),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

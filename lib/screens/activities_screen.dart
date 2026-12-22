@@ -13,8 +13,7 @@ import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_images.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -182,17 +181,7 @@ class _VisitorSummary extends StatelessWidget {
       decoration: BoxDecoration(gradient: AppTheme.brandWash, borderRadius: BorderRadius.circular(24)),
       child: Row(
         children: <Widget>[
-          ArchFrame(
-            point: 0.3,
-            borderColor: AppTheme.goldAccent,
-            child: Container(
-              width: 46,
-              height: 58,
-              color: AppTheme.midnight,
-              alignment: const Alignment(0, 0.4),
-              child: const Icon(Icons.visibility_outlined, color: AppTheme.goldAccent, size: 22),
-            ),
-          ),
+          const IconTile(Icons.visibility_outlined),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -251,21 +240,7 @@ class _VisitorRow extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: <Widget>[
-              SizedBox(
-                width: 46,
-                height: 58,
-                child: ArchFrame(
-                  bottomRadius: 10,
-                  child: p.photosHidden || p.imageUrl.trim().isEmpty
-                      ? Container(
-                          color: AppTheme.midnight,
-                          alignment: const Alignment(0, 0.35),
-                          child: Text(p.name.isEmpty ? '?' : p.name.characters.first.toUpperCase(),
-                              style: AppTheme.serif(22, color: AppTheme.gold)),
-                        )
-                      : AppNetworkImage(url: p.imageUrl),
-                ),
-              ),
+              PersonCircle(name: p.name, url: p.photosHidden ? '' : p.imageUrl, size: 52),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -322,9 +297,10 @@ class _HiddenVisitorRow extends StatelessWidget {
         children: <Widget>[
           ImageFiltered(
             imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-            child: ArchFrame(
-              bottomRadius: 10,
-              child: Container(width: 46, height: 58, color: AppTheme.mist),
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(color: AppTheme.mist, shape: BoxShape.circle),
             ),
           ),
           const SizedBox(width: 12),

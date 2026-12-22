@@ -17,6 +17,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
+import '../widgets/frames.dart';
 import '../widgets/load_states.dart';
 import '../widgets/qa_parts.dart';
 import '../widgets/skyline.dart';
@@ -276,7 +277,7 @@ class _Header extends StatelessWidget {
   final VoidCallback onAsk;
 
   static const double _cover = 104;
-  static const double _arch = 88;
+  static const double _photo = 96;
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +297,7 @@ class _Header extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           SizedBox(
-            height: _cover + _arch * 1.22 / 2,
+            height: _cover + _photo / 2,
             child: Stack(
               children: <Widget>[
                 Container(
@@ -315,7 +316,7 @@ class _Header extends StatelessWidget {
                     child: ExcludeSemantics(child: MosqueSkyline(color: AppTheme.gold.withValues(alpha: 0.16))),
                   ),
                 ),
-                Positioned(left: 16, bottom: 0, child: ExpertArch(name: e.name, width: _arch)),
+                Positioned(left: 16, bottom: 0, child: PersonCircle(name: e.name, size: _photo, ring: Colors.white, ringWidth: 4)),
               ],
             ),
           ),

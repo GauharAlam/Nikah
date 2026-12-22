@@ -18,6 +18,7 @@ void main() {
       expect(safeDeepLink('/home/discovery'), '/home/discovery');
       expect(safeDeepLink('/chat/abc_123'), '/chat/abc_123');
       expect(safeDeepLink('/match/u1'), '/match/u1');
+      expect(safeDeepLink('/journey/u1'), '/journey/u1', reason: 'both said yes');
       expect(safeDeepLink('/home/matches/qa/Q1abc'), '/home/matches/qa/Q1abc', reason: 'an answered question');
       expect(safeDeepLink('/home/matches/qa/mine'), '/home/matches/qa/mine');
     });

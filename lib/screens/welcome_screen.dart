@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
 import '../widgets/picker_sheets.dart';
 import '../widgets/skyline.dart';
 
@@ -114,7 +113,7 @@ class _WelcomePagesState extends State<WelcomePages> {
   }
 }
 
-/// Page one: a mosque at dusk inside the arch, and what Nikah is for.
+/// Page one: a mosque at dusk, and what Nikah is for.
 class _PurposePage extends StatelessWidget {
   const _PurposePage();
 
@@ -122,8 +121,8 @@ class _PurposePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
-        final double archWidth = math.min(box.maxWidth - 64, 320);
-        final double archHeight = math.min(archWidth * 1.15, box.maxHeight * 0.58);
+        final double width = math.min(box.maxWidth - 64, 320);
+        final double height = math.min(width * 1.15, box.maxHeight * 0.58);
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
@@ -131,11 +130,9 @@ class _PurposePage extends StatelessWidget {
             children: <Widget>[
               const SizedBox(height: 8),
               Center(
-                child: ArchFrame(
-                  point: 0.3,
-                  borderColor: AppTheme.goldAccent,
-                  borderWidth: 2,
-                  child: SizedBox(width: archWidth, height: archHeight, child: const DuskScene()),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: SizedBox(width: width, height: height, child: const DuskScene()),
                 ),
               ),
               const SizedBox(height: 26),
@@ -164,63 +161,37 @@ class _WhyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
-    return Stack(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
       children: <Widget>[
-        // A faint arch behind the title, like a doorway.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: ArchFrame(
-              point: 0.3,
-              child: Container(
-                width: 220,
-                height: 150,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[AppTheme.cream, AppTheme.paper.withValues(alpha: 0)],
-                  ),
-                ),
-              ),
-            ),
-          ),
+        Text(
+          tr('Why Nikah?'),
+          key: const Key('welcome_why'),
+          textAlign: TextAlign.center,
+          style: AppTheme.serif(30, color: AppTheme.night),
         ),
-        ListView(
-          padding: const EdgeInsets.fromLTRB(24, 56, 24, 8),
-          children: <Widget>[
-            Text(
-              tr('Why Nikah?'),
-              key: const Key('welcome_why'),
-              textAlign: TextAlign.center,
-              style: AppTheme.serif(30, color: AppTheme.night),
-            ),
-            const SizedBox(height: 22),
-            _Reason(
-              icon: Icons.shield_outlined,
-              title: tr('Halal and serious'),
-              body: tr('Only for marriage. No casual dating.'),
-            ),
-            _Reason(
-              icon: Icons.verified_user_outlined,
-              title: tr('Verified profiles'),
-              body: store.requireIdProof
-                  ? tr('Every profile is ID checked by our team before it goes live.')
-                  : tr('Every profile is reviewed by a person before it goes live.'),
-            ),
-            _Reason(
-              icon: Icons.lock_outline_rounded,
-              title: tr('Privacy first'),
-              body: tr('You choose who sees your photos. Your number stays hidden.'),
-            ),
-            _Reason(
-              icon: Icons.family_restroom_rounded,
-              title: tr('Family involvement'),
-              body: tr('Invite your family to help. They never see your chats.'),
-            ),
-          ],
+        const SizedBox(height: 22),
+        _Reason(
+          icon: Icons.shield_outlined,
+          title: tr('Halal and serious'),
+          body: tr('Only for marriage. No casual dating.'),
+        ),
+        _Reason(
+          icon: Icons.verified_user_outlined,
+          title: tr('Verified profiles'),
+          body: store.requireIdProof
+              ? tr('Every profile is ID checked by our team before it goes live.')
+              : tr('Every profile is reviewed by a person before it goes live.'),
+        ),
+        _Reason(
+          icon: Icons.lock_outline_rounded,
+          title: tr('Privacy first'),
+          body: tr('You choose who sees your photos. Your number stays hidden.'),
+        ),
+        _Reason(
+          icon: Icons.family_restroom_rounded,
+          title: tr('Family involvement'),
+          body: tr('Invite your family to help. They never see your chats.'),
         ),
       ],
     );

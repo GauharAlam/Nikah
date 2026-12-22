@@ -17,7 +17,7 @@ import '../theme/app_theme.dart';
 import '../widgets/profile_form.dart';
 import '../widgets/app_inputs.dart';
 import '../widgets/app_snacks.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 
 class QuickStartScreen extends StatefulWidget {
   const QuickStartScreen({super.key});
@@ -153,19 +153,9 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Align(
+              const Align(
                 alignment: Alignment.centerLeft,
-                child: ArchFrame(
-                  point: 0.3,
-                  borderColor: AppTheme.goldAccent,
-                  child: Container(
-                    width: 44,
-                    height: 56,
-                    color: AppTheme.night,
-                    alignment: const Alignment(0, 0.4),
-                    child: const Icon(Icons.waving_hand_outlined, size: 20, color: AppTheme.goldAccent),
-                  ),
-                ),
+                child: IconTile(Icons.waving_hand_outlined, dark: true),
               ),
               const SizedBox(height: 14),
               Text(tr('Welcome to Nikah'), style: AppTheme.serif(30, color: AppTheme.night, height: 1.15)),

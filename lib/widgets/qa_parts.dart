@@ -12,7 +12,7 @@ import '../models/qa.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import 'app_snacks.dart';
-import 'arch.dart';
+import 'frames.dart';
 
 /// The school, or the field of a legal expert or relationship advisor.
 String madhabName(String key) => switch (ExpertKind.of(key)) {
@@ -126,42 +126,6 @@ class SavedAnswers {
   }
 }
 
-/// An expert's first letter in the Nikah arch. There are no
-/// photos of them, so the arch is the picture.
-class ExpertArch extends StatelessWidget {
-  const ExpertArch({super.key, required this.name, this.width = 56, this.onDark = false});
-
-  final String name;
-  final double width;
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final String n = name.trim();
-    return ArchFrame(
-      point: 0.3,
-      bottomRadius: width * 0.14,
-      borderColor: onDark ? AppTheme.gold : AppTheme.goldAccent,
-      borderWidth: width > 70 ? 2.5 : 1.6,
-      child: Container(
-        width: width,
-        height: width * 1.22,
-        decoration: BoxDecoration(
-          gradient: onDark
-              ? const LinearGradient(
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[AppTheme.moonlight, AppTheme.brandSoft])
-              : AppTheme.brandWash,
-        ),
-        alignment: const Alignment(0, 0.3),
-        child: Text(
-          n.isEmpty ? '?' : n.characters.first.toUpperCase(),
-          style: AppTheme.serif(width * 0.46, color: onDark ? AppTheme.night : AppTheme.gold, height: 1),
-        ),
-      ),
-    );
-  }
-}
-
 class QaPill extends StatelessWidget {
   const QaPill(this.text, {super.key, this.icon});
   final String text;
@@ -256,7 +220,7 @@ class QaPostCard extends StatelessWidget {
                       child: Text(tr('Waiting for an answer'), style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.slate500)),
                     )
                   else ...<Widget>[
-                    ExpertArch(name: a.name, width: 26),
+                    PersonCircle(name: a.name, size: 28),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(

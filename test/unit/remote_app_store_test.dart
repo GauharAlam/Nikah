@@ -385,21 +385,54 @@ void main() {
     expect(backend.savedDraft!['partnerCasteStrict'], isTrue);
   });
 
-  test('journey steps and answers go to the server', () async {
+  test('the journey ticks from the match, and private steps go to the server alone', () async {
     await signIn();
-    backend.matches.add(const <MatchThread>[
-      MatchThread(pairId: 'p', otherId: 'a', isOpen: true, myStep: 'families', theirStep: 'questions'),
-    ]);
-    await settle();
-    expect(store.journeyStep('a'), JourneyStep.families);
-    expect(store.theirJourneyStep('a'), JourneyStep.questions);
+    Future<NikahJourney> match(MatchThread t) async {
+      backend.matches.add(<MatchThread>[t]);
+      await settle();
+      return store.journey('a');
+    }
 
-    store.setJourneyStep('a', JourneyStep.istikhara);
-    await settle();
-    expect(backend.calls, contains('journey:istikhara'));
+    NikahJourney j = await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true));
+    expect(j.current, JourneyStep.talking);
+    j = await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true, talked: true, theyAnswered: true));
+    expect((j.current, j.theyAnswered), (JourneyStep.questions, true));
+
+    // An agreed meeting counts once its time has passed, not before.
+    j = await match(MatchThread(
+        pairId: 'p', otherId: 'a', isOpen: true, meetingAt: DateTime.now().add(const Duration(days: 1))));
+    expect((j.isDone(JourneyStep.families), j.meetingAhead), (false, true));
+    j = await match(MatchThread(
+        pairId: 'p', otherId: 'a', isOpen: true, talked: true, meetingAt: DateTime.now().subtract(const Duration(hours: 1))));
+    expect(j.isDone(JourneyStep.families), isTrue);
 
     await store.saveAnswers('a', <String, String>{'deen1': 'Yes'});
     expect(await store.myAnswers('a'), <String, String>{'deen1': 'Yes'});
+    expect(store.journey('a').current, JourneyStep.istikhara, reason: 'answers show at once');
+
+    await store.markFamiliesSpoke('a');
+    await store.saveIstikhara('a');
+    await store.saveDecision('a', JourneyDecision.yes);
+    await store.saveDecision('a', null);
+    expect(
+      backend.calls.where((String c) => c.startsWith('journey:') || c.startsWith('saveJourney')),
+      <String>['journey:families', 'saveJourney:a:istikhara true', 'saveJourney:a:yes', 'saveJourney:a:null'],
+      reason: 'istikhara and the decision never go on the shared match',
+    );
+
+    backend.journeyNotes.add(const <String, JourneyNote>{'a': JourneyNote(istikhara: true, decision: JourneyDecision.yes)});
+    await settle();
+    j = store.journey('a');
+    expect((j.current, j.note.decision, j.isDone(JourneyStep.decision)), (JourneyStep.decision, JourneyDecision.yes, false));
+    j = await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true, agreed: true));
+    expect(JourneyStep.values.every(j.isDone), isTrue);
+  });
+
+  test('a step tapped in an older build counts for the families only', () async {
+    await signIn();
+    backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true, myStep: 'decision')]);
+    await settle();
+    expect(JourneyStep.values.where(store.journey('a').isDone), <JourneyStep>[JourneyStep.families]);
   });
 
   test('an approved member marks activity', () async {

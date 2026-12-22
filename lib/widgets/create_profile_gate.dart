@@ -11,7 +11,7 @@ import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import 'arch.dart';
+import 'frames.dart';
 
 /// Asks them to make their profile. [reason] says what it unlocks.
 Future<void> showCreateProfileGate(BuildContext context, {required String reason, PendingIntent? intent}) async {
@@ -30,17 +30,7 @@ Future<void> showCreateProfileGate(BuildContext context, {required String reason
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            ArchFrame(
-              point: 0.3,
-              borderColor: AppTheme.goldAccent,
-              child: Container(
-                width: 52,
-                height: 66,
-                color: AppTheme.night,
-                alignment: const Alignment(0, 0.4),
-                child: const Icon(Icons.person_add_alt_1_rounded, color: AppTheme.goldAccent, size: 24),
-              ),
-            ),
+            const IconTile(Icons.person_add_alt_1_rounded, size: 56, dark: true),
             const SizedBox(height: 14),
             Text(
               tr('Create your profile to continue'),

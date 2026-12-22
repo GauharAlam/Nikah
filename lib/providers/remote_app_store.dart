@@ -590,11 +590,14 @@ class RemoteAppStore extends AppStore {
 
   // ─── Nikah Journey ────────────────────────────────────────────────────────
   @override
-  JourneyStep journeyStep(String matchId) => chat.journeyStep(matchId);
+  NikahJourney journey(String matchId) => chat.journey(matchId);
   @override
-  JourneyStep? theirJourneyStep(String matchId) => chat.theirJourneyStep(matchId);
+  Future<void> markFamiliesSpoke(String matchId, {bool spoke = true}) =>
+      chat.markFamiliesSpoke(matchId, spoke: spoke);
   @override
-  void setJourneyStep(String matchId, JourneyStep step) => chat.setJourneyStep(matchId, step);
+  Future<void> saveIstikhara(String matchId, {bool done = true}) => chat.saveIstikhara(matchId, done: done);
+  @override
+  Future<void> saveDecision(String matchId, JourneyDecision? decision) => chat.saveDecision(matchId, decision);
   @override
   Future<Map<String, String>> myAnswers(String matchId) => chat.myAnswers(matchId);
   @override

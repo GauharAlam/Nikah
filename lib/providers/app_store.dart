@@ -368,9 +368,12 @@ abstract class AppStore extends ChangeNotifier {
   List<MatchProfile> get pendingContacts => const <MatchProfile>[];
 
   // ─── Nikah Journey ────────────────────────────────────────────────────────
-  JourneyStep journeyStep(String matchId);
-  JourneyStep? theirJourneyStep(String matchId);
-  void setJourneyStep(String matchId, JourneyStep step);
+  NikahJourney journey(String matchId);
+  Future<void> markFamiliesSpoke(String matchId, {bool spoke = true});
+
+  /// Istikhara and the decision are private. A null decision takes the last one back.
+  Future<void> saveIstikhara(String matchId, {bool done = true});
+  Future<void> saveDecision(String matchId, JourneyDecision? decision);
   Future<Map<String, String>> myAnswers(String matchId);
   Future<Map<String, String>?> theirAnswers(String matchId);
   Future<void> saveAnswers(String matchId, Map<String, String> answers);

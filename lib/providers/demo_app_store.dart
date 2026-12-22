@@ -341,19 +341,38 @@ class DemoAppStore extends AppStore {
 
   // ─── Nikah Journey ────────────────────────────────────────────────────────
   @override
-  JourneyStep journeyStep(String matchId) =>
-      JourneyStep.values.asNameMap()[_prefs.getString('bk_journey_$matchId')] ??
-      JourneyStep.talking;
+  NikahJourney journey(String matchId) {
+    final Set<MessageSender> wrote = messages(matchId).map((ChatMessage m) => m.sender).toSet();
+    final List<String> done = _prefs.getStringList('bk_journey_done_$matchId') ?? const <String>[];
+    return NikahJourney(
+      talked: wrote.containsAll(<MessageSender>[MessageSender.user, MessageSender.match]),
+      answered: _prefs.containsKey('bk_answers_$matchId'),
+      familiesSpoke: done.contains('families'),
+      note: JourneyNote(
+        istikhara: done.contains('istikhara'),
+        decision: JourneyDecision.values.where((JourneyDecision d) => done.contains(d.name)).firstOrNull,
+      ),
+    );
+  }
 
-  /// The other person's step, once they have set one.
-  @override
-  JourneyStep? theirJourneyStep(String matchId) => null;
-
-  @override
-  void setJourneyStep(String matchId, JourneyStep step) {
-    unawaited(_prefs.setString('bk_journey_$matchId', step.name));
+  Future<void> _saveStep(String matchId, List<String> off, String? on) async {
+    final List<String> done = _prefs.getStringList('bk_journey_done_$matchId') ?? const <String>[];
+    await _prefs.setStringList(
+        'bk_journey_done_$matchId', <String>[...done.where((String s) => !off.contains(s)), ?on]);
     notifyListeners();
   }
+
+  @override
+  Future<void> markFamiliesSpoke(String matchId, {bool spoke = true}) =>
+      _saveStep(matchId, const <String>['families'], spoke ? 'families' : null);
+  @override
+  Future<void> saveIstikhara(String matchId, {bool done = true}) =>
+      _saveStep(matchId, const <String>['istikhara'], done ? 'istikhara' : null);
+
+  /// Demo builds have nobody to say yes back.
+  @override
+  Future<void> saveDecision(String matchId, JourneyDecision? decision) =>
+      _saveStep(matchId, const <String>['yes', 'no'], decision?.name);
 
   @override
   Future<Map<String, String>> myAnswers(String matchId) async {
@@ -369,6 +388,7 @@ class DemoAppStore extends AppStore {
   @override
   Future<void> saveAnswers(String matchId, Map<String, String> answers) async {
     await _prefs.setString('bk_answers_$matchId', jsonEncode(answers));
+    notifyListeners();
   }
 
   final SharedPreferences _prefs;
@@ -1093,8 +1113,7 @@ class DemoAppStore extends AppStore {
   }
 
   @override
-  int get totalUnread => _chats.keys.fold(
-      0, (int sum, String id) => sum + unreadCount(id));
+  int get totalUnread => chatThreadIds.fold(0, (int sum, String id) => sum + unreadCount(id));
 
   void seedThreadIfEmpty(String matchId) {
     if (_chats.containsKey(matchId)) return;

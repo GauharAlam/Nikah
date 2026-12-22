@@ -33,6 +33,7 @@ import 'screens/edit_profile_screen.dart';
 import 'screens/filters_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/islamic_practice_screen.dart';
+import 'screens/journey_questions_screen.dart';
 import 'screens/journey_screen.dart';
 import 'screens/landing_front_screen.dart';
 import 'screens/login_details_screen.dart';
@@ -144,6 +145,7 @@ class AppRoutes {
   static String matchDetail(String id) => '/match/$id';
   static String chat(String id) => '/chat/$id';
   static String journey(String id) => '/journey/$id';
+  static String journeyQuestions(String id) => '/journey/$id/questions';
   static String schedule(String id) => '/schedule/$id';
   static String photo(String id) => '/photo/$id';
 }
@@ -159,7 +161,7 @@ String? safeDeepLink(Object? link) {
     AppRoutes.support,
   };
   if (fixed.contains(link)) return link;
-  return RegExp(r'^/((chat|match)|home/matches/qa)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
+  return RegExp(r'^/((chat|match|journey)|home/matches/qa)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
 }
 
 /// Opens pages without stacking copies of the same one.
@@ -362,6 +364,11 @@ GoRouter buildRouter(AppStore store) {
         path: '/journey/:id',
         builder: (_, GoRouterState state) =>
             JourneyScreen(matchId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/journey/:id/questions',
+        builder: (_, GoRouterState state) =>
+            JourneyQuestionsScreen(matchId: state.pathParameters['id']!),
       ),
       GoRoute(path: AppRoutes.plans, builder: (_, _) => const PlansScreen()),
       GoRoute(path: AppRoutes.personality, builder: (_, _) => const PersonalityQuizScreen()),

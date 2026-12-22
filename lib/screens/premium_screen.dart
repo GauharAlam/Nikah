@@ -7,7 +7,7 @@ import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/tab_bar_inset.dart';
 
 /// The membership page.
@@ -112,17 +112,7 @@ class _MembershipHero extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              ArchFrame(
-                point: 0.3,
-                borderColor: AppTheme.goldAccent,
-                child: Container(
-                  width: 48,
-                  height: 60,
-                  color: AppTheme.midnight,
-                  alignment: const Alignment(0, 0.4),
-                  child: const Icon(Icons.workspace_premium_rounded, color: AppTheme.goldAccent, size: 24),
-                ),
-              ),
+              const IconTile(Icons.workspace_premium_rounded, size: 52),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

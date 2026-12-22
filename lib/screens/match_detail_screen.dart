@@ -21,7 +21,6 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
-import '../widgets/arch.dart';
 import '../widgets/chat_limit_sheet.dart';
 import '../widgets/personality_fit.dart';
 import '../widgets/premium_badge.dart';
@@ -682,9 +681,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
       child: Stack(
         children: <Widget>[
-          ArchFrame(
-            bottomRadius: 24,
-            borderColor: AppTheme.goldAccent,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(26),
             child: AspectRatio(
               aspectRatio: 0.84,
               child: Stack(
@@ -703,37 +701,30 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    bottom: 12,
-                    right: 12,
-                    child: Semantics(
-                      key: const Key('photo_position'),
-                      label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
-                      child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: AppTheme.night.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          for (int i = 0; i < photos.length; i++) ...<Widget>[
-                            if (i > 0) const SizedBox(width: 5),
-                            _CarouselDot(active: _photoIndex == i),
+                  // One line for each photo; the open one is bright.
+                  if (photos.length > 1)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 14,
+                      child: Semantics(
+                        key: const Key('photo_position'),
+                        label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
+                        child: Row(
+                          children: <Widget>[
+                            for (int i = 0; i < photos.length; i++) ...<Widget>[
+                              if (i > 0) const SizedBox(width: 4),
+                              Expanded(child: _PhotoLine(key: Key('photo_line_$i'), active: i == _photoIndex)),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
-          // The university seal sits in the corner the arch leaves open.
-          Positioned(left: 0, top: 0, child: UniversityBadge(university: match.university, size: 54)),
+          Positioned(left: 12, top: 12, child: UniversityBadge(university: match.university, size: 54)),
         ],
       ),
     );
@@ -1381,16 +1372,8 @@ class _PhotoSlide extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: <Widget>[
-                      const Expanded(child: _StorySegment(active: true)),
-                      const SizedBox(width: 4),
-                      const Expanded(child: _StorySegment()),
-                      const SizedBox(width: 4),
-                      const Expanded(child: _StorySegment()),
-                    ],
-                  ),
+                  // Room for the photo lines, which sit above every photo.
+                  const SizedBox(height: 15),
                 ],
               ),
             ),
@@ -1400,9 +1383,9 @@ class _PhotoSlide extends StatelessWidget {
   }
 }
 
-/// Thin story-progress segment under the quote overlay.
-class _StorySegment extends StatelessWidget {
-  const _StorySegment({this.active = false});
+/// The thin line at the bottom of the photos that stands for one photo.
+class _PhotoLine extends StatelessWidget {
+  const _PhotoLine({super.key, required this.active});
 
   final bool active;
 
@@ -1413,27 +1396,6 @@ class _StorySegment extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? AppTheme.moonlight : Colors.white.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(3),
-      ),
-    );
-  }
-}
-
-/// Carousel pagination dot.
-class _CarouselDot extends StatelessWidget {
-  const _CarouselDot({required this.active});
-
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: active ? 6 : 5,
-      height: active ? 6 : 5,
-      decoration: BoxDecoration(
-        color: active
-            ? AppTheme.moonlight
-            : Colors.white.withValues(alpha: 0.45),
-        shape: BoxShape.circle,
       ),
     );
   }

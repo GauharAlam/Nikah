@@ -14,7 +14,7 @@ import '../services/biodata_pdf.dart';
 import '../services/profile_strength.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/own_avatar.dart';
 import '../widgets/premium_badge.dart';
@@ -146,6 +146,26 @@ class ProfileScreen extends StatelessWidget {
                 title: tr('Biodata PDF'),
                 subtitle: tr('Share with families on WhatsApp'),
                 onTap: () => _shareBiodata(context, store),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            _GroupTitle(tr('What others see')),
+            _Group(children: <Widget>[
+              _SwitchRow(
+                key: const Key('photos_after_match_setting'),
+                icon: Icons.blur_on_rounded,
+                title: tr('Mask my profile'),
+                subtitle: tr('Others see a blurred photo until you match'),
+                value: profile.photoPrivacy == 'matches',
+                onChanged: (bool v) => store.updatePrivacy(photoPrivacy: v ? 'matches' : 'everyone'),
+              ),
+              _SwitchRow(
+                key: const Key('show_caste'),
+                icon: Icons.groups_outlined,
+                title: tr('Show my caste'),
+                subtitle: tr('Turn off to keep it private'),
+                value: profile.showCaste,
+                onChanged: (bool v) => store.updatePrivacy(showCaste: v),
               ),
             ]),
             const SizedBox(height: 20),
@@ -450,16 +470,7 @@ class _MembershipCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
           child: Row(
             children: <Widget>[
-              ArchFrame(
-                point: 0.3,
-                child: Container(
-                  width: 40,
-                  height: 50,
-                  color: AppTheme.goldAccent,
-                  alignment: const Alignment(0, 0.4),
-                  child: const Icon(Icons.workspace_premium_rounded, size: 22, color: AppTheme.night),
-                ),
-              ),
+              const IconTile(Icons.workspace_premium_rounded, size: 46),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -559,12 +570,7 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(color: AppTheme.brandSoft, borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, size: 18, color: AppTheme.brand),
-            ),
+            _RowIcon(icon),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -589,6 +595,64 @@ class _Row extends StatelessWidget {
               ),
             const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RowIcon extends StatelessWidget {
+  const _RowIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(color: AppTheme.brandSoft, borderRadius: BorderRadius.circular(10)),
+      child: Icon(icon, size: 18, color: AppTheme.brand),
+    );
+  }
+}
+
+/// A row that is switched on or off here, without opening a page. A tap
+/// anywhere on it works.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({super.key, required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+          child: Row(
+            children: <Widget>[
+              _RowIcon(icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+                    const SizedBox(height: 1),
+                    Text(subtitle, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Switch(value: value, onChanged: onChanged),
+            ],
+          ),
         ),
       ),
     );

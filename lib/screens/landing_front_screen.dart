@@ -11,7 +11,7 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_brand.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/picker_sheets.dart';
 import 'welcome_screen.dart';
 
@@ -103,19 +103,7 @@ class LandingScreen extends StatelessWidget {
                               ),
                             ),
                             const Spacer(flex: 2),
-                            // The logo inside a gold arch, the shape of the mark.
-                            ArchFrame(
-                              point: 0.3,
-                              borderColor: AppTheme.goldAccent,
-                              borderWidth: 1.6,
-                              child: Container(
-                                width: 132,
-                                height: 168,
-                                color: AppTheme.night.withValues(alpha: 0.5),
-                                alignment: const Alignment(0, 0.35),
-                                child: const NikahLogo(size: 92),
-                              ),
-                            ),
+                            const NikahLogo(size: 148),
                             const SizedBox(height: 16),
                             Text(
                               AppBrand.name,

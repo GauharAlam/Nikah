@@ -14,6 +14,7 @@ import '../models/chat_message.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
+import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/personality.dart';
@@ -702,7 +703,11 @@ class FirebaseBackend implements Backend {
               lastFromMe: d['lastSender'] == uid,
               unread: ((d['unread'] as Map?)?[uid] as int?) ?? 0,
               myStep: (d['journey'] as Map?)?[uid] as String?,
-              theirStep: (d['journey'] as Map?)?[other] as String?,
+              talked: d['talkedAt'] != null,
+              answered: (d['answered'] as Map?)?[uid] == true,
+              theyAnswered: (d['answered'] as Map?)?[other] == true,
+              meetingAt: (d['meetingAt'] as Timestamp?)?.toDate(),
+              agreed: d['agreedAt'] != null,
             );
           }).toList());
 
@@ -1212,6 +1217,27 @@ class FirebaseBackend implements Backend {
   @override
   Future<void> setJourneyStep(String pairId, String uid, String step) => _guard(() async {
         await _db.doc('matches/$pairId').update(<String, dynamic>{'journey.$uid': step});
+      });
+
+  @override
+  Stream<Map<String, JourneyNote>> watchJourneyNotes(String uid) => _db
+      .collection('accounts/$uid/journeys')
+      .limit(200)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => <String, JourneyNote>{
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> s in q.docs)
+              s.id: JourneyNote(
+                istikhara: s.data()['istikhara'] == true,
+                decision: JourneyDecision.values.asNameMap()[s.data()['decision']],
+              ),
+          });
+
+  @override
+  Future<void> saveJourney(String other, {bool? istikhara, bool decide = false, JourneyDecision? decision}) =>
+      _call('saveJourney', <String, dynamic>{
+        'other': other,
+        'istikhara': ?istikhara,
+        if (decide) 'decision': decision?.name,
       });
 
   @override

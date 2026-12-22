@@ -10,13 +10,13 @@ import '../models/match_profile.dart';
 import '../models/nikah_journey.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_images.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/chat_limit_sheet.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/tab_bar_inset.dart';
 import '../widgets/icon_facts.dart';
+import 'journey_screen.dart' show journeyIcon;
 
 /// Which list the Journey tab is showing.
 enum _MatchMode { chats, contacts }
@@ -65,7 +65,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
   }
 
   /// What needs the member now, most pressing first: someone asking for their
-  /// number, unread messages, and a match who has gone a step ahead.
+  /// number, unread messages, and a match who is waiting for answers.
   List<_Nudge> _nudgesFor(AppStore store, List<MatchProfile> chats) {
     return <_Nudge>[
       // A yes that lapses unless the member makes room comes first.
@@ -99,16 +99,13 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
             onTap: () => context.push(AppRoutes.chat(p.id)),
           ),
       for (final MatchProfile p in chats)
-        if ((store.theirJourneyStep(p.id)?.index ?? -1) > store.journeyStep(p.id).index)
+        if (store.journey(p.id).theyAnswered && !store.journey(p.id).answered)
           _Nudge(
-            key: Key('nudge_step_${p.id}'),
-            icon: Icons.directions_walk_rounded,
-            text: trArgs('{name} has moved on to "{step}".', <String, Object>{
-              'name': p.firstName,
-              'step': tr(store.theirJourneyStep(p.id)!.title),
-            }),
-            action: tr('Catch up'),
-            onTap: () => context.push(AppRoutes.journey(p.id)),
+            key: Key('nudge_answers_${p.id}'),
+            icon: Icons.quiz_outlined,
+            text: trArgs('{name} has answered the important questions.', <String, Object>{'name': p.firstName}),
+            action: tr('Answer'),
+            onTap: () => context.push(AppRoutes.journeyQuestions(p.id)),
           ),
     ];
   }
@@ -140,6 +137,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
                   key: const Key('journey_chats'),
                   tooltip: tr('Chats'),
                   icon: Icons.chat_bubble_outline_rounded,
+                  badge: store.totalUnread,
                   onTap: () => context.push(AppRoutes.homeChats),
                 ),
               ],
@@ -249,8 +247,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
                 _JourneyCard(
                   key: Key('match_deck_${p.id}'),
                   profile: p,
-                  step: store.journeyStep(p.id),
-                  theirStep: store.theirJourneyStep(p.id),
+                  journey: store.journey(p.id),
                   unread: store.unreadCount(p.id),
                   onMessage: () => context.push(AppRoutes.chat(p.id)),
                   onJourney: () => context.push(AppRoutes.journey(p.id)),
@@ -267,10 +264,13 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
 }
 
 class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({super.key, required this.tooltip, required this.icon, required this.onTap});
+  const _HeaderButton({super.key, required this.tooltip, required this.icon, required this.onTap, this.badge = 0});
 
   final String tooltip;
   final IconData icon;
+
+  /// Messages not read yet. No number when there are none.
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -283,7 +283,19 @@ class _HeaderButton extends StatelessWidget {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 20, color: AppTheme.night)),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Badge(
+                isLabelVisible: badge > 0,
+                label: Text(badge > 99 ? '99+' : '$badge'),
+                backgroundColor: AppTheme.rose,
+                textColor: Colors.white,
+                child: Icon(icon, size: 20, color: AppTheme.night),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -295,8 +307,7 @@ class _JourneyCard extends StatelessWidget {
   const _JourneyCard({
     super.key,
     required this.profile,
-    required this.step,
-    this.theirStep,
+    required this.journey,
     required this.unread,
     required this.onMessage,
     required this.onJourney,
@@ -305,10 +316,7 @@ class _JourneyCard extends StatelessWidget {
   });
 
   final MatchProfile profile;
-  final JourneyStep step;
-
-  /// Where the other person says they are, when they have said.
-  final JourneyStep? theirStep;
+  final NikahJourney journey;
   final int unread;
   final VoidCallback onMessage;
   final VoidCallback onJourney;
@@ -317,8 +325,7 @@ class _JourneyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const List<JourneyStep> steps = JourneyStep.values;
-    final int at = steps.indexOf(step);
+    final JourneyStep step = journey.current;
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -336,24 +343,11 @@ class _JourneyCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  SizedBox(
-                    width: 64,
-                    height: 80,
-                    child: ArchFrame(
-                      bottomRadius: 12,
-                      borderColor: AppTheme.goldAccent,
-                      borderWidth: 1.5,
-                      child: profile.photosHidden || profile.imageUrl.trim().isEmpty
-                          ? Container(
-                              color: AppTheme.midnight,
-                              alignment: const Alignment(0, 0.35),
-                              child: Text(
-                                profile.name.isEmpty ? '?' : profile.name.characters.first.toUpperCase(),
-                                style: AppTheme.serif(30, color: AppTheme.gold),
-                              ),
-                            )
-                          : AppNetworkImage(url: profile.imageUrl),
-                    ),
+                  PersonCircle(
+                    name: profile.name,
+                    url: profile.photosHidden ? '' : profile.imageUrl,
+                    size: 64,
+                    ring: AppTheme.goldAccent,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -418,32 +412,27 @@ class _JourneyCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              _Steps(key: Key('journey_steps_${profile.id}'), at: at, theirs: theirStep?.index),
+              _Steps(key: Key('journey_steps_${profile.id}'), journey: journey),
               const SizedBox(height: 10),
               Text(
-                trArgs('Step {n} of {total}: {title}', <String, Object>{
-                  'n': at + 1,
-                  'total': steps.length,
-                  'title': tr(step.title),
-                }),
+                journey.agreed
+                    ? tr('You both said yes.')
+                    : trArgs('Step {n} of {total}: {title}', <String, Object>{
+                        'n': step.index + 1,
+                        'total': JourneyStep.values.length,
+                        'title': tr(step.title),
+                      }),
                 style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.night),
               ),
               const SizedBox(height: 2),
               Text(
-                at + 1 < steps.length
-                    ? trArgs('Next: {title}', <String, Object>{'title': tr(steps[at + 1].title)})
-                    : tr('The last step: decide together, with your families.'),
+                journey.agreed
+                    ? tr('Next, let your families settle the date, the mahr and the nikah.')
+                    : step == JourneyStep.decision && journey.note.decision != null
+                        ? tr('Your answer is saved. Only you can see it.')
+                        : tr(step.next),
                 style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500),
               ),
-              if (theirStep != null && theirStep != step)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    trArgs('{name} is on step {n}.', <String, Object>{'name': profile.firstName, 'n': theirStep!.index + 1}),
-                    key: Key('their_step_${profile.id}'),
-                    style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.brand),
-                  ),
-                ),
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
@@ -708,80 +697,57 @@ class _NeedsYou extends StatelessWidget {
   }
 }
 
-/// The five steps as a line of dots: done, where you are, still ahead. A
-/// small mark shows where the other person is, when they are elsewhere.
+/// The five steps as a line of dots: done, the next one, still ahead.
 class _Steps extends StatelessWidget {
-  const _Steps({super.key, required this.at, this.theirs});
+  const _Steps({super.key, required this.journey});
 
-  final int at;
-  final int? theirs;
+  final NikahJourney journey;
 
   @override
   Widget build(BuildContext context) {
-    const List<JourneyStep> steps = JourneyStep.values;
-    const List<IconData> icons = <IconData>[
-      Icons.forum_outlined,
-      Icons.quiz_outlined,
-      Icons.family_restroom_rounded,
-      Icons.nights_stay_outlined,
-      Icons.favorite_rounded,
-    ];
     return Row(
       children: <Widget>[
-        for (int i = 0; i < steps.length; i++) ...<Widget>[
-          if (i > 0)
+        for (final JourneyStep step in JourneyStep.values) ...<Widget>[
+          if (step.index > 0)
             Expanded(
               child: Container(
                 height: 3,
                 decoration: BoxDecoration(
-                  color: i <= at ? AppTheme.goldAccent : AppTheme.slate200,
+                  color: journey.isDone(JourneyStep.values[step.index - 1]) ? AppTheme.goldAccent : AppTheme.slate200,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-          Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Container(
-                width: i == at ? 34 : 28,
-                height: i == at ? 34 : 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i < at
-                      ? AppTheme.goldAccent
-                      : i == at
-                          ? AppTheme.night
-                          : Colors.white,
-                  border: Border.all(color: i <= at ? Colors.transparent : AppTheme.slate300, width: 1.5),
-                ),
-                child: Icon(
-                  i < at ? Icons.check_rounded : icons[i],
-                  size: i == at ? 17 : 14,
-                  color: i < at
-                      ? Colors.white
-                      : i == at
-                          ? AppTheme.moonlight
-                          : AppTheme.slate400,
-                ),
-              ),
-              if (theirs == i && theirs != at)
-                Positioned(
-                  right: -3,
-                  top: -3,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: AppTheme.brand,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          _dot(step),
         ],
       ],
+    );
+  }
+
+  Widget _dot(JourneyStep step) {
+    final bool done = journey.isDone(step);
+    final bool now = !done && step == journey.current;
+    return Container(
+      width: now ? 34 : 28,
+      height: now ? 34 : 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done
+            ? AppTheme.goldAccent
+            : now
+                ? AppTheme.night
+                : Colors.white,
+        border: Border.all(color: done || now ? Colors.transparent : AppTheme.slate300, width: 1.5),
+      ),
+      child: Icon(
+        done ? Icons.check_rounded : journeyIcon(step),
+        size: now ? 17 : 14,
+        color: done
+            ? Colors.white
+            : now
+                ? AppTheme.moonlight
+                : AppTheme.slate400,
+      ),
     );
   }
 }

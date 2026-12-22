@@ -2,6 +2,7 @@ import '../models/chat_message.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
+import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
 import '../models/personality.dart';
@@ -338,8 +339,12 @@ class MatchThread {
     this.lastFromMe = false,
     this.unread = 0,
     this.myStep,
-    this.theirStep,
     this.theirReadAt,
+    this.talked = false,
+    this.answered = false,
+    this.theyAnswered = false,
+    this.meetingAt,
+    this.agreed = false,
   });
 
   final String pairId;
@@ -362,7 +367,13 @@ class MatchThread {
   final bool lastFromMe;
   final int unread;
   final String? myStep;
-  final String? theirStep;
+
+  /// The journey, as the server marked it on the match. See [NikahJourney].
+  final bool talked;
+  final bool answered;
+  final bool theyAnswered;
+  final DateTime? meetingAt;
+  final bool agreed;
 
   /// When the other member last read this conversation.
   final DateTime? theirReadAt;
@@ -821,7 +832,14 @@ abstract class Backend {
   Future<ChatReaders> chatFamily(String other);
 
   // Nikah Journey
+  /// Shared with the other person: used only to say the families have spoken.
   Future<void> setJourneyStep(String pairId, String uid, String step);
+
+  /// The member's private notes about their matches, by the other person's id.
+  Stream<Map<String, JourneyNote>> watchJourneyNotes(String uid);
+
+  /// Saves one private step. [decide] is there to send a [decision] of null, which takes the last one back.
+  Future<void> saveJourney(String other, {bool? istikhara, bool decide = false, JourneyDecision? decision});
   Future<void> saveAnswers(String pairId, String uid, Map<String, String> answers);
   Future<Map<String, String>?> loadAnswers(String pairId, String uid);
 

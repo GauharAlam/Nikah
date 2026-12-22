@@ -14,7 +14,7 @@ import '../providers/app_store.dart';
 import '../services/plan_options.dart';
 import '../services/purchase_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/app_snacks.dart';
 
 /// The Premium paywall: what Premium unlocks, the plans with their store
@@ -218,18 +218,7 @@ class _PaywallHeader extends StatelessWidget {
               icon: const Icon(Icons.close_rounded, size: 26, color: Colors.white),
             ),
           ),
-          ArchFrame(
-            point: 0.3,
-            borderColor: AppTheme.goldAccent,
-            borderWidth: 2,
-            child: Container(
-              width: 76,
-              height: 96,
-              color: AppTheme.midnight,
-              alignment: const Alignment(0, 0.35),
-              child: const Icon(Icons.workspace_premium_rounded, size: 36, color: AppTheme.goldAccent),
-            ),
-          ),
+          const IconTile(Icons.workspace_premium_rounded, size: 76),
           const SizedBox(height: 14),
           Text(tr('Nikah Premium'), style: AppTheme.serif(32, color: Colors.white)),
           const SizedBox(height: 6),

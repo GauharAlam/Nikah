@@ -14,6 +14,7 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/frames.dart';
 import '../widgets/load_states.dart';
 import '../widgets/qa_parts.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -154,7 +155,7 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
               onTap: a.expert.isEmpty ? null : () => context.push(AppRoutes.expert(a.expert)),
               child: Row(
                 children: <Widget>[
-                  ExpertArch(name: a.name, width: 40),
+                  PersonCircle(name: a.name, size: 42),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
