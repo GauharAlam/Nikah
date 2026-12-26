@@ -26,7 +26,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 |---|---|---|
 | `submitProfile` | Signed in | Checks the form, freezes a copy, and puts it live or in the queue. After being taken down, always in the queue. A school of thought from the list is required |
 | `submitEdits` | Member | Sends changes of a live profile for review. Also needs a school of thought, so older members add one on their next edit |
-| `submitDocument` | Signed in | Saves an ID or other proof for review, and keeps the upload before it. 20 a day |
+| `submitDocument` | Signed in | Saves an ID or other proof for review, and keeps the upload before it. A live photo needs its time and place. 20 a day |
 | `listReviewQueue` | Reviewer | Profiles and edits that wait |
 | `reviewProfile` | Reviewer | Approve, ask for changes, or reject |
 | `getDocumentUrl` | Reviewer | Opens a document, or an earlier upload of it, for 5 minutes, and logs it |

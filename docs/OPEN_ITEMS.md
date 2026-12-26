@@ -9,7 +9,12 @@ Last checked: 23 December 2026.
 
 ## 1. Built, but not live yet
 
-Nothing. Build 18 was released on 23 December 2026: Firestore and Storage rules, all functions, the admin website, the
+**The live photo** (for build 19). Try it on a real phone first: camera, location, and the buttons that open the phone's
+settings. The server must go live before the app. From that moment, someone on build 18 or older cannot send a new profile
+until they update; the message tells them so. If build 19 is late, turn *Live photo required* off in Settings until it is
+out. The privacy text for it needs the lawyer, and location must be in the Play data-safety form.
+
+Build 18 was released on 23 December 2026: Firestore and Storage rules, all functions, the admin website, the
 landing and public websites, and the app to the *Early users* testers and the public download link. It was opened on an
 Android emulator, but the new pages were not yet tried on a real phone with the live server.
 

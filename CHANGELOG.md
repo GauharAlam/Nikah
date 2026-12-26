@@ -15,13 +15,24 @@ What changed in each build, newest first. The build is the number after `+` in t
 - **Her wali in a new chat.** With the new setting on, a woman's new chat opens only once her wali has joined. She sees *Add
   my wali*, he sees why it waits, and it opens by itself. Only a father, brother, uncle or guardian counts. Numbers wait for
   him too. Chats from before do not change.
+- **Live photo for verification.** A photo taken in the app with the camera, never from the gallery. Location and automatic
+  date and time must be on first. A notice says it is not shown on the profile, is only for verification (KYC), and is
+  recorded with its date, time and place. It is on the photos step, in Edit Biodata and on the Verification page. **A
+  new profile cannot be sent without it.** Members who are already live are not stopped. Documents are sent as before.
 - Father, mother and the other relations in Family Circle are now in Hindi and Hinglish too.
 
 **Server**
+- `submitDocument` takes a `live-photo` with its time and place, refuses one older than 30 minutes, and records the consent.
+  It is never on a public profile.
+- New setting `requireLivePhoto`, **on**. `submitProfile` refuses a profile without a live photo.
 - New setting `requireWali`, **off** until an SMS code is tried on a real phone. The server and the security rules check it.
 
 **Admin website**
-- *Settings → Conversations → Her wali must be in a new chat.*
+- *Settings → Conversations → Her wali must be in a new chat*, and *Live photo required* next to the ID setting.
+- A live photo shows when and where it was taken, with a link to the map and a mark when the place may be faked.
+
+**Websites**
+- The privacy policy has a row for the live photo.
 
 ---
 

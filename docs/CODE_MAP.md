@@ -152,6 +152,7 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | [app_lock.dart](../lib/services/app_lock.dart) | Fingerprint or face lock |
 | [biodata_pdf.dart](../lib/services/biodata_pdf.dart) | The PDF |
 | [chat_text.dart](../lib/services/chat_text.dart) | No numbers or links in a chat |
+| [live_capture.dart](../lib/services/live_capture.dart) | The live photo: camera, place and clock |
 | [plan_options.dart](../lib/services/plan_options.dart) | Reads Premium plans from Google Play |
 | [purchase_service.dart](../lib/services/purchase_service.dart) | Buying |
 | [privacy_shield.dart](../lib/services/privacy_shield.dart) | Blocks screenshots |
@@ -222,7 +223,7 @@ Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · 
 One job each: `address_fields` (permanent and current address, in step 2 and Edit Biodata) · `app_intro` (welcome animation) · `chat_composer` (the box to write in, in every chat) ·
 `chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `first_tips` (the first-time tips) · `google_logo` · `how_to_use_sheet` ·
 `family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 5 and
-Edit Biodata) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
+Edit Biodata) · `live_photo` (the notice, the checks and the card for the live photo) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
 Premium mark) · `qa_parts` (question cards, and the name of an expert) · `report_sheet` · `status_gate`
 (update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet` · `wali_bubble` (a family

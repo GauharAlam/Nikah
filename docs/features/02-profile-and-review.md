@@ -33,7 +33,7 @@ Each part has its own colour circle at the top, so it is always clear whose deta
 | | 2. Address | Permanent address, current address, family location, language |
 | | 3. Deen and family | School of thought (required), sect and caste (optional), salah and Quran (required), halal lifestyle (optional), family type and values, total brothers and total sisters, family background |
 | | 4. Studies and work | University, degree, graduation year, profession (including HR, management, operations, and product or project manager), employment, income range, company |
-| | 5. About you and photos | A few words, interests and lifestyle (optional), and at least one photo. The first is the main photo |
+| | 5. About you and photos | A few words, interests and lifestyle (optional), at least one photo, and the live photo. The first is the main photo |
 | **Your future partner** | 6. Partner | Who they hope to marry: age, marital status, sect, caste, states. All optional; changed later from the Me tab |
 | **Finish** | 7. Verification | Documents (see below) |
 | | 8. Review | Check everything, grouped by part, invite code, and two promises to tick |
@@ -171,6 +171,7 @@ working.
 | Government ID (`name-proof`) | Needed to go live, while `requireIdProof` is on | Yes |
 | Education proof (`education-proof`) | Not needed to go live | Yes |
 | Employment proof (`employment-proof`) | Optional | No (it has its own small tag) |
+| Live photo (`live-photo`) | Needed to send a profile, while `requireLivePhoto` is on | No (it is never on a profile) |
 
 **The Verified badge** appears when the ID **and** the education proof are both approved.
 
@@ -188,6 +189,41 @@ working.
   to look again.
 - The badge stays when an edit is approved.
 - The badge means "we looked at the documents". It is not a background check, and the app says so.
+
+### Live photo
+
+**What it is.** A photo of the member, taken in the app at that moment, so our team can compare it with the ID and the
+profile photos. The card is under the photos (step 5 and Edit Biodata) and on the Verification page.
+
+**Before the camera opens,** a sheet says three things: the photo is not shown on the profile, it is only for
+verification (KYC), and the photo, date, time and location are recorded. The camera button works only when both are on:
+
+| Must be on | If it is off |
+|---|---|
+| Location, and Nikah allowed to see it | A button turns it on, asks, or opens the phone's settings |
+| Automatic date and time | A button opens the phone's date settings |
+
+**Needed for a new profile.** In step 5 the big button says *Take a live photo* until it is sent, and the server refuses a
+profile without it. One that our team turned down must be taken again. This also counts for a profile that is sent again
+after it was turned down. Members who are already live can edit without it. For a profile made by family, the sheet says
+the photo must be of the person the profile is for.
+
+Then the member sees the photo with its date, time and place, and can retake or send it. There is no gallery button.
+
+**Rules**
+- One photo, JPEG, PNG or WebP. The server refuses it without a place, or when it was taken more than 30 minutes ago by
+  the server's own clock.
+- What is kept (`capture` on the document): time, latitude, longitude, accuracy, place name, and `mocked` when the phone
+  says another app made the place up. Each earlier photo keeps its own.
+- The consent is stored in `accounts/{uid}/consents/live_photo`.
+- Staff see the time, a map link and *Place may be faked* next to the photo. Members never see any of it. It is in the
+  member's own data export.
+- The place is rough, about 1 to 3 km, because the app only asks for rough location.
+- It cannot prove that the camera was not pointed at another photo. A person still has to look.
+- Other documents do not ask for any of this.
+
+**Code.** [live_capture.dart](../../lib/services/live_capture.dart), [live_photo.dart](../../lib/widgets/live_photo.dart),
+`MainActivity.kt` (is the clock automatic), `parseLiveCapture` in [rules.ts](../../functions/src/rules.ts).
 
 **What the page shows.** A progress ring (it counts the two documents the badge needs), a card per document
 with its status and an Upload or View button, and the tips for a good photo.

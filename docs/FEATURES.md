@@ -30,6 +30,7 @@ it.
 | Photos | Up to 6, with order and main photo | ✅ |
 | Deen & Practice | Prayer, Quran, lifestyle. Asked in step 3, changed from the Me tab | ✅ |
 | Documents and the Verified badge | ID and education checked by our team | ✅ |
+| Live photo | Taken in the app with date, time and place, only for verification | ✅ |
 | Live at once | The team checks after. Risky profiles wait first | ✅ |
 | Pledge | A promise of good intention, once | ✅ |
 | Editing | The old version stays until the new one is checked | ✅ |

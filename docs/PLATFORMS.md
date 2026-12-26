@@ -36,14 +36,14 @@ two done halfway.
 | `android/key.properties` | Where the release key is. Git ignores it. **Not made yet** |
 | `android/app/build.gradle.kts` | The build settings |
 | `android/app/src/main/AndroidManifest.xml` | Permissions, and the `/p/` link that opens the app |
-| `MainActivity.kt` | Blocks screenshots when the app asks for it |
+| `MainActivity.kt` | Blocks screenshots when the app asks for it. Says if the date and time are automatic, for the live photo |
 
 **Permissions, and why**
 
 | Permission | Why |
 |---|---|
 | Internet | Everything |
-| Rough location | Only if the member taps *Use current location* for their city |
+| Rough location | If the member taps *Use current location* for their city, or takes a live photo |
 | Notifications | Push |
 | Fingerprint or face | Only for the app lock |
 

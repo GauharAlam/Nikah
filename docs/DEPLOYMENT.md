@@ -296,6 +296,7 @@ Declare these in Play Data safety, and have them checked against the final priva
 | Phone number | Sign-in, contact sharing | Yes | Only on an accepted request |
 | Photos | Profile | Yes | By the member's setting |
 | Government ID, degree and work documents | Review | Yes | Never |
+| Live photo with its date, time and rough location | Verification | Yes | Never |
 | Messages | Conversations | Yes | With the match only |
 | Purchase history | Entitlement | Yes | Never |
 | Device token | Notifications | Yes | Never |
@@ -309,8 +310,8 @@ https://nikah-landing.web.app/delete-account, which Google Play requires.
 | Permission | Why |
 |---|---|
 | Internet | Everything |
-| Camera, photos | Profile photos and documents |
-| Coarse location, while in use | Suggesting a home city, only when the member taps it |
+| Camera, photos | Profile photos, documents and the live photo |
+| Coarse location, while in use | Suggesting a home city, only when the member taps it. And the place of a live photo |
 | Notifications | Push |
 | Biometric | Optional app lock |
 
