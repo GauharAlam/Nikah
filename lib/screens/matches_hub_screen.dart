@@ -14,6 +14,7 @@ import '../widgets/frames.dart';
 import '../widgets/chat_limit_sheet.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/first_tips.dart';
 import '../widgets/tab_bar_inset.dart';
 import '../widgets/icon_facts.dart';
 import 'journey_screen.dart' show journeyIcon;
@@ -31,6 +32,9 @@ class MatchesHubScreen extends StatefulWidget {
 
 class _MatchesHubScreenState extends State<MatchesHubScreen> {
   _MatchMode _mode = _MatchMode.chats;
+
+  /// The Journey button of the first match, for the first tip.
+  final GlobalKey _tipJourney = GlobalKey();
 
   Future<void> _unmatch(MatchProfile profile) => confirmEndChat(context, profile);
 
@@ -121,7 +125,18 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
     final List<MatchProfile> list = isChats ? chats : contacts;
     final List<_Nudge> nudges = _nudgesFor(store, chats);
 
-    return Scaffold(
+    return TipHost(
+      page: AppTips.journey,
+      ready: isChats && chats.isNotEmpty,
+      scroll: true,
+      tips: <Tip>[
+        Tip(
+          target: _tipJourney,
+          title: tr('Five steps to a nikah'),
+          text: tr('Tap here to see what to do next. Your yes or no stays private until you both say yes.'),
+        ),
+      ],
+      child: Scaffold(
       backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
@@ -248,6 +263,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
                   key: Key('match_deck_${p.id}'),
                   profile: p,
                   journey: store.journey(p.id),
+                  tip: isChats && identical(p, list.first) ? _tipJourney : null,
                   unread: store.unreadCount(p.id),
                   onMessage: () => context.push(AppRoutes.chat(p.id)),
                   onJourney: () => context.push(AppRoutes.journey(p.id)),
@@ -258,6 +274,7 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
               ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -308,6 +325,7 @@ class _JourneyCard extends StatelessWidget {
     super.key,
     required this.profile,
     required this.journey,
+    this.tip,
     required this.unread,
     required this.onMessage,
     required this.onJourney,
@@ -317,6 +335,9 @@ class _JourneyCard extends StatelessWidget {
 
   final MatchProfile profile;
   final NikahJourney journey;
+
+  /// Marks the Journey button as what the first tip points at.
+  final GlobalKey? tip;
   final int unread;
   final VoidCallback onMessage;
   final VoidCallback onJourney;
@@ -447,12 +468,15 @@ class _JourneyCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: KeyedSubtree(
+                      key: tip,
+                      child: OutlinedButton.icon(
                       key: Key('match_journey_${profile.id}'),
                       style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                       onPressed: onJourney,
                       icon: const Icon(Icons.route_outlined, size: 17),
                       label: Text(tr('Journey')),
+                    ),
                     ),
                   ),
                 ],

@@ -31,6 +31,9 @@ export 'remote_app_store.dart';
 /// it shows, so a change elsewhere does not rebuild it.
 enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors }
 
+/// The pages that explain themselves once to a new member. See `widgets/first_tips.dart`.
+enum AppTips { today, proposals, journey }
+
 extension StoreWatch on BuildContext {
   /// The store, rebuilding this widget only when one of [areas] changes.
   ///
@@ -99,6 +102,20 @@ abstract class AppStore extends ChangeNotifier {
     unawaited(prefs.setBool(kWelcomeSeen, true));
     notifyListeners();
   }
+
+  // ─── First tips ───────────────────────────────────────────────────────────
+  static const String kTips = 'bk_tips';
+
+  /// Kept on this phone only. Nobody waits for tips until [startTips].
+  List<String> get _tips => prefs.getStringList(kTips) ?? const <String>[];
+  bool tipWaiting(AppTips page) => _tips.contains(page.name);
+
+  /// When a profile goes live, and when the member asks to see them again.
+  void startTips() =>
+      unawaited(prefs.setStringList(kTips, <String>[for (final AppTips p in AppTips.values) p.name]));
+  void tipSeen(AppTips page) =>
+      unawaited(prefs.setStringList(kTips, <String>[..._tips.where((String t) => t != page.name)]));
+  void skipTips() => unawaited(prefs.remove(kTips));
 
   // ─── A profile shared by link ─────────────────────────────────────────────
   static const String kSharedProfile = 'bk_shared_profile';

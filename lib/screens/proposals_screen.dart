@@ -16,6 +16,7 @@ import '../widgets/chat_limit_sheet.dart';
 import '../widgets/frames.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/first_tips.dart';
 import '../widgets/tab_bar_inset.dart';
 import '../widgets/icon_facts.dart';
 
@@ -33,6 +34,9 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
   /// Null until the member picks: then received when anything waits for them.
   _ProposalTab? _picked;
 
+  /// The first person who proposed, for the first tip.
+  final GlobalKey _tipPerson = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
@@ -44,7 +48,18 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
     final int waiting = received.length + contactAsks.length;
     final _ProposalTab tab = _picked ?? (waiting > 0 ? _ProposalTab.received : _ProposalTab.sent);
 
-    return Scaffold(
+    return TipHost(
+      page: AppTips.proposals,
+      ready: tab == _ProposalTab.received && received.isNotEmpty,
+      scroll: true,
+      tips: <Tip>[
+        Tip(
+          target: _tipPerson,
+          title: tr('Read before you answer'),
+          text: tr('Tap here to open the full profile. Then accept, or choose Not now.'),
+        ),
+      ],
+      child: Scaffold(
       backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
@@ -101,7 +116,11 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
                       'for you to accept or decline.'),
                 ),
               for (final Proposal p in received) ...<Widget>[
-                _ReceivedProposalCard(profile: store.profileById(p.profileId), proposal: p),
+                _ReceivedProposalCard(
+                  profile: store.profileById(p.profileId),
+                  proposal: p,
+                  tip: identical(p, received.first) ? _tipPerson : null,
+                ),
                 const SizedBox(height: 10),
               ],
               for (final MatchProfile p in contactAsks) ...<Widget>[
@@ -111,6 +130,7 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -305,7 +325,7 @@ class _ListSwitch extends StatelessWidget {
 /// The person on a card. A tap opens their full profile, so nobody has to answer
 /// before reading it.
 class _Person extends StatelessWidget {
-  const _Person({required this.profile, required this.child});
+  const _Person({super.key, required this.profile, required this.child});
 
   final MatchProfile profile;
 
@@ -527,10 +547,14 @@ class _ReceivedProposalCard extends StatelessWidget {
   const _ReceivedProposalCard({
     required this.profile,
     required this.proposal,
+    this.tip,
   });
 
   final MatchProfile profile;
   final Proposal proposal;
+
+  /// Marks the person as what the first tip points at.
+  final GlobalKey? tip;
 
   @override
   Widget build(BuildContext context) {
@@ -539,6 +563,7 @@ class _ReceivedProposalCard extends StatelessWidget {
       child: Column(
         children: <Widget>[
           _Person(
+            key: tip,
             profile: profile,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -220,7 +220,7 @@ Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · 
 `app_switch` · `empty_state` · `frames` (a person in a circle, an icon on a square) · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset` · `tab_page` (a page inside a tab)
 
 One job each: `address_fields` (permanent and current address, in step 2 and Edit Biodata) · `app_intro` (welcome animation) · `chat_composer` (the box to write in, in every chat) ·
-`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `google_logo` · `how_to_use_sheet` ·
+`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `first_tips` (the first-time tips) · `google_logo` · `how_to_use_sheet` ·
 `family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 5 and
 Edit Biodata) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold

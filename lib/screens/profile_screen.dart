@@ -13,6 +13,7 @@ import '../providers/app_store.dart';
 import '../services/biodata_pdf.dart';
 import '../services/profile_strength.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snacks.dart';
 import '../widgets/app_card.dart';
 import '../widgets/frames.dart';
 import '../widgets/create_profile_gate.dart';
@@ -223,6 +224,18 @@ class ProfileScreen extends StatelessWidget {
                 badge: store.supportUnread,
                 onTap: () => context.push(AppRoutes.support),
               ),
+              if (!store.isExplorer)
+                _Row(
+                  key: const Key('me_tips'),
+                  icon: Icons.lightbulb_outline_rounded,
+                  title: tr('How to use the app'),
+                  subtitle: tr('See the tips on each page again'),
+                  onTap: () {
+                    store.startTips();
+                    showAppSnack(context, tr('The tips show again on Today, Proposals and Journey.'));
+                    context.go(AppRoutes.homeDiscovery);
+                  },
+                ),
               _Row(
                 icon: Icons.info_outline_rounded,
                 title: tr('About & Help'),

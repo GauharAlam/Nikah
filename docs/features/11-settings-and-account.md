@@ -27,6 +27,7 @@ At the top right are the headset (the chat with our team) and the gear (Settings
 | Refer and earn | [08](08-premium-and-credits.md) |
 | Safety Centre, Saved profiles | [09](09-safety-and-privacy.md), [03](03-finding-people.md) |
 | Chat with our team | See [12-chat-with-our-team.md](12-chat-with-our-team.md) |
+| How to use the app | Goes to Today and shows the first tips again ([03](03-finding-people.md#first-tips)) |
 | The family member I help, or *I have a family code* | See [07-family.md](07-family.md) |
 | About & Help | Questions and answers, email support, privacy policy, terms, who made the university logos |
 | Sign out | Goes back to the sign-in screen |

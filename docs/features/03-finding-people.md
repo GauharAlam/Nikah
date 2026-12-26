@@ -235,7 +235,10 @@ under Activity.
 ## How to use Nikah (help sheet)
 
 A small sheet that explains the three choices on a profile (hide, send proposal, ask for a number
-once a proposal is accepted) with the member's own limits. It opens once when a profile goes live, and from *Contact Details* on the Me tab.
+once a proposal is accepted) with the member's own limits. It opens from *Contact Details* on the Me tab.
+
+When a profile goes live it opens once in a short form, *What you can do*: only the limits. The buttons are explained by
+the first tips, right after it.
 
 From build 18 the numbers are: free proposals daily (`proposalsPerDay`, with a boost), profiles to view
 (`freeProfileLimit`), and *Not for me* daily (`decisionsPerDay`). The profiles line says *Fresh profiles daily* only
@@ -243,3 +246,26 @@ while `freeProfileWindow` is `day`; with `month` it says each month, and with `t
 member sees *Unlimited* for the first two.
 
 **Code.** [how_to_use_sheet.dart](../../lib/widgets/how_to_use_sheet.dart).
+
+## First tips
+
+From build 19, a new member learns the app on the page itself. The page goes dark, one button stays lit, and a few words
+say what it does. A tap anywhere goes to the next tip. No button is pressed by a tip.
+
+| Page | When | Tips |
+|---|---|---|
+| Today | The first time a profile is on the page | *View profile*, *Send proposal*, *Not for me* |
+| Proposals | When the first proposal is waiting | Tap the person to read the full profile before you answer |
+| Journey | When the first match is there | The five steps, and that answers are private until both have answered |
+
+**Rules**
+- Tips start when a profile goes live. Members from before build 19 do not get them, and nor does someone who is still
+  looking around without a profile.
+- Each page shows its tips once. A page with nothing to point at keeps them for later.
+- A tip waits while a sheet, a dialog or another page is on top.
+- *Skip* turns off all tips, on every page.
+- *How to use the app* on the Me tab shows them all again.
+- Which pages still wait is kept on the phone only (`bk_tips`). A new phone does not show them again.
+
+**Code.** [first_tips.dart](../../lib/widgets/first_tips.dart); `startTips`, `tipSeen` and `skipTips` in
+[app_store.dart](../../lib/providers/app_store.dart).

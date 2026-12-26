@@ -8,6 +8,11 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+**App**
+- **First tips.** After a profile goes live, a new member sees what each button does, on the page itself: three tips on
+  Today, one on the first proposal, and one on the first match. *Skip* turns them off. *How to use the app* on the Me tab
+  shows them again. Members from before do not get them. The sheet after approval is shorter and only shows the limits.
+
 ---
 
 ## 1.0.0+18 · 23 December 2026

@@ -24,6 +24,7 @@ import '../widgets/university_badge.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/upsell_sheet.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/first_tips.dart';
 import '../widgets/load_states.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -42,6 +43,12 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   /// Profiles opened in full from this deck. The heart sends to these straight
   /// away; for the rest it first asks whether to look at the whole profile.
   final Set<String> _opened = <String>{};
+
+  /// What the first tips point at, on the card in view.
+  final GlobalKey _tipView = GlobalKey();
+  final GlobalKey _tipHeart = GlobalKey();
+  final GlobalKey _tipPass = GlobalKey();
+  int _page = 0;
 
   /// The swipe-up hint shows until the member has moved once.
   bool _hasSwiped = false;
@@ -230,7 +237,28 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     final String firstName =
         store.profile?.displayName.split(' ').firstOrNull ?? '';
 
-    return Scaffold(
+    return TipHost(
+      page: AppTips.today,
+      // Before a profile is live these buttons only ask to make one.
+      ready: !explorer && _page < profiles.length,
+      tips: <Tip>[
+        Tip(
+          target: _tipView,
+          title: tr('View profile'),
+          text: tr('Read everything first. Once they accept your proposal, you can ask for their number there.'),
+        ),
+        Tip(
+          target: _tipHeart,
+          title: tr('Send proposal'),
+          text: tr('Tells them you are interested. If they accept, a chat opens.'),
+        ),
+        Tip(
+          target: _tipPass,
+          title: tr('Not for me'),
+          text: tr('Hides this profile and shows the next one. They are not told.'),
+        ),
+      ],
+      child: Scaffold(
       backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
@@ -309,7 +337,10 @@ return RefreshIndicator(
                         itemCount: profiles.length + (hasEndCard ? 1 : 0),
                         onPageChanged: (int index) {
                           HapticFeedback.selectionClick();
-                          if (!_hasSwiped) setState(() => _hasSwiped = true);
+                          setState(() {
+                            _hasSwiped = true;
+                            _page = index;
+                          });
                           if (index < profiles.length && !explorer) {
                             store.markProfileViewed(profiles[index].id);
                           }
@@ -340,6 +371,7 @@ return RefreshIndicator(
                           return _IntroCard(
                             profile: profiles[index],
                             locked: explorer,
+                            tips: index == _page ? (view: _tipView, heart: _tipHeart, pass: _tipPass) : null,
                             showSwipeHint:
                                 index == 0 &&
                                 !_hasSwiped &&
@@ -368,6 +400,7 @@ return RefreshIndicator(
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -707,10 +740,14 @@ class _IntroCard extends StatelessWidget {
     required this.onSave,
     this.showSwipeHint = false,
     this.locked = false,
+    this.tips,
   });
 
   final MatchProfile profile;
   final bool showSwipeHint;
+
+  /// Marks the buttons the first tips point at. Only on the card in view.
+  final ({GlobalKey view, GlobalKey heart, GlobalKey pass})? tips;
 
   /// Looking around before a profile: photos stay locked.
   final bool locked;
@@ -1053,28 +1090,36 @@ class _IntroCard extends StatelessWidget {
                                 onTap: onSave,
                               ),
                               const SizedBox(width: 8),
-                              _RoundAction(
-                                key: Key('discovery_pass_${profile.id}'),
-                                tooltip: tr('Not for me'),
-                                icon: Icons.close_rounded,
-                                color: AppTheme.danger,
-                                background: AppTheme.dangerBg,
-                                onTap: onPass,
+                              KeyedSubtree(
+                                key: tips?.pass,
+                                child: _RoundAction(
+                                  key: Key('discovery_pass_${profile.id}'),
+                                  tooltip: tr('Not for me'),
+                                  icon: Icons.close_rounded,
+                                  color: AppTheme.danger,
+                                  background: AppTheme.dangerBg,
+                                  onTap: onPass,
+                                ),
                               ),
                               const SizedBox(width: 8),
-                              _RoundAction(
-                                key: Key('discovery_intro_${profile.id}'),
-                                tooltip: tr('Send proposal'),
-                                icon: Icons.favorite_rounded,
-                                color: AppTheme.brand,
-                                background: AppTheme.brandSoft,
-                                onTap: onProposal,
+                              KeyedSubtree(
+                                key: tips?.heart,
+                                child: _RoundAction(
+                                  key: Key('discovery_intro_${profile.id}'),
+                                  tooltip: tr('Send proposal'),
+                                  icon: Icons.favorite_rounded,
+                                  color: AppTheme.brand,
+                                  background: AppTheme.brandSoft,
+                                  onTap: onProposal,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               // As wide as its words, at the end of the row.
                               Expanded(
                                 child: Align(
                                   alignment: Alignment.centerRight,
+                                  child: KeyedSubtree(
+                                  key: tips?.view,
                                   child: FilledButton.icon(
                                     key: Key('card_view_${profile.id}'),
                                     style: FilledButton.styleFrom(
@@ -1093,6 +1138,7 @@ class _IntroCard extends StatelessWidget {
                                       fit: BoxFit.scaleDown,
                                       child: Text(tr('View profile'), maxLines: 1),
                                     ),
+                                  ),
                                   ),
                                 ),
                               ),

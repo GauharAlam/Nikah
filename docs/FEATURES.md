@@ -128,6 +128,7 @@ it.
 | Feature | In one line | State |
 |---|---|---|
 | Me tab | Everything about the member | ✅ |
+| First tips | A new member sees what each button does, once, on the page itself | ✅ |
 | Download my data | A copy of everything we hold | ✅ |
 | Delete account | In the app and on the web | ✅ |
 

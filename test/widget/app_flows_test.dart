@@ -233,8 +233,14 @@ void main() {
     expect(find.text('Free proposals daily'), findsOneWidget);
     expect(find.text('Free profiles to view'), findsOneWidget, reason: 'not daily unless Settings says so');
     expect(find.text('"Not for me" daily'), findsOneWidget);
+    expect(find.byIcon(Icons.call_rounded), findsNothing, reason: 'the buttons are explained by the tips');
     await tap(tester, find.byKey(const Key('how_to_got_it')));
     expect(find.byKey(const Key('tab_today')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tip_next')), findsOneWidget, reason: 'a new member gets the first tips');
+    await tester.tap(find.byKey(const Key('tip_skip')));
+    await tester.pumpAndSettle();
     await drain(tester);
   });
 

@@ -42,8 +42,11 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
   }
 
   Future<void> _start(AppStore store) async {
-    await showHowToUseSheet(context, store);
-    if (mounted) store.acceptPledge();
+    await showHowToUseSheet(context, store, limitsOnly: true);
+    if (!mounted) return;
+    // The buttons are explained on the pages themselves, once.
+    store.startTips();
+    store.acceptPledge();
   }
 
   @override
