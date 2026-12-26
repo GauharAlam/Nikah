@@ -19,6 +19,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/live_photo.dart';
 import '../widgets/upload_progress.dart';
 
 /// Full-screen verification checklist (route: /profile/verify).
@@ -262,7 +263,9 @@ class VerificationScreen extends StatelessWidget {
               doc: doc,
               step: i + 1,
               onTap: () {
-                if (doc.status.needsUpload) {
+                if (doc.id == VerificationDoc.livePhoto && doc.status.needsUpload) {
+                  unawaited(takeLivePhoto(context, store, announce: true));
+                } else if (doc.status.needsUpload) {
                   unawaited(_upload(context, store, doc));
                 } else if (doc.status.isWaiting) {
                   showAppSnack(
@@ -530,7 +533,7 @@ class _DocCard extends StatelessWidget {
   static IconData _iconFor(String id) => switch (id) {
         'name-proof' => Icons.badge_outlined,
         'education-proof' => Icons.school_outlined,
-        'photo-proof' => Icons.photo_camera_outlined,
+        VerificationDoc.livePhoto => Icons.photo_camera_outlined,
         'income-proof' => Icons.account_balance_wallet_outlined,
         'employment-proof' => Icons.work_outline_rounded,
         _ => Icons.description_outlined,

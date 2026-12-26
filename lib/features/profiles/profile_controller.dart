@@ -3,6 +3,7 @@ import '../../data/option_lists.dart';
 import '../../models/partner_prefs.dart';
 import '../../models/verification_doc.dart';
 import '../../models/ward_profile.dart';
+import '../../services/live_capture.dart';
 import '../core/feature_controller.dart';
 import '../session/session_controller.dart';
 
@@ -129,9 +130,10 @@ class ProfileController extends FeatureController {
     }
   }
 
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths, {void Function(double)? onProgress}) {
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress}) {
     if (_session.user == null) throw const BackendException('Please sign in again.');
-    return backend.submitDocument(_session.uid, docId, localPaths, onProgress: onProgress);
+    return backend.submitDocument(_session.uid, docId, localPaths, capture: capture, onProgress: onProgress);
   }
 
   @override

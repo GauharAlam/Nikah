@@ -18,6 +18,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/interests_fields.dart';
 import '../../widgets/app_snacks.dart';
+import '../../widgets/live_photo.dart';
 import '../../widgets/onboarding_shell.dart';
 import '../../widgets/partner_prefs_fields.dart';
 import '../../widgets/profile_form.dart';
@@ -161,6 +162,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         subjectPhone: _subjectPhone.text.trim(),
       );
 
+  bool _livePhotoMissing(AppStore store) =>
+      store.requireLivePhoto &&
+      store.verificationDocs.any((VerificationDoc x) => x.id == VerificationDoc.livePhoto && x.status.needsUpload);
+
   /// What stops the current step being completed, if anything.
   String? _problem(WardProfile d) => _problemAt(_step, d);
 
@@ -201,6 +206,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (d.profession.isEmpty) return tr('Select your profession.');
       case 5:
         if (d.photos.isEmpty) return tr('Add at least one photo.');
+        if (_livePhotoMissing(store)) return tr('Take a live photo to continue.');
       case 6:
         // Your future partner: everything on it is optional.
         break;
@@ -923,6 +929,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 label: Text(tr('Take a photo')),
               ),
             ),
+            LivePhotoCard(required: context.watch<AppStore>().requireLivePhoto),
             SwitchListTile(
               key: const Key('photos_after_match'),
               contentPadding: EdgeInsets.zero,
@@ -1201,6 +1208,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_busy) return tr('Please wait…');
     if (_breakAfter != null) return tr('Continue');
     if (_step == 5 && _d.photos.isEmpty) return tr('Add photos');
+    if (_step == 5 && _livePhotoMissing(context.read<AppStore>())) return tr('Take a live photo');
     if (_step == OnboardingShell.totalSteps) return tr('Submit for review');
     if (_fromReview) return tr('Save and back to review');
     return trArgs('Next: {step}', <String, Object>{'step': tr(ProfileStep.of(_step + 1).short)});
@@ -1222,6 +1230,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             _ => _reviewStep(),
           };
     final bool needsPhotos = breakAfter == null && _step == 5 && _d.photos.isEmpty;
+    // The photos are there: the same button now takes the live photo.
+    final bool needsLive =
+        breakAfter == null && _step == 5 && !needsPhotos && _livePhotoMissing(context.watch<AppStore>());
     final bool canGoBack = _step > 1 || breakAfter != null;
     // Back goes to the previous step; on the first step it saves and leaves.
     return PopScope(
@@ -1292,11 +1303,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     label: _nextLabel,
                     icon: needsPhotos
                         ? Icons.add_photo_alternate_outlined
+                        : needsLive
+                        ? Icons.photo_camera_outlined
                         : _step == OnboardingShell.totalSteps
                             ? Icons.send_rounded
                             : Icons.arrow_forward_rounded,
                     progress: _busy,
-                    onPressed: _busy ? null : (needsPhotos ? _pickPhotos : _next),
+                    onPressed: _busy
+                        ? null
+                        : needsPhotos
+                            ? _pickPhotos
+                            : needsLive
+                                ? () => takeLivePhoto(context, context.read<AppStore>())
+                                : _next,
                   ),
                 ),
               ],

@@ -15,6 +15,7 @@ import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
+import 'package:nikah_app/services/live_capture.dart';
 import 'package:nikah_app/services/purchase_service.dart';
 import 'package:nikah_app/screens/community_screen.dart';
 import 'package:nikah_app/screens/account_screens.dart';
@@ -243,6 +244,8 @@ void main() {
       await signIn(tester, draft: approvedDraft);
       await showRouted(tester, const EditProfileScreen());
 
+      await tester.scrollUntilVisible(find.byKey(const Key('full_name')), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
       await tester.pump();
       await tester.tap(find.byTooltip('Save changes'));
@@ -263,6 +266,8 @@ void main() {
       await signIn(tester, draft: Map<String, dynamic>.of(approvedDraft)..remove('madhab'));
       await showRouted(tester, const EditProfileScreen());
 
+      await tester.scrollUntilVisible(find.byKey(const Key('full_name')), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
       await tester.pump();
       await tester.tap(find.byTooltip('Save changes'));
@@ -286,6 +291,8 @@ void main() {
       await signIn(tester, draft: approvedDraft);
       await showRouted(tester, const EditProfileScreen());
 
+      await tester.scrollUntilVisible(find.byKey(const Key('full_name')), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
       await tester.pump();
       backend.failOn = 'submitEdits';
@@ -1064,6 +1071,15 @@ void main() {
       await show(tester, const VerificationScreen());
       expect(find.text('Too dark'), findsOneWidget);
       expect(find.textContaining('reviewing your upload'), findsOneWidget);
+    });
+
+    testWidgets('a live photo reaches the server with its time and place, a document without', (WidgetTester tester) async {
+      await signIn(tester);
+      final LiveCapture capture = LiveCapture(at: DateTime(2026, 12, 26), latitude: 25.6, longitude: 85.1, accuracy: 1500, place: 'Patna');
+      await tester.runAsync(() => store.uploadVerificationDoc(VerificationDoc.livePhoto, <String>['/none/1.jpg'], capture: capture));
+      expect(backend.lastCapture?.toMap(), capture.toMap());
+      await tester.runAsync(() => store.uploadVerificationDoc('education-proof', <String>['/none/2.jpg']));
+      expect(backend.lastCapture, isNull);
     });
 
     testWidgets('a new-upload request opens the source choice', (WidgetTester tester) async {

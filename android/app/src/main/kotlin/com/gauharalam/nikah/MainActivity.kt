@@ -2,7 +2,9 @@ package com.gauharalam.nikah
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -24,6 +26,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private val channelName = "com.gauharalam.nikah/privacy_shield"
+    private val clockChannel = "com.gauharalam.nikah/clock"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -37,6 +40,17 @@ class MainActivity : FlutterFragmentActivity() {
                 "disable" -> {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // A live photo carries its time, so the phone's clock must not be set by hand.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, clockChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isAutomatic" -> result.success(Settings.Global.getInt(contentResolver, Settings.Global.AUTO_TIME, 0) == 1)
+                "openSettings" -> {
+                    startActivity(Intent(Settings.ACTION_DATE_SETTINGS))
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }

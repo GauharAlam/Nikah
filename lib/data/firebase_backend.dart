@@ -23,6 +23,7 @@ import '../models/qa.dart';
 import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/wallet.dart';
+import '../services/live_capture.dart';
 import '../widgets/status_gate.dart';
 import 'backend.dart';
 
@@ -422,6 +423,7 @@ class FirebaseBackend implements Backend {
           monthlyContactCredits: l['monthlyContactCredits'] as int? ?? 30,
           premiumMonthlyContactCredits: l['premiumMonthlyContactCredits'] as int? ?? 60,
           requireIdProof: l['requireIdProof'] as bool? ?? true,
+          requireLivePhoto: l['requireLivePhoto'] as bool? ?? true,
           requirePhone: l['requirePhone'] as bool? ?? false,
           requirePassword: l['requirePassword'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
@@ -1416,7 +1418,7 @@ class FirebaseBackend implements Backend {
 
   @override
   Future<void> submitDocument(String uid, String type, List<String> localPaths,
-      {void Function(double)? onProgress}) async {
+      {LiveCapture? capture, void Function(double)? onProgress}) async {
     final List<String> paths = await _guard(() async {
       final List<String> uploaded = <String>[];
       for (int i = 0; i < localPaths.length; i++) {
@@ -1446,7 +1448,11 @@ class FirebaseBackend implements Backend {
       }
       return uploaded;
     });
-    await _call('submitDocument', <String, dynamic>{'type': type, 'paths': paths});
+    await _call('submitDocument', <String, dynamic>{
+      'type': type,
+      'paths': paths,
+      if (capture != null) 'capture': capture.toMap(),
+    });
   }
 
   // ─── Purchases ─────────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import 'package:nikah_app/models/qa.dart';
 import 'package:nikah_app/models/support.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/models/wallet.dart';
+import 'package:nikah_app/services/live_capture.dart';
 
 MatchProfile card(String id) => MatchProfile.fromCard(<String, dynamic>{
       'id': id,
@@ -464,8 +465,11 @@ class FakeBackend implements Backend {
   Future<void> registerPushToken(String uid) => _record('push');
   @override
   Stream<List<VerificationDoc>> watchDocuments(String uid) => documents.stream;
+  LiveCapture? lastCapture;
   @override
-  Future<void> submitDocument(String uid, String type, List<String> localPaths, {void Function(double)? onProgress}) async {
+  Future<void> submitDocument(String uid, String type, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress}) async {
+    lastCapture = capture;
     onProgress?.call(0.5);
     await _record('document:$type');
     onProgress?.call(1);

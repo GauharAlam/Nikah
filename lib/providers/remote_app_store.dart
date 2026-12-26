@@ -30,6 +30,7 @@ import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/wallet.dart';
 import '../models/ward_profile.dart';
+import '../services/live_capture.dart';
 import 'app_store.dart';
 
 /// Production [AppStore]. Owns the feature controllers, starts and stops them
@@ -332,6 +333,8 @@ class RemoteAppStore extends AppStore {
   int get pendingLimit => connections.pendingLimit;
   @override
   bool get requireIdProof => session.limits.requireIdProof;
+  @override
+  bool get requireLivePhoto => session.limits.requireLivePhoto;
 
   @override
   bool get requirePhone => session.limits.requirePhone;
@@ -439,8 +442,9 @@ class RemoteAppStore extends AppStore {
   @override
   int get verificationProgress => drafts.verificationProgress;
   @override
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths, {void Function(double)? onProgress}) =>
-      drafts.uploadVerificationDoc(docId, localPaths, onProgress: onProgress);
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths,
+          {LiveCapture? capture, void Function(double)? onProgress}) =>
+      drafts.uploadVerificationDoc(docId, localPaths, capture: capture, onProgress: onProgress);
 
   // ─── Discovery ────────────────────────────────────────────────────────────
   @override

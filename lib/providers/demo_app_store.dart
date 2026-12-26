@@ -20,6 +20,7 @@ import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/ward_profile.dart';
 import '../models/wali.dart';
+import '../services/live_capture.dart';
 import 'app_store.dart';
 
 /// A local simulation of the whole app, for previews without Firebase and for
@@ -282,6 +283,8 @@ class DemoAppStore extends AppStore {
   bool get isPremium => false;
   @override
   bool get requireIdProof => true;
+  @override
+  bool get requireLivePhoto => true;
 
   @override
   bool get requirePhone => false;
@@ -1042,6 +1045,7 @@ class DemoAppStore extends AppStore {
   Future<void> uploadVerificationDoc(
     String docId,
     List<String> localPaths, {
+    LiveCapture? capture,
     void Function(double)? onProgress,
   }) async {
     submitVerificationDoc(docId);

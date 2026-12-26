@@ -24,6 +24,9 @@ import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/theme/app_theme.dart';
 import 'package:nikah_app/widgets/app_switch.dart';
 
+import 'package:nikah_app/services/live_capture.dart';
+
+import '../helpers/fake_phone.dart';
 import '../helpers/test_app.dart';
 
 /// Taps a row in the open bottom sheet, scrolling that sheet to reach it.
@@ -59,6 +62,8 @@ void main() {
     await tester.runAsync(() => File(photo).writeAsBytes(<int>[0x89, 0x50]));
     final ImagePickerPlatform realPicker = ImagePickerPlatform.instance;
     ImagePickerPlatform.instance = _FakePicker(photo);
+    CaptureDevice.instance = FakePhone();
+    addTearDown(() => CaptureDevice.instance = const CaptureDevice());
     addTearDown(() => ImagePickerPlatform.instance = realPicker);
 
     final (AppStore store, _) = await pumpApp(tester);
@@ -184,6 +189,11 @@ void main() {
 
     // Step 5 — about you and photos. Next asks for a photo first.
     await tap(tester, next);
+    expect(store.profile!.photos, <String>[photo]);
+    // Then for the live photo, which stays out of the profile.
+    await tap(tester, next);
+    await tap(tester, find.byKey(const Key('live_photo_open')));
+    await tap(tester, find.byKey(const Key('live_photo_send')));
     expect(store.profile!.photos, <String>[photo]);
     await tap(tester, next);
 

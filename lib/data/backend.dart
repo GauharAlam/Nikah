@@ -11,6 +11,7 @@ import '../models/qa.dart';
 import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/wallet.dart';
+import '../services/live_capture.dart';
 
 /// Review progress of a member's profile. Owned by the server.
 enum ReviewStage {
@@ -152,6 +153,7 @@ class AppLimits {
     this.monthlyContactCredits = 30,
     this.premiumMonthlyContactCredits = 60,
     this.requireIdProof = true,
+    this.requireLivePhoto = true,
     this.requirePhone = false,
     this.requirePassword = false,
     this.graduatesOnly = true,
@@ -181,6 +183,9 @@ class AppLimits {
   /// The monthly allowance while Premium. Never below [monthlyContactCredits].
   final int premiumMonthlyContactCredits;
   final bool requireIdProof;
+
+  /// A live photo, for verification only, is needed to submit a profile.
+  final bool requireLivePhoto;
 
   /// This month's contact credits for a free or a Premium member.
   int monthlyAllowance({required bool premium}) => premium && premiumMonthlyContactCredits > monthlyContactCredits
@@ -890,7 +895,8 @@ abstract class Backend {
   // Verification
   Stream<List<VerificationDoc>> watchDocuments(String uid);
   /// [onProgress] runs from 0 to 1 across all the files.
-  Future<void> submitDocument(String uid, String type, List<String> localPaths, {void Function(double)? onProgress});
+  Future<void> submitDocument(String uid, String type, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress});
 
   // Purchases
   Future<void> validatePurchase({

@@ -23,6 +23,7 @@ import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/wallet.dart';
 import '../models/ward_profile.dart';
+import '../services/live_capture.dart';
 
 export '../features/session/session_controller.dart' show AuthStage, LoginStep;
 export 'remote_app_store.dart';
@@ -223,6 +224,9 @@ abstract class AppStore extends ChangeNotifier {
   int get pendingLimit;
   bool get requireIdProof;
 
+  /// Whether a live photo is needed before submitting a profile.
+  bool get requireLivePhoto;
+
   /// Whether a verified mobile number is needed before submitting a profile.
   bool get requirePhone;
   bool get graduatesOnly;
@@ -280,7 +284,8 @@ abstract class AppStore extends ChangeNotifier {
   List<VerificationDoc> get verificationDocs;
   bool get isVerifiedMember;
   int get verificationProgress;
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths, {void Function(double)? onProgress});
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress});
 
   // ─── Discovery ────────────────────────────────────────────────────────────
   List<MatchProfile> get directory;

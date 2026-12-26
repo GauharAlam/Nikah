@@ -42,8 +42,11 @@ extension VerificationDocStatusX on VerificationDocStatus {
 }
 
 /// A single document in the verified badge flow (name proof,
-/// education proof, photo proof…).
+/// education proof, live photo…).
 class VerificationDoc {
+  /// A photo taken in the app at that moment, with its date, time and place.
+  static const String livePhoto = 'live-photo';
+
   final String id;
   final String title;
   final String subtitle;
@@ -113,6 +116,13 @@ class VerificationDoc {
       status: VerificationDocStatus.missing,
       isRequired: false,
     ),
+    VerificationDoc(
+      id: livePhoto,
+      title: 'Live photo',
+      subtitle: 'Taken now with your camera. Never shown on your profile',
+      status: VerificationDocStatus.missing,
+      isRequired: false,
+    ),
   ];
 
   static const List<VerificationDoc> seeds = <VerificationDoc>[
@@ -129,10 +139,11 @@ class VerificationDoc {
       status: VerificationDocStatus.pending,
     ),
     VerificationDoc(
-      id: 'photo-proof',
-      title: 'Photo proof',
-      subtitle: 'A second selfie to confirm your profile photos',
+      id: livePhoto,
+      title: 'Live photo',
+      subtitle: 'Taken now with your camera. Never shown on your profile',
       status: VerificationDocStatus.missing,
+      isRequired: false,
     ),
     VerificationDoc(
       id: 'income-proof',

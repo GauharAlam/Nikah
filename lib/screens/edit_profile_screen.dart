@@ -15,6 +15,7 @@ import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/interests_fields.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/live_photo.dart';
 import '../widgets/photo_manager.dart';
 import '../widgets/upload_progress.dart';
 import '../widgets/address_fields.dart';
@@ -322,6 +323,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           icon: const Icon(Icons.photo_camera_outlined),
           label: Text(tr('Take a photo')),
         ),
+      const LivePhotoCard(),
     ];
   }
 
