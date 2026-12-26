@@ -198,6 +198,10 @@ service cloud.firestore {
       function open() {
         return get(/databases/$(database)/documents/matches/$(pair)).data.status == 'active';
       }
+      // In a new chat nobody writes until the woman's wali is in it. Older chats have no such field.
+      function waliReady() {
+        return get(/databases/$(database)/documents/matches/$(pair)).data.get('waliIn', true) == true;
+      }
       allow read: if signedIn() && request.auth.uid in resource.data.users;
       // A member may only move their own read marker and clear their own count.
       allow update: if signedIn() && request.auth.uid in resource.data.users && (
@@ -251,7 +255,7 @@ service cloud.firestore {
       // Closing or blocking a match, or losing approval, ends access to it.
       match /messages/{id} {
         allow read: if participant() && open() && isApproved();
-        allow create: if participant() && open() && isApproved()
+        allow create: if participant() && open() && waliReady() && isApproved()
           && request.resource.data.keys().hasOnly(['sender', 'text', 'sentAt'])
           && request.resource.data.sender == request.auth.uid
           && request.resource.data.text is string

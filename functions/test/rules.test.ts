@@ -973,6 +973,16 @@ test('a verified mobile number is optional by default and can be switched on', (
   assert.equal(r.DEFAULT_LIMITS.requirePassword, false, 'on before Firebase allows passwords, it would lock everyone out');
 });
 
+test('a new chat needs her wali, only when that is switched on', () => {
+  assert.equal(r.DEFAULT_LIMITS.requireWali, false, 'a wali joins with an SMS code, so it waits until that is tried');
+  assert.deepEqual(r.LIMIT_RULES.requireWali, { kind: 'bool' });
+  assert.ok(r.needsWali({ gender: 'female' }));
+  assert.ok(r.needsWali({ gender: 'female', selfManaged: true }));
+  assert.ok(!r.needsWali({ gender: 'female', selfManaged: false }), 'her family runs it, so they write themselves');
+  assert.ok(!r.needsWali({ gender: 'male' }));
+  assert.ok(!r.needsWali(undefined));
+});
+
 test('a typed email is looked up the ways it may have been saved', () => {
   assert.deepEqual(r.emailVariants('sara@gmail.com'), ['sara@gmail.com', 'Sara@gmail.com']);
   assert.deepEqual(r.emailVariants(' Sara.K@Gmail.com '), ['Sara.K@Gmail.com', 'sara.k@gmail.com', 'Sara.k@gmail.com']);

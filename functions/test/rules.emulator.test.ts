@@ -139,6 +139,19 @@ test('only participants of an open match can message', async () => {
   await assertFails(addDoc(collection(member('a'), 'matches/a_b/messages'), { ...message('a'), system: 'wali_off' }));
 });
 
+test('nobody writes in a chat that waits for her wali, and nobody can open it from the app', async () => {
+  const set = (data: object) => env.withSecurityRulesDisabled(async (c) => {
+    await updateDoc(doc(c.firestore(), 'matches/a_b'), data);
+  });
+  await set({ waliFor: 'b', waliIn: false });
+  for (const id of ['a', 'b']) {
+    await assertFails(addDoc(collection(member(id), 'matches/a_b/messages'), message(id)));
+    await assertFails(updateDoc(doc(member(id), 'matches/a_b'), { waliIn: true }));
+  }
+  await set({ waliIn: true });
+  for (const id of ['a', 'b']) await assertSucceeds(addDoc(collection(member(id), 'matches/a_b/messages'), message(id)));
+});
+
 test('SEC-13: blocked and closed conversations cannot be read or written', async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     await setDoc(doc(c.firestore(), 'matches/a_c/messages/m1'), { sender: 'c', text: 'x', sentAt: serverTimestamp() });

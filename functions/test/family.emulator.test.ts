@@ -246,3 +246,100 @@ test('only someone in the chat can see who reads it', async () => {
   const stranger = await user('fz5', { approved: true });
   assert.equal(await code(stranger('chatFamily', { other: ownerId })), 'functions/not-found');
 });
+
+// ─── A new chat needs the woman's wali (requireWali) ─────────────────────────
+
+/** A man and a woman who match through a real proposal, with the switch as given. */
+async function newChat(n: number, requireWali: boolean, herProfile: object = {}) {
+  await db.doc('config/app').set({ limits: { requireWali } });
+  const him = `wm${n}`, her = `wf${n}`;
+  await db.doc(`profiles/${him}`).set(profile(him, 'male'));
+  await db.doc(`profiles/${her}`).set(profile(her, 'female', herProfile));
+  for (const id of [him, her]) await db.doc(`accounts/${id}`).set({ stage: 'approved' });
+  const m = await user(him, { approved: true }), f = await user(her, { approved: true });
+  await m('sendProposal', { to: her });
+  const chat = async () => (await db.doc(`matches/${[him, her].sort().join('_')}`).get()).data()!;
+  const told = async (uid: string) =>
+    (await db.collection(`accounts/${uid}/notifications`).get()).docs.map((d) => d.data().body as string);
+  return { him, her, m, f, chat, told };
+}
+
+/** Joins [member]'s family with chat access. */
+async function joinAs(id: string, call: (name: string, data?: unknown) => Promise<any>, n: number, name = 'Abu') {
+  const g = await user(id, {}, phone(n));
+  const { code: invite } = await call('createFamilyInvite', { name, relationship: 'father', phone: phone(n), permissions: ['read_chats'] });
+  return { g, join: () => g('joinFamily', { code: invite }) };
+}
+
+test('a new chat waits for her wali, opens when they join, and shuts when the last one goes', async () => {
+  const { him, her, m, f, chat, told } = await newChat(1, true);
+  await f('respondProposal', { from: him, accept: true });
+  assert.deepEqual([(await chat()).status, (await chat()).waliFor, (await chat()).waliIn], ['active', her, false]);
+  assert.ok((await told(her)).includes('Interest is mutual. Add your wali to start the chat.'));
+  assert.ok((await told(him)).includes('Interest is mutual. The chat opens once her wali joins.'));
+
+  // His own wali does not open it, and cannot write in it either.
+  const his = await joinAs('wg1', m, 81);
+  await his.join();
+  assert.equal((await chat()).waliIn, false);
+  assert.equal(await code(his.g('familySendMessage', { member: him, other: her, text: 'Salam' })), 'functions/failed-precondition');
+
+  // An invitation is not enough. Joining is.
+  const father = await joinAs('wg2', f, 82);
+  assert.equal((await chat()).waliIn, false);
+  await father.join();
+  assert.equal((await chat()).waliIn, true);
+  assert.ok((await told(him)).includes('Her wali has joined. You can start talking now.'));
+  await father.g('familySendMessage', { member: her, other: him, text: 'Assalamu alaikum' });
+
+  // With two, one may go. The last one shuts it again.
+  const uncle = await joinAs('wg3', f, 83, 'Chacha');
+  await uncle.join();
+  await f('removeGuardian', { guardian: 'wg2' });
+  assert.equal((await chat()).waliIn, true);
+  await f('updateGuardianPermissions', { guardian: 'wg3', permissions: ['view_shortlist'] });
+  assert.equal((await chat()).waliIn, false);
+  assert.equal((await chat()).status, 'active', 'shut for writing, not ended');
+  await f('updateGuardianPermissions', { guardian: 'wg3', permissions: ['read_chats'] });
+  assert.equal((await chat()).waliIn, true);
+});
+
+test('a wali already in her chats opens the next one at once', async () => {
+  const { him, her, m, f, chat, told } = await newChat(2, true);
+  await (await joinAs('wg4', f, 84)).join();
+  // Both proposed: the other way a match is made.
+  await f('sendProposal', { to: him });
+  assert.deepEqual([(await chat()).waliFor, (await chat()).waliIn], [her, true]);
+  assert.ok((await told(him)).includes('Interest is mutual. Chat is now open.'));
+  assert.ok(m);
+});
+
+test('no wali is needed with the switch off, for a profile her family runs, or in a chat from before', async () => {
+  const off = await newChat(3, false);
+  await off.f('respondProposal', { from: off.him, accept: true });
+  assert.equal('waliIn' in await off.chat(), false);
+  // Turned on later: that chat stays as it was, also when a wali comes and goes.
+  await db.doc('config/app').set({ limits: { requireWali: true } });
+  await (await joinAs('wg5', off.f, 85)).join();
+  await off.f('removeGuardian', { guardian: 'wg5' });
+  assert.equal('waliIn' in await off.chat(), false);
+
+  const family = await newChat(4, true, { selfManaged: false });
+  await family.f('respondProposal', { from: family.him, accept: true });
+  assert.equal('waliIn' in await family.chat(), false);
+});
+
+test('a match that waited for room gets the same rule when it opens, and switching it off frees every chat', async () => {
+  const { him, her, m, f, chat } = await newChat(5, true);
+  await db.doc('config/app').set({ limits: { requireWali: true, activeChatLimit: 1 } });
+  await db.doc(`matches/${[him, 'wfull'].sort().join('_')}`).set({ users: [him, 'wfull'].sort(), status: 'active' });
+  await f('respondProposal', { from: him, accept: true });
+  assert.equal((await chat()).status, 'waiting');
+  await m('unmatch', { other: 'wfull' });
+  assert.deepEqual([(await chat()).status, (await chat()).waliFor, (await chat()).waliIn], ['active', her, false]);
+
+  const boss = await user('wboss', { admin: true, reviewer: true });
+  await boss('adminUpdateLimits', { limits: { requireWali: false } });
+  assert.equal('waliIn' in await chat(), false);
+  await db.doc('config/app').delete();
+});

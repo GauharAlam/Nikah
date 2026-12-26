@@ -190,11 +190,36 @@ export function forgetJourney(writer: Writer, a: string, b: string): void {
   for (const ref of [journeyRef(a, b), journeyRef(b, a)]) (writer as FirebaseFirestore.WriteBatch).delete(ref);
 }
 
+/** Whose wali a chat needs before anyone writes, and whether one is in it. Empty: none is needed. */
+export type WaliTerms = { waliFor?: string; waliIn?: boolean };
+
+/** One of [member]'s guardians who may read and write in their chats, if there is one. */
+export const chatWaliQuery = (member: string) =>
+  db.collection(`family/${member}/memberships`).where('permissions', 'array-contains', 'read_chats').limit(1);
+
+/** The terms for a chat about to open between [a] and [b]. Reads only, so it comes before any write in [tx]. */
+export async function waliTerms(tx: Transaction, lim: R.Limits, a: string, b: string): Promise<WaliTerms> {
+  if (!lim.requireWali) return {};
+  const profiles = await tx.getAll(db.doc(`profiles/${a}`), db.doc(`profiles/${b}`));
+  const her = [a, b].find((_, i) => R.needsWali(profiles[i].data()));
+  return her ? { waliFor: her, waliIn: !(await tx.get(chatWaliQuery(her))).empty } : {};
+}
+
+/** Tells both that they matched, and what the chat still waits for. */
+function notifyOpened(tx: Transaction, a: string, b: string, terms: WaliTerms): void {
+  for (const [uid, other] of [[a, b], [b, a]]) {
+    const body = terms.waliIn !== false ? 'Interest is mutual. Chat is now open.'
+      : terms.waliFor === uid ? 'Interest is mutual. Add your wali to start the chat.'
+        : 'Interest is mutual. The chat opens once her wali joins.';
+    notify(tx, uid, 'match', 'New match', body, `/chat/${other}`);
+  }
+}
+
 /**
- * Opens the chat between [a] and [b]. With [waitingFor], that member has no
+ * Opens the chat between [a] and [b] on [terms] (see [waliTerms]). With [waitingFor], that member has no
  * room yet: the match waits [waitDays] for them to end another conversation.
  */
-export function openMatch(tx: Transaction, a: string, b: string, waitingFor?: string, waitDays = 7): void {
+export function openMatch(tx: Transaction, a: string, b: string, terms: WaliTerms, waitingFor?: string, waitDays = 7): void {
   const now = FieldValue.serverTimestamp();
   const base = { users: [a, b].sort(), createdAt: now, readAt: {}, unread: { [a]: 0, [b]: 0 } };
   const ref = db.doc(`matches/${R.pairId(a, b)}`);
@@ -208,10 +233,9 @@ export function openMatch(tx: Transaction, a: string, b: string, waitingFor?: st
     logPair(tx, a, b, 'chat_waiting', { waitingFor });
     return;
   }
-  tx.set(ref, { ...base, status: 'active', openedAt: now });
+  tx.set(ref, { ...base, ...terms, status: 'active', openedAt: now });
   logPair(tx, a, b, 'chat_opened');
-  notify(tx, a, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${b}`);
-  notify(tx, b, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${a}`);
+  notifyOpened(tx, a, b, terms);
 }
 
 /** [uid]'s matches, for counting chat places. Inside [tx] when given. */
@@ -231,22 +255,22 @@ export async function openWaitingChats(uid: string): Promise<void> {
   const lim = await limits();
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(db.collection('matches').where('users', 'array-contains', uid).limit(200));
-    let used = R.chatSlotsUsed(snap.docs.map((d) => d.data() as R.ChatSlot), uid);
+    const used = R.chatSlotsUsed(snap.docs.map((d) => d.data() as R.ChatSlot), uid);
     const waiting = snap.docs
       .filter((d) => d.data().status === 'waiting' && d.data().waitingFor === uid)
       .sort((x, y) => (x.data().createdAt?.toMillis() ?? 0) - (y.data().createdAt?.toMillis() ?? 0));
-    for (const d of waiting) {
-      if (used >= lim.activeChatLimit) return;
+    const opening = waiting.slice(0, Math.max(0, lim.activeChatLimit - used));
+    const others = opening.map((d) => (d.data().users as string[]).find((u) => u !== uid) ?? '');
+    const terms: WaliTerms[] = [];
+    for (const other of others) terms.push(await waliTerms(tx, lim, uid, other));
+    opening.forEach((d, i) => {
       // The other side kept a place for this match, so only [uid] needed room.
       tx.update(d.ref, {
-        status: 'active', openedAt: FieldValue.serverTimestamp(), waitingFor: FieldValue.delete(), waitUntil: FieldValue.delete(),
+        ...terms[i], status: 'active', openedAt: FieldValue.serverTimestamp(), waitingFor: FieldValue.delete(), waitUntil: FieldValue.delete(),
       });
-      const other = (d.data().users as string[]).find((u) => u !== uid) ?? '';
-      notify(tx, uid, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${other}`);
-      notify(tx, other, 'match', 'New match', 'Interest is mutual. Chat is now open.', `/chat/${uid}`);
-      logPair(tx, uid, other, 'chat_opened', { afterWaiting: true });
-      used++;
-    }
+      notifyOpened(tx, uid, others[i], terms[i]);
+      logPair(tx, uid, others[i], 'chat_opened', { afterWaiting: true });
+    });
   });
 }
 

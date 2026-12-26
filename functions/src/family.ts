@@ -4,7 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { moveProposal } from './proposals';
 import * as R from './rules';
 import {
-  accountRef, activeUid, approvedUid, audit, blockedEitherWay, db, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
+  accountRef, activeUid, approvedUid, audit, blockedEitherWay, chatWaliQuery, db, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
 } from './shared';
 
 // A family member sees only what the owner grants, one permission at a time.
@@ -284,10 +284,25 @@ export async function chatWalisOf(member: string): Promise<{ uid: string; name: 
 }
 
 /**
+ * Opens or shuts writing in the chats that need [member]'s wali, after who may
+ * read their chats changed. Returns the ids of the chats that opened.
+ */
+async function syncWali(member: string): Promise<Set<string>> {
+  return db.runTransaction(async (tx) => {
+    const waliIn = !(await tx.get(chatWaliQuery(member))).empty;
+    const chats = await tx.get(db.collection('matches').where('waliFor', '==', member).limit(200));
+    const changed = chats.docs.filter((d) => d.data().status === 'active' && d.data().waliIn !== waliIn);
+    changed.forEach((d) => tx.update(d.ref, { waliIn }));
+    return new Set(waliIn ? changed.map((d) => d.id) : []);
+  });
+}
+
+/**
  * Puts a line in each of the member's open chats when a guardian's chat access
  * starts or ends, so both people always know. The other person is also told.
  */
 async function noteChatAccess(member: string, relationship: string, on: boolean): Promise<void> {
+  const opened = await syncWali(member);
   const matches = await db.collection('matches').where('users', 'array-contains', member).limit(200).get();
   const batch = db.batch();
   for (const m of matches.docs) {
@@ -298,20 +313,23 @@ async function noteChatAccess(member: string, relationship: string, on: boolean)
       sentAt: FieldValue.serverTimestamp(),
     });
     const other = (m.data().users as string[]).find((u) => u !== member);
-    if (other && on) {
+    if (other && opened.has(m.id)) {
+      notify(batch, other, 'match', 'Chat is open', 'Her wali has joined. You can start talking now.', `/chat/${member}`);
+    } else if (other && on) {
       notify(batch, other, 'message', 'Chat update', 'A family member of your match can now read and write in your chat.', `/chat/${member}`);
     }
   }
   await batch.commit();
 }
 
-/** The open chat between the member and another person, or a refusal. */
-async function openChatOf(member: string, other: string): Promise<FirebaseFirestore.DocumentReference> {
+/** The open chat between the member and another person, or a refusal. With [toWrite], also one still waiting for a wali. */
+async function openChatOf(member: string, other: string, toWrite = false): Promise<FirebaseFirestore.DocumentReference> {
   const ref = db.doc(`matches/${R.pairId(member, other)}`);
   const m = (await ref.get()).data();
   if (!m || !(m.users as string[]).includes(member) || m.status !== 'active') {
     throw new HttpsError('not-found', 'This chat is not open.');
   }
+  if (toWrite && m.waliIn === false) throw new HttpsError('failed-precondition', 'The chat opens once her wali joins.');
   return ref;
 }
 
@@ -369,7 +387,7 @@ export const familySendMessage = onCall(async (req) => {
   const membership = (await membershipRef(member, uid).get()).data();
   if (!((membership?.permissions ?? []) as string[]).includes('read_chats')) throw new HttpsError('permission-denied', 'Not allowed.');
   await rateLimit(uid, 'wali_message', 100, 86400000);
-  const ref = await openChatOf(member, other);
+  const ref = await openChatOf(member, other, true);
   const doc = ref.collection('messages').doc();
   await doc.set({
     sender: uid, text, sentAt: FieldValue.serverTimestamp(), waliOf: member,

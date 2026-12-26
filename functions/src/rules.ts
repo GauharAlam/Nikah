@@ -45,6 +45,8 @@ export interface Limits {
   chatIdleDays: number;
   /** How long an accepted match waits for the proposer to make room. */
   chatWaitDays: number;
+  /** On: in a new chat nobody writes until the woman's wali is in it. */
+  requireWali: boolean;
   /** Feature switches. Off hides the feature in the app and the server refuses it. */
   featureNearby: boolean;
   featureInvites: boolean;
@@ -90,6 +92,8 @@ export const DEFAULT_LIMITS: Limits = {
   activeChatLimit: 4,
   chatIdleDays: 30,
   chatWaitDays: 7,
+  // A wali joins with an SMS code. Turned on once that is tried on a real phone: without it, no new chat could start.
+  requireWali: false,
   featureNearby: true,
   featureInvites: true,
   featureProfileOfDay: true,
@@ -212,6 +216,10 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Meeting update": ["मुलाक़ात की जानकारी", "Meeting update"],
   "Open the app to see more.": ["और जानने के लिए ऐप खोलें।", "Aur jaanne ke liye app kholein."],
   "You have a new message.": ["आपके लिए एक नया संदेश है।", "Aapke liye ek naya message hai."],
+  "Interest is mutual. Add your wali to start the chat.": ["रुचि दोनों तरफ़ से है। बात शुरू करने के लिए अपने वली को जोड़ें।", "Interest dono taraf se hai. Chat shuru karne ke liye apne wali ko jodein."],
+  "Interest is mutual. The chat opens once her wali joins.": ["रुचि दोनों तरफ़ से है। उनके वली के जुड़ते ही चैट खुल जाएगी।", "Interest dono taraf se hai. Unke wali ke judte hi chat khul jayegi."],
+  "Chat is open": ["चैट खुल गई", "Chat khul gayi"],
+  "Her wali has joined. You can start talking now.": ["उनके वली जुड़ गए हैं। अब आप बात शुरू कर सकते हैं।", "Unke wali jud gaye hain. Ab aap baat shuru kar sakte hain."],
   "Interest is mutual. Chat is now open.": ["रुचि दोनों तरफ़ से है। अब बात शुरू हो सकती है।", "Interest dono taraf se hai. Ab chat khul gayi hai."],
   "Your proposal was accepted": ["आपका प्रस्ताव स्वीकार हुआ", "Aapka proposal accept hua"],
   "End one of your conversations to start this one. It waits a few days for you.": [
@@ -767,6 +775,13 @@ export const pairId = (a: string, b: string): string => [a, b].sort().join('_');
 
 /** What the chat limit needs to know about one match. */
 export interface ChatSlot { status?: string; waitingFor?: string }
+
+/**
+ * Whose wali a new chat needs: the woman's. Not when her family runs the
+ * profile, as then it is the family who writes.
+ */
+export const needsWali = (profile: { gender?: unknown; selfManaged?: unknown } | undefined): boolean =>
+  profile?.gender === 'female' && profile.selfManaged !== false;
 
 /**
  * Places [uid] is using. An open chat takes one place on each side. A match
@@ -1504,6 +1519,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   activeChatLimit: { kind: 'int', min: 1, max: 20 },
   chatIdleDays: { kind: 'int', min: 7, max: 365 },
   chatWaitDays: { kind: 'int', min: 1, max: 30 },
+  requireWali: { kind: 'bool' },
   featureNearby: { kind: 'bool' },
   featureInvites: { kind: 'bool' },
   featureProfileOfDay: { kind: 'bool' },

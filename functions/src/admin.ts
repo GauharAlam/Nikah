@@ -797,8 +797,20 @@ export const adminUpdateLimits = onCall(async (req) => {
   }
   audit(batch, actor, 'limits_changed', 'config/app', JSON.stringify(changes).slice(0, 500));
   await batch.commit();
+  // Switched off: chats still waiting for a wali open at once, so nobody stays stuck.
+  if (changes.requireWali === false) await openChatsWithoutWali();
   return { ok: true };
 });
+
+async function openChatsWithoutWali(): Promise<void> {
+  for (;;) {
+    const stuck = await db.collection('matches').where('waliIn', '==', false).limit(400).get();
+    if (stuck.empty) return;
+    const batch = db.batch();
+    stuck.docs.forEach((d) => batch.update(d.ref, { waliFor: FieldValue.delete(), waliIn: FieldValue.delete() }));
+    await batch.commit();
+  }
+}
 
 export const adminAuditLog = onCall(async (req) => {
   adminUid(req);

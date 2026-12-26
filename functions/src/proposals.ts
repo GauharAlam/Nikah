@@ -6,7 +6,7 @@ import * as R from './rules';
 import { tidyChats } from './chats';
 import {
   accountRef, activeUid, approvedUid, blockedEitherWay, chatLimitError, chatSlots, countAttention, db, idArg, isPremium, limits,
-  logEvent, logPair, notify, openMatch,
+  logEvent, logPair, notify, openMatch, waliTerms,
 } from './shared';
 
 export const sendProposal = onCall(async (req) => {
@@ -44,10 +44,12 @@ export const sendProposal = onCall(async (req) => {
     // A full set of conversations means making room first. Premium does not change this.
     const [mySlots, theirSlots] = await Promise.all([chatSlots(uid, tx), chatSlots(to, tx)]);
     if (R.chatSlotsUsed(mySlots, uid) >= lim.activeChatLimit) throw chatLimitError();
+    const mutual = reverse.data()?.status === 'pending';
+    const terms = mutual ? await waliTerms(tx, lim, uid, to) : {};
 
     tx.set(accountRef(uid), { proposalDay: key, proposalCount: used + 1 }, { merge: true });
     const now = FieldValue.serverTimestamp();
-    if (reverse.data()?.status === 'pending') {
+    if (mutual) {
       // Both sides have now said yes.
       tx.update(reverseRef, { status: 'accepted', respondedAt: now });
       tx.set(ref, { from: uid, to, status: 'accepted', createdAt: now, respondedAt: now });
@@ -56,7 +58,7 @@ export const sendProposal = onCall(async (req) => {
       logPair(tx, uid, to, 'proposal_accepted', { by: uid, mutual: true });
       // They proposed first; if their conversations are full, the chat waits for them.
       const theyAreFull = R.chatSlotsUsed(theirSlots, to) >= lim.activeChatLimit;
-      openMatch(tx, uid, to, theyAreFull ? to : undefined, lim.chatWaitDays);
+      openMatch(tx, uid, to, terms, theyAreFull ? to : undefined, lim.chatWaitDays);
       return { status: 'accepted' };
     }
     tx.set(ref, {
@@ -90,10 +92,11 @@ export async function moveProposal(ref: FirebaseFirestore.DocumentReference, act
       if (R.chatSlotsUsed(mine, p.to) >= lim.activeChatLimit) throw chatLimitError();
       proposerFull = R.chatSlotsUsed(theirs, p.from) >= lim.activeChatLimit;
     }
+    const terms = next === 'accepted' ? await waliTerms(tx, lim, p.from, p.to) : {};
     tx.update(ref, { status: next, respondedAt: FieldValue.serverTimestamp() });
     if (p.status === 'pending') countAttention(tx, recipient, next === 'withdrawn' ? { pendingIn: -1 } : { pendingIn: -1, answeredIn: 1 });
     logPair(tx, p.from, p.to, `proposal_${next}`, { by: actor });
-    if (next === 'accepted') openMatch(tx, p.from, p.to, proposerFull ? p.from : undefined, lim.chatWaitDays);
+    if (next === 'accepted') openMatch(tx, p.from, p.to, terms, proposerFull ? p.from : undefined, lim.chatWaitDays);
     if (next === 'declined') notify(tx, p.from, 'proposal', 'Proposal update', 'One of your proposals was answered.', '/home/proposals');
   });
 }
