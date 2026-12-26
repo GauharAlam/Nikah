@@ -50,7 +50,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
       ['activeChatLimit', 'Conversations at once', 'Per member, premium too. At the limit, they end one before proposing or accepting.'],
       ['chatIdleDays', 'Close a quiet chat after (days)', 'No message for this long. Pairs who shared numbers are left alone.'],
       ['chatWaitDays', 'A yes waits for room (days)', 'When the proposer is full, the match waits this long for them to end one.'],
-      ['requireWali', 'Her wali must be in a new chat', 'On: in chats opened from then on, nobody writes until the woman\'s wali has joined with chat access. Her wali joins with an SMS code, so try one on a real phone first.'],
+      ['requireWali', 'Her wali must be in a new chat', 'On: in chats opened from then on, nobody writes or shares numbers until the woman\'s wali (father, brother, uncle or guardian) has joined with chat access. He joins with an SMS code, so try one on a real phone first.'],
     ],
   },
   {
