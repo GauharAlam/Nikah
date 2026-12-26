@@ -174,28 +174,31 @@ woman's wali. Until then **nobody** writes: not her, not him, and not his family
 
 ```mermaid
 flowchart LR
-  A[A match opens] --> B{Is a family member of hers<br/>already in her chats?}
+  A[A match opens] --> B{Is her wali<br/>already in her chats?}
   B -- Yes --> C[Both can write]
   B -- No --> D[The chat waits.<br/>She sees Add my wali, he sees why]
   D --> E[Her wali enters the code] --> C
   C -- She takes away the last one --> D
 ```
 
-- **An invitation is not enough.** Her wali has to join, with *Read and write in my chats*. Anyone in her Family Circle with
-  that permission counts, whatever their relation.
+- **An invitation is not enough.** Her wali has to join, with *Read and write in my chats*.
+- **Only a man of her family counts:** father, brother, uncle or guardian (*Guardian* is also for a grandfather). Her mother,
+  sister, aunt or *Other* can be in her chats, but the chat still waits. The relation is what she chose in the invitation;
+  nobody checks it.
 - When the wali joins, the chat opens by itself and he gets a notification.
 - She sees the waiting chat under *Needs your attention* on Journey too.
 - **Only new chats.** The rule is written on a chat when it opens. Chats from before the setting was on never change.
 - **Not for a profile her family runs**, because then the family writes itself.
 - A waiting chat takes one of the four places, and closes after `chatIdleDays` like any quiet chat.
-- It covers the chat only. Asking for a number works as before.
+- **Numbers wait too.** While the chat waits, nobody can ask for a number or say yes to an older request. No credit is used.
 - The server and the security rules check it. In an app older than build 19 the message shows "Not sent"; the notification still
   tells her to add her wali.
 - Turning the setting off opens every chat that waits.
 
 **Code.** `waliTerms` and `openMatch` in [shared.ts](../../functions/src/shared.ts), `syncWali` in
 [family.ts](../../functions/src/family.ts), `waliReady` in [firestore.rules](../../firebase/firestore.rules). On the match:
-`waliFor` (whose wali) and `waliIn` (is one in it). In the app: `_WaliNeeded` in
+`waliFor` (whose wali) and `waliIn` (is one in it). Who counts: `WALI_RELATIONSHIPS` in
+[rules.ts](../../functions/src/rules.ts) and `waliRelationships` in [backend.dart](../../lib/data/backend.dart). In the app: `_WaliNeeded` in
 [chat_screen_parts.dart](../../lib/screens/chat_screen_parts.dart).
 
 ### No numbers, no links
@@ -252,6 +255,7 @@ accepted** and the chat is open. The button "Ask for their number" shows only th
 **Rules**
 - Proposal first. Without an accepted proposal and an open chat, the server refuses the request.
   This includes a chat still waiting for a free place, so numbers never get round the chat limit.
+- In a chat that waits for [her wali](#her-wali-in-a-new-chat), numbers wait as well.
 - Numbers are shared only while the chat is open. If it ended before the answer, accepting is refused;
   declining still works, and the credit comes back when the request ends.
 - Members pay only for a yes.

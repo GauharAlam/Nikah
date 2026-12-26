@@ -13,7 +13,9 @@ What changed in each build, newest first. The build is the number after `+` in t
   Today, one on the first proposal, and one on the first match. *Skip* turns them off. *How to use the app* on the Me tab
   shows them again. Members from before do not get them. The sheet after approval is shorter and only shows the limits.
 - **Her wali in a new chat.** With the new setting on, a woman's new chat opens only once her wali has joined. She sees *Add
-  my wali*, he sees why it waits, and it opens by itself. Chats from before do not change.
+  my wali*, he sees why it waits, and it opens by itself. Only a father, brother, uncle or guardian counts. Numbers wait for
+  him too. Chats from before do not change.
+- Father, mother and the other relations in Family Circle are now in Hindi and Hinglish too.
 
 **Server**
 - New setting `requireWali`, **off** until an SMS code is tried on a real phone. The server and the security rules check it.

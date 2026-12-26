@@ -57,7 +57,7 @@ Off hides it in the app, and the server refuses it too.
 | `activeChatLimit` | 4 | 1 to 20 | Conversations at one time |
 | `chatIdleDays` | 30 | 7 to 365 | A chat with no message this long closes |
 | `chatWaitDays` | 7 | 1 to 30 | How long a new match waits for room |
-| `requireWali` | off | on, off | On: in a new chat nobody writes until the woman's wali has joined ([rules](features/04-proposals-and-chat.md#her-wali-in-a-new-chat)). **Before you turn it on:** try an SMS code on a real phone, because a wali joins with one. Off again: chats that wait open at once |
+| `requireWali` | off | on, off | On: in a new chat nobody writes or shares numbers until the woman's wali has joined ([rules](features/04-proposals-and-chat.md#her-wali-in-a-new-chat)). **Before you turn it on:** try an SMS code on a real phone, because a wali joins with one. Off again: chats that wait open at once |
 
 ## Free plan
 
