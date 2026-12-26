@@ -91,6 +91,7 @@ it.
 |---|---|---|
 | Family Circle | Family sees only what the member allows | ✅ |
 | Wali in a chat | Asked once in every new chat. The member chooses | ✅ |
+| Her wali is needed | A woman's new chat opens once her wali joins. An admin setting, off at first | ✅ |
 | Family opinions | Good, let's discuss, no | ✅ |
 | Profile made by family | The person must say yes on their own phone | ✅ |
 | Wali hub and SMS portal | Design only | 🧪 |

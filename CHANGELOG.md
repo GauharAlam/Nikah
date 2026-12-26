@@ -12,6 +12,14 @@ What changed in each build, newest first. The build is the number after `+` in t
 - **First tips.** After a profile goes live, a new member sees what each button does, on the page itself: three tips on
   Today, one on the first proposal, and one on the first match. *Skip* turns them off. *How to use the app* on the Me tab
   shows them again. Members from before do not get them. The sheet after approval is shorter and only shows the limits.
+- **Her wali in a new chat.** With the new setting on, a woman's new chat opens only once her wali has joined. She sees *Add
+  my wali*, he sees why it waits, and it opens by itself. Chats from before do not change.
+
+**Server**
+- New setting `requireWali`, **off** until an SMS code is tried on a real phone. The server and the security rules check it.
+
+**Admin website**
+- *Settings → Conversations → Her wali must be in a new chat.*
 
 ---
 

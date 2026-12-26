@@ -69,8 +69,9 @@ themselves keeps their whole app, and finds the family page in Me → Family.
 
 A wali or another family member can read and write in the member's chats, but only when the member ticks
 *Read and write in my chats* for that person. It is off at the start, and the member can take it back at any
-time. Every new chat also asks about it once, see
-[Your wali in this chat](04-proposals-and-chat.md#your-wali-in-this-chat).
+time. A chat also asks about it once, see
+[Your wali in this chat](04-proposals-and-chat.md#your-wali-in-this-chat). A woman's new chat can need it before anyone
+writes, see [Her wali in a new chat](04-proposals-and-chat.md#her-wali-in-a-new-chat).
 
 ```mermaid
 flowchart LR

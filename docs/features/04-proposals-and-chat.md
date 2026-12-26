@@ -150,7 +150,9 @@ notification.
 
 ### Your wali in this chat
 
-**Every chat asks once, before the first message: do you want your wali in this chat?** Choosing is compulsory. Adding
+This is for men, and for chats where [her wali is not needed](#her-wali-in-a-new-chat).
+
+**Every such chat asks once, before the first message: do you want your wali in this chat?** Choosing is compulsory. Adding
 is the member's choice, so there are two buttons: *Add my wali* and *Continue without a wali*. Until one is chosen the
 box to write in is not there.
 
@@ -164,6 +166,37 @@ box to write in is not there.
 What a wali can do in a chat is in [07-family.md](07-family.md#chats-only-if-the-member-allows-it).
 **Code.** `_WaliChoice` in [chat_screen_parts.dart](../../lib/screens/chat_screen_parts.dart) and
 [wali_sheet.dart](../../lib/widgets/wali_sheet.dart).
+
+### Her wali in a new chat
+
+With the admin setting `requireWali` on (it is **off** at first, see [SETTINGS.md](../SETTINGS.md)), a new chat needs the
+woman's wali. Until then **nobody** writes: not her, not him, and not his family.
+
+```mermaid
+flowchart LR
+  A[A match opens] --> B{Is a family member of hers<br/>already in her chats?}
+  B -- Yes --> C[Both can write]
+  B -- No --> D[The chat waits.<br/>She sees Add my wali, he sees why]
+  D --> E[Her wali enters the code] --> C
+  C -- She takes away the last one --> D
+```
+
+- **An invitation is not enough.** Her wali has to join, with *Read and write in my chats*. Anyone in her Family Circle with
+  that permission counts, whatever their relation.
+- When the wali joins, the chat opens by itself and he gets a notification.
+- She sees the waiting chat under *Needs your attention* on Journey too.
+- **Only new chats.** The rule is written on a chat when it opens. Chats from before the setting was on never change.
+- **Not for a profile her family runs**, because then the family writes itself.
+- A waiting chat takes one of the four places, and closes after `chatIdleDays` like any quiet chat.
+- It covers the chat only. Asking for a number works as before.
+- The server and the security rules check it. In an app older than build 19 the message shows "Not sent"; the notification still
+  tells her to add her wali.
+- Turning the setting off opens every chat that waits.
+
+**Code.** `waliTerms` and `openMatch` in [shared.ts](../../functions/src/shared.ts), `syncWali` in
+[family.ts](../../functions/src/family.ts), `waliReady` in [firestore.rules](../../firebase/firestore.rules). On the match:
+`waliFor` (whose wali) and `waliIn` (is one in it). In the app: `_WaliNeeded` in
+[chat_screen_parts.dart](../../lib/screens/chat_screen_parts.dart).
 
 ### No numbers, no links
 
