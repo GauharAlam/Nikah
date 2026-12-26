@@ -265,9 +265,9 @@ async function newChat(n: number, requireWali: boolean, herProfile: object = {})
 }
 
 /** Joins [member]'s family with chat access. */
-async function joinAs(id: string, call: (name: string, data?: unknown) => Promise<any>, n: number, name = 'Abu') {
+async function joinAs(id: string, call: (name: string, data?: unknown) => Promise<any>, n: number, name = 'Abu', relationship = 'father') {
   const g = await user(id, {}, phone(n));
-  const { code: invite } = await call('createFamilyInvite', { name, relationship: 'father', phone: phone(n), permissions: ['read_chats'] });
+  const { code: invite } = await call('createFamilyInvite', { name, relationship, phone: phone(n), permissions: ['read_chats'] });
   return { g, join: () => g('joinFamily', { code: invite }) };
 }
 
@@ -293,7 +293,7 @@ test('a new chat waits for her wali, opens when they join, and shuts when the la
   await father.g('familySendMessage', { member: her, other: him, text: 'Assalamu alaikum' });
 
   // With two, one may go. The last one shuts it again.
-  const uncle = await joinAs('wg3', f, 83, 'Chacha');
+  const uncle = await joinAs('wg3', f, 83, 'Chacha', 'uncle');
   await uncle.join();
   await f('removeGuardian', { guardian: 'wg2' });
   assert.equal((await chat()).waliIn, true);
@@ -302,6 +302,30 @@ test('a new chat waits for her wali, opens when they join, and shuts when the la
   assert.equal((await chat()).status, 'active', 'shut for writing, not ended');
   await f('updateGuardianPermissions', { guardian: 'wg3', permissions: ['read_chats'] });
   assert.equal((await chat()).waliIn, true);
+});
+
+test('only a man of her family counts, and numbers wait for him too', async () => {
+  const { him, her, m, f, chat } = await newChat(6, true);
+  await f('respondProposal', { from: him, accept: true });
+  const mother = await joinAs('wg6', f, 86, 'Ammi', 'mother');
+  await mother.join();
+  await (await joinAs('wg7', f, 87, 'Khala ka beta', 'other')).join();
+  assert.equal((await chat()).waliIn, false, 'they read her chats, but they are not her wali');
+  assert.equal(await code(mother.g('familySendMessage', { member: her, other: him, text: 'Salam' })), 'functions/failed-precondition');
+
+  assert.equal(await code(m('requestContact', { to: her })), 'functions/failed-precondition');
+  assert.equal(await code(f('requestContact', { to: him })), 'functions/failed-precondition');
+  assert.equal((await db.doc(`contactRequests/${him}_${her}`).get()).exists, false, 'nothing charged or sent');
+
+  await (await joinAs('wg8', f, 88, 'Bhai', 'brother')).join();
+  assert.equal((await chat()).waliIn, true);
+  await m('requestContact', { to: her });
+  // The last wali goes before she answers: she can only decline.
+  await f('removeGuardian', { guardian: 'wg8' });
+  assert.equal((await chat()).waliIn, false, 'her mother stays, and does not count');
+  assert.equal(await code(f('respondContact', { from: him, accept: true })), 'functions/failed-precondition');
+  assert.equal((await db.doc(`contactShares/${[him, her].sort().join('_')}`).get()).exists, false);
+  assert.equal(await code(f('respondContact', { from: him, accept: false })), 'ok');
 });
 
 test('a wali already in her chats opens the next one at once', async () => {

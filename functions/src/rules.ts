@@ -412,6 +412,8 @@ export const FAMILY_OPINIONS = ['good', 'discuss', 'no'];
 export const FAMILY_PERMISSIONS = ['view_shortlist', 'view_profile', 'view_proposals', 'manage_proposals', 'read_chats'];
 export const DEFAULT_FAMILY_PERMISSIONS = ['view_shortlist'];
 export const FAMILY_RELATIONSHIPS = ['father', 'mother', 'brother', 'sister', 'uncle', 'aunt', 'guardian', 'other'];
+/** Who counts as the wali a new chat needs: men of the family, or a guardian. Same list as `waliRelationships` in the app. */
+export const WALI_RELATIONSHIPS = ['father', 'brother', 'uncle', 'guardian'];
 export const FAMILY_INVITE_DAYS = 7;
 export const FAMILY_INVITE_RESENDS = 3;
 

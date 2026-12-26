@@ -981,6 +981,8 @@ test('a new chat needs her wali, only when that is switched on', () => {
   assert.ok(!r.needsWali({ gender: 'female', selfManaged: false }), 'her family runs it, so they write themselves');
   assert.ok(!r.needsWali({ gender: 'male' }));
   assert.ok(!r.needsWali(undefined));
+  assert.ok(r.WALI_RELATIONSHIPS.every((x) => r.FAMILY_RELATIONSHIPS.includes(x)));
+  for (const x of ['mother', 'sister', 'aunt', 'other']) assert.ok(!r.WALI_RELATIONSHIPS.includes(x), x);
 });
 
 test('a typed email is looked up the ways it may have been saved', () => {

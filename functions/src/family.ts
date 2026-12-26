@@ -4,7 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { moveProposal } from './proposals';
 import * as R from './rules';
 import {
-  accountRef, activeUid, approvedUid, audit, blockedEitherWay, chatWaliQuery, db, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
+  accountRef, activeUid, approvedUid, audit, blockedEitherWay, db, hasChatWali, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
 } from './shared';
 
 // A family member sees only what the owner grants, one permission at a time.
@@ -289,7 +289,7 @@ export async function chatWalisOf(member: string): Promise<{ uid: string; name: 
  */
 async function syncWali(member: string): Promise<Set<string>> {
   return db.runTransaction(async (tx) => {
-    const waliIn = !(await tx.get(chatWaliQuery(member))).empty;
+    const waliIn = await hasChatWali(tx, member);
     const chats = await tx.get(db.collection('matches').where('waliFor', '==', member).limit(200));
     const changed = chats.docs.filter((d) => d.data().status === 'active' && d.data().waliIn !== waliIn);
     changed.forEach((d) => tx.update(d.ref, { waliIn }));

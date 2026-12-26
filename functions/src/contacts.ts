@@ -7,6 +7,9 @@ import {
   premiumNow, spendCredit,
 } from './shared';
 
+/** A chat that waits for her wali shares no numbers either. */
+const waliFirst = () => new HttpsError('failed-precondition', 'Numbers can be shared once her wali has joined.');
+
 export const requestContact = onCall(async (req) => {
   const uid = await activeUid(req);
   const to = idArg(req.data?.to, 'to');
@@ -29,6 +32,7 @@ export const requestContact = onCall(async (req) => {
     if (!R.matchAllowsContact(match.data()?.status)) {
       throw new HttpsError('failed-precondition', 'You can ask for a number once your proposal is accepted.');
     }
+    if (match.data()?.waliIn === false) throw waliFirst();
     const status = existing.data()?.status;
     if (status === 'pending' || status === 'accepted') return { status }; // No second charge.
     // A decline is respected, as it is for a proposal.
@@ -58,6 +62,7 @@ export const respondContact = onCall(async (req) => {
     if (accept && !R.matchAllowsContact(match.data()?.status)) {
       throw new HttpsError('failed-precondition', 'Numbers can be shared only while you are matched.');
     }
+    if (accept && match.data()?.waliIn === false) throw waliFirst();
     tx.update(ref, { status: accept ? 'accepted' : 'declined', respondedAt: FieldValue.serverTimestamp() });
     if (!accept) {
       // Members pay only for a yes.

@@ -193,16 +193,18 @@ export function forgetJourney(writer: Writer, a: string, b: string): void {
 /** Whose wali a chat needs before anyone writes, and whether one is in it. Empty: none is needed. */
 export type WaliTerms = { waliFor?: string; waliIn?: boolean };
 
-/** One of [member]'s guardians who may read and write in their chats, if there is one. */
-export const chatWaliQuery = (member: string) =>
-  db.collection(`family/${member}/memberships`).where('permissions', 'array-contains', 'read_chats').limit(1);
+/** Whether a wali of [member], not just anyone of the family, may read and write in their chats. */
+export async function hasChatWali(tx: Transaction, member: string): Promise<boolean> {
+  const family = await tx.get(db.collection(`family/${member}/memberships`).where('permissions', 'array-contains', 'read_chats'));
+  return family.docs.some((d) => R.WALI_RELATIONSHIPS.includes(d.data().relationship));
+}
 
 /** The terms for a chat about to open between [a] and [b]. Reads only, so it comes before any write in [tx]. */
 export async function waliTerms(tx: Transaction, lim: R.Limits, a: string, b: string): Promise<WaliTerms> {
   if (!lim.requireWali) return {};
   const profiles = await tx.getAll(db.doc(`profiles/${a}`), db.doc(`profiles/${b}`));
   const her = [a, b].find((_, i) => R.needsWali(profiles[i].data()));
-  return her ? { waliFor: her, waliIn: !(await tx.get(chatWaliQuery(her))).empty } : {};
+  return her ? { waliFor: her, waliIn: await hasChatWali(tx, her) } : {};
 }
 
 /** Tells both that they matched, and what the chat still waits for. */
