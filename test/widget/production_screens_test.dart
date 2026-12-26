@@ -456,6 +456,34 @@ void main() {
       expect(find.byKey(const Key('detail_incompatible')), findsOneWidget);
     });
 
+    testWidgets('no number is asked for or shared while the chat waits for her wali', (WidgetTester tester) async {
+      await signIn(tester);
+      Future<void> wait(WaliWait? w) => tester.runAsync(() async {
+            backend.matches.add(<MatchThread>[MatchThread(pairId: 'me_p', otherId: 'p', isOpen: true, waliWait: w)]);
+            backend.contacts.add(const <ContactRequestRecord>[
+              ContactRequestRecord(profileId: 'p', isIncoming: true, status: 'pending'),
+            ]);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+      await wait(WaliWait.theirs);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_contact_wali')), findsOneWidget);
+      expect(find.byKey(const Key('detail_request_contact')), findsNothing);
+      await wait(null);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail_contact_wali')), findsNothing);
+      expect(find.byKey(const Key('detail_request_contact')), findsOneWidget);
+
+      // A request from before she took her wali away: it can only be declined.
+      await show(tester, const ProposalsScreen());
+      final Finder share = find.byKey(const Key('contact_share_p'));
+      expect(tester.widget<FilledButton>(share).onPressed, isNotNull);
+      await wait(WaliWait.mine);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(share).onPressed, isNull);
+      expect(find.text('Numbers can be shared once her wali has joined.'), findsOneWidget);
+    });
+
     testWidgets('a used-up daily limit offers options; a bought boost lifts it', (WidgetTester tester) async {
       await signIn(tester, account: const AccountState(stage: ReviewStage.approved, proposalsSentToday: 5));
       await show(tester, const MatchDetailScreen(matchId: 'p'));
@@ -1236,10 +1264,35 @@ void main() {
       expect(find.byKey(const Key('chat_wali_needed')), findsOneWidget);
       expect(find.byKey(const Key('chat_wali_without')), findsNothing);
       expect(find.byKey(const Key('chat_input')), findsNothing);
+      // Her mother is in her chats already, and that does not count. Only men of the family can be invited here.
+      await tester.runAsync(() async {
+        backend.familyAdmin.add(const FamilyAdmin(members: <FamilyMember>[
+          FamilyMember(uid: 'm', name: 'Ammi', relationship: 'mother', permissions: <String>['read_chats']),
+        ], invitations: <FamilyInvitation>[
+          FamilyInvitation(id: 's', name: 'Aapa', relationship: 'sister', status: 'pending', permissions: <String>['read_chats']),
+        ]));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Add your wali to start'), findsOneWidget);
       await tester.tap(find.byKey(const Key('chat_wali_add')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('wali_sheet')), findsOneWidget);
-      await tester.tapAt(const Offset(200, 40));
+      expect(find.textContaining('Does not count as your wali'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('wali_invite')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('invite_wali_note')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('invite_relationship')));
+      await tester.pumpAndSettle();
+      for (final String word in <String>['Father', 'Brother', 'Uncle', 'Guardian']) {
+        expect(find.text(word), findsWidgets);
+      }
+      for (final String word in <String>['Mother', 'Sister', 'Aunt', 'Other']) {
+        expect(find.text(word), findsNothing);
+      }
+      await tester.tap(find.text('Uncle').last);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(200, 20));
       await tester.pumpAndSettle();
 
       // Invited: she sees whom it waits for. An invitation alone does not open it.

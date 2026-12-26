@@ -201,7 +201,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Their family members, who may be let into the chats, or a new invitation.
   /// Either one answers the question this chat asks at the start.
   Future<void> _openWali() async {
-    final bool chosen = await showWaliSheet(context, _store);
+    final bool chosen = await showWaliSheet(context, _store, needed: _store.waliWait(widget.matchId) == WaliWait.mine);
     if (chosen && mounted) _store.rememberWaliChoice(widget.matchId);
   }
 

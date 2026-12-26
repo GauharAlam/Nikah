@@ -40,7 +40,7 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{
-      StoreArea.connections, StoreArea.discovery, StoreArea.session,
+      StoreArea.connections, StoreArea.discovery, StoreArea.session, StoreArea.chat,
     });
     final List<Proposal> sent = store.sentProposals;
     final List<Proposal> received = store.pendingIncomingProposals;
@@ -382,6 +382,7 @@ class _ContactAskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.read<AppStore>();
+    final bool waits = store.waliWait(profile.id) != null;
     return AppCard(
       key: Key('contact_request_${profile.id}'),
       padding: const EdgeInsets.all(12),
@@ -411,6 +412,11 @@ class _ContactAskCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          if (waits)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(tr('Numbers can be shared once her wali has joined.'), style: AppTheme.bodySmall),
+            ),
           Row(
             children: <Widget>[
               Expanded(
@@ -422,7 +428,8 @@ class _ContactAskCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
-                  onPressed: () => store.respondContact(profile.id, accept: true),
+                  key: Key('contact_share_${profile.id}'),
+                  onPressed: waits ? null : () => store.respondContact(profile.id, accept: true),
                   child: Text(tr('Share my contact')),
                 ),
               ),

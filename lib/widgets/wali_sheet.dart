@@ -12,24 +12,27 @@ import '../screens/family_circle_screen.dart';
 import '../theme/app_theme.dart';
 
 /// Opens the sheet. True once a family member was let into the chats, or
-/// invited to be.
-Future<bool> showWaliSheet(BuildContext context, AppStore store) async {
+/// invited to be. With [needed], a chat waits for a wali: only [waliRelationships] count.
+Future<bool> showWaliSheet(BuildContext context, AppStore store, {bool needed = false}) async {
   bool allowed = false;
   final bool? invite = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     backgroundColor: Colors.white,
-    builder: (_) => _WaliSheet(store: store, onAllowed: () => allowed = true),
+    builder: (_) => _WaliSheet(store: store, needed: needed, onAllowed: () => allowed = true),
   );
   if (invite != true || !context.mounted) return allowed;
-  return await showFamilyInvite(context, store, permissions: const <String>{'view_shortlist', 'read_chats'}) || allowed;
+  return await showFamilyInvite(context, store,
+          permissions: const <String>{'view_shortlist', 'read_chats'}, waliOnly: needed) ||
+      allowed;
 }
 
 class _WaliSheet extends StatefulWidget {
-  const _WaliSheet({required this.store, required this.onAllowed});
+  const _WaliSheet({required this.store, required this.needed, required this.onAllowed});
 
   final AppStore store;
+  final bool needed;
   final VoidCallback onAllowed;
 
   @override
@@ -84,7 +87,10 @@ class _WaliSheetState extends State<_WaliSheet> {
                   _Person(
                     name: m.name,
                     relationship: m.relationship,
-                    note: m.permissions.contains('read_chats') ? tr('Can read and write in your chats') : tr('Not in your chats'),
+                    note: <String>[
+                      m.permissions.contains('read_chats') ? tr('Can read and write in your chats') : tr('Not in your chats'),
+                      if (widget.needed && !waliRelationships.contains(m.relationship)) tr('Does not count as your wali'),
+                    ].join(' · '),
                     trailing: _busy == m.uid
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
                         : Switch(

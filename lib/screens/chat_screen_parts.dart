@@ -1212,7 +1212,7 @@ class _WaliNeeded extends StatelessWidget {
       key: const Key('chat_wali_needed'),
       title: waiting == null ? tr('Add your wali to start') : tr('Waiting for your wali'),
       text: waiting == null
-          ? tr('On Nikah, a woman talks with her wali present. Add your father, brother or guardian. Once they join, both of you can write.')
+          ? tr('On Nikah, a woman talks with her wali present. Add your father, brother, uncle or guardian. Once he joins, both of you can write.')
           : trArgs('{name} has to install Nikah and enter the code you sent. The chat opens by itself then.',
               <String, Object>{'name': waiting.name}),
       actions: <Widget>[

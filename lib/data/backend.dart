@@ -470,6 +470,9 @@ const Map<String, String> familyRelationships = <String, String>{
   'other': 'Other',
 };
 
+/// Who counts as the wali a woman's new chat needs. The server checks the same list (`WALI_RELATIONSHIPS`).
+const Set<String> waliRelationships = <String>{'father', 'brother', 'uncle', 'guardian'};
+
 class FamilyMember {
   const FamilyMember({
     required this.uid,

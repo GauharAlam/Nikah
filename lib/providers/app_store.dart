@@ -430,9 +430,10 @@ abstract class AppStore extends ChangeNotifier {
   List<FamilyMember> get chatWalis =>
       familyAdmin.members.where((FamilyMember m) => m.permissions.contains('read_chats')).toList();
 
-  /// Someone invited to be in the chats who has not entered the code yet.
+  /// A wali invited to be in the chats who has not entered the code yet.
   FamilyInvitation? get invitedWali => familyAdmin.invitations
-      .where((FamilyInvitation i) => i.isUsable && i.permissions.contains('read_chats'))
+      .where((FamilyInvitation i) =>
+          i.isUsable && i.permissions.contains('read_chats') && waliRelationships.contains(i.relationship))
       .firstOrNull;
 
   String get _waliChoiceKey => 'bk_wali_choice_$uid';

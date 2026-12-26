@@ -88,13 +88,14 @@ Future<bool> showFamilyInvite(
   BuildContext context,
   AppStore store, {
   Set<String> permissions = const <String>{'view_shortlist'},
+  bool waliOnly = false,
 }) async {
   final bool? sent = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: Colors.white,
-    builder: (_) => _InviteSheet(store: store, permissions: permissions),
+    builder: (_) => _InviteSheet(store: store, permissions: permissions, waliOnly: waliOnly),
   );
   if (sent == true && context.mounted) showSuccessSnack(context, tr('Invitation ready to share.'));
   return sent == true;
@@ -260,10 +261,13 @@ class FamilyCircleScreen extends StatelessWidget {
 }
 
 class _InviteSheet extends StatefulWidget {
-  const _InviteSheet({required this.store, required this.permissions});
+  const _InviteSheet({required this.store, required this.permissions, required this.waliOnly});
 
   final AppStore store;
   final Set<String> permissions;
+
+  /// A chat waits for a wali, so only those who count can be chosen.
+  final bool waliOnly;
 
   @override
   State<_InviteSheet> createState() => _InviteSheetState();
@@ -335,10 +339,20 @@ class _InviteSheetState extends State<_InviteSheet> {
                 initialValue: _relationship,
                 items: <DropdownMenuItem<String>>[
                   for (final MapEntry<String, String> r in familyRelationships.entries)
-                    DropdownMenuItem<String>(value: r.key, child: Text(tr(r.value))),
+                    if (!widget.waliOnly || waliRelationships.contains(r.key))
+                      DropdownMenuItem<String>(value: r.key, child: Text(tr(r.value))),
                 ],
                 onChanged: (String? v) => setState(() => _relationship = v ?? _relationship),
               ),
+              if (widget.waliOnly)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    tr('Only a man of your family counts as your wali. For a grandfather, choose Guardian.'),
+                    key: const Key('invite_wali_note'),
+                    style: AppTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 10),
               TextField(
                 key: const Key('invite_phone'),

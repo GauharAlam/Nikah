@@ -974,13 +974,23 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           onTap: () => context.push(AppRoutes.chat(match.id)),
         ),
         const SizedBox(height: 10),
-        PositiveOutlinedButton(
-          key: const Key('detail_request_contact'),
-          label: tr('Ask for their number · 1 credit'),
-          icon: Icons.phone_in_talk_outlined,
-          gold: true,
-          onPressed: () => _requestContact(match),
-        ),
+        if (store.waliWait(match.id) case final WaliWait wait)
+          Text(
+            wait == WaliWait.mine
+                ? tr('You can ask for their number once your wali joins the chat.')
+                : trArgs("You can ask for a number once {name}'s wali joins the chat.",
+                    <String, Object>{'name': match.firstName}),
+            key: const Key('detail_contact_wali'),
+            style: AppTheme.bodySmall,
+          )
+        else
+          PositiveOutlinedButton(
+            key: const Key('detail_request_contact'),
+            label: tr('Ask for their number · 1 credit'),
+            icon: Icons.phone_in_talk_outlined,
+            gold: true,
+            onPressed: () => _requestContact(match),
+          ),
       ];
     }
     if (proposed) {
