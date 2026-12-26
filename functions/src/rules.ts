@@ -16,6 +16,8 @@ export interface Limits {
   proposalExpiryDays: number;
   minPhotos: number;
   requireIdProof: boolean;
+  /** On: a live photo, for verification only, is needed to submit a profile. */
+  requireLivePhoto: boolean;
   /** On: a verified mobile number (an SMS code) is needed to submit a profile. */
   requirePhone: boolean;
   requirePassword: boolean;
@@ -71,6 +73,7 @@ export const DEFAULT_LIMITS: Limits = {
   proposalExpiryDays: 30,
   minPhotos: 1,
   requireIdProof: true,
+  requireLivePhoto: true,
   // Off while SMS codes are paused; members may still add a number.
   requirePhone: false,
   // Turned on once Email/Password is switched on in Firebase: before that, nobody could get past it.
@@ -110,6 +113,7 @@ export const CONSENTS: Record<string, string> = {
   marriage_intent: 'Confirmation that this profile is for marriage and is accurate',
   family_authorised: 'Confirmation by a family member that the person agreed to this profile',
   subject_confirmed: 'Confirmation by the person themselves, from their own phone',
+  live_photo: 'A live photo with its date, time and place, recorded only to verify the member and never shown on a profile',
 };
 
 export type StoreState = 'active' | 'expired' | 'refunded' | 'pending';
@@ -290,7 +294,9 @@ export type ReviewDecision = 'approve' | 'changes' | 'reject';
 export const isReviewDecision = (v: unknown): v is ReviewDecision =>
   v === 'approve' || v === 'changes' || v === 'reject';
 
-export const DOC_TYPES = ['name-proof', 'education-proof', 'employment-proof'];
+/** A photo taken in the app at that moment, for verification only. Never on a profile. */
+export const LIVE_PHOTO = 'live-photo';
+export const DOC_TYPES = ['name-proof', 'education-proof', 'employment-proof', LIVE_PHOTO];
 export type DocDecision = 'approve' | 'reject' | 'resubmit';
 export const DOC_OUTCOME: Record<DocDecision, string> = {
   approve: 'approved', reject: 'rejected', resubmit: 'resubmission_required',
@@ -311,7 +317,30 @@ export const documentTurnedDown = (status: unknown): boolean =>
 export const MAX_EARLIER_UPLOADS = 5;
 
 /** One upload of a document. `replaced` means the member sent a new one before anyone decided. */
-export interface DocUpload { paths: string[]; status: string; reason: string | null; submittedAt: unknown; reviewedAt: unknown }
+export interface DocUpload { paths: string[]; status: string; reason: string | null; submittedAt: unknown; reviewedAt: unknown; capture?: LiveCapture }
+
+/** When and where a live photo was taken. `mocked`: the phone said an app gave it a made-up place. */
+export interface LiveCapture { at: number; lat: number; lng: number; accuracy: number; place: string; mocked: boolean }
+
+/** A live photo is sent soon after it is taken, so an older one, or a phone with a wrong clock, is refused. */
+export const LIVE_PHOTO_MAX_AGE_MS = 30 * 60000;
+const LIVE_PHOTO_CLOCK_AHEAD_MS = 5 * 60000;
+
+/** What the app says about a live photo, checked, or why it is refused. */
+export function parseLiveCapture(raw: unknown, now: number): LiveCapture | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const num = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+  if (!num(d.lat, 90) || !num(d.lng, 180) || !num(d.accuracy, 1000000)) return 'Turn on location, then take the photo again.';
+  if (typeof d.at !== 'number' || !Number.isFinite(d.at)) return 'Turn on automatic date and time, then take the photo again.';
+  if (d.at > now + LIVE_PHOTO_CLOCK_AHEAD_MS || d.at < now - LIVE_PHOTO_MAX_AGE_MS) {
+    return 'This photo is too old, or the time on your phone is wrong. Check the date and time, then take it again.';
+  }
+  const round = (v: number) => Math.round(v * 1e5) / 1e5;
+  return {
+    at: d.at, lat: round(d.lat), lng: round(d.lng), accuracy: Math.round(Math.abs(d.accuracy)),
+    place: typeof d.place === 'string' ? d.place.trim().slice(0, 120) : '', mocked: d.mocked === true,
+  };
+}
 
 /** What an upload is called: the name of its first file, which is never used twice. */
 export const uploadId = (paths: unknown): string =>
@@ -329,6 +358,7 @@ export function uploadsAfter(d: Record<string, any> | undefined, nextPaths: stri
     paths: d!.paths, status: documentTurnedDown(d!.status) ? d!.status : 'replaced',
     reason: d!.rejectionReason ?? null, submittedAt: d!.submittedAt ?? null,
     reviewedAt: documentTurnedDown(d!.status) ? d!.reviewedAt ?? null : null,
+    ...(d!.capture ? { capture: d!.capture } : {}),
   }];
   const next = uploadId(nextPaths);
   return [...now, ...earlierOf(d)].filter((u) => uploadId(u.paths) !== next).slice(0, MAX_EARLIER_UPLOADS);
@@ -338,9 +368,10 @@ export function uploadsAfter(d: Record<string, any> | undefined, nextPaths: stri
 export function uploadList(d: Record<string, any>) {
   const at = (v: any): number | null => (typeof v?.toMillis === 'function' ? v.toMillis() : null);
   return {
-    upload: uploadId(d.paths) || null,
+    upload: uploadId(d.paths) || null, ...(d.capture ? { capture: d.capture as LiveCapture } : {}),
     previous: earlierOf(d).map((u) => ({
       upload: uploadId(u.paths), count: u.paths.length, status: u.status, reason: u.reason ?? null, submittedAt: at(u.submittedAt),
+      ...(u.capture ? { capture: u.capture } : {}),
     })),
   };
 }
@@ -1502,6 +1533,7 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   proposalExpiryDays: { kind: 'int', min: 1, max: 365 },
   minPhotos: { kind: 'int', min: 0, max: 6 },
   requireIdProof: { kind: 'bool' },
+  requireLivePhoto: { kind: 'bool' },
   requirePhone: { kind: 'bool' },
   requirePassword: { kind: 'bool' },
   graduatesOnly: { kind: 'bool' },

@@ -364,7 +364,7 @@ export const exportMyData = onCall(async (req) => {
     exportedAt: new Date().toISOString(), account: ownAccount, draft: draft.data() ?? null,
     profile: profile.exists ? ownProfile : null,
     consents: consents.docs.map((d) => d.data()),
-    documents: documents.docs.map((d) => ({ type: d.id, status: d.data().status })),
+    documents: documents.docs.map((d) => ({ type: d.id, status: d.data().status, capture: d.data().capture })),
     proposals: [...sent.docs, ...received.docs].map((d) => ({
       direction: d.data().from === uid ? 'sent' : 'received', status: d.data().status,
     })),

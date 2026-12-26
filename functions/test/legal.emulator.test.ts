@@ -107,6 +107,7 @@ test('the owner may review their own profile, and the audit says so; other staff
   await getAuth().updateUser(uid, { phoneNumber: '+919900000101' }).catch(() => undefined);
   await db.doc(`drafts/${uid}`).set(validDraft({ photos: [] }));
   await db.doc(`accounts/${uid}/documents/name-proof`).set({ status: 'pending' });
+  await db.doc(`accounts/${uid}/documents/live-photo`).set({ status: 'pending' });
   const { version } = await call('submitProfile');
   assert.ok((await call('listReviewQueue')).items.some((i: any) => i.uid === uid));
   await call('reviewProfile', { uid, decision: 'approve', version });
@@ -116,6 +117,7 @@ test('the owner may review their own profile, and the audit says so; other staff
   const rev = await user('selfrev', { reviewer: true }, '+919900000102');
   await db.doc('drafts/selfrev').set(validDraft({ photos: [] }));
   await db.doc('accounts/selfrev/documents/name-proof').set({ status: 'pending' });
+  await db.doc('accounts/selfrev/documents/live-photo').set({ status: 'pending' });
   const mine = (await rev('submitProfile')).version;
   assert.equal((await rev('listReviewQueue')).items.some((i: any) => i.uid === 'selfrev'), false);
   assert.equal(await code(rev('reviewProfile', { uid: 'selfrev', decision: 'approve', version: mine })), 'functions/permission-denied');

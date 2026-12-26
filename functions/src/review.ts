@@ -67,10 +67,10 @@ const blurFor = (uid: string, draft: Record<string, any>, published: string[]) =
 /** Set when a profile first goes live, not on later changes, so an edit does not make it "new" again. */
 const justLive = () => ({ approvedAt: FieldValue.serverTimestamp(), lastActiveAt: FieldValue.serverTimestamp() });
 
-/** The documents of [uid] that passed review, such as `name-proof`. */
+/** The documents of [uid] that passed review, such as `name-proof`. Not the live photo, which stays off the profile in every way. */
 async function approvedDocsOf(uid: string): Promise<string[]> {
   const docs = await accountRef(uid).collection('documents').where('status', '==', 'approved').get();
-  return docs.docs.map((d) => d.id).sort();
+  return docs.docs.map((d) => d.id).filter((id) => id !== R.LIVE_PHOTO).sort();
 }
 
 /**
@@ -351,7 +351,8 @@ export const reviewDocument = onCall(async (req) => {
       status: outcome, reviewedBy: reviewer, reviewedAt: FieldValue.serverTimestamp(),
       rejectionReason: approve ? FieldValue.delete() : reason,
       // The approved file becomes the document, and the newer one joins the earlier uploads.
-      ...(earlier ? { paths: earlier.paths, submittedAt: earlier.submittedAt, previous: R.uploadsAfter(d, earlier.paths) } : {}),
+      ...(earlier ? { paths: earlier.paths, submittedAt: earlier.submittedAt, previous: R.uploadsAfter(d, earlier.paths),
+        ...(earlier.capture ? { capture: earlier.capture } : {}) } : {}),
     }, { merge: true });
     const notes = [
       earlier ? 'earlier upload' : R.documentTurnedDown(d?.status) ? 'turned down before' : '', self ? 'owner, own document' : '',
@@ -361,8 +362,7 @@ export const reviewDocument = onCall(async (req) => {
       approve ? 'Your document passed review.' : reason, '/profile/verify');
   });
 
-  const docs = await ref.parent.get();
-  const approved = docs.docs.filter((d) => d.data().status === 'approved').map((d) => d.id).sort();
+  const approved = await approvedDocsOf(uid);
   const profile = db.doc(`profiles/${uid}`);
   if ((await profile.get()).exists) await profile.update({ verified: R.isVerified(approved), verifiedDocs: approved });
   return { ok: true };

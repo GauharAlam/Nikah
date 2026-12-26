@@ -128,7 +128,7 @@ test('leaving one circle keeps the other', async () => {
 });
 
 async function familyManaged(uid: string, subjectPhone: string) {
-  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false, requireLivePhoto: false } });
   await db.doc(`drafts/${uid}`).set(validDraft({ photos: [], managedBy: 'family', candidateConsent: true, subjectPhone }));
   const u = await user(uid, {}, phone(Math.floor(Math.random() * 90000) + 1000));
   return { u, ...(await u('submitProfile')) };

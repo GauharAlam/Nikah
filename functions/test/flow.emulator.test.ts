@@ -165,12 +165,16 @@ test('three different reporters hold a profile; one reporter repeating does not'
   assert.equal(held?.held, true);
 });
 
-test('submission needs an ID document', async () => {
+test('submission needs an ID document and a live photo', async () => {
   await db.doc('config/app').set({ limits: { reviewBeforeLive: true } });
   const u = await user('sub', {}, '+919876500002');
   await db.doc('drafts/sub').set(validDraft());
   assert.equal(await code(u('submitProfile')), 'functions/failed-precondition');
   await db.doc('accounts/sub/documents/name-proof').set({ status: 'pending' });
+  await assert.rejects(u('submitProfile'), /Take a live photo .* update the app/);
+  await db.doc('accounts/sub/documents/live-photo').set({ status: 'resubmission_required' });
+  await assert.rejects(u('submitProfile'), /Take a live photo/, 'one that was turned down does not count');
+  await db.doc('accounts/sub/documents/live-photo').set({ status: 'pending' });
   assert.equal((await u('submitProfile')).stage, 'submitted');
 });
 
@@ -206,7 +210,7 @@ test('an invite earns credits once, only after approval, and not for yourself', 
   const a = await user('inviter', { approved: true });
   const code_value = (await a('getInviteCode')).code;
   assert.equal((await a('getInviteCode')).code, code_value);
-  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false, requireLivePhoto: false } });
   await db.doc('drafts/inv1').set(validDraft({ gender: 'male', photos: [], inviteCode: code_value }));
   const invitee = await user('inv1', {}, '+919876500003');
   const { version } = await invitee('submitProfile');

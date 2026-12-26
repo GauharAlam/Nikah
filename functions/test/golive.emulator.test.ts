@@ -18,6 +18,7 @@ async function submit(uid: string, limits: object = {}, draft: object = {}, with
   await db.doc('config/app').set({ limits: { minPhotos: 0, ...limits } });
   await db.doc(`drafts/${uid}`).set(validDraft({ photos: [], fullName: `Member ${uid}`, ...draft }));
   await db.doc(`accounts/${uid}/documents/name-proof`).set({ status: 'pending' });
+  await db.doc(`accounts/${uid}/documents/live-photo`).set({ status: 'pending' });
   const u = await user(uid, {}, withPhone ? phoneOf(uid) : undefined);
   return { u, res: await u('submitProfile') };
 }
@@ -115,6 +116,7 @@ test('every new profile and every edit needs a school of thought', async () => {
   const { madhab: _left, ...noMadhab } = validDraft({ photos: [] });
   await db.doc('drafts/gl-md').set(noMadhab);
   await db.doc('accounts/gl-md/documents/name-proof').set({ status: 'pending' });
+  await db.doc('accounts/gl-md/documents/live-photo').set({ status: 'pending' });
   const u = await user('gl-md', {}, phoneOf('gl-md'));
   await assert.rejects(u('submitProfile'), /School of thought is required/);
   await db.doc('drafts/gl-md').set({ madhab: 'Sufi' }, { merge: true });

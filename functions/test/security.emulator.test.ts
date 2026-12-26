@@ -17,7 +17,7 @@ before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-nikah', firestore: { rules: readFileSync('../firebase/firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
   });
-  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false, requireLivePhoto: false } });
 });
 after(() => env.cleanup());
 

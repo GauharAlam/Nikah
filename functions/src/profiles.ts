@@ -34,9 +34,14 @@ export const submitProfile = onCall(async (req) => {
   if (await isBanned([phone], [req.auth?.token.email as string | undefined, typedEmail])) {
     throw new HttpsError('permission-denied', 'This number or email cannot be used to join Nikah.', { reason: 'banned' });
   }
-  const proof = lim.requireIdProof ? await db.doc(`accounts/${uid}/documents/name-proof`).get() : null;
-  if (proof && !['pending', 'under_review', 'approved'].includes(proof.data()?.status)) {
+  const sent = async (type: string) =>
+    ['pending', 'under_review', 'approved'].includes((await db.doc(`accounts/${uid}/documents/${type}`).get()).data()?.status);
+  if (lim.requireIdProof && !(await sent('name-proof'))) {
     throw new HttpsError('failed-precondition', 'Upload your ID before submitting.');
+  }
+  // An app from before the live photo has no way to take one, so the message says to update.
+  if (lim.requireLivePhoto && !(await sent(R.LIVE_PHOTO))) {
+    throw new HttpsError('failed-precondition', 'Take a live photo on the photos step before submitting. If you do not see it, update the app.');
   }
   let needsSubjectCode: string | undefined;
   let submitted: Record<string, any> | undefined;
@@ -135,11 +140,16 @@ export const submitDocument = onCall(async (req) => {
   if (!paths.every((p) => typeof p === 'string' && p.startsWith(prefix) && !p.includes('..'))) {
     throw new HttpsError('permission-denied', 'That file does not belong to you.');
   }
+  const live = type === R.LIVE_PHOTO;
+  const capture = live ? R.parseLiveCapture(req.data?.capture, Date.now()) : null;
+  if (typeof capture === 'string') throw new HttpsError('failed-precondition', capture);
+  if (live && paths.length !== 1) throw new HttpsError('invalid-argument', 'Send one live photo.');
+  const version = live ? await policyVersion() : '';
   const ref = db.doc(`accounts/${uid}/documents/${type}`);
   if (!R.canUploadDocument((await ref.get()).data()?.status)) {
     throw new HttpsError('failed-precondition', 'This document is already approved.');
   }
-  await Promise.all(paths.map((p: string) => checkUpload(p, R.DOCUMENT_TYPES)));
+  await Promise.all(paths.map((p: string) => checkUpload(p, live ? R.PHOTO_TYPES : R.DOCUMENT_TYPES)));
   // The upload before this one stays, so staff can compare the two. Read again
   // here: a reviewer may have approved it while the file was being checked.
   await db.runTransaction(async (tx) => {
@@ -149,8 +159,15 @@ export const submitDocument = onCall(async (req) => {
     }
     tx.set(ref, {
       status: 'pending', paths, previous: R.uploadsAfter(before, paths), submittedAt: FieldValue.serverTimestamp(),
-      rejectionReason: FieldValue.delete(),
+      rejectionReason: FieldValue.delete(), ...(capture ? { capture } : {}),
     }, { merge: true });
+    // The app says what is recorded and why just before the camera opens.
+    if (live) {
+      tx.set(accountRef(uid).collection('consents').doc('live_photo'), {
+        category: 'live_photo', purpose: R.CONSENTS.live_photo, policyVersion: version,
+        acceptedAt: FieldValue.serverTimestamp(), revokedAt: null,
+      });
+    }
   });
   return { status: 'pending' };
 });

@@ -1278,3 +1278,30 @@ test('a private journey step is istikhara, or yes, no and not decided', () => {
   assert.equal(r.hasAnswer(undefined), false);
   assert.equal(r.hasAnswer({ deen1: '', money1: 'None' }), true);
 });
+
+test('a live photo needs a place and a time that is about now', () => {
+  const now = Date.UTC(2026, 11, 26, 10);
+  const good = { at: now - 60000, lat: 28.613912345, lng: 77.209, accuracy: 1800.4, place: ' Delhi, India ', mocked: false };
+  assert.deepEqual(r.parseLiveCapture(good, now), {
+    at: now - 60000, lat: 28.61391, lng: 77.209, accuracy: 1800, place: 'Delhi, India', mocked: false,
+  });
+  assert.equal((r.parseLiveCapture({ ...good, mocked: true }, now) as r.LiveCapture).mocked, true);
+  for (const bad of [null, undefined, 'x', {}, { ...good, lat: 91 }, { ...good, lng: NaN }, { ...good, lat: '28' }, { ...good, accuracy: null }]) {
+    assert.match(r.parseLiveCapture(bad, now) as string, /Turn on location/);
+  }
+  assert.match(r.parseLiveCapture({ ...good, at: undefined }, now) as string, /automatic date and time/);
+  assert.match(r.parseLiveCapture({ ...good, at: now - r.LIVE_PHOTO_MAX_AGE_MS - 1 }, now) as string, /too old/);
+  assert.match(r.parseLiveCapture({ ...good, at: now + 10 * 60000 }, now) as string, /too old/);
+  assert.equal(typeof r.parseLiveCapture({ ...good, at: now + 60000 }, now), 'object', 'a clock a little ahead is fine');
+});
+
+test('an earlier live photo keeps its own time and place', () => {
+  const capture = { at: 1, lat: 2, lng: 3, accuracy: 4, place: 'Patna', mocked: false };
+  const d = { status: 'pending', paths: ['verification/a/live-photo/1.jpg'], capture };
+  const previous = r.uploadsAfter(d, ['verification/a/live-photo/2.jpg']);
+  assert.deepEqual(previous[0].capture, capture);
+  const list = r.uploadList({ paths: ['verification/a/live-photo/2.jpg'], capture: { ...capture, place: 'Gaya' }, previous });
+  assert.equal(list.capture?.place, 'Gaya');
+  assert.equal(list.previous[0].capture?.place, 'Patna');
+  assert.equal('capture' in r.uploadList({ paths: ['verification/a/name-proof/1.jpg'] }), false);
+});

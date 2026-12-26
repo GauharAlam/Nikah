@@ -67,11 +67,13 @@ test('a banned number or email cannot join again, until the ban is lifted', asyn
   const again = await user('banme2', {}, '+919811100001');
   await db.doc('drafts/banme2').set(validDraft());
   await db.doc('accounts/banme2/documents/name-proof').set({ status: 'pending' });
+  await db.doc('accounts/banme2/documents/live-photo').set({ status: 'pending' });
   assert.equal(await code(again('submitProfile')), 'functions/permission-denied');
   // The same email, typed into a new draft.
   const third = await user('banme3', {});
   await db.doc('drafts/banme3').set(validDraft({ email: 'bad.actor@EXAMPLE.com' }));
   await db.doc('accounts/banme3/documents/name-proof').set({ status: 'pending' });
+  await db.doc('accounts/banme3/documents/live-photo').set({ status: 'pending' });
   assert.equal(await code(third('submitProfile')), 'functions/permission-denied');
 
   for (const b of mine) await a('adminUnban', { id: b.id, reason: 'Appeal accepted' });
