@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { api, type DocDecision, type DocumentItem } from '../api';
 import { useStats } from '../App';
-import { EarlierUploads, openUpload } from '../components/EarlierUploads';
+import { CaptureFacts, EarlierUploads, openUpload } from '../components/EarlierUploads';
 import {
   Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, Person, ago, useAction, useAskReason, useLoad, SkTable,
 } from '../components/ui';
@@ -11,6 +11,7 @@ const REASONS = [
   'The name on the document does not match your profile.',
   'This document type is not accepted. Please upload a government ID.',
   'The document appears to be edited.',
+  'Your face is not clear in the live photo. Please take it again in good light.',
 ];
 
 export function Documents() {
@@ -49,7 +50,7 @@ export function Documents() {
     <div className="stack">
       <PageHead
         title="Documents"
-        intro="Government ID, degree and employment proof. A member is marked verified once their ID and degree are approved. Open each file before deciding. When a member sends a new file, the earlier ones stay below it."
+        intro="Government ID, degree, employment proof and live photo. Compare a live photo with the ID and the profile photos; it is never shown to members. A member is marked verified once their ID and degree are approved. Open each file before deciding. When a member sends a new file, the earlier ones stay below it."
         actions={<Button small busy={list.loading} onClick={() => void list.reload()}>Refresh</Button>}
       />
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
@@ -67,7 +68,7 @@ export function Documents() {
                       <Fragment key={key}>
                       <tr>
                         <td><Person name={d.name ?? d.uid} to={`/members/${d.uid}`} /></td>
-                        <td className="nowrap">{DOC_LABEL[d.type] ?? d.type}<div className="faint">{d.count} file{d.count === 1 ? '' : 's'}</div></td>
+                        <td className="nowrap">{DOC_LABEL[d.type] ?? d.type}<div className="faint">{d.count} file{d.count === 1 ? '' : 's'}</div><CaptureFacts capture={d.capture} /></td>
                         <td><Badge tone={DOC_STATUS_TONE[d.status] ?? 'plain'}>{d.status.replace('_', ' ')}</Badge></td>
                         <td className="nowrap">{ago(d.submittedAt)}</td>
                         <td>

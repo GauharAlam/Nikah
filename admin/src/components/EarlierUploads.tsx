@@ -1,4 +1,4 @@
-import { api, type EarlierUpload } from '../api';
+import { api, type EarlierUpload, type LiveCapture } from '../api';
 import { useStaff } from '../session';
 import { Badge, Button, DOC_STATUS_TONE, ago, useAction } from './ui';
 
@@ -6,6 +6,20 @@ import { Badge, Button, DOC_STATUS_TONE, ago, useAction } from './ui';
 export async function openUpload(uid: string, type: string, upload?: string | null): Promise<void> {
   const { urls } = await api.documentUrls(uid, type, upload);
   urls.forEach((u) => window.open(u, '_blank', 'noopener,noreferrer'));
+}
+
+/** When and where a live photo was taken, as the phone reported it. Nothing for other documents. */
+export function CaptureFacts({ capture }: { capture?: LiveCapture }) {
+  if (!capture) return null;
+  const { at, lat, lng, accuracy, place, mocked } = capture;
+  return (
+    <div className="faint">
+      Taken {new Date(at).toLocaleString()} ·{' '}
+      <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noopener noreferrer">{place || `${lat}, ${lng}`}</a>
+      {' '}(within {accuracy >= 1000 ? `${Math.round(accuracy / 1000)} km` : `${accuracy} m`})
+      {mocked && <> <Badge tone="danger">Place may be faked</Badge></>}
+    </div>
+  );
 }
 
 const says = (u: EarlierUpload) => (u.status === 'replaced' ? 'replaced by the member' : u.status.replace('_', ' '));
@@ -31,6 +45,7 @@ export function EarlierUploads({ uid, type, previous, approved, onView, onDone }
           <span>
             <Badge tone={DOC_STATUS_TONE[u.status] ?? 'plain'}>{says(u)}</Badge> <span className="faint">{ago(u.submittedAt)}</span>
             {u.reason && <div className="faint">{u.reason}</div>}
+            <CaptureFacts capture={u.capture} />
           </span>
           <span className="actions">
             <Button small aria-label="View the earlier upload" busy={busy === `view-${u.upload}`} disabled={!!busy}

@@ -280,7 +280,7 @@ export const STAGE_LABEL: Record<string, string> = {
   rejected: 'Rejected', deleting: 'Being deleted', draft: 'Not submitted',
 };
 export const DOC_LABEL: Record<string, string> = {
-  'name-proof': 'Government ID', 'education-proof': 'Degree', 'employment-proof': 'Employment',
+  'name-proof': 'Government ID', 'education-proof': 'Degree', 'employment-proof': 'Employment', 'live-photo': 'Live photo',
 };
 export const DOC_STATUS_TONE: Record<string, Tone> = {
   approved: 'ok', pending: 'gold', under_review: 'info', rejected: 'danger', resubmission_required: 'warn',

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, type MemberFile, type PhotoItem } from '../api';
 import { describeEvent, eventGroup, type HistoryEvent } from '../history';
 import { useStats } from '../App';
-import { EarlierUploads, openUpload } from '../components/EarlierUploads';
+import { CaptureFacts, EarlierUploads, openUpload } from '../components/EarlierUploads';
 import { ProfileFacts } from '../components/Fields';
 import { Icon } from '../components/icons';
 import {
@@ -418,7 +418,8 @@ function Documents({ m, onDone }: { m: MemberFile; onDone: () => Promise<unknown
             <div key={d.type} className="stack" style={{ gap: 10 }}>
             <div className="actions" style={{ justifyContent: 'space-between' }}>
               <span>{DOC_LABEL[d.type] ?? d.type} <Badge tone={DOC_STATUS_TONE[d.status] ?? 'plain'}>{d.status.replace('_', ' ')}</Badge>
-                {d.rejectionReason && <div className="faint">{d.rejectionReason}</div>}</span>
+                {d.rejectionReason && <div className="faint">{d.rejectionReason}</div>}
+                <CaptureFacts capture={d.capture} /></span>
               {d.count > 0 && (
                 <span className="actions">
                   <Button small busy={busy === d.type} onClick={() => void run(d.type, () => openUpload(m.uid, d.type, d.upload))}>View</Button>

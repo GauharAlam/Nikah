@@ -28,6 +28,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
       ['firstMarriageOnly', 'First marriages only', 'Turn on to refuse divorced and widowed members.'],
       ['minPhotos', 'Photos required', 'At submission.'],
       ['requireIdProof', 'Government ID required', ''],
+      ['requireLivePhoto', 'Live photo required', 'On: a new profile needs a photo taken in the app, with its time and place. Members on build 18 or older cannot take one and must update first.'],
       ['requirePhone', 'Mobile number verification required', 'Each SMS code costs money. Off: the number is optional, and an email is shared instead when there is none.'],
       ['requirePassword', 'Email and password required', 'On: every member, old and new, sets them once before the app opens. First switch on Email/Password in Firebase, and wait until most members have build 18.'],
       ['relaxedMatching', 'Show people outside preferences too', 'On: those who fit come first, then others, with ages up to 5 years outside the range. Good while there are few members. Off: both must fit each other\'s preferences.'],

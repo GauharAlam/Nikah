@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api, type QueueItem } from '../api';
 import { useStats } from '../App';
 import { profileFlags } from '../checks';
-import { EarlierUploads } from '../components/EarlierUploads';
+import { CaptureFacts, EarlierUploads } from '../components/EarlierUploads';
 import { ProfileFacts } from '../components/Fields';
 import { Icon } from '../components/icons';
 import {
@@ -223,6 +223,7 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
                   <Badge tone={DOC_STATUS_TONE[doc.status] ?? 'plain'}>{DOC_LABEL[doc.type] ?? doc.type}: {doc.status.replace('_', ' ')}</Badge>
                   {doc.count > 0 && <Button small busy={busy === `doc-${doc.type}`} onClick={() => void openDocument(doc.type)}>View</Button>}
                 </span>
+                <CaptureFacts capture={doc.capture} />
                 <EarlierUploads uid={item.uid} type={doc.type} previous={doc.previous} approved={doc.status === 'approved'}
                   onView={(upload) => showUpload(doc.type, upload)} />
                 </Fragment>

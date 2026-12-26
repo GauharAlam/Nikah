@@ -48,6 +48,7 @@ export function profileFlags(
   const id = context.documents.find((d) => d.type === 'name-proof');
   if (!id) flags.push({ level: 'warn', text: 'No government ID uploaded.' });
   else if (id.status === 'rejected') flags.push({ level: 'warn', text: 'Their government ID was rejected before.' });
+  if (!context.isEdit && !context.documents.some((d) => d.type === 'live-photo')) flags.push({ level: 'warn', text: 'No live photo.' });
   if (draft.managedBy === 'family' && !draft.subjectPhone) {
     flags.push({ level: 'warn', text: 'Made by family, without the person\'s own phone number.' });
   }

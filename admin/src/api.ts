@@ -39,12 +39,16 @@ export interface ReportItem {
   context: string; held: boolean; count: number;
 }
 
+/** When and where a live photo was taken. */
+export interface LiveCapture { at: number; lat: number; lng: number; accuracy: number; place: string; mocked: boolean }
+
 /** A file sent before the one now on the document. `replaced`: nobody had decided on it. */
 export interface EarlierUpload {
+  capture?: LiveCapture;
   upload: string; count: number; status: string; reason: string | null; submittedAt: Millis;
 }
 /** The name of the file now on a document, and the earlier ones. Missing until the functions are deployed. */
-export interface Uploads { upload?: string | null; previous?: EarlierUpload[] }
+export interface Uploads { capture?: LiveCapture; upload?: string | null; previous?: EarlierUpload[] }
 
 export interface DocumentItem extends Uploads {
   uid: string; type: string; status: string; count: number; submittedAt: Millis; name: string | null;

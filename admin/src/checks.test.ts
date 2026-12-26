@@ -7,7 +7,7 @@ const clean = {
   fullName: 'Sara Khan', dateOfBirth: born(27), aboutMe: 'I teach mathematics and love long walks with my family.',
   managedBy: 'self',
 };
-const ctx = { photos: 2, documents: [{ type: 'name-proof', status: 'pending' }], isEdit: false };
+const ctx = { photos: 2, documents: [{ type: 'name-proof', status: 'pending' }, { type: 'live-photo', status: 'pending' }], isEdit: false };
 const texts = (d: Record<string, unknown>, c = ctx) => profileFlags(d, c, now).map((f) => f.text);
 
 describe('profile checks', () => {
@@ -42,7 +42,8 @@ describe('profile checks', () => {
 
   it('notice missing photos, a missing ID and family profiles without the person\'s phone', () => {
     expect(texts(clean, { ...ctx, photos: 0 }).join()).toMatch(/No photos/);
-    expect(texts(clean, { ...ctx, documents: [] }).join()).toMatch(/No government ID/);
+    expect(texts(clean, { ...ctx, documents: [] }).join()).toMatch(/No government ID.*No live photo/);
+    expect(texts(clean, { ...ctx, documents: [], isEdit: true }).join()).not.toMatch(/No live photo/);
     expect(texts({ ...clean, managedBy: 'family' }).join()).toMatch(/Made by family/);
   });
 });
