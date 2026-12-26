@@ -562,6 +562,8 @@ class RemoteAppStore extends AppStore {
   @override
   ChatEnd? chatEnd(String matchId) => chat.endOf(matchId);
   @override
+  WaliWait? waliWait(String matchId) => chat.waliWait(matchId);
+  @override
   bool isBlocked(String matchId) => discovery.isBlocked(matchId);
   @override
   Future<void> blockProfile(String matchId) => discovery.block(matchId);

@@ -708,6 +708,11 @@ class FirebaseBackend implements Backend {
               theyAnswered: (d['answered'] as Map?)?[other] == true,
               meetingAt: (d['meetingAt'] as Timestamp?)?.toDate(),
               agreed: d['agreedAt'] != null,
+              waliWait: d['waliIn'] != false
+                  ? null
+                  : d['waliFor'] == uid
+                      ? WaliWait.mine
+                      : WaliWait.theirs,
             );
           }).toList());
 

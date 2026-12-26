@@ -367,6 +367,9 @@ abstract class AppStore extends ChangeNotifier {
   /// Why the chat with [matchId] is not open, if it is not.
   ChatEnd? chatEnd(String matchId) => null;
 
+  /// Whose wali the open chat with [matchId] still waits for, if it does.
+  WaliWait? waliWait(String matchId) => null;
+
   /// Both complete only once the server has accepted the action.
   Future<void> blockProfile(String matchId);
   Future<void> reportProfile(String matchId, String reason, {String details = '', String context = 'profile'});
@@ -426,6 +429,11 @@ abstract class AppStore extends ChangeNotifier {
   /// The member's guardians who can read and write in their chats.
   List<FamilyMember> get chatWalis =>
       familyAdmin.members.where((FamilyMember m) => m.permissions.contains('read_chats')).toList();
+
+  /// Someone invited to be in the chats who has not entered the code yet.
+  FamilyInvitation? get invitedWali => familyAdmin.invitations
+      .where((FamilyInvitation i) => i.isUsable && i.permissions.contains('read_chats'))
+      .firstOrNull;
 
   String get _waliChoiceKey => 'bk_wali_choice_$uid';
 

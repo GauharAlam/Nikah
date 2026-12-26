@@ -325,6 +325,9 @@ enum ChatEnd {
   blocked,
 }
 
+/// Whose wali an open chat still waits for. Nobody can write until then.
+enum WaliWait { mine, theirs }
+
 /// One open or closed match, seen from this member's side.
 class MatchThread {
   const MatchThread({
@@ -345,11 +348,15 @@ class MatchThread {
     this.theyAnswered = false,
     this.meetingAt,
     this.agreed = false,
+    this.waliWait,
   });
 
   final String pairId;
   final String otherId;
   final bool isOpen;
+
+  /// Null when the chat needs no wali, or has one.
+  final WaliWait? waliWait;
 
   /// Why it is not open, when it is not.
   final ChatEnd? end;
@@ -494,6 +501,9 @@ class FamilyInvitation {
   /// What they may do once they join.
   final List<String> permissions;
   bool get isPending => status == 'pending';
+
+  /// Its code still works. An old one has to be sent again.
+  bool get isUsable => isPending && !(expiresAt?.isBefore(DateTime.now()) ?? false);
 }
 
 class FamilyEvent {

@@ -67,6 +67,7 @@ class ChatController extends FeatureController {
 
   DateTime? waitUntil(String id) => _threads[id]?.waitUntil;
   ChatEnd? endOf(String id) => _threads[id]?.end;
+  WaliWait? waliWait(String id) => _threads[id]?.waliWait;
 
   void start(String uid) {
     follow(backend.watchMatches(uid), _onMatches);

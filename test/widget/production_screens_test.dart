@@ -1225,6 +1225,63 @@ void main() {
       expect(find.byKey(const Key('chat_wali_choice')), findsOneWidget);
     });
 
+    testWidgets('a new chat of a woman waits for her wali, with no way around, and opens by itself', (WidgetTester tester) async {
+      await openChat(tester, asked: false);
+      Future<void> wait(WaliWait? w) => tester.runAsync(() async {
+            backend.matches.add(<MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true, waliWait: w)]);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+      await wait(WaliWait.mine);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_needed')), findsOneWidget);
+      expect(find.byKey(const Key('chat_wali_without')), findsNothing);
+      expect(find.byKey(const Key('chat_input')), findsNothing);
+      await tester.tap(find.byKey(const Key('chat_wali_add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wali_sheet')), findsOneWidget);
+      await tester.tapAt(const Offset(200, 40));
+      await tester.pumpAndSettle();
+
+      // Invited: she sees whom it waits for. An invitation alone does not open it.
+      await tester.runAsync(() async {
+        backend.familyAdmin.add(FamilyAdmin(invitations: <FamilyInvitation>[
+          FamilyInvitation(id: 'i', name: 'Abu', relationship: 'father', status: 'pending',
+              expiresAt: DateTime.now().add(const Duration(days: 3)), permissions: const <String>['read_chats']),
+        ]));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for your wali'), findsOneWidget);
+      expect(find.textContaining('Abu has to install'), findsOneWidget);
+      expect(find.byKey(const Key('chat_input')), findsNothing);
+
+      // The man sees why, and has nothing to do.
+      await wait(WaliWait.theirs);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_needed')), findsNothing);
+      expect(find.textContaining('wali joins. We will tell you.'), findsOneWidget);
+      expect(find.byKey(const Key('chat_input')), findsNothing);
+
+      store.rememberWaliChoice('a');
+      await wait(null);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_input')), findsOneWidget);
+    });
+
+    testWidgets('a chat that waits for her wali is under Needs your attention', (WidgetTester tester) async {
+      await signIn(tester);
+      await tester.runAsync(() async {
+        backend.matches.add(const <MatchThread>[
+          MatchThread(pairId: 'p', otherId: 'a', isOpen: true, waliWait: WaliWait.mine),
+          MatchThread(pairId: 'q', otherId: 'b', isOpen: true, waliWait: WaliWait.theirs),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await show(tester, const MatchesHubScreen());
+      expect(find.byKey(const Key('nudge_wali_a')), findsOneWidget);
+      expect(find.byKey(const Key('nudge_wali_b')), findsNothing);
+    });
+
     testWidgets('a number or link says why and never leaves the phone', (WidgetTester tester) async {
       await openChat(tester);
       for (final String text in <String>['Call me on 98765 43210', 'see www.example.com']) {

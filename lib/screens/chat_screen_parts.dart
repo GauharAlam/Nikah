@@ -1146,13 +1146,13 @@ class _JumpButton extends StatelessWidget {
   }
 }
 
-/// In place of the composer until the member has said how they want this chat:
-/// with a wali, or without one. Choosing is needed; adding one is not.
-class _WaliChoice extends StatelessWidget {
-  const _WaliChoice({required this.onAdd, required this.onWithout});
+/// The head of a card about the wali, in place of the composer.
+class _WaliCard extends StatelessWidget {
+  const _WaliCard({super.key, required this.title, required this.text, required this.actions});
 
-  final VoidCallback onAdd;
-  final VoidCallback onWithout;
+  final String title;
+  final String text;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1160,7 +1160,6 @@ class _WaliChoice extends StatelessWidget {
       animate: true,
       from: const Offset(0, 0.4),
       child: Container(
-        key: const Key('chat_wali_choice'),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
         decoration: BoxDecoration(
@@ -1183,36 +1182,82 @@ class _WaliChoice extends StatelessWidget {
                   child: const Icon(Icons.family_restroom_rounded, size: 21, color: Colors.white),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    tr('Do you want your wali in this chat?'),
-                    style: AppTheme.serif(19, color: AppTheme.night, height: 1.2),
-                  ),
-                ),
+                Expanded(child: Text(title, style: AppTheme.serif(19, color: AppTheme.night, height: 1.2))),
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              tr('Your father, brother or guardian can read and write here with you, and both of you always see it. Please choose one to start writing. You can change it at any time.'),
-              style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
-            ),
+            Text(text, style: AppTheme.ts(13, FontWeight.w500, color: AppTheme.slate600, height: 1.45)),
             const SizedBox(height: 14),
-            FilledButton.icon(
-              key: const Key('chat_wali_add'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              onPressed: onAdd,
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-              label: Text(tr('Add my wali')),
-            ),
-            TextButton(
-              key: const Key('chat_wali_without'),
-              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              onPressed: onWithout,
-              child: Text(tr('Continue without a wali')),
-            ),
+            ...actions,
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A new chat of a woman: it opens once her wali is in it. There is no way
+/// around it, so there is one button.
+class _WaliNeeded extends StatelessWidget {
+  const _WaliNeeded({required this.invited, required this.onAdd});
+
+  /// Already invited, and not in yet.
+  final FamilyInvitation? invited;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final FamilyInvitation? waiting = invited;
+    return _WaliCard(
+      key: const Key('chat_wali_needed'),
+      title: waiting == null ? tr('Add your wali to start') : tr('Waiting for your wali'),
+      text: waiting == null
+          ? tr('On Nikah, a woman talks with her wali present. Add your father, brother or guardian. Once they join, both of you can write.')
+          : trArgs('{name} has to install Nikah and enter the code you sent. The chat opens by itself then.',
+              <String, Object>{'name': waiting.name}),
+      actions: <Widget>[
+        FilledButton.icon(
+          key: const Key('chat_wali_add'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          onPressed: onAdd,
+          icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+          label: Text(waiting == null ? tr('Add my wali') : tr('See the invitation')),
+        ),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+}
+
+/// In place of the composer until the member has said how they want this chat:
+/// with a wali, or without one. Choosing is needed; adding one is not.
+class _WaliChoice extends StatelessWidget {
+  const _WaliChoice({required this.onAdd, required this.onWithout});
+
+  final VoidCallback onAdd;
+  final VoidCallback onWithout;
+
+  @override
+  Widget build(BuildContext context) {
+    return _WaliCard(
+      key: const Key('chat_wali_choice'),
+      title: tr('Do you want your wali in this chat?'),
+      text: tr('Your father, brother or guardian can read and write here with you, and both of you always see it. Please choose one to start writing. You can change it at any time.'),
+      actions: <Widget>[
+        FilledButton.icon(
+          key: const Key('chat_wali_add'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          onPressed: onAdd,
+          icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+          label: Text(tr('Add my wali')),
+        ),
+        TextButton(
+          key: const Key('chat_wali_without'),
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+          onPressed: onWithout,
+          child: Text(tr('Continue without a wali')),
+        ),
+      ],
     );
   }
 }

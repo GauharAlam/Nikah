@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_router.dart';
+import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../models/nikah_journey.dart';
@@ -82,6 +83,15 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
           action: tr('Make room'),
           onTap: () => showChatLimitSheet(context),
         ),
+      for (final MatchProfile p in chats)
+        if (store.waliWait(p.id) == WaliWait.mine)
+          _Nudge(
+            key: Key('nudge_wali_${p.id}'),
+            icon: Icons.family_restroom_rounded,
+            text: trArgs('The chat with {name} waits for your wali.', <String, Object>{'name': p.firstName}),
+            action: tr('Add my wali'),
+            onTap: () => context.push(AppRoutes.chat(p.id)),
+          ),
       for (final MatchProfile p in store.incomingContactRequests)
         _Nudge(
           key: Key('nudge_contact_${p.id}'),

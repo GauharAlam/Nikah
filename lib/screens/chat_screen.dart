@@ -409,7 +409,14 @@ class _ChatScreenState extends State<ChatScreen> {
               const _ScamWarning()
             else if (messages.length <= _seedMessageCount)
               const _HadithQuoteStrip(),
-            if (open && !store.waliChoiceMade(widget.matchId))
+            if (open && store.waliWait(widget.matchId) == WaliWait.mine)
+              _WaliNeeded(invited: store.invitedWali, onAdd: _openWali)
+            else if (open && store.waliWait(widget.matchId) == WaliWait.theirs)
+              _ChatClosedCard(
+                text: trArgs("The chat opens once {name}'s wali joins. We will tell you.",
+                    <String, Object>{'name': match.firstName}),
+              )
+            else if (open && !store.waliChoiceMade(widget.matchId))
               _WaliChoice(
                 onAdd: _openWali,
                 onWithout: () => store.rememberWaliChoice(widget.matchId),
