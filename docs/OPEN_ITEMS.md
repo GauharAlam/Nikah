@@ -80,17 +80,15 @@ both people are told.
 
 New profiles go live **at once** and are checked **after**, because `reviewBeforeLive` is off. But some texts still say
 the old thing. **Decision, 13 December 2026: keep the texts as they are for now.** Before the Play Store, change the texts or
-turn the setting on (admin website → Settings → Review before profiles go live). With the setting on, all but the last row
-become true.
+turn the setting on (admin website → Settings → Review before profiles go live). With the setting on, all of them
+become true. The landing website was corrected on 28 December 2026.
 
 | Where | What it says | The truth now |
 |---|---|---|
 | [welcome_screen.dart](../lib/screens/welcome_screen.dart), page 2 | "Every profile is ID checked by our team before it goes live" | Checked after it goes live |
 | [landing_front_screen.dart](../lib/screens/landing_front_screen.dart), the small pill | "Every profile is ID checked" | True only after a reviewer has looked |
 | [public/index.html](../public/index.html) | "Every profile is checked by our team before anyone can see it" | Same |
-| [landing how-it-works.html](../landing/src/pages/how-it-works.html), the review step | "Nothing goes live until it passes" | It goes live first |
 | Terms: [landing](../landing/src/pages/terms.html) and [public](../public/terms.html) | "checked by our team before other members see it" | True for edits, not for a new profile. A lawyer must see this one |
-| [landing index.html](../landing/src/pages/index.html) | "every member signs in with a verified phone number" | Google sign-in works too, and the number is optional |
 
 ## 4. Small bugs
 

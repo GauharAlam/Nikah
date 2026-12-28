@@ -12,6 +12,7 @@ shared links and the APK. The simple overview of all our websites is in
 | `src/layout.html` | The shared head, header, **Download the app** section and footer, written once |
 | `src/pages/*.html` | One file per page. The first line names it: `<!-- page: x \| title: y \| description: z -->` |
 | `styles.css`, `script.js`, `fonts/`, `img/` | Shared by every page |
+| `img/app/*.webp` | Real screens of the app, made by `tool/landing/make_screens.py`. Do not edit them by hand |
 | `build.mjs` | Puts each page inside the layout and writes `dist/`. No dependencies |
 | `dist/` | The built site. Git ignores it; the deploy rebuilds it |
 
@@ -40,8 +41,13 @@ headings are DM Serif Display, the same files the app bundles (`fonts/OFL.txt` a
 `fonts/OFL-DMSerifDisplay.txt` are their licences). If the app's theme changes, change the tokens
 at the top of `styles.css` to match.
 
-The phone mock-ups show the app's Today screen: a light card with the photo in the arch of the logo,
-"Not for me" and "Send proposal". Keep them in step with `lib/screens/discovery_screen.dart`.
+The phones show the app's own screens. `python3 tool/landing/make_screens.py` draws them with Flutter
+(`tool/landing/app_screens.dart`) and writes `img/app/*.webp`. The people are examples; their photos are soft shapes,
+blurred. Run it again when a screen that the site shows changes. If Today moves, change the crop in that script together
+with `.demo-deck`, `.demo-left` and `.hit` in `styles.css`, which sit on top of the picture.
+
+The door is the logo: two arches that overlap. The same paths are in `index.html` and `layout.html`, in the units of the
+logo's own drawing. `--u` in `styles.css` is one of those units.
 
 `img/nikah-icon.svg`, `img/nikah-mark-gold.svg` and `img/share.png` are written by
 `python3 tool/brand/render_brand.py --sites`, along with the app icons and `admin/public/logo.png`, so
@@ -71,12 +77,15 @@ The footer links to this site's own `/privacy`, `/terms` and `/delete-account`.
 
 ## How the page moves
 
-- The hero phone "opens" once on load (rises, splash, then Discover), then tilts with the pointer.
-- Its deck is a small working demo: example profiles slide up like reels, and visitors can swipe,
-  use the arrow keys, or tap the three buttons. Autoplay stops when they interact or scroll away.
-- "Inside the app" keeps the phone on screen while the page scrolls through four screens.
-- Everything is CSS 3D and `script.js`; no libraries. With reduced motion turned on, nothing moves
-  and every part is still visible.
+- At the top, the two arches slide together once and the phone appears in the door.
+- That phone is a small demo. It goes through the three examples once by itself, then waits. The heart and the cross are
+  real buttons over the picture; a swipe up shows the next one. *4 left today* counts down like the app.
+- The story keeps the phone on screen and shows the step in the middle of the window. Under 900 px there is no fixed
+  phone: each step has its own part of the picture (`.shot-*`).
+- *Both yes* has two buttons. Only when both are pressed do the arches meet.
+- "Inside the app" (`/app`) keeps the phone on screen while the page scrolls through four screens.
+- Everything is CSS and `script.js`; no libraries. With reduced motion turned on nothing moves by itself, and without
+  JavaScript every part can still be read.
 
 ## Deploy
 
@@ -93,5 +102,5 @@ Hosting.
 
 The same rule as the app (`test/unit/truthful_copy_test.dart`): only what the app really does.
 No member counts, testimonials, ratings, review times, "ranks higher" or "supervised" claims, and
-nothing that suggests it is on Google Play before it is. The mockup is labelled as an example
-profile and shows no real person.
+nothing that suggests it is on Google Play before it is. The people in the pictures are examples, the page says so,
+and none of them is real. Leave out what is not released yet.

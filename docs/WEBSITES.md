@@ -18,7 +18,7 @@ Which folder goes to which address is in `firebase.json` and `.firebaserc`.
 
 | Page | Address | Content |
 |---|---|---|
-| Home | `/` | What Nikah is, with a phone that works like a small demo |
+| Home | `/` | What Nikah is. Two arches meet and make a door, with the app in it. See below |
 | Inside the app | `/app` | Four screens shown while you scroll |
 | How it works | `/how-it-works` | The steps from joining to nikah |
 | Family | `/family` | How family can help |
@@ -27,6 +27,26 @@ Which folder goes to which address is in `firebase.json` and `.firebaserc`.
 | Privacy Policy | `/privacy` | **Draft.** A lawyer must check it |
 | Terms | `/terms` | **Draft.** A lawyer must check it |
 | Delete account | `/delete-account` | **Really deletes an account.** Google Play requires this page |
+
+**The home page, from top to bottom**
+
+| Part | What it does |
+|---|---|
+| The door | The two arches of the logo slide together. A phone stands in the door with the real *Today* screen. The heart and the cross work |
+| The biodata | Why this is better than a forwarded PDF, and who Nikah is for |
+| The story | Sara meets Yusuf, in six real screens. On a computer the phone stays and the screens change as you scroll. On a phone each step has its own picture |
+| Both yes | The visitor plays both sides. One yes changes nothing for the other. Two close the arches and open the door |
+| Slow on purpose | Five free proposals a day, four conversations, and no paid places |
+| Family, what others see, safety, scholars, questions | One short part each, with a link to its page |
+
+**The pictures are the real app.** Nobody in them is a member. When a screen changes in the app, make them again:
+
+```sh
+python3 tool/landing/make_screens.py    # writes landing/img/app/*.webp
+```
+
+It draws the app's own screens with example people, so the website never shows a screen that does not exist. Look at the
+pictures before you publish.
 
 **How it is built**
 1. `src/layout.html` has the header, the "Download the app" part and the footer, written once.
@@ -45,11 +65,15 @@ npx --prefix functions firebase emulators:start --only hosting:landing --project
 
 Open http://127.0.0.1:5002. To check all pages on desktop and phone by machine: `node landing/check.cjs`.
 
+**Not on the website yet,** because it is not released: the live photo, the pages for experts, and the wali rule in a new chat.
+Add them when build 19 is live.
+
 **To publish:** `npx --prefix functions firebase deploy --only hosting:landing`. It builds again by itself, and refuses if a fake
 email address is still there.
 
 **What the pages may say:** only what the app really does. No member counts, no reviews, no "number one", and
-no claim that it is on Google Play before it is. A test checks this.
+no claim that it is on Google Play before it is. Everyone shown is an example and the page says so. When a limit or a rule
+changes in the app (such as five proposals or four conversations), change it on the home page too.
 
 More: [landing/README.md](../landing/README.md).
 

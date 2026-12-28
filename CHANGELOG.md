@@ -41,6 +41,12 @@ What changed in each build, newest first. The build is the number after `+` in t
 - A live photo shows when and where it was taken, with a link to the map and a mark when the place may be faked.
 
 **Websites**
+- **A new home page.** The two arches of the logo meet and make a door, with the real app in it. It tells the story of two
+  example people from the first look to the decision, lets the visitor try the rule that one yes is never told, and shows
+  what others see and when. Every phone on the site now shows a real screen of the app.
+- Lines that were no longer true are gone: that everyone signs in with a phone number, that a profile waits for a review
+  before it goes live, and that you see only people who fit both ways.
+- The preview picture shows when a link is sent on WhatsApp.
 - The privacy policy has a row for the live photo.
 
 ---

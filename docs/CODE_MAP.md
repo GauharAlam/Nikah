@@ -30,7 +30,7 @@ flowchart LR
 | [test/](../test/) | Tests of the app | With every change |
 | [integration_test/](../integration_test/) | Tests on a real or virtual phone | Sometimes |
 | [docs/](../docs/) | These documents | With every change |
-| [tool/](../tool/) | Scripts: store build, logo, screenshots, document check | Rarely |
+| [tool/](../tool/) | Scripts: store build, logo, screenshots, pictures for the website, document check | Rarely |
 | [android/](../android/) | Android settings | Rarely |
 | [ios/](../ios/), [macos/](../macos/), [windows/](../windows/), [linux/](../linux/), [web/](../web/) | Other platforms. Not used now, see [PLATFORMS.md](PLATFORMS.md) | No |
 | [stitch/](../stitch/), [tools/](../tools/) | First design drafts, and a page to look at them | No |
@@ -74,6 +74,7 @@ Made by the computer, never edit: `build/`, `.dart_tool/`, `node_modules/`, `fun
 | What is deleted with an account | `STEPS` in [account.ts](../functions/src/account.ts) |
 | A page of the admin website | [admin/src/pages/](../admin/src/pages/) |
 | A page of the landing website | [landing/src/pages/](../landing/src/pages/) |
+| The pictures of the app on the landing website | [make_screens.py](../tool/landing/make_screens.py), [app_screens.dart](../tool/landing/app_screens.dart) |
 | The app version | `pubspec.yaml` **and** [app_config.dart](../lib/config/app_config.dart) |
 
 ---
