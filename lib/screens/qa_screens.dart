@@ -22,12 +22,6 @@ import '../widgets/tab_bar_inset.dart';
 // One question, asking, the member's own questions, and the answers they
 // saved. The list itself is in community_screen.dart.
 
-IconData _referenceIcon(String type) => switch (type) {
-      'quran' => Icons.menu_book_rounded,
-      'hadith' => Icons.format_quote_rounded,
-      'book' => Icons.library_books_outlined,
-      _ => Icons.gavel_rounded,
-    };
 
 /// The madhab and topic of a question, as two small labels.
 class _Labels extends StatelessWidget {
@@ -189,54 +183,10 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
         const SizedBox(height: 14),
         Text(tr('References'), style: AppTheme.ts(14, FontWeight.w800, color: AppTheme.slate900)),
         const SizedBox(height: 8),
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Column(
-            children: <Widget>[
-              for (final QaReference r in a.references)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Icon(_referenceIcon(r.type), size: 18, color: AppTheme.brand),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(tr(qaReferenceLabels[r.type] ?? r.type),
-                                style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate500)),
-                            SelectableText('${r.source}, ${r.detail}',
-                                style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800, height: 1.35)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
+        QaReferenceList(a.references),
       ],
       const SizedBox(height: 14),
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: AppTheme.slate100, borderRadius: BorderRadius.circular(12)),
-        child: Text(
-          switch (a.kind) {
-            ExpertKind.legal =>
-              tr('This is general information, not legal advice. For your own case, please speak to a lawyer.'),
-            ExpertKind.advisor =>
-              tr("This is general guidance, not counselling or treatment. If you feel unsafe at home, call the women's helpline 181 or the police at 112."),
-            ExpertKind.scholar => trArgs(
-                'This is the answer of the scholar named above, in the {madhab} madhab. For your own situation, please speak to a local mufti.',
-                <String, Object>{'madhab': madhabName(a.madhab)},
-              ),
-          },
-          style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate600, height: 1.4),
-        ),
-      ),
+      QaAnswerNote(madhab: a.madhab),
       const SizedBox(height: 14),
       Wrap(
         alignment: WrapAlignment.spaceBetween,

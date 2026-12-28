@@ -222,7 +222,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.download_outlined,
             title: tr('Download my data'),
             subtitle: tr('A copy of what we hold about you'),
-            onTap: () => _export(context, store),
+            onTap: () => export(context, store),
           ),
           const SizedBox(height: 22),
           DangerButton(
@@ -248,7 +248,8 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  static Future<void> _export(BuildContext context, AppStore store) async {
+  /// Hands the member a file with everything the server holds about them.
+  static Future<void> export(BuildContext context, AppStore store) async {
     try {
       final String json = await store.exportData();
       final Directory dir = await getTemporaryDirectory();

@@ -49,8 +49,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ? EmptyState(
               logo: true,
               title: tr('No notifications yet'),
-              body: tr('Proposals, matches and review updates will '
-                  'appear here, in sha Allah.'),
+              body: store.isExpert && !store.hasMemberProfile
+                  ? tr('New questions and news about your answers will appear here, in sha Allah.')
+                  : tr('Proposals, matches and review updates will '
+                      'appear here, in sha Allah.'),
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
@@ -112,6 +114,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         (label: 'Review', icon: Icons.verified_user_outlined, bg: AppTheme.brandSoft, fg: AppTheme.brand),
       NotificationType.scholar =>
         (label: 'Scholar', icon: Icons.menu_book_rounded, bg: AppTheme.gold, fg: AppTheme.goldDeep),
+      NotificationType.expert =>
+        (label: 'Question', icon: Icons.question_answer_rounded, bg: AppTheme.brandSoft, fg: AppTheme.brand),
       NotificationType.system => (label: 'From Nikah', icon: null, bg: AppTheme.night, fg: AppTheme.brand),
     };
 

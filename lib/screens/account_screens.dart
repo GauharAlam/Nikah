@@ -62,6 +62,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final AppStore store = context.read<AppStore>();
     return Scaffold(
       backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Delete Account'))),
@@ -72,17 +73,24 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           const SizedBox(height: 14),
           Text(tr('We will delete'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
           const SizedBox(height: 8),
-          _point(tr('Your profile, photos and verification documents')),
-          _point(tr('Your proposals, matches and conversations, for both sides')),
-          _point(tr('Your family circle and anything shared with it')),
+          if (store.isExpert) _point(tr('Your page as an expert, and your right to answer')),
+          if (store.hasMemberProfile) ...<Widget>[
+            _point(tr('Your profile, photos and verification documents')),
+            _point(tr('Your proposals, matches and conversations, for both sides')),
+            _point(tr('Your family circle and anything shared with it')),
+          ],
           _point(tr('Your notifications and device records')),
           const SizedBox(height: 10),
           Text(tr('We keep only'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
           const SizedBox(height: 8),
-          _point(tr('Payment records the law requires, without your name or number')),
-          _point(tr('Reports other members made about you, for safety review')),
+          if (store.isExpert) _point(tr('Answers you gave, with the name members already saw')),
+          if (store.hasMemberProfile) ...<Widget>[
+            _point(tr('Payment records the law requires, without your name or number')),
+            _point(tr('Reports other members made about you, for safety review')),
+          ],
           const SizedBox(height: 6),
-          Text(tr('To pause instead, use Pause my profile in Settings.'), style: AppTheme.bodySmall),
+          if (store.hasMemberProfile)
+            Text(tr('To pause instead, use Pause my profile in Settings.'), style: AppTheme.bodySmall),
           CheckboxListTile(
             key: const Key('delete_agree'),
             contentPadding: EdgeInsets.zero,

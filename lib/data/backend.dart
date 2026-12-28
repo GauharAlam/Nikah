@@ -1,4 +1,5 @@
 import '../models/chat_message.dart';
+import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
@@ -49,6 +50,7 @@ class AuthUser {
     this.email = '',
     this.isApproved = false,
     this.isReviewer = false,
+    this.isExpert = false,
     this.emailProved = false,
     this.byPassword = false,
     this.hasPassword = false,
@@ -72,6 +74,9 @@ class AuthUser {
   bool get mustProveEmail => byPassword && !emailProved;
   final bool isApproved;
   final bool isReviewer;
+
+  /// A scholar, legal expert or relationship advisor who may answer questions.
+  final bool isExpert;
 }
 
 /// Server-owned account state. The client only ever reads this.
@@ -96,6 +101,7 @@ class AccountState {
     this.paused = false,
     this.browsePrivately = false,
     this.personality,
+    this.expert,
   });
 
   final ReviewStage stage;
@@ -138,6 +144,10 @@ class AccountState {
 
   /// The member's personality quiz result, once they have taken it.
   final Personality? personality;
+
+  /// Set when the owner adds this person as an expert, and false once they are
+  /// switched off. The server goes by the sign-in and its own list.
+  final bool? expert;
 
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
@@ -801,6 +811,17 @@ abstract class Backend {
   Future<List<QaExpert>> listExperts();
   /// One of them, with their page and latest public answers.
   Future<QaExpert> getExpert(String id);
+
+  // For the people who answer
+  /// Takes up the invitation waiting for this proved email, if there is one.
+  /// Whether this person answers questions.
+  Future<bool> joinAsExpert();
+  /// The questions waiting for them, their answers and their page.
+  Future<ExpertDesk> getExpertDesk();
+  /// Takes a question so nobody else writes the same answer, or gives it back.
+  Future<void> claimQuestion(String id, {bool release});
+  /// Sends an answer. True when members can read it at once, without the team.
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references);
 
   // Chat with the team
   /// Replies the member has not read yet.

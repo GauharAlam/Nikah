@@ -9,6 +9,7 @@ import '../data/backend.dart';
 import '../features/session/session_controller.dart' show LoginStep;
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
+import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
@@ -30,7 +31,7 @@ export 'remote_app_store.dart';
 
 /// The parts of the store that change independently. A screen names the ones
 /// it shows, so a change elsewhere does not rebuild it.
-enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors }
+enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors, expert }
 
 /// The pages that explain themselves once to a new member. See `widgets/first_tips.dart`.
 enum AppTips { today, proposals, journey }
@@ -163,6 +164,13 @@ abstract class AppStore extends ChangeNotifier {
   bool get isSignedIn;
   bool get isLoggedIn;
   bool get isReviewer;
+
+
+  /// A scholar, legal expert or relationship advisor, with a desk of their own.
+  bool get isExpert => false;
+
+  /// They are here to find a match too, not only to answer questions.
+  bool get hasMemberProfile => true;
   ReviewStage get reviewStage;
   String get rejectionReason;
   bool get pledgeAccepted;
@@ -589,6 +597,30 @@ abstract class AppStore extends ChangeNotifier {
   /// One of them, with their page and latest public answers.
   Future<QaExpert> qaExpert(String id) async =>
       throw const BackendException('This page is not available any more.', code: 'not-found');
+
+  // ─── The desk of someone who answers ──────────────────────────────────────
+  /// Null while it loads, or when it could not: see [expertDeskError]. Changes
+  /// [StoreArea.expert].
+  ExpertDesk? get expertDesk => null;
+  String? get expertDeskError => null;
+  Future<void> refreshExpertDesk() async {}
+
+  /// Takes a question so nobody else writes the same answer, or gives it back.
+  Future<void> claimQuestion(String id, {bool release = false}) async {}
+
+  /// Sends an answer. True when members can read it at once, without the team.
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references) async => false;
+
+  String get _expertWelcomeKey => 'bk_expert_welcome_$uid';
+
+  /// Whether they saw how the desk works. Shown once, before anything else.
+  bool get expertWelcomed => prefs.getBool(_expertWelcomeKey) ?? false;
+
+  void finishExpertWelcome() {
+    if (expertWelcomed) return;
+    unawaited(prefs.setBool(_expertWelcomeKey, true));
+    notifyListeners();
+  }
 
   static const String _qaMadhabKey = 'bk_qa_madhab';
 

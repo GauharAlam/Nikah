@@ -19,6 +19,9 @@ enum NotificationType {
   /// An answer from a scholar.
   scholar,
 
+  /// For someone who answers questions: a new one, or news about their answer.
+  expert,
+
   /// From the Nikah team: announcements, reminders, and anything newer than this app.
   system;
 
@@ -34,6 +37,7 @@ enum NotificationType {
         'subscription' => payment,
         'review' || 'verification' => review,
         'qa' => scholar,
+        'expert' => expert,
         'support' => chat,
         _ => system,
       };

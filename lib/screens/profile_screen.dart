@@ -17,6 +17,7 @@ import '../widgets/app_snacks.dart';
 import '../widgets/app_card.dart';
 import '../widgets/frames.dart';
 import '../widgets/create_profile_gate.dart';
+import '../widgets/menu_rows.dart';
 import '../widgets/own_avatar.dart';
 import '../widgets/premium_badge.dart';
 import '../widgets/tab_bar_inset.dart';
@@ -74,6 +75,19 @@ class ProfileScreen extends StatelessWidget {
               photo: profile.photos.isEmpty ? null : profile.photos.first,
               onEdit: () => store.isExplorer ? context.go(AppRoutes.startProfile) : context.push(AppRoutes.editProfile),
             ),
+            if (store.isExpert) ...<Widget>[
+              const SizedBox(height: 14),
+              MenuGroup(children: <Widget>[
+                MenuRow(
+                  key: const Key('open_expert_desk'),
+                  icon: Icons.question_answer_outlined,
+                  title: tr('Answer questions'),
+                  subtitle: tr('Back to your page as an expert'),
+                  badge: store.expertDesk?.open.length ?? 0,
+                  onTap: () => context.go(AppRoutes.expertHome),
+                ),
+              ]),
+            ],
             if (store.isExplorer) ...<Widget>[
               const SizedBox(height: 14),
               CreateProfileBanner(
@@ -91,8 +105,8 @@ class ProfileScreen extends StatelessWidget {
               onTap: () => context.push(AppRoutes.membership),
             ),
             const SizedBox(height: 10),
-            _Group(children: <Widget>[
-              _Row(
+            MenuGroup(children: <Widget>[
+              MenuRow(
                 key: const Key('open_wallet'),
                 icon: Icons.account_balance_wallet_outlined,
                 title: tr('Credit wallet'),
@@ -101,47 +115,47 @@ class ProfileScreen extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 22),
-            _GroupTitle(tr('Your profile')),
-            _Group(children: <Widget>[
-              _Row(
+            MenuTitle(tr('Your profile')),
+            MenuGroup(children: <Widget>[
+              MenuRow(
                 icon: Icons.edit_outlined,
                 title: tr('Edit Biodata'),
                 subtitle: tr('Keep your record fresh'),
                 onTap: () => context.push(AppRoutes.editProfile),
               ),
-              _Row(
+              MenuRow(
                 icon: Icons.mosque_outlined,
                 title: tr('Deen and values'),
                 subtitle: tr('Prayer, Quran and lifestyle'),
                 onTap: () => context.push(AppRoutes.practice),
               ),
-              _Row(
+              MenuRow(
                 icon: Icons.favorite_border_rounded,
                 title: tr('Partner preferences'),
                 subtitle: tr('Who you hope to meet'),
                 onTap: () => context.push(AppRoutes.partnerPreferences),
               ),
-              _Row(
+              MenuRow(
                 icon: Icons.verified_user_outlined,
                 title: tr('Verification'),
                 subtitle: store.isVerifiedMember ? tr('Your documents are checked') : tr('Add your ID and documents'),
                 onTap: () => context.push(AppRoutes.verifyProfile),
               ),
               if (AppConfig.guardianFeatures)
-                _Row(
+                MenuRow(
                   icon: Icons.shield_outlined,
                   title: 'Wali Hub',
                   subtitle: store.guardian.isVerified ? 'Verified guardian' : tr('Verification pending'),
                   onTap: () => context.push(AppRoutes.waliHub),
                 )
               else
-                _Row(
+                MenuRow(
                   icon: Icons.phone_outlined,
                   title: tr('Contact details'),
                   subtitle: tr('Number and sharing'),
                   onTap: () => context.push(AppRoutes.contactDetails),
                 ),
-              _Row(
+              MenuRow(
                 key: const Key('open_biodata'),
                 icon: Icons.picture_as_pdf_outlined,
                 title: tr('Biodata PDF'),
@@ -150,9 +164,9 @@ class ProfileScreen extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 20),
-            _GroupTitle(tr('What others see')),
-            _Group(children: <Widget>[
-              _SwitchRow(
+            MenuTitle(tr('What others see')),
+            MenuGroup(children: <Widget>[
+              MenuSwitchRow(
                 key: const Key('photos_after_match_setting'),
                 icon: Icons.blur_on_rounded,
                 title: tr('Mask my profile'),
@@ -160,7 +174,7 @@ class ProfileScreen extends StatelessWidget {
                 value: profile.photoPrivacy == 'matches',
                 onChanged: (bool v) => store.updatePrivacy(photoPrivacy: v ? 'matches' : 'everyone'),
               ),
-              _SwitchRow(
+              MenuSwitchRow(
                 key: const Key('show_caste'),
                 icon: Icons.groups_outlined,
                 title: tr('Show my caste'),
@@ -170,9 +184,9 @@ class ProfileScreen extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 20),
-            _GroupTitle(tr('Family')),
-            _Group(children: <Widget>[
-              _Row(
+            MenuTitle(tr('Family')),
+            MenuGroup(children: <Widget>[
+              MenuRow(
                 key: const Key('open_family_circle'),
                 icon: Icons.groups_outlined,
                 title: tr('Family Circle'),
@@ -181,7 +195,7 @@ class ProfileScreen extends StatelessWidget {
               ),
               _FamilyCodeRow(linked: store.isGuardian),
               if (store.invitesEnabled)
-                _Row(
+                MenuRow(
                   key: const Key('open_invite'),
                   icon: Icons.card_giftcard_outlined,
                   title: tr('Refer and earn'),
@@ -192,20 +206,20 @@ class ProfileScreen extends StatelessWidget {
             ],
             if (store.isExplorer) ...<Widget>[
               const SizedBox(height: 20),
-              _GroupTitle(tr('Family')),
-              _Group(children: <Widget>[_FamilyCodeRow(linked: store.isGuardian)]),
+              MenuTitle(tr('Family')),
+              MenuGroup(children: <Widget>[_FamilyCodeRow(linked: store.isGuardian)]),
             ],
             const SizedBox(height: 20),
-            _GroupTitle(tr('Safety and privacy')),
-            _Group(children: <Widget>[
-              _Row(
+            MenuTitle(tr('Safety and privacy')),
+            MenuGroup(children: <Widget>[
+              MenuRow(
                 icon: Icons.health_and_safety_outlined,
                 title: tr('Safety Centre'),
                 subtitle: tr('Scams to watch for and how to report'),
                 onTap: () => context.push(AppRoutes.safety),
               ),
               if (!store.isExplorer)
-              _Row(
+              MenuRow(
                 key: const Key('open_saved_profiles'),
                 icon: Icons.bookmark_border_rounded,
                 title: tr('Saved profiles'),
@@ -214,9 +228,9 @@ class ProfileScreen extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 20),
-            _GroupTitle(tr('Help')),
-            _Group(children: <Widget>[
-              _Row(
+            MenuTitle(tr('Help')),
+            MenuGroup(children: <Widget>[
+              MenuRow(
                 key: const Key('open_support'),
                 icon: Icons.support_agent_rounded,
                 title: tr('Chat with our team'),
@@ -225,7 +239,7 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => context.push(AppRoutes.support),
               ),
               if (!store.isExplorer)
-                _Row(
+                MenuRow(
                   key: const Key('me_tips'),
                   icon: Icons.lightbulb_outline_rounded,
                   title: tr('How to use the app'),
@@ -236,14 +250,14 @@ class ProfileScreen extends StatelessWidget {
                     context.go(AppRoutes.homeDiscovery);
                   },
                 ),
-              _Row(
+              MenuRow(
                 icon: Icons.info_outline_rounded,
                 title: tr('About & Help'),
                 subtitle: tr('FAQs and guidelines'),
                 onTap: () => context.push(AppRoutes.about),
               ),
               if (store.isReviewer)
-                _Row(
+                MenuRow(
                   icon: Icons.fact_check_outlined,
                   title: 'Review queue',
                   subtitle: 'Reviewer tools',
@@ -523,155 +537,6 @@ class _MembershipCard extends StatelessWidget {
   }
 }
 
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(text, style: AppTheme.serif(19, color: AppTheme.night)),
-    );
-  }
-}
-
-/// Rows in one white panel, divided by hairlines.
-class _Group extends StatelessWidget {
-  const _Group({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.slate200),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: <Widget>[
-          for (int i = 0; i < children.length; i++) ...<Widget>[
-            if (i > 0) const Divider(height: 1, indent: 58, color: AppTheme.slate200),
-            children[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.badge = 0});
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  /// Something new inside, as a small number.
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            _RowIcon(icon),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(title, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                  ),
-                ],
-              ),
-            ),
-            if (badge > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: AppTheme.brand, borderRadius: BorderRadius.circular(99)),
-                child: Text('$badge', style: AppTheme.ts(11, FontWeight.w800, color: Colors.white)),
-              ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RowIcon extends StatelessWidget {
-  const _RowIcon(this.icon);
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(color: AppTheme.brandSoft, borderRadius: BorderRadius.circular(10)),
-      child: Icon(icon, size: 18, color: AppTheme.brand),
-    );
-  }
-}
-
-/// A row that is switched on or off here, without opening a page. A tap
-/// anywhere on it works.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({super.key, required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return MergeSemantics(
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-          child: Row(
-            children: <Widget>[
-              _RowIcon(icon),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(title, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
-                    const SizedBox(height: 1),
-                    Text(subtitle, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Switch(value: value, onChanged: onChanged),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// For someone who is also a wali: entering the code they were sent, or, once
 /// connected, the page of the family member they help.
 class _FamilyCodeRow extends StatelessWidget {
@@ -680,7 +545,7 @@ class _FamilyCodeRow extends StatelessWidget {
   final bool linked;
 
   @override
-  Widget build(BuildContext context) => _Row(
+  Widget build(BuildContext context) => MenuRow(
         key: const Key('open_family_view'),
         icon: Icons.family_restroom_rounded,
         title: linked ? tr('The family member I help') : tr('I have a family code'),

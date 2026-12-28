@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../models/qa.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
+import 'app_card.dart';
 import 'app_snacks.dart';
 import 'frames.dart';
 
@@ -384,6 +385,81 @@ class QaEmpty extends StatelessWidget {
             style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
           ),
         ],
+      ),
+    );
+  }
+}
+
+IconData referenceIcon(String type) => switch (type) {
+      'quran' => Icons.menu_book_rounded,
+      'hadith' => Icons.format_quote_rounded,
+      'book' => Icons.library_books_outlined,
+      _ => Icons.gavel_rounded,
+    };
+
+/// Where an answer comes from: each reference on its own line.
+class QaReferenceList extends StatelessWidget {
+  const QaReferenceList(this.references, {super.key});
+
+  final List<QaReference> references;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: Column(
+        children: <Widget>[
+          for (final QaReference r in references)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(referenceIcon(r.type), size: 18, color: AppTheme.brand),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(tr(qaReferenceLabels[r.type] ?? r.type),
+                            style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.slate500)),
+                        SelectableText('${r.source}, ${r.detail}',
+                            style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800, height: 1.35)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What an answer is and is not, said under every one.
+class QaAnswerNote extends StatelessWidget {
+  const QaAnswerNote({super.key, required this.madhab});
+
+  final String madhab;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppTheme.slate100, borderRadius: BorderRadius.circular(12)),
+      child: Text(
+        switch (ExpertKind.of(madhab)) {
+          ExpertKind.legal =>
+            tr('This is general information, not legal advice. For your own case, please speak to a lawyer.'),
+          ExpertKind.advisor =>
+            tr("This is general guidance, not counselling or treatment. If you feel unsafe at home, call the women's helpline 181 or the police at 112."),
+          ExpertKind.scholar => trArgs(
+              'This is the answer of the scholar named above, in the {madhab} madhab. For your own situation, please speak to a local mufti.',
+              <String, Object>{'madhab': madhabName(madhab)},
+            ),
+        },
+        style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate600, height: 1.4),
       ),
     );
   }

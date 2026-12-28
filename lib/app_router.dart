@@ -25,6 +25,12 @@ import 'screens/chat_screen.dart';
 import 'screens/chat_tab_screen.dart';
 import 'screens/community_screen.dart';
 import 'screens/discovery_screen.dart';
+import 'screens/expert/expert_answers_screen.dart';
+import 'screens/expert/expert_me_screen.dart';
+import 'screens/expert/expert_question_screen.dart';
+import 'screens/expert/expert_questions_screen.dart';
+import 'screens/expert/expert_shell.dart';
+import 'screens/expert/expert_welcome_screen.dart';
 import 'screens/expert_screen.dart';
 import 'screens/family_chat_screen.dart';
 import 'screens/family_circle_screen.dart';
@@ -111,6 +117,13 @@ class AppRoutes {
   /// A scholar's or legal expert's own page.
   static String expert(String id) => '/home/matches/qa/expert/$id';
 
+  /// The desk of someone who answers: their questions, answers and own page.
+  static const String expertHome = '/expert';
+  static const String expertAnswers = '/expert/answers';
+  static const String expertMe = '/expert/me';
+  static const String expertWelcome = '/expert/welcome';
+  static String expertQuestion(String id) => '/expert/q/$id';
+
   /// The member's chat with the Nikah team.
   static const String support = '/support';
   static const String filters = '/filters';
@@ -158,10 +171,10 @@ String? safeDeepLink(Object? link) {
     AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities, AppRoutes.journeyActivity,
     AppRoutes.notifications, AppRoutes.reviewStatus, AppRoutes.verifyProfile, AppRoutes.editProfile,
     AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite, AppRoutes.qa, AppRoutes.qaMine,
-    AppRoutes.support,
+    AppRoutes.support, AppRoutes.expertHome, AppRoutes.expertAnswers,
   };
   if (fixed.contains(link)) return link;
-  return RegExp(r'^/((chat|match|journey)|home/matches/qa)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
+  return RegExp(r'^/((chat|match|journey)|home/matches/qa|expert/q)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
 }
 
 /// Opens pages without stacking copies of the same one.
@@ -193,7 +206,7 @@ abstract final class AppNav {
   /// Opens the page a notification points to: a main tab is switched to,
   /// anything else opens once on top.
   static void openLink(GoRouter router, String link) {
-    if (link.startsWith('/home/')) {
+    if (link.startsWith('/home/') || link == AppRoutes.expertHome || link == AppRoutes.expertAnswers) {
       router.go(link);
     } else {
       pushOnce(router, link);
@@ -226,6 +239,21 @@ String? guardRoute(AppStore store, String location) {
         // Help. The server answers nobody whose email is not proved.
         (store.loginStep == LoginStep.setPassword && at(AppRoutes.support));
     return allowed ? null : AppRoutes.loginDetails;
+  }
+
+  final bool desk = at(AppRoutes.expertHome) || location.startsWith('${AppRoutes.expertHome}/');
+  if (store.isExpert) {
+    // One answer, never a second redirect: the router follows only the first.
+    final String home = store.expertWelcomed ? AppRoutes.expertHome : AppRoutes.expertWelcome;
+    if (desk) return store.expertWelcomed || at(AppRoutes.expertWelcome) ? null : home;
+    if (_expertMayOpen(location)) return null;
+    // Opening the app opens the desk, also for one who is a member too. Someone
+    // here only to answer never reaches a page with members or matches.
+    final bool entry = public || at(AppRoutes.loginDetails) || location == '/' || at(AppRoutes.splash);
+    if (entry || !store.hasMemberProfile) return home;
+  } else if (desk) {
+    // Not an expert, or not any more.
+    return guardRoute(store, '/') ?? AppRoutes.homeDiscovery;
   }
 
   if (store.isLoggedIn) {
@@ -277,6 +305,14 @@ String? guardRoute(AppStore store, String location) {
     _ => _draftRoute(store, location),
   };
 }
+
+/// The pages an expert shares with members.
+bool _expertMayOpen(String location) =>
+    const <String>{
+      AppRoutes.support, AppRoutes.notifications, AppRoutes.settingsLogin, AppRoutes.deleteAccount,
+      AppRoutes.verifyPhone, AppRoutes.about, AppRoutes.safety, AppRoutes.familyView,
+    }.contains(location) ||
+    location.startsWith('/family/view/chat/');
 
 /// No profile yet: quick start first, then they may look around the tabs and
 /// begin the full profile. Anything else waits until they have one.
@@ -436,6 +472,27 @@ GoRouter buildRouter(AppStore store) {
           ]),
         ],
       ),
+      // ── The desk of someone who answers: Questions · My answers · My page ──
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, StatefulNavigationShell shell) => ExpertShell(shell: shell),
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: AppRoutes.expertHome, builder: (_, _) => const ExpertQuestionsScreen()),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: AppRoutes.expertAnswers, builder: (_, _) => const ExpertAnswersScreen()),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: AppRoutes.expertMe, builder: (_, _) => const ExpertMeScreen()),
+          ]),
+        ],
+      ),
+      GoRoute(path: AppRoutes.expertWelcome, builder: (_, _) => const ExpertWelcomeScreen()),
+      GoRoute(
+        path: '/expert/q/:id',
+        builder: (_, GoRouterState s) => ExpertQuestionScreen(id: s.pathParameters['id']!),
+      ),
+
       // Former tabs. Links already sent in notifications still land somewhere.
       GoRoute(path: AppRoutes.homePremium, redirect: (_, _) => AppRoutes.membership),
       GoRoute(path: AppRoutes.homeActivities, redirect: (_, _) => AppRoutes.journeyActivity),

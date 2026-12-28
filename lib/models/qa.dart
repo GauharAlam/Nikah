@@ -122,6 +122,8 @@ class QaReference {
   final String source;
   final String detail;
 
+  Map<String, String> toJson() => <String, String>{'type': type, 'source': source, 'detail': detail};
+
   factory QaReference.fromJson(Map<dynamic, dynamic> j) => QaReference(
         type: j['type'] as String? ?? '',
         source: j['source'] as String? ?? '',

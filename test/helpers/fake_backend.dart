@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
+import 'package:nikah_app/models/expert_desk.dart';
 import 'package:nikah_app/models/filters.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
@@ -332,6 +333,33 @@ class FakeBackend implements Backend {
   }
 
   /// The chat with the team.
+  /// Whether the owner invited this email as an expert.
+  bool invited = false;
+  @override
+  Future<bool> joinAsExpert() async {
+    await _record('joinAsExpert');
+    return invited;
+  }
+
+  ExpertDesk? desk;
+  @override
+  Future<ExpertDesk> getExpertDesk() async {
+    await _record('getExpertDesk');
+    return desk ?? (throw const BackendException('Scholars only.', code: 'permission-denied'));
+  }
+
+  @override
+  Future<void> claimQuestion(String id, {bool release = false}) => _record(release ? 'release:$id' : 'claim:$id');
+
+  bool trusted = false;
+  List<QaReference> sentReferences = <QaReference>[];
+  @override
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references) async {
+    await _record('answer:$id:$body');
+    sentReferences = references;
+    return trusted;
+  }
+
   final StreamController<int> supportUnread = StreamController<int>.broadcast();
   final StreamController<List<SupportMessage>> supportMessages = StreamController<List<SupportMessage>>.broadcast();
   @override

@@ -11,6 +11,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 
 import '../models/chat_message.dart';
+import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
@@ -131,6 +132,7 @@ class FirebaseBackend implements Backend {
           email: user.email ?? '',
           isApproved: token.claims?['approved'] == true,
           isReviewer: token.claims?['reviewer'] == true,
+          isExpert: token.claims?['scholar'] == true,
           // From the token, not the user: it is what the server goes by.
           emailProved: token.claims?['email_verified'] == true,
           byPassword: token.signInProvider == 'password',
@@ -397,6 +399,7 @@ class FirebaseBackend implements Backend {
           paused: d['paused'] as bool? ?? false,
           browsePrivately: d['browsePrivately'] as bool? ?? false,
           personality: Personality.fromMap(d['personality']),
+          expert: d['expert'] as bool?,
         );
       });
 
@@ -911,6 +914,25 @@ class FirebaseBackend implements Backend {
   @override
   Future<QaExpert> getExpert(String id) async =>
       QaExpert.fromJson(await _call('qaExpert', <String, dynamic>{'id': id}));
+
+  @override
+  Future<bool> joinAsExpert() async => (await _call('expertJoin'))['expert'] == true;
+
+  @override
+  Future<ExpertDesk> getExpertDesk() async => ExpertDesk.fromJson(await _call('scholarQueue'));
+
+  @override
+  Future<void> claimQuestion(String id, {bool release = false}) =>
+      _call('scholarClaim', <String, dynamic>{'id': id, 'release': release});
+
+  @override
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references) async =>
+      (await _call('scholarAnswer', <String, dynamic>{
+        'id': id,
+        'body': body,
+        'references': <Map<String, String>>[for (final QaReference r in references) r.toJson()],
+      }))['published'] ==
+      true;
 
   // ─── Chat with the team ────────────────────────────────────────────────────
 

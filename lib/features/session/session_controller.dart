@@ -43,6 +43,18 @@ class SessionController extends FeatureController {
   bool get isSignedIn => _stage != AuthStage.guest;
   bool get isActive => _stage == AuthStage.active;
   bool get isReviewer => _user?.isReviewer ?? false;
+
+  /// They answer questions. Switched off, the desk closes at once, before the
+  /// sign-in is refreshed.
+  bool get isExpert => (_account.expert ?? true) && ((_user?.isExpert ?? false) || _joinedAsExpert);
+  bool _joinedAsExpert = false;
+
+  /// The server made them an expert just now. The sign-in says so a moment later.
+  void joinedAsExpert() {
+    _joinedAsExpert = true;
+    notifyListeners();
+  }
+
   bool get hasApprovedClaim => _user?.isApproved ?? false;
   AuthStage get stage => _stage;
   AccountState get account => _account;
@@ -117,6 +129,10 @@ class SessionController extends FeatureController {
     _stage = approved ? AuthStage.active : AuthStage.onboarding;
     // The approved claim is set just after the stage changes.
     if (approved && before != ReviewStage.approved) send(backend.refreshClaims);
+    // The owner added them as an expert, or switched them off, while the app was open.
+    if (account.expert == false) _joinedAsExpert = false;
+    final bool? expert = account.expert;
+    if (expert != null && expert != (_user?.isExpert ?? false) && !_joinedAsExpert) send(backend.refreshClaims);
     notifyListeners();
   }
 
@@ -124,6 +140,7 @@ class SessionController extends FeatureController {
   Future<void> stop() async {
     await super.stop();
     _account = const AccountState();
+    _joinedAsExpert = false;
     _purchases = <PurchaseRecord>[];
   }
 }

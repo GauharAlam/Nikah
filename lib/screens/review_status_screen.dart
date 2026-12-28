@@ -97,6 +97,12 @@ class ReviewStatusScreen extends StatelessWidget {
                   onPressed: () => context.push(AppRoutes.support),
                   child: Text(tr('Chat with our team')),
                 ),
+                if (store.isExpert)
+                  TextButton(
+                    key: const Key('open_expert_desk'),
+                    onPressed: () => context.go(AppRoutes.expertHome),
+                    child: Text(tr('Answer questions')),
+                  ),
                 TextButton(
                   onPressed: store.signOut,
                   child: Text(tr('Log out')),

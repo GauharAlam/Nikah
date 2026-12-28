@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/backend.dart';
 import '../features/discovery/discovery_controller.dart';
+import '../features/expert/expert_controller.dart';
 import '../features/family/family_controller.dart';
 import '../features/messaging/chat_controller.dart';
 import '../features/notifications/notifications_controller.dart';
@@ -16,6 +17,7 @@ import '../features/support/support_controller.dart';
 import '../features/visitors/visitors_controller.dart';
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
+import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
@@ -48,6 +50,9 @@ class RemoteAppStore extends AppStore {
     supportChat = SupportController(_backend, _report, session);
     settings = SettingsController(prefs);
     visitorsController = VisitorsController(_backend, _report, session, prefs);
+    expertDeskController = ExpertController(_backend, _report, session);
+    session.addListener(expertDeskController.sync);
+    inbox.addListener(() => expertDeskController.onNotifications(inbox.items));
     discovery.canPreview = () => isExplorer;
     session.onFamilyLink = circle.link;
     <StoreArea, Listenable>{
@@ -60,6 +65,7 @@ class RemoteAppStore extends AppStore {
       StoreArea.inbox: inbox,
       StoreArea.settings: settings,
       StoreArea.visitors: visitorsController,
+      StoreArea.expert: expertDeskController,
     }.forEach((StoreArea area, Listenable controller) {
       controller.addListener(() => _areaChanged(area));
     });
@@ -83,6 +89,7 @@ class RemoteAppStore extends AppStore {
   late final SupportController supportChat;
   late final SettingsController settings;
   late final VisitorsController visitorsController;
+  late final ExpertController expertDeskController;
 
   final Map<StoreArea, int> _revisions = <StoreArea, int>{};
   int _storeWide = 0;
@@ -142,6 +149,7 @@ class RemoteAppStore extends AppStore {
     await inbox.stop();
     await supportChat.stop();
     await visitorsController.stop();
+    await expertDeskController.stop();
   }
 
   Future<void> _onAuth(AuthUser? user) async {
@@ -191,9 +199,30 @@ class RemoteAppStore extends AppStore {
       _send(_backend.touchActive);
       unawaited(visitorsController.refresh());
     }
-    _looking = !(drafts.profile?.quickStart ?? false) && user.email.isNotEmpty;
+    final bool started = drafts.profile?.quickStart ?? false;
+    if (!started && !user.isExpert && user.emailProved) {
+      await _takeUpExpertInvite();
+      // They may have signed out meanwhile.
+      if (session.uid != uid) return;
+    }
+    _looking = !started && !session.isExpert && user.email.isNotEmpty;
     session.restored();
     if (_looking) unawaited(_lookForExistingAccount(user.uid));
+  }
+
+  /// Someone new may be a scholar, lawyer or advisor the owner added by email.
+  /// Asked before anything opens, so they never see the steps of a member. A
+  /// slow or failed answer only means they get their desk a little later.
+  Future<void> _takeUpExpertInvite() async {
+    final String uid = session.uid;
+    try {
+      if (!await _backend.joinAsExpert().timeout(const Duration(seconds: 8))) return;
+      // The server goes by the sign-in, which does not say it yet.
+      await _backend.refreshClaims();
+      if (session.uid == uid) session.joinedAsExpert();
+    } on Object {
+      // Their account says so too, once it is done.
+    }
   }
 
   ExistingAccount? _existing;
@@ -246,6 +275,10 @@ class RemoteAppStore extends AppStore {
   bool get isLoggedIn => session.isActive;
   @override
   bool get isReviewer => session.isReviewer;
+  @override
+  bool get isExpert => session.isExpert;
+  @override
+  bool get hasMemberProfile => (drafts.profile?.quickStart ?? false) || session.reviewStage != ReviewStage.draft;
   @override
   ReviewStage get reviewStage => session.reviewStage;
   @override
@@ -775,6 +808,7 @@ class RemoteAppStore extends AppStore {
     connections.dispose();
     circle.dispose();
     inbox.dispose();
+    expertDeskController.dispose();
     supportChat.dispose();
     settings.dispose();
     super.dispose();
@@ -815,6 +849,19 @@ class RemoteAppStore extends AppStore {
 
   @override
   Future<QaExpert> qaExpert(String id) => _backend.getExpert(id);
+
+  // ─── The desk of someone who answers ──────────────────────────────────────
+  @override
+  ExpertDesk? get expertDesk => expertDeskController.desk;
+  @override
+  String? get expertDeskError => expertDeskController.error;
+  @override
+  Future<void> refreshExpertDesk() => expertDeskController.refresh();
+  @override
+  Future<void> claimQuestion(String id, {bool release = false}) => expertDeskController.claim(id, release: release);
+  @override
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references) =>
+      expertDeskController.answer(id, body, references);
 
   // ─── Chat with the team ───────────────────────────────────────────────────
   @override

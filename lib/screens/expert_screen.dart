@@ -16,11 +16,9 @@ import '../models/qa.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
-import '../widgets/app_card.dart';
-import '../widgets/frames.dart';
+import '../widgets/expert_parts.dart';
 import '../widgets/load_states.dart';
 import '../widgets/qa_parts.dart';
-import '../widgets/skyline.dart';
 import '../widgets/tab_bar_inset.dart';
 
 class ExpertScreen extends StatefulWidget {
@@ -87,26 +85,21 @@ class _ExpertScreenState extends State<ExpertScreen> {
               children: <Widget>[
                 _checked(e),
                 if (e.about.isNotEmpty)
-                  _Section(
+                  ExpertSection(
                     title: tr('About'),
                     child: Text(e.about, style: AppTheme.ts(14, FontWeight.w500, color: AppTheme.slate700, height: 1.55)),
                   ),
                 if (e.work.isNotEmpty)
-                  _Section(
+                  ExpertSection(
                     key: const Key('expert_work'),
                     title: tr('Experience'),
-                    child: _Steps(icon: Icons.work_rounded, rows: <(String, String, String)>[
-                      for (final ExpertWork w in e.work) (w.role, w.place, _years(w)),
-                    ]),
+                    child: ExpertWorkSteps(e.work),
                   ),
                 if (e.studies.isNotEmpty)
-                  _Section(
+                  ExpertSection(
                     key: const Key('expert_studies'),
                     title: tr('Education'),
-                    child: _Steps(icon: Icons.school_rounded, rows: <(String, String, String)>[
-                      for (final ExpertStudy s in e.studies)
-                        (s.course, s.place, s.year == null ? '' : trArgs('Completed in {year}', <String, Object>{'year': s.year!})),
-                    ]),
+                    child: ExpertStudySteps(e.studies),
                   ),
                 _facts(e),
                 const SizedBox(height: 26),
@@ -122,14 +115,6 @@ class _ExpertScreenState extends State<ExpertScreen> {
         ],
       ),
     );
-  }
-
-  /// "2016 to now", or "2010 to 2016". Nothing when the years are not known.
-  static String _years(ExpertWork w) {
-    if (w.from == null) return '';
-    return w.to == null
-        ? trArgs('{from} to now', <String, Object>{'from': w.from!})
-        : trArgs('{from} to {to}', <String, Object>{'from': w.from!, 'to': w.to!});
   }
 
   /// What "verified" means, said plainly.
@@ -165,7 +150,7 @@ class _ExpertScreenState extends State<ExpertScreen> {
       if (e.since != null) (Icons.event_outlined, tr('On Nikah since'), AppStore.fmtDate(e.since!)),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
-    return _Section(
+    return ExpertSection(
       title: tr('Details'),
       child: Column(
         children: <Widget>[
@@ -194,80 +179,6 @@ class _ExpertScreenState extends State<ExpertScreen> {
   }
 }
 
-/// A card with a title, one below the other down the page.
-class _Section extends StatelessWidget {
-  const _Section({super.key, required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-        radius: 20,
-        margin: const EdgeInsets.only(top: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(title, style: AppTheme.ts(16, FontWeight.w800, color: AppTheme.slate900)),
-            const SizedBox(height: 10),
-            child,
-          ],
-        ),
-      );
-}
-
-/// Work or studies, the newest first: what, where, and when. A line down the
-/// side joins one to the next.
-class _Steps extends StatelessWidget {
-  const _Steps({required this.icon, required this.rows});
-
-  final IconData icon;
-  final List<(String, String, String)> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        for (int i = 0; i < rows.length; i++)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Column(
-                  children: <Widget>[
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(color: AppTheme.brandSoft, shape: BoxShape.circle),
-                      child: Icon(icon, size: 18, color: AppTheme.brand),
-                    ),
-                    if (i < rows.length - 1) Expanded(child: Container(width: 2, color: AppTheme.brandSoft)),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: i < rows.length - 1 ? 18 : 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(rows[i].$1, style: AppTheme.ts(14.5, FontWeight.w700, color: AppTheme.slate900, height: 1.35)),
-                        const SizedBox(height: 2),
-                        Text(rows[i].$2, style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate700, height: 1.4)),
-                        if (rows[i].$3.isNotEmpty)
-                          Text(rows[i].$3, style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500, height: 1.5)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 /// The cover, the picture standing on its edge, then who they are and the one
 /// thing to do here.
 class _Header extends StatelessWidget {
@@ -275,9 +186,6 @@ class _Header extends StatelessWidget {
 
   final QaExpert expert;
   final VoidCallback onAsk;
-
-  static const double _cover = 104;
-  static const double _photo = 96;
 
   @override
   Widget build(BuildContext context) {
@@ -296,30 +204,7 @@ class _Header extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            height: _cover + _photo / 2,
-            child: Stack(
-              children: <Widget>[
-                Container(
-                  height: _cover,
-                  clipBehavior: Clip.hardEdge,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: <Color>[AppTheme.night, AppTheme.midnight],
-                    ),
-                  ),
-                  alignment: Alignment.bottomRight,
-                  child: SizedBox(
-                    width: (_cover - 6) / MosqueSkyline.aspect,
-                    child: ExcludeSemantics(child: MosqueSkyline(color: AppTheme.gold.withValues(alpha: 0.16))),
-                  ),
-                ),
-                Positioned(left: 16, bottom: 0, child: PersonCircle(name: e.name, size: _photo, ring: Colors.white, ringWidth: 4)),
-              ],
-            ),
-          ),
+          ExpertCover(name: e.name),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
