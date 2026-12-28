@@ -126,3 +126,19 @@ export const DECLINE_TEMPLATES = [
   'This question is already answered. Please search the answers first.',
   'Please ask it without names or details that could identify someone.',
 ];
+
+/** Where the app is downloaded from. */
+export const APP_SITE = 'https://nikah-prod.web.app';
+
+/** The message the owner sends an expert they added, on WhatsApp or by email. */
+export function inviteMessage(s: { title: string; name: string; email: string; madhab: Desk }): string {
+  const work = s.madhab === 'legal' ? 'a legal expert' : s.madhab === 'advisor' ? 'a relationship advisor' : 'a scholar';
+  return [
+    `Assalamu alaikum ${s.title} ${s.name},`,
+    `The Nikah team has added you as ${work}, to answer members' questions about marriage.`,
+    `1. Download the Nikah app: ${APP_SITE}`,
+    `2. Choose "Continue with Google" and pick ${s.email}. No other email or phone number will work.`,
+    '3. Your own page opens by itself, with the questions waiting for you.',
+    'You never see who asked, and members never see your email or number.',
+  ].join('\n');
+}

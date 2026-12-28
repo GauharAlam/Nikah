@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CATEGORY_LABEL, DESKS, answerProblem, categoriesOf, cleanReferences, cleanStudies, cleanWork, isScholarDesk, referenceTypesOf, studiesOf, studiesProblem,
+  CATEGORY_LABEL, DESKS, answerProblem, categoriesOf, cleanReferences, cleanStudies, cleanWork, inviteMessage, isScholarDesk, referenceTypesOf, studiesOf, studiesProblem,
   titlesOf, workProblem,
 } from './qa';
 
@@ -68,5 +68,15 @@ describe('desks', () => {
     expect(categoriesOf('advisor').some((c) => categoriesOf('hanafi').includes(c))).toBe(false);
     expect(DESKS.filter((d) => !isScholarDesk(d))).toEqual(['legal', 'advisor']);
     for (const d of DESKS) for (const c of categoriesOf(d)) expect(CATEGORY_LABEL[c]).toBeTruthy();
+  });
+});
+
+describe('the invite message', () => {
+  it('says who they are, where the app is and which email to use', () => {
+    const text = inviteMessage({ title: 'Advocate', name: 'Sana Khan', email: 'sana@example.com', madhab: 'legal' });
+    expect(text).toContain('Assalamu alaikum Advocate Sana Khan');
+    expect(text).toContain('a legal expert');
+    expect(text).toContain('https://nikah-prod.web.app');
+    expect(text).toContain('pick sana@example.com');
   });
 });

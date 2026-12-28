@@ -204,8 +204,11 @@ export interface Study { course: string; place: string; year: number | null }
 /** One place an expert works or worked. No `to` means they are still there. */
 export interface Work { role: string; place: string; from: number | null; to: number | null }
 export interface Scholar {
+  /** Empty for an invited person: they have no account yet. */
   uid: string; email: string | null; name: string; title: string; madhab: Desk; institution: string;
   paid: boolean; trusted: boolean; active: boolean; answered: number; addedAt: Millis;
+  /** Added by email, and has not signed in yet. */
+  invited?: boolean;
   /** Missing until the server that knows it is live. */
   studies?: Study[];
   work?: Work[];
@@ -303,7 +306,7 @@ export const api = {
   supportReply: (uid: string, text: string) => call<{ ok: true }>('adminSupportReply', { uid, text }),
   supportDone: (uid: string) => call<{ ok: true }>('adminSupportDone', { uid }),
   scholars: () => call<{ scholars: Scholar[] }>('adminScholars'),
-  saveScholar: (s: ScholarInput) => call<{ uid: string }>('adminScholarSave', { ...s }),
+  saveScholar: (s: ScholarInput) => call<{ uid: string | null; invited?: boolean }>('adminScholarSave', { ...s }),
   scholarDesk: () => call<ScholarDesk>('scholarQueue'),
   scholarClaim: (id: string, release = false) => call<{ ok: true }>('scholarClaim', { id, release }),
   scholarAnswer: (id: string, body: string, references: QaReference[]) =>

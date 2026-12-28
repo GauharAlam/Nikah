@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Desk, type Scholar, type ScholarInput, type Study, type Work } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, fmtDate, useAction, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, fmtDate, useAction, useLoad, useToast } from '../components/ui';
 import {
-  DESK_LABEL, MADHABS, MADHAB_LABEL, STUDIES_MAX, WORK_MAX, cleanStudies, cleanWork, coursesOf, emptyStudy, emptyWork, isScholarDesk,
+  DESK_LABEL, MADHABS, MADHAB_LABEL, STUDIES_MAX, WORK_MAX, cleanStudies, cleanWork, coursesOf, emptyStudy, emptyWork, inviteMessage, isScholarDesk,
   studiesOf, studiesProblem, titlesOf, workProblem,
 } from '../qa';
 
@@ -36,7 +36,10 @@ const yearOf = (v: string): number | null => (v === '' ? null : Number(v));
 export function Scholars() {
   const list = useLoad(api.scholars, []);
   const { busy, run } = useAction();
+  const toast = useToast();
   const [form, setForm] = useState<ScholarInput>(blank);
+  /** The person added just now, whose invite message is shown until the next one. */
+  const [added, setAdded] = useState<{ name: string; message: string } | null>(null);
   const editing = list.data?.scholars.some((s) => s.email === form.email.trim().toLowerCase()) ?? false;
   const legal = form.madhab === 'legal';
   const kind = KINDS.find((k) => k.desk === form.madhab) ?? KINDS[0]!;
@@ -62,11 +65,29 @@ export function Scholars() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (problem) return;
-    const done = editing ? 'Saved.' : `${form.name} can now sign in to this website with ${form.email.trim()} and answer. They should sign out and in again.`;
+    const isNew = !editing && form.active;
+    const done = editing ? 'Saved.' : `${form.name} is added. Send them the invite message.`;
     if (await run('save', () => api.saveScholar({ ...form, email: form.email.trim(), name: form.name.trim(), studies: written, work: worked, institution: written.length > 0 ? form.institution.trim() : '', about: form.about.trim() }), done)) {
+      const message = inviteMessage({ ...form, name: form.name.trim(), email: form.email.trim() });
+      setAdded(isNew ? { name: `${form.title} ${form.name.trim()}`, message } : null);
+      if (isNew) await copy(message);
       setForm(blank);
       await list.reload();
     }
+  };
+  /** Copies [message]. A browser may refuse, so the text is always on the page or one press away. */
+  const copy = async (message: string) => {
+    try {
+      await navigator.clipboard.writeText(message);
+      toast('Invite message copied. Send it to them on WhatsApp or by email.');
+    } catch {
+      toast('The browser did not let us copy. Select the message and copy it.', true);
+    }
+  };
+  const invite = async (s: Scholar) => {
+    const message = inviteMessage({ ...s, email: s.email ?? '' });
+    setAdded({ name: `${s.title} ${s.name}`, message });
+    await copy(message);
   };
   const edit = (s: Scholar) => setForm({
     email: s.email ?? '', name: s.name, title: s.title, madhab: s.madhab, institution: s.institution,
@@ -78,7 +99,7 @@ export function Scholars() {
     <div className="stack">
       <PageHead
         title="Scholars & experts"
-        intro="Who answers members' questions. They sign in to this website with Google once, then you add them here. They see only their own questions, never who asked or any member."
+        intro="Who answers members' questions. Add them here with their email. They download the app, sign in with that email, and their own page opens. They see only their own questions, never who asked or any member."
       />
       <form className="card card-pad stack" style={{ gap: 12 }} onSubmit={(e) => void save(e)}>
         <div className="chips" style={{ gap: 18 }} role="group" aria-label="Who to add">
@@ -90,7 +111,7 @@ export function Scholars() {
         </div>
         <h2>{editing ? `Change ${form.name}` : `Add a ${kind.noun}`}</h2>
         <div className="actions" style={{ alignItems: 'flex-end' }}>
-          <label className="field" style={{ flex: '1 1 240px' }}><span>Their Google email</span>
+          <label className="field" style={{ flex: '1 1 240px' }}><span>Their email (Google account)</span>
             <input className="input" type="email" required value={form.email} onChange={(e) => set({ email: e.target.value })} placeholder="name@gmail.com" />
           </label>
           <label className="field"><span>Title</span>
@@ -192,10 +213,21 @@ export function Scholars() {
           <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /><span>Can answer</span></label>
         </div>
         <div className="actions">
-          <button type="submit" className="btn primary" disabled={busy === 'save'}>{editing ? 'Save' : `Add ${kind.noun}`}</button>
+          <button type="submit" className="btn primary" disabled={busy === 'save'}>{editing ? 'Save' : `Add ${kind.noun} and copy the invite`}</button>
           {(form.email || form.name) && <Button variant="ghost" onClick={() => setForm(blank)}>Clear</Button>}
         </div>
       </form>
+
+      {added && (
+        <div className="card card-pad stack" style={{ gap: 10 }} role="status">
+          <h2>Send this to {added.name}</h2>
+          <textarea className="input" rows={8} readOnly value={added.message} aria-label="Invite message" onFocus={(e) => e.target.select()} />
+          <div className="actions">
+            <Button small variant="primary" onClick={() => void copy(added.message)}>Copy</Button>
+            <Button small variant="ghost" onClick={() => setAdded(null)}>Close</Button>
+          </div>
+        </div>
+      )}
 
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
       {!list.data && !list.error && <Loading><SkTable cols={5} rows={3} /></Loading>}
@@ -207,12 +239,13 @@ export function Scholars() {
                 <thead><tr><th>Name</th><th>Answers as</th><th>Answers</th><th>Since</th><th /></tr></thead>
                 <tbody>
                   {list.data.scholars.map((s) => (
-                    <tr key={s.uid}>
+                    <tr key={s.uid || s.email}>
                       <td>
                         <b>{s.title} {s.name}</b>
                         <div className="muted">{s.email}{s.madhab === 'legal' ? ` · ${s.barCouncil} ${s.enrolment}` : s.institution ? ` · ${s.institution}` : ''}</div>
                         <div className="chips">
-                          {!s.active && <Badge tone="danger">Switched off</Badge>}
+                          {!s.active ? <Badge tone="danger">Switched off</Badge>
+                            : s.invited ? <Badge tone="warn">Invited, not signed in yet</Badge> : <Badge tone="ok">Active</Badge>}
                           {s.trusted && <Badge tone="ok">Trusted</Badge>}
                           <Badge>{s.paid ? 'Paid' : 'Volunteer'}</Badge>
                         </div>
@@ -220,7 +253,12 @@ export function Scholars() {
                       <td>{DESK_LABEL[s.madhab]}</td>
                       <td>{s.answered}</td>
                       <td className="nowrap">{fmtDate(s.addedAt)}</td>
-                      <td><Button small onClick={() => edit(s)}>Change</Button></td>
+                      <td>
+                        <div className="actions">
+                          <Button small onClick={() => edit(s)}>Change</Button>
+                          {s.active && s.invited && <Button small variant="ghost" onClick={() => void invite(s)}>Copy invite</Button>}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
