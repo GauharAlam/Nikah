@@ -133,6 +133,7 @@ A screen **never** talks to Firebase directly.
 | [proposals/connections_controller.dart](../lib/features/proposals/connections_controller.dart) | Proposals and contact requests |
 | [messaging/chat_controller.dart](../lib/features/messaging/chat_controller.dart) | Matches, chat and the journey |
 | [family/family_controller.dart](../lib/features/family/family_controller.dart) | Family Circle |
+| [expert/expert_controller.dart](../lib/features/expert/expert_controller.dart) | The questions and answers of a scholar, lawyer or advisor |
 | [support/support_controller.dart](../lib/features/support/support_controller.dart) | The chat with our team |
 | [notifications/notifications_controller.dart](../lib/features/notifications/notifications_controller.dart) | Notifications |
 | [visitors/visitors_controller.dart](../lib/features/visitors/visitors_controller.dart) | Who visited |
@@ -140,7 +141,7 @@ A screen **never** talks to Firebase directly.
 
 ### `lib/models/`: the shape of the data
 
-`chat_message` · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
+`chat_message` · `expert_desk` (the questions of an expert, the checks on an answer, and the draft kept on the phone) · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
 `notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
 people) · `profile_report` · `proposal` · `qa` (questions, answers and the three kinds of experts) · `support` (the chat with our team) · `verification_doc` · `wallet` (credit balances and
 history) · `ward_profile` (the member's own profile) · `wali` (demo only)
@@ -197,6 +198,11 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `community_screen` (the Community tab) | `/home/matches/qa` | [6](features/06-ask-a-scholar.md) |
 | `qa_screens` | `/home/matches/qa/ask`, `/home/matches/qa/mine`, `/home/matches/qa/saved`, `/home/matches/qa/:id` | [6](features/06-ask-a-scholar.md) |
 | `expert_screen` | `/home/matches/qa/expert/:id` | [6](features/06-ask-a-scholar.md) |
+| `expert/expert_shell` | The three tabs of a scholar, lawyer or advisor | [6](features/06-ask-a-scholar.md) |
+| `expert/expert_questions_screen`, `expert/expert_answers_screen`, `expert/expert_me_screen` | `/expert`, `/expert/answers`, `/expert/me` | [6](features/06-ask-a-scholar.md) |
+| `expert/expert_question_screen` | `/expert/q/:id`. Read, take and answer one question | [6](features/06-ask-a-scholar.md) |
+| `expert/expert_welcome_screen` | `/expert/welcome` | [6](features/06-ask-a-scholar.md) |
+| `expert/desk_parts` | Pieces these pages share | [6](features/06-ask-a-scholar.md) |
 | `support_screen` | `/support` | [12](features/12-chat-with-our-team.md) |
 | `family_circle_screen` | `/family/circle`, `/family/view` | [7](features/07-family.md) |
 | `family_chat_screen` | `/family/view/chat/:other`. A family member with chat access, in one chat | [7](features/07-family.md) |
@@ -221,9 +227,9 @@ Look and layout: `app_banners` · `app_brand` · `app_buttons` · `app_card` · 
 `app_switch` · `empty_state` · `frames` (a person in a circle, an icon on a square) · `icon_facts` · `load_states` · `skyline` · `tab_bar_inset` · `tab_page` (a page inside a tab)
 
 One job each: `address_fields` (permanent and current address, in step 2 and Edit Biodata) · `app_intro` (welcome animation) · `chat_composer` (the box to write in, in every chat) ·
-`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `first_tips` (the first-time tips) · `google_logo` · `how_to_use_sheet` ·
+`chat_limit_sheet` · `chat_ticks` (sent and seen) · `create_profile_gate` · `expert_parts` (experience and education on an expert's page) · `first_tips` (the first-time tips) · `glass_tab_bar` (the bar with the tabs) · `google_logo` · `how_to_use_sheet` ·
 `family_chat_text` (words for family in a chat) · `interests_fields` (interests, smoking and fitness, in step 5 and
-Edit Biodata) · `live_photo` (the notice, the checks and the card for the live photo) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
+Edit Biodata) · `live_photo` (the notice, the checks and the card for the live photo) · `menu_rows` (the rows on Me and My page) · `onboarding_shell` (the three parts, the progress bar, the page between parts) · `profile_form` (cards, pills, slide-in and shake for the profile steps) · `own_avatar` (your round photo on Me and the Me tab) · `partner_prefs_fields` · `photo_manager` ·
 `personality_fit` (how two quiz results fit, on a profile and in chat) · `picker_sheets` · `premium_badge` (the gold
 Premium mark) · `qa_parts` (question cards, and the name of an expert) · `report_sheet` · `status_gate`
 (update and maintenance) · `university_badge` · `upload_progress` · `upsell_sheet` · `wali_bubble` (a family

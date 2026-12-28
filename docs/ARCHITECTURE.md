@@ -273,7 +273,8 @@ flowchart LR
 - **Roles** are custom claims: `reviewer`, and `admin`, which also carries `reviewer`. Owners
   listed in `ADMIN_EMAILS` (`functions/.env.nikah-prod`) become admins on their first sign-in, with a
   verified email. Admins give and remove roles on the Team page, recorded in `staff/{uid}`. The
-  owner adds scholars, who get the `scholar` claim and a document in `scholars/{uid}`.
+  owner adds scholars, who get the `scholar` claim and a document in `scholars/{uid}`. With a new email the document waits
+  in `expertInvites` until they sign in. In the app that claim opens `/expert`, with three tabs of its own.
 - **Nobody acts on their own account**, and staff must lose their role before they can be
   suspended or deleted.
 - **Fraud and risk** (`riskScore` in `rules.ts`) scores members from upheld and open reports,

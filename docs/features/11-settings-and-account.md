@@ -97,6 +97,7 @@ longer have the app.
 | Payment records, with a code instead of the name | The law needs them |
 | Reports other members made about them | Safety |
 | Answered public questions to scholars | They never had a name |
+| The answers of an expert, with their name | Members rely on knowing who answered. Everything else on their page goes |
 | A chat under a legal hold | Only when the owner put the account under one |
 
 Instead of deleting, a member can pause the profile.

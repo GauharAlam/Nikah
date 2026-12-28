@@ -84,7 +84,8 @@ it.
 | Page of an expert | About, experience, education, and what they answered | ✅ |
 | Legal experts | Advocates answer on marriage law | ✅ Needs one to be added |
 | Relationship advisors | Counsellors answer on getting along | ✅ Build 18. Needs one to be added |
-| Scholar's desk | Scholars answer on the admin website | ✅ |
+| Pages for experts | They sign in to the app with the email the owner added, and answer there. Three tabs, with notifications | ✅ Build 19, not released yet |
+| Scholar's desk | The same questions on the admin website | ✅ |
 
 ## Family · [read more](features/07-family.md)
 

@@ -19,16 +19,25 @@ What changed in each build, newest first. The build is the number after `+` in t
   date and time must be on first. A notice says it is not shown on the profile, is only for verification (KYC), and is
   recorded with its date, time and place. It is on the photos step, in Edit Biodata and on the Verification page. **A
   new profile cannot be sent without it.** Members who are already live are not stopped. Documents are sent as before.
+- **Pages for scholars, lawyers and relationship advisors.** They sign in with the email the owner added and their own pages open:
+  *Questions*, *My answers* and *My page*. They take a question, write the answer with references, see it as members will, and
+  send it. They get a notification for a new question and for news about their answers. They make no profile and see no
+  members. An expert who is also a member can go between the two.
 - Father, mother and the other relations in Family Circle are now in Hindi and Hinglish too.
 
 **Server**
 - `submitDocument` takes a `live-photo` with its time and place, refuses one older than 30 minutes, and records the consent.
   It is never on a public profile.
+- `expertJoin`, and `expertInvites` for an expert who has not signed in yet. An expert who is switched off loses access at once
+  without being signed out.
+- **Fixed:** when a question went from one expert to another, the second could be sent the first one's draft and the note from
+  our team. Now both are deleted.
 - New setting `requireLivePhoto`, **on**. `submitProfile` refuses a profile without a live photo.
 - New setting `requireWali`, **off** until an SMS code is tried on a real phone. The server and the security rules check it.
 
 **Admin website**
 - *Settings → Conversations → Her wali must be in a new chat*, and *Live photo required* next to the ID setting.
+- *Scholars & experts* needs only an email. It copies an invite to send, and shows who has not signed in yet.
 - A live photo shows when and where it was taken, with a link to the map and a mark when the place may be faked.
 
 **Websites**

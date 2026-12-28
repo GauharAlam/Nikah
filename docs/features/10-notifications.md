@@ -31,7 +31,7 @@ the phone.
 - At the top, the logo and how many are new, or *You are all caught up*.
 - Two groups: **New**, with a green dot, and **Earlier**. The new ones stay in New while the page is open.
 - Each kind has its own icon on a rounded square, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
-  Payment, Review, Scholar) and the time. One from our team says *From Nikah* and wears the logo.
+  Payment, Review, Scholar, Question) and the time. One from our team says *From Nikah* and wears the logo.
 - An arrow shows on those that open a page.
 
 ## Categories
@@ -47,6 +47,7 @@ A member can turn each one off in Settings:
 | Family | Family Circle |
 | Visitors | Someone opened your profile |
 | Suggestions | Profile of the day, weekly news, announcements from our team |
+| Questions | Only for scholars, lawyers and advisors, on *My page*: a new question for them, and news about their answers |
 
 Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar or
 another expert, a reply from our team, and the reminder to finish a profile.

@@ -26,6 +26,11 @@ not work. The setting *Email and password required* stays off until the last ste
 agree to show them. Until then their page shows neither. Lawyers and relationship advisors show *Nobody here yet* until
 one is added.
 
+**With build 19, for the pages of experts:** functions, rules, the admin website and the app go out together. Then add one expert
+with a second Google email of your own, and try it on a real phone: sign in, take a question, answer it, and see that the
+notification comes. Not yet tried on a real phone. Send invites only when build 19 can be downloaded, because build 18 does not
+have these pages.
+
 **To do soon:** raise the minimum build (admin website → Settings), once people have had a few days to update. Until
 then:
 - On build 17, a member can tap the journey steps but cannot say yes or no. Someone who set partner states on build 18

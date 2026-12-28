@@ -68,7 +68,7 @@ can set a claim.
 | Reviewer | An admin on the admin website's Team page (an invitation, if the email is new), or `functions/scripts/grant-reviewer.ts` | Review profiles and documents, decide reports, hold and release, search members, see the risk list |
 | Admin | An owner on first sign-in (`ADMIN_EMAILS`, verified email only), or another admin | All of the above, plus suspend, delete, grant credits or premium, bans, team roles, limits, products, announcements, payments, publishing scholars' answers, the audit log |
 | Owner | Being listed in `ADMIN_EMAILS`, checked on every call | All of the above, plus scholars, legal records and holds, and reviewing their own profile |
-| Scholar | The owner, on the Scholars page | Only open questions of their madhab, and their own answers. `scholars/{uid}.active` is checked on every call |
+| Scholar | The owner, on the Scholars page (an invitation, if the email is new) | Only open questions of their madhab, and their own answers. `scholars/{uid}.active` is checked on every call |
 
 **A password sign-in counts only once the email is proved.** Firebase's *Email/Password* switch is for the whole project,
 so anyone can make an account with any address. Until the emailed link is opened, that account can do nothing:
@@ -87,6 +87,9 @@ so anyone can make an account with any address. Until the emailed link is opened
   `adminSession` gives the role once, when the person signs in with a **verified** email: by Google, or after
   choosing a password from the emailed link. Someone who registers the address first stays unverified and gets
   nothing, and the link replaces their password. An invitation lasts 14 days.
+- An expert is invited the same way: `expertInvites/{email}`, taken up by `expertJoin` in the app or by `adminSession`, only
+  with a **verified** email. It does not run out, because it opens questions without names and no member's data. The owner can
+  take it back.
 - The sign-in pages give the same answer for a wrong email and a wrong password.
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is
@@ -112,7 +115,7 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
 | Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
 | Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS`. `legal`: only the owner makes, opens or deletes legal records and holds, and may review their own profile, audited |
-| Scholar | `qa`: sees only open questions of their madhab (a legal expert or relationship advisor, only their own kind), never who asked, and never which other scholar held one. A role needs a verified email |
+| Scholar | `qa`: sees only open questions of their madhab (a legal expert or relationship advisor, only their own kind), never who asked, and never which other scholar held one, what they wrote, or what our team told them. A role needs a verified email, also through an invitation |
 | Unauthorised admin impersonation | `flow`: a member cannot approve anything. `admin`: a member cannot call any staff function, an invitation goes only to a proved email, runs out and can be taken back |
 | Password account, email not proved | `admin`, `rules`: no member or staff function, and no data |
 | Adding an email and a password | `account`: nothing before the link, a proof works for one account only, and the owner of an address wins over a typing mistake |

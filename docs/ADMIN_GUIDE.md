@@ -126,7 +126,8 @@ for a password, an OTP or a UPI PIN. See [12-chat-with-our-team.md](features/12-
 
 Only for scholars, legal experts and relationship advisors. They see the open questions of their madhab, the legal
 questions, or the relationship questions, take one, and write the answer with its references.
-A scholar who is not also a reviewer sees this page and nothing else.
+A scholar who is not also a reviewer sees this page and nothing else. From build 19 they can do the same in the app, on the
+phone, and most will not need the website.
 
 ---
 
@@ -191,7 +192,11 @@ apps show an update screen. Do this only after the new version is easy to get.
 
 Add, change, trust or switch off a scholar, an advocate or a relationship advisor, and write the page members see about
 them: about, studies, work, city and languages. See the degree or certificate of an advisor first. Check an
-advocate's enrolment number on the bar council's own list first. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
+advocate's enrolment number on the bar council's own list first.
+
+**Only their email is needed.** *Add … and copy the invite* saves the page and copies a message for WhatsApp. They install the
+app, sign in with Google with that email, and their own pages open. The list says *Invited, not signed in yet* until then, and
+*Copy invite* copies the message again. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
 
 ### Legal records `/legal`
 

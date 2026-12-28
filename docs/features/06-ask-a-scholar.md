@@ -9,6 +9,9 @@ psychologists). Answers of scholars and legal experts carry their references.
 >
 > **Live since build 18** (23 December 2026): the simple tab with *Questions* and *Experts*, relationship advisors, and the new page of an
 > expert. In build 17 the tab has a large green card to ask, and the scholars side by side.
+>
+> **Not released yet** (build 19): experts have their own pages in the app, the owner adds them by email alone, and they get
+> notifications. Until then they answer only on the admin website.
 
 ```mermaid
 flowchart TD
@@ -117,7 +120,40 @@ relationship advisors and none of their answers.
 
 ## For the person who answers
 
-They sign in to the admin website and see **only** their own desk, nothing else.
+They use **the app** (from build 19). The owner adds their email, they install the app, sign in with that email, and their own
+pages open by themselves. They make no profile and see no member and no match. The admin website works for them too.
+
+```mermaid
+flowchart LR
+  O[Owner adds the email] --> I[Copies the invite and sends it]
+  I --> S[They sign in to the app with that email]
+  S --> W[Welcome: their work in three steps, once]
+  W --> Q[Sawal: the questions]
+```
+
+**Three tabs**
+
+| Tab | What is on it |
+|---|---|
+| **Questions** | How many wait and since when. First what our team sent back with a note, then what they are writing, then new questions, the longest wait first. The bell is at the top |
+| **My answers** | Everything they answered, as *With our team*, *Published*, *Private answer* or *Taken down*, and how many people it helped. A lawyer sees no such number |
+| **My page** | Their page as members see it, the chat with our team, notifications on or off, language, email and password, their data, delete the account, sign out |
+
+**Writing an answer** is one page: the question, the answer, the references as small cards, and a reminder for their kind (a
+scholar sends someone's own talaq to a local mufti, a lawyer never offers their service, an advisor writes the
+helplines). *See it, then send* shows it exactly as members will read it. What they write is kept on the phone until it is
+sent.
+
+**They cannot change their own page.** Members read there what our team checked. *Write to our team for a change* opens the
+chat, and the owner changes it.
+
+**An expert who is also a member** starts at the questions. *My page* has *Open the matchmaking app*, and the Me tab there has
+a row back. Someone without a member profile does not see that row and cannot open those pages.
+
+**Notifications:** a new question for them, an answer published, an answer sent back, and an answer taken down. The question
+itself is never in the notification ([10](10-notifications.md)).
+
+**The steps, in the app and on the website**
 
 1. They see open questions of their own madhab, legal questions, or questions for relationship advisors, oldest first. They never see who asked.
 2. They take one. For 3 days no other scholar can take it. *Leave it for someone else* gives it back.
@@ -125,7 +161,10 @@ They sign in to the admin website and see **only** their own desk, nothing else.
 4. They add 1 to 10 references. A relationship advisor may leave them out. Each has a kind (Quran, Hadith, book, fatwa; for a legal expert also an Act or judgment), the source, and where in it.
 5. A **trusted** scholar's answer is published at once. A new scholar's answer waits for an admin.
 
-**Code.** [ScholarDesk.tsx](../../admin/src/pages/ScholarDesk.tsx).
+**Code.** In the app: the pages in [screens/expert](../../lib/screens/expert), the state in
+[expert_controller.dart](../../lib/features/expert/expert_controller.dart), the shape and the kept draft in
+[expert_desk.dart](../../lib/models/expert_desk.dart), who may open what in `guardRoute` of
+[app_router.dart](../../lib/app_router.dart). On the website: [ScholarDesk.tsx](../../admin/src/pages/ScholarDesk.tsx).
 
 ## For our team
 
@@ -136,10 +175,9 @@ They sign in to the admin website and see **only** their own desk, nothing else.
 | Owner | Also add the experts, change them, trust them, and switch them off |
 
 **To add an expert**
-1. They open the admin website and sign in with Google once. It will say they are not on the team yet. Later they
-   can set a password too, from *Your account*.
-2. The owner opens *Scholars & experts*, chooses which of the three, types their Google email, and chooses the
-   title, the name members see, and the madhab. The email must be verified, which Google sign-in does by itself.
+1. Ask for the Google email they use on their phone. They do not have to sign in anywhere first.
+2. Open *Scholars & experts*, choose which of the three, type the email, and choose the title, the name members see, and
+   the madhab.
 3. **A legal expert** needs an enrolment number and a bar council. Check the number on the council's own list first.
 4. **A relationship advisor** needs at least one study, such as *MA Psychology*, because anyone may call themselves an
    advisor. See the degree or certificate first.
@@ -149,8 +187,15 @@ They sign in to the admin website and see **only** their own desk, nothing else.
    advocate has no work rows.
    Check them first: the page says our team did. Members see them only when *They agree to
    show their studies and work on their page* is ticked.
-7. They sign out and in again.
+7. Press *Add … and copy the invite*, and send it to them on WhatsApp. It says where to get the app and which email to use.
+   They show as *Invited, not signed in yet* until they sign in. If they already use that email here, they are added at once.
 8. Leave **Trusted** off at first. Turn it on when you are happy with their answers.
+
+**The email must match exactly, and must be proved.** Google does that by itself. With email and password, they first open the
+link we send. Signing in with a phone number does not open these pages. An invitation does not run out. To take one back, untick
+**Can answer** and save.
+
+If somebody had made an account with that email without proving it, and proves it later, press **Save** on their row once more.
 
 To stop a scholar, untick **Can answer**. They lose access, and their old answers stay. If a scholar deletes their
 account, their email and everything on their page are deleted, and their answers stay under their name.
@@ -179,6 +224,8 @@ account, their email and everything on their page are deleted, and their answers
 |---|---|
 | Topics, madhabs, titles, lengths, questions a week | `QA_…`, `LEGAL_…` and `ADVISOR_…` in [rules.ts](../../functions/src/rules.ts), and the same lists in [qa.ts](../../admin/src/qa.ts) and [qa.dart](../../lib/models/qa.dart). Change all three |
 | The 3 days a scholar can hold a question | `CLAIM_DAYS` in [qa.ts](../../functions/src/qa.ts) |
+| Pages of the experts in the app | [screens/expert](../../lib/screens/expert) |
+| The words of the invite | `inviteMessage` in [qa.ts](../../admin/src/qa.ts) |
 | Any server step | [qa.ts](../../functions/src/qa.ts). Its first comment explains the whole flow |
 
 **Known limit.** The list searches the newest 500 answers and shows 100. That is fine for now. When there are

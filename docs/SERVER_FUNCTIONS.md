@@ -102,11 +102,12 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `qaList`, `qaGet` | Member | Read answers |
 | `qaHelpful`, `qaReport` | Member | Mark as helpful, or report |
 | `qaExperts`, `qaExpert` | Member | The scholars, legal experts and relationship advisors, and the page of one. Advisors, and their answers in `qaList`, come only when the app sends `advisor: true` (build 18) |
-| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Any expert | See, take and answer questions |
+| `expertJoin` | Signed in, email proved | Takes up the owner's invitation for this email, if there is one, and says whether this person is an expert. The app calls it after sign-in |
+| `scholarQueue`, `scholarClaim`, `scholarAnswer` | Any expert | See, take and answer questions. The queue also has their own page and answers |
 | `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
 | `adminQaCheck` | Admin | Publish an answer or send it back |
 | `adminQaRemove`, `adminQaSeed` | Admin | Take one down, or add a common question |
-| `adminScholars`, `adminScholarSave` | Owner | The list of scholars, legal experts and relationship advisors |
+| `adminScholars`, `adminScholarSave` | Owner | The list of scholars, legal experts and relationship advisors, and those invited. An email nobody has proved yet gets an invitation |
 
 ## Chat with our team · `support.ts`
 
@@ -161,7 +162,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 
 | Function | Who | What it does |
 |---|---|---|
-| `adminSession` | Signed in, in any way | Says which role this person has. Gives an owner, or someone invited, their role once their email is proved |
+| `adminSession` | Signed in, in any way | Says which role this person has. Gives an owner, or someone invited to the team or as an expert, their role once their email is proved |
 | `adminStats`, `adminFunnel` | Reviewer | Dashboard numbers |
 | `adminListMembers`, `adminSearchMembers` | Reviewer | Members |
 | `adminGetMember`, `adminMemberHistory` | Reviewer | One member, without messages |

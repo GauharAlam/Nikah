@@ -14,6 +14,7 @@ flowchart TD
   P -->|no| Q[Set them, once]
   Q --> F
   P -->|yes| F{Where are they?}
+  F -->|scholar, lawyer or advisor| X[Their questions]
   F -->|new| G[Quick start]
   G --> H[Congratulations screen]
   H -->|Create now| I[Full profile form]
@@ -22,6 +23,10 @@ flowchart TD
   F -->|waiting or sent back| K[Review status]
   F -->|approved| L[Pledge once, then Today]
 ```
+
+**Someone the owner added as an expert** goes to their own pages, never to quick start. The app asks the server once
+(`expertJoin`) right after sign-in, before any page opens. See
+[06](06-ask-a-scholar.md#for-the-person-who-answers).
 
 `guardRoute` in [app_router.dart](../../lib/app_router.dart) makes all of these decisions. If a
 person lands on a wrong screen, look there first.
@@ -255,7 +260,10 @@ after `+` in `pubspec.yaml`. A test checks this.
 - Back on any tab goes to Today. Back on Today asks "Press back again to exit", so the app never
   closes by accident.
 
-**Code.** [home_shell.dart](../../lib/screens/home_shell.dart). The pages inside a tab use
+Scholars, lawyers and advisors have three tabs on the same bar: **Questions, My answers, My page**.
+
+**Code.** [home_shell.dart](../../lib/screens/home_shell.dart), [expert_shell.dart](../../lib/screens/expert/expert_shell.dart), and
+the bar in [glass_tab_bar.dart](../../lib/widgets/glass_tab_bar.dart). The pages inside a tab use
 [tab_page.dart](../../lib/widgets/tab_page.dart), so they can close without an animation. Pages add space at the bottom with
 `tabBarInset()` so the bar never hides the last item.
 
