@@ -11,6 +11,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { startDeletion } from './account';
 import { legalHoldOf } from './legal';
+import { takeUpExpertInvite } from './qa';
 import { publicReportId } from './safety';
 import * as R from './rules';
 import { getStorage } from 'firebase-admin/storage';
@@ -72,10 +73,13 @@ export const adminSession = onCall(async (req) => {
       promoted = true;
     }
   }
+  // A scholar or other expert the owner added by email may start here as well as in the app.
+  const scholar = token.scholar === true || (!R.isUnprovedPassword(token) && await takeUpExpertInvite(uid, token));
+  if (scholar && token.scholar !== true) promoted = true;
   // The app reads the new claims after refreshing its token.
   return {
     uid, email: token.email ?? null, role, promoted, owner: R.isOwner(token.email, token.email_verified, owners()),
-    scholar: token.scholar === true,
+    scholar,
   };
 });
 

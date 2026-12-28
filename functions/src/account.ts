@@ -6,7 +6,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { randomUUID } from 'node:crypto';
 import { dropGuardian } from './family';
 import { heldAmong, moveOldLegalHolds, recordChat } from './legal';
-import { forgetAsker, forgetScholar, questionsOf } from './qa';
+import { expertPageOf, forgetAsker, forgetScholar, questionsOf } from './qa';
 import { forgetSupport, supportOf } from './support';
 import * as R from './rules';
 import { accountRef, approvedUid, audit, db, journeyRef, logEvent, mustStand, rateLimit, reviewerUid, stringArg, uidOf } from './shared';
@@ -203,7 +203,8 @@ async function isEmptyAccount(uid: string): Promise<boolean> {
     db.doc(`drafts/${uid}`).get(), accountRef(uid).get(), db.doc(`profiles/${uid}`).get(),
   ]);
   const a = account.data() ?? {};
-  return draft.data()?.quickStart !== true && !published.exists && !a.familyOf && (a.stage === undefined || a.stage === 'draft');
+  return draft.data()?.quickStart !== true && !published.exists && !a.familyOf && a.expert !== true
+    && (a.stage === undefined || a.stage === 'draft');
 }
 
 interface OtherAccount { uid: string; method: 'phone' | 'google'; hint: string }
@@ -354,10 +355,10 @@ export const exportMyData = onCall(async (req) => {
   // Notes the team keeps for itself stay out: who decided, and how many members reported.
   const { reviewedBy, suspendedBy, suspendedReason, legalHold, testData, ...ownAccount } = account.data() ?? {};
   const { reportCount, held, ...ownProfile } = profile.data() ?? {};
-  const [bookmarks, events, questions, support, journeys] = await Promise.all([
+  const [bookmarks, events, questions, support, journeys, expertPage] = await Promise.all([
     accountRef(uid).collection('bookmarks').limit(200).get(),
     db.collection('events').where('uid', '==', uid).orderBy('at', 'desc').limit(2000).get(),
-    questionsOf(uid), supportOf(uid), accountRef(uid).collection('journeys').limit(500).get(),
+    questionsOf(uid), supportOf(uid), accountRef(uid).collection('journeys').limit(500).get(), expertPageOf(uid),
   ]);
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
@@ -371,7 +372,7 @@ export const exportMyData = onCall(async (req) => {
     savedProfiles: bookmarks.docs.map((d) => d.id),
     // Your own istikhara and decisions, without who they were about.
     journeys: journeys.docs.map((d) => ({ istikhara: d.data().istikhara === true, decision: d.data().decision ?? null })),
-    questionsToScholars: questions, chatWithTheTeam: support,
+    expertPage, questionsToScholars: questions, chatWithTheTeam: support,
     messages: messages.flatMap((q) => q.docs.map((d) => ({ text: d.data().text, sentAt: d.data().sentAt }))),
     // What happened and when, without who: other members' ids stay out, as above.
     history: events.docs.map((d) => {

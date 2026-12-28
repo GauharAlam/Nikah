@@ -43,10 +43,11 @@ export const supportSend = onCall(async (req) => {
 
 // ─── The team ────────────────────────────────────────────────────────────────
 
-/** The name a member gave: on their profile, or in their draft before it is live. */
+/** The name a member gave, on their profile or in their draft before it is live, or an expert's name. */
 async function nameOf(uid: string): Promise<string | null> {
-  const [profile, draft] = await Promise.all([db.doc(`profiles/${uid}`).get(), db.doc(`drafts/${uid}`).get()]);
-  return profile.data()?.name || draft.data()?.fullName || null;
+  const [profile, draft, expert] = await db.getAll(db.doc(`profiles/${uid}`), db.doc(`drafts/${uid}`), db.doc(`scholars/${uid}`));
+  const e = expert.data();
+  return profile.data()?.name || draft.data()?.fullName || (e?.name ? `${e.title} ${e.name}` : null);
 }
 
 /** Conversations waiting for an answer, the longest wait first, then the latest others. */

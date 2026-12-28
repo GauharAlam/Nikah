@@ -160,6 +160,8 @@ export const remindPendingProposals = onSchedule({ schedule: '0 11 * * *', timeZ
 export async function nudgeIfUnfinished(user: Pick<UserRecord, 'uid' | 'customClaims'> & { createdAt: number }, now: Date): Promise<boolean> {
   if (!R.inNudgeWindow(user.createdAt, now.getTime())) return false;
   if (user.customClaims?.approved === true || user.customClaims?.reviewer === true) return false;
+  // Here to answer questions, not to find a match.
+  if (user.customClaims?.scholar === true) return false;
   const [acc, submission] = await Promise.all([accountRef(user.uid).get(), db.doc(`submissions/${user.uid}`).get()]);
   const a = acc.data() ?? {};
   // Already sent, already nudged, or here only as family: nothing to finish.

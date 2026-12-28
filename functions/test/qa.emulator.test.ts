@@ -221,14 +221,26 @@ test('a claim that lapsed is free again, and never names the scholar who had it'
   assert.equal(JSON.stringify(queue).includes('sch7'), false);
   await second('scholarClaim', { id });
   assert.equal((await db.doc(`qa/${id}`).get()).data()?.assignedTo, 'sch8');
+
+  // What they wrote, and the team's note on it, stays with them too.
+  await second('scholarAnswer', { id, body: BODY, references: REFS });
+  await team('adminQaCheck', { id, action: 'return', note: 'Only for sch8.' });
+  await second('scholarClaim', { id, release: true });
+  const free = (await first('scholarQueue')).open.find((q: any) => q.id === id);
+  assert.deepEqual([free.returnNote, free.draft], [null, null]);
+  await first('scholarClaim', { id });
+  const taken = (await first('scholarQueue')).open.find((q: any) => q.id === id);
+  assert.deepEqual([taken.assignedTo, taken.returnNote, taken.draft], ['sch7', null, null]);
 });
 
 test('an address nobody proved cannot become a scholar, and a deleted scholar leaves no contact details', async () => {
   const own = await owner();
   await getAuth().createUser({ uid: 'schfake', email: 'mufti@scholar.test', emailVerified: false }).catch(() => undefined);
-  assert.equal(await code(own('adminScholarSave', { email: 'mufti@scholar.test', name: 'X', title: 'Mufti', madhab: 'hanafi' })),
-    'functions/failed-precondition');
+  assert.deepEqual(await own('adminScholarSave', { email: 'mufti@scholar.test', name: 'X', title: 'Mufti', madhab: 'hanafi' }),
+    { uid: null, invited: true }, 'only an invitation, for whoever proves the address');
   assert.equal((await getAuth().getUser('schfake')).customClaims?.scholar, undefined);
+  assert.deepEqual(await (await user('schfake', {}))('expertJoin'), { expert: false });
+  assert.equal((await db.doc('scholars/schfake').get()).exists, false);
 
   await scholar('sch9', 'hanafi');
   await own('adminDeleteMember', { uid: 'sch9', confirm: 'sch9', reason: 'Asked to leave' });
@@ -357,4 +369,86 @@ test('a relationship advisor has a desk of their own, and an app that does not k
   assert.equal(expert.city, 'Pune');
   const page = await member('qaExpert', { id: expert.id });
   assert.deepEqual([page.studies, page.answers.map((a: any) => a.id)], [studies, [id]]);
+});
+
+/** Someone signing in to the app for the first time with an email they proved. */
+async function firstSignIn(uid: string, email: string) {
+  await getAuth().createUser({ uid, email, emailVerified: true });
+  return user(uid, {});
+}
+const claimsOf = async (uid: string) => (await getAuth().getUser(uid)).customClaims ?? {};
+
+test('the owner adds an expert by email alone, and their first sign-in in the app opens their desk', async () => {
+  const own = await owner();
+  const form = { email: 'New.Mufti@scholar.test', name: 'Name qinv1', title: 'Mufti', madhab: 'shafii', about: 'Teaches fiqh.', city: 'Pune' };
+  assert.deepEqual(await own('adminScholarSave', form), { uid: null, invited: true });
+  await own('adminScholarSave', { ...form, city: 'Delhi' });
+  const waiting = (await own('adminScholars')).scholars.filter((s: any) => s.email === 'new.mufti@scholar.test');
+  assert.deepEqual(waiting.map((s: any) => [s.uid, s.invited, s.city, s.answered]), [['', true, 'Delhi', 0]]);
+
+  const stranger = await firstSignIn('qinv0', 'other@scholar.test');
+  assert.deepEqual(await stranger('expertJoin'), { expert: false });
+  const joined = await firstSignIn('qinv1', 'new.mufti@scholar.test');
+  assert.equal(await code(joined('scholarQueue')), 'functions/permission-denied', 'not before the invitation is taken up');
+  assert.deepEqual(await joined('expertJoin'), { expert: true });
+  assert.deepEqual(await joined('expertJoin'), { expert: true }, 'asking twice changes nothing');
+  assert.equal((await claimsOf('qinv1')).scholar, true);
+  assert.equal((await db.doc('accounts/qinv1').get()).data()?.expert, true);
+
+  const { me } = await (await user('qinv1', await claimsOf('qinv1')))('scholarQueue');
+  assert.deepEqual([me.name, me.madhab, me.about, me.city, me.trusted, typeof me.since], ['Name qinv1', 'shafii', 'Teaches fiqh.', 'Delhi', false, 'number']);
+  const after = (await own('adminScholars')).scholars.filter((s: any) => s.email === 'new.mufti@scholar.test');
+  assert.deepEqual(after.map((s: any) => [s.uid, s.invited]), [['qinv1', false]], 'listed once');
+  // Their account is not an empty one made by mistake, and they are not asked to finish a profile.
+  assert.deepEqual(await joined('findMyAccount'), { found: false });
+  assert.equal((await joined('exportMyData')).expertPage.name, 'Name qinv1');
+});
+
+test('an invitation can be taken back, and the admin website takes one up as well', async () => {
+  const own = await owner();
+  const form = { name: 'Name qinv2', title: 'Alim', madhab: 'maliki' };
+  await own('adminScholarSave', { ...form, email: 'qinv2@scholar.test' });
+  await own('adminScholarSave', { ...form, email: 'qinv2@scholar.test', active: false });
+  assert.equal(await code(own('adminScholarSave', { ...form, email: 'qinv2@scholar.test', active: false })), 'functions/not-found');
+  assert.deepEqual(await (await firstSignIn('qinv2', 'qinv2@scholar.test'))('expertJoin'), { expert: false });
+
+  await own('adminScholarSave', { ...form, email: 'qinv3@scholar.test' });
+  const session = await (await firstSignIn('qinv3', 'qinv3@scholar.test'))('adminSession');
+  assert.deepEqual([session.role, session.scholar, session.promoted], ['none', true, true]);
+
+  // Switched off: the app sees it on the account, and asking again does not open the desk.
+  await own('adminScholarSave', { ...form, email: 'qinv3@scholar.test', active: false });
+  assert.equal((await db.doc('accounts/qinv3').get()).data()?.expert, false);
+  assert.deepEqual(await (await user('qinv3', {}))('expertJoin'), { expert: false });
+});
+
+test('an expert hears about a new question and what became of their answer, and never who asked', async () => {
+  const own = await owner();
+  const member = await user('qn1', { approved: true });
+  const sch = await scholar('schn1', 'hanbali');
+  await scholar('schn2', 'maliki');
+  const off = 'schn3';
+  await scholar(off, 'hanbali');
+  await own('adminScholarSave', { email: `${off}@scholar.test`, name: 'Off', title: 'Mufti', madhab: 'hanbali', active: false });
+  const news = async (uid: string) => (await db.collection(`accounts/${uid}/notifications`).where('type', '==', 'expert').get()).docs
+    .map((d) => d.data()).sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+
+  const { id } = await member('qaAsk', { category: 'nikah', madhab: 'hanbali', text: QUESTION });
+  assert.equal((await news('schn1')).length, 0, 'nothing until the team lets it through');
+  await own('adminQaDecide', { id, action: 'accept' });
+  assert.deepEqual((await news('schn1')).map((n) => [n.title, n.deepLink]), [['A new question for you', `/expert/q/${id}`]]);
+  assert.equal((await news('schn2')).length + (await news(off)).length, 0, 'not another desk, and nobody switched off');
+
+  await sch('scholarClaim', { id });
+  const taken = (await sch('scholarQueue')).open.find((q: any) => q.id === id);
+  assert.equal(taken.dueAt - taken.assignedAt, 3 * 86400000);
+  await sch('scholarAnswer', { id, body: BODY, references: REFS });
+  await own('adminQaCheck', { id, action: 'return', note: 'Please add the page number.' });
+  await sch('scholarAnswer', { id, body: BODY, references: REFS });
+  await own('adminQaCheck', { id, action: 'publish' });
+  await own('adminQaRemove', { id, reason: 'Checking the reference' });
+  const all = await news('schn1');
+  assert.deepEqual(all.map((n) => n.title),
+    ['A new question for you', 'Your answer came back', 'Your answer is published', 'Your answer was taken down']);
+  assert.equal(JSON.stringify(all).includes('qn1'), false);
 });

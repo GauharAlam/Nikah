@@ -17,8 +17,12 @@
 // the owner added there answer them. An app that does not know a kind never
 // gets it: `qaList` and `qaExperts` leave it out unless asked.
 //
+// The owner adds an expert by email. If nobody has proved that email yet, the
+// page waits in `expertInvites` and is taken up by whoever proves it, in the
+// app or on the website. In the app an expert gets a desk of their own.
+//
 // Everything here is read and written through these functions: the rules
-// give clients no access to `qa`, `qaOwners` or `scholars`.
+// give clients no access to `qa`, `qaOwners`, `scholars` or `expertInvites`.
 import { getAuth } from 'firebase-admin/auth';
 import { DocumentSnapshot, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -33,6 +37,8 @@ const millis = (v: unknown): number | null => (v instanceof Timestamp ? v.toMill
 const qaRef = (id: string) => db.doc(`qa/${id}`);
 const ownerRef = (id: string) => db.doc(`qaOwners/${id}`);
 const scholarRef = (uid: string) => db.doc(`scholars/${uid}`);
+/** An expert's page, waiting under their email until they prove it. An email may hold a slash. */
+const expertInviteRef = (email: string) => db.doc(`expertInvites/${encodeURIComponent(email)}`);
 const helpfulRef = (uid: string, id: string) => accountRef(uid).collection('qaHelpful').doc(id);
 
 function trimmed(v: unknown, name: string, max: number): string {
@@ -241,9 +247,9 @@ export const qaReport = onCall(async (req) => {
 /** A scholar the owner added and has not switched off. */
 async function scholarOf(req: CallableRequest): Promise<{ uid: string; s: FirebaseFirestore.DocumentData }> {
   const uid = uidOf(req);
-  if (req.auth?.token.scholar !== true) throw new HttpsError('permission-denied', 'Scholars only.');
+  if (req.auth?.token.scholar !== true) throw new HttpsError('permission-denied', 'Only the people our team added can answer.');
   const s = (await scholarRef(uid).get()).data();
-  if (!s || s.active !== true) throw new HttpsError('permission-denied', 'Your scholar access is switched off.');
+  if (!s || s.active !== true) throw new HttpsError('permission-denied', 'Your right to answer is switched off.');
   return { uid, s };
 }
 
@@ -258,6 +264,14 @@ function scholarItem(d: DocumentSnapshot) {
   };
 }
 
+/** Tells everyone who can answer [desk] that a question waits. Reads before it writes, so call it first in [tx]. */
+async function tellDesk(tx: FirebaseFirestore.Transaction, desk: string, id: string): Promise<void> {
+  const experts = await tx.get(db.collection('scholars').where('madhab', '==', desk).limit(200));
+  for (const e of experts.docs) {
+    if (e.data().active === true) notify(tx, e.id, 'expert', 'A new question for you', 'Open it to read it and answer.', `/expert/q/${id}`);
+  }
+}
+
 const claimLapsed = (q: FirebaseFirestore.DocumentData): boolean =>
   !q.assignedTo || (millis(q.assignedAt) ?? 0) < Date.now() - CLAIM_DAYS * DAY;
 
@@ -269,15 +283,20 @@ export const scholarQueue = onCall(async (req) => {
     db.collection('qa').where('answer.scholar', '==', uid).limit(200).get(),
   ]);
   const waiting = open.docs.filter((d) => d.data().assignedTo === uid || claimLapsed(d.data()));
-  // A claim another scholar let lapse shows as free, without naming them.
+  // A claim another scholar let lapse shows as free, without naming them or what they wrote.
   const own = (d: DocumentSnapshot) => {
     const item = scholarItem(d);
-    return item.assignedTo === uid ? item : { ...item, assignedTo: null, assignedAt: null };
+    if (item.assignedTo !== uid) return { ...item, assignedTo: null, assignedAt: null, dueAt: null, returnNote: null, draft: null };
+    // When it goes back to the others if they do not answer.
+    return { ...item, dueAt: item.status === 'open' && item.assignedAt !== null ? item.assignedAt + CLAIM_DAYS * DAY : null };
   };
   const byAge = (a: { askedAt: number | null }, b: { askedAt: number | null }) => (a.askedAt ?? 0) - (b.askedAt ?? 0);
   return {
     me: {
       name: s.name, title: s.title, madhab: s.madhab, trusted: s.trusted === true, answered: s.answered ?? 0,
+      // Their own page, in full: what members see of it depends on showInstitution.
+      about: s.about ?? '', languages: s.languages ?? [], city: s.city ?? '', studies: s.studies ?? [], work: s.work ?? [],
+      showInstitution: s.showInstitution === true, enrolment: s.enrolment ?? '', barCouncil: s.barCouncil ?? '', since: millis(s.addedAt),
     },
     open: waiting.map(own).sort(byAge),
     answered: answered.docs.map(own)
@@ -297,8 +316,12 @@ export const scholarClaim = onCall(async (req) => {
       if (q.assignedTo === uid) tx.update(qaRef(id), { assignedTo: FieldValue.delete(), assignedAt: FieldValue.delete() });
       return;
     }
-    if (q.assignedTo !== uid && !claimLapsed(q)) throw new HttpsError('failed-precondition', 'Another scholar is answering this one.');
-    tx.update(qaRef(id), { assignedTo: uid, assignedAt: FieldValue.serverTimestamp() });
+    if (q.assignedTo !== uid && !claimLapsed(q)) throw new HttpsError('failed-precondition', 'Someone else is answering this one.');
+    tx.update(qaRef(id), {
+      assignedTo: uid, assignedAt: FieldValue.serverTimestamp(),
+      // What the last person wrote, and the team's note on it, was for them alone.
+      ...(q.assignedTo === uid ? {} : { returnNote: FieldValue.delete(), draft: FieldValue.delete() }),
+    });
   });
   return { ok: true };
 });
@@ -335,7 +358,7 @@ export const scholarAnswer = onCall(async (req) => {
     const snap = await tx.get(qaRef(id));
     const q = snap.data();
     if (!q || q.status !== 'open' || q.madhab !== s.madhab) throw new HttpsError('not-found', 'This question is not open for you.');
-    if (q.assignedTo !== uid && !claimLapsed(q)) throw new HttpsError('failed-precondition', 'Another scholar is answering this one.');
+    if (q.assignedTo !== uid && !claimLapsed(q)) throw new HttpsError('failed-precondition', 'Someone else is answering this one.');
     if (trusted) await tellAsker(tx, id, 'Your question was answered', answeredText(q.madhab));
     tx.update(qaRef(id), {
       answer: { body, references: refs, scholar: uid, name: s.name, title: s.title, madhab: s.madhab, at: FieldValue.serverTimestamp() },
@@ -397,6 +420,7 @@ export const adminQaDecide = onCall(async (req) => {
       if (!R.isDeskCategory(madhab ?? q.madhab, category ?? q.category)) {
         throw new HttpsError('invalid-argument', 'That topic does not go with who should answer. Choose another topic.');
       }
+      await tellDesk(tx, madhab ?? q.madhab, id);
       tx.update(qaRef(id), {
         status: 'open', reviewedBy: actor, reviewedAt: FieldValue.serverTimestamp(),
         ...(category ? { category } : {}), ...(madhab ? { madhab } : {}),
@@ -419,9 +443,11 @@ export const adminQaCheck = onCall(async (req) => {
     if (!q || q.status !== 'answered' || !q.answer) throw new HttpsError('failed-precondition', 'There is no answer waiting here.');
     if (action === 'publish') {
       await tellAsker(tx, id, 'Your question was answered', answeredText(q.madhab));
+      notify(tx, q.answer.scholar, 'expert', 'Your answer is published', 'Our team read it and sent it on.', '/expert/answers');
       tx.update(qaRef(id), published(q));
       countAnswer(tx, q.answer.scholar);
     } else {
+      notify(tx, q.answer.scholar, 'expert', 'Your answer came back', 'Read the note from our team, then send it again.', `/expert/q/${id}`);
       // Back to the same scholar, with their words kept as a draft to edit.
       tx.update(qaRef(id), {
         status: 'open', returnNote: note, assignedAt: FieldValue.serverTimestamp(),
@@ -441,6 +467,9 @@ export const adminQaRemove = onCall(async (req) => {
   await db.runTransaction(async (tx) => {
     const q = (await tx.get(qaRef(id))).data();
     if (!q || q.status !== 'published') throw new HttpsError('failed-precondition', 'Only a published answer can be taken down.');
+    if (q.answer?.scholar) {
+      notify(tx, q.answer.scholar, 'expert', 'Your answer was taken down', 'Write to our team if you want to know more.', '/expert/answers');
+    }
     tx.update(qaRef(id), { status: 'removed', listed: false, removedReason: reason, removedAt: FieldValue.serverTimestamp() });
     audit(tx, actor, 'qa_remove', id, reason);
   });
@@ -459,13 +488,14 @@ export const adminQaSeed = onCall(async (req) => {
   const problem = R.qaQuestionProblem(text);
   if (problem) throw new HttpsError('invalid-argument', problem);
   const ref = db.collection('qa').doc();
-  const batch = db.batch();
-  batch.set(ref, {
-    category, madhab, text: (text as string).trim(), public: true, seeded: true, status: 'open',
-    askedAt: FieldValue.serverTimestamp(), helpful: 0, reports: 0, listed: false, reviewedBy: actor,
+  await db.runTransaction(async (tx) => {
+    await tellDesk(tx, madhab, ref.id);
+    tx.set(ref, {
+      category, madhab, text: (text as string).trim(), public: true, seeded: true, status: 'open',
+      askedAt: FieldValue.serverTimestamp(), helpful: 0, reports: 0, listed: false, reviewedBy: actor,
+    });
+    audit(tx, actor, 'qa_seed', ref.id);
   });
-  audit(batch, actor, 'qa_seed', ref.id);
-  await batch.commit();
   return { id: ref.id };
 });
 
@@ -473,12 +503,16 @@ export const adminQaSeed = onCall(async (req) => {
 
 export const adminScholars = onCall(async (req) => {
   ownerUid(req);
-  const snap = await db.collection('scholars').limit(200).get();
+  const [added, invited] = await Promise.all([
+    db.collection('scholars').limit(200).get(), db.collection('expertInvites').limit(200).get(),
+  ]);
   return {
-    scholars: snap.docs.map((d) => {
+    scholars: [...added.docs, ...invited.docs].map((d) => {
       const s = d.data();
+      // An invited person has no account yet, so no id.
+      const waits = d.ref.parent.id === 'expertInvites';
       return {
-        uid: d.id, email: s.email ?? null, name: s.name, title: s.title, madhab: s.madhab, institution: s.institution ?? '',
+        uid: waits ? '' : d.id, invited: waits, email: s.email ?? null, name: s.name, title: s.title, madhab: s.madhab, institution: s.institution ?? '',
         paid: s.paid === true, trusted: s.trusted === true, active: s.active === true, answered: s.answered ?? 0,
         addedAt: millis(s.addedAt), about: s.about ?? '', languages: s.languages ?? [],
         studies: s.studies ?? [], work: s.work ?? [], showInstitution: s.showInstitution === true, enrolment: s.enrolment ?? '', barCouncil: s.barCouncil ?? '', city: s.city ?? '',
@@ -518,8 +552,10 @@ function pageFields(d: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * Adds a scholar, legal expert or relationship advisor, or changes one. They sign in to the admin
- * website with this email, where they see only their own queue. Members see
+ * Adds a scholar, legal expert or relationship advisor, or changes one. They
+ * sign in to the app (or the admin website) with this email and see only
+ * their own questions. An email nobody has proved yet becomes an invitation,
+ * so they need not sign in first. Members see
  * their page: name, title, madhab, languages and a few words about them, and
  * where they studied and work only if they agreed. Email and payment stay here.
  */
@@ -540,25 +576,74 @@ export const adminScholarSave = onCall(async (req) => {
   if (d.madhab === R.QA_ADVISOR && !(Array.isArray(page.studies) && page.studies.length > 0)) {
     throw new HttpsError('invalid-argument', 'Write what they studied, such as a degree in psychology or a course in counselling.');
   }
-  const user = await getAuth().getUserByEmail(email).catch(() => null);
-  if (!user) throw new HttpsError('not-found', 'Nobody has signed in with that email yet. Ask them to sign in to this website once.');
   const active = d.active !== false;
-  // Anyone can type an address. Only its owner can prove it.
-  if (active && !user.emailVerified) throw new HttpsError('failed-precondition', 'That email is not verified yet. Ask them to sign in to this website with Google.');
-  const { scholar: _drop, ...rest } = user.customClaims ?? {};
-  await getAuth().setCustomUserClaims(user.uid, active ? { ...rest, scholar: true } : rest);
-  if (!active) await getAuth().revokeRefreshTokens(user.uid);
-  const before = await scholarRef(user.uid).get();
-  const batch = db.batch();
-  batch.set(scholarRef(user.uid), {
-    email, name, title: d.title, madhab: d.madhab, institution, paid: d.paid === true, trusted: d.trusted === true, active,
-    ...page, updatedAt: FieldValue.serverTimestamp(),
-    ...(before.exists ? {} : { addedAt: FieldValue.serverTimestamp(), addedBy: owner, answered: 0 }),
-  }, { merge: true });
-  audit(batch, owner, before.exists ? 'scholar_update' : 'scholar_add', user.uid, `${d.title} ${name}, ${d.madhab}${active ? '' : ', off'}`);
-  await batch.commit();
-  return { uid: user.uid };
+  const fields = {
+    email, name, title: d.title, madhab: d.madhab, institution, paid: d.paid === true, trusted: d.trusted === true, active, ...page,
+  };
+  const user = await getAuth().getUserByEmail(email).catch(() => null);
+  // Anyone can type an address. Only its owner can prove it, so until then it stays an invitation.
+  // An account made only to prove an email for someone (`proofFor`) goes away again, so it never counts.
+  const known = user !== null && user.customClaims?.proofFor === undefined
+    && (user.emailVerified || (await scholarRef(user.uid).get()).exists);
+  if (!known || (active && !user.emailVerified)) {
+    const invite = await expertInviteRef(email).get();
+    const batch = db.batch();
+    if (active) {
+      batch.set(invite.ref, {
+        ...fields, updatedAt: FieldValue.serverTimestamp(),
+        ...(invite.exists ? {} : { addedAt: FieldValue.serverTimestamp(), addedBy: owner }),
+      }, { merge: true });
+    } else {
+      if (!invite.exists) throw new HttpsError('not-found', 'There is nobody with that email here yet.');
+      batch.delete(invite.ref);
+    }
+    audit(batch, owner, active ? 'scholar_invite' : 'scholar_invite_withdrawn', 'expertInvites', `${email}, ${d.title} ${name}, ${d.madhab}`);
+    await batch.commit();
+    return { uid: null, invited: active };
+  }
+  await enroll(user.uid, fields, owner, owner);
+  return { uid: user.uid, invited: false };
 });
+
+/** Writes an expert's page and gives or takes the right to answer. [by] is the owner who added them. */
+async function enroll(uid: string, fields: Record<string, unknown> & { email: string; active: boolean }, by: string, actor: string): Promise<void> {
+  const { active, email } = fields;
+  const before = await scholarRef(uid).get();
+  const batch = db.batch();
+  batch.set(scholarRef(uid), {
+    ...fields, updatedAt: FieldValue.serverTimestamp(),
+    ...(before.exists ? {} : { addedAt: FieldValue.serverTimestamp(), addedBy: by, answered: 0 }),
+  }, { merge: true });
+  // The app watches this, so the desk opens or closes at once. The claim is what counts.
+  batch.set(accountRef(uid), { expert: active }, { merge: true });
+  batch.delete(expertInviteRef(email));
+  audit(batch, actor, before.exists ? 'scholar_update' : 'scholar_add', uid, `${fields.title} ${fields.name}, ${fields.madhab}${active ? '' : ', off'}`);
+  const { scholar: _drop, ...rest } = (await getAuth().getUser(uid)).customClaims ?? {};
+  // The claim first: the app fetches it again as soon as it sees the account change.
+  await getAuth().setCustomUserClaims(uid, active ? { ...rest, scholar: true } : rest);
+  await batch.commit();
+  // No session is ended when they are switched off: every call of theirs reads `active` first,
+  // and they may be a member too.
+}
+
+/**
+ * Takes up the invitation waiting for the email in [token], once it is proved.
+ * Whether this person answers questions, now or already.
+ */
+export async function takeUpExpertInvite(uid: string, token: { email?: string; email_verified?: boolean }): Promise<boolean> {
+  if (token.email && token.email_verified === true) {
+    const invite = (await expertInviteRef(token.email.toLowerCase()).get()).data();
+    if (invite) {
+      const { addedBy, addedAt: _at, updatedAt: _updated, ...fields } = invite;
+      await enroll(uid, fields as Parameters<typeof enroll>[1], addedBy, uid);
+      return true;
+    }
+  }
+  return (await scholarRef(uid).get()).data()?.active === true;
+}
+
+/** Asked by the app when someone new signs in: whether the owner added them as an expert. */
+export const expertJoin = onCall(async (req) => ({ expert: await takeUpExpertInvite(uidOf(req), req.auth!.token) }));
 
 /**
  * On account deletion. An answered public question stays, since it never
@@ -581,6 +666,12 @@ export async function forgetScholar(uid: string): Promise<void> {
   if (!(await scholarRef(uid).get()).exists) return;
   const gone = ['email', 'institution', 'studies', 'work', 'about', 'languages', 'enrolment', 'barCouncil', 'city'];
   await scholarRef(uid).update({ active: false, ...Object.fromEntries(gone.map((f) => [f, FieldValue.delete()])) });
+}
+
+/** An expert's own page, for their data export. */
+export async function expertPageOf(uid: string): Promise<Record<string, unknown> | null> {
+  const { addedBy: _by, ...page } = (await scholarRef(uid).get()).data() ?? {};
+  return page.name ? page : null;
 }
 
 /** The member's own questions, for their data export. */

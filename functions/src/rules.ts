@@ -155,7 +155,7 @@ export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
   suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions', qa: 'account',
-  support: 'account',
+  support: 'account', expert: 'questions',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -250,6 +250,16 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Open the chat to read it.": ["पढ़ने के लिए चैट खोलें।", "Padhne ke liye chat kholein."],
   "A relationship advisor answered your question.": ["रिश्ते के सलाहकार ने आपके सवाल का जवाब दिया।", "Rishte ke salahkaar ne aapke sawal ka jawab diya."],
   "A legal expert answered your question.": ["एक क़ानूनी जानकार ने आपके सवाल का जवाब दिया।", "Ek legal expert ne aapke sawal ka jawab diya."],
+  "A new question for you": ["आपके लिए एक नया सवाल", "Aapke liye ek naya sawal"],
+  "Open it to read it and answer.": ["पढ़ने और जवाब देने के लिए खोलें।", "Padhne aur jawab dene ke liye kholein."],
+  "Your answer is published": ["आपका जवाब पहुँच गया", "Aapka jawab pahunch gaya"],
+  "Our team read it and sent it on.": ["हमारी टीम ने इसे पढ़कर आगे भेज दिया।", "Hamari team ne ise padh kar aage bhej diya."],
+  "Your answer came back": ["आपका जवाब वापस आया है", "Aapka jawab wapas aaya hai"],
+  "Read the note from our team, then send it again.": [
+    "हमारी टीम का नोट पढ़ें, फिर दोबारा भेजें।", "Hamari team ka note padhein, phir dobara bhejein.",
+  ],
+  "Your answer was taken down": ["आपका जवाब हटा दिया गया", "Aapka jawab hata diya gaya"],
+  "Write to our team if you want to know more.": ["ज़्यादा जानने के लिए हमारी टीम को लिखें।", "Zyada jaanne ke liye hamari team ko likhein."],
   "Your question was answered": ["आपके सवाल का जवाब आ गया", "Aapke sawal ka jawab aa gaya"],
   "A scholar answered your question with references.": [
     "एक आलिम ने हवालों के साथ आपके सवाल का जवाब दिया।",

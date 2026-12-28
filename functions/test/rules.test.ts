@@ -1219,6 +1219,8 @@ test('a legal topic goes with the legal desk and a fiqh topic with a madhab, and
   assert.equal(r.expertId('abc'), r.expertId('abc'));
   assert.ok(!r.expertId('abc').includes('abc') && r.expertId('abc').length === 24);
   assert.equal(r.NOTIFICATION_CATEGORIES.support, 'account');
+  assert.equal(r.wantsPush({ questions: false }, 'expert'), false, 'an expert may turn new questions off');
+  for (const t of ['Open it to read it and answer.', 'Our team read it and sent it on.', 'Read the note from our team, then send it again.', 'Write to our team if you want to know more.']) assert.ok(r.PUSH_TEXT[t], t);
   for (const t of ['The Nikah team replied', 'Open the chat to read it.', 'A legal expert answered your question.', 'A relationship advisor answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
 });
 
