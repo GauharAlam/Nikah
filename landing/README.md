@@ -34,8 +34,7 @@ link in the header and footer of `src/layout.html`.
 
 ## Brand
 
-Still the green palette. The app is teal and gold from build 19, and the site follows with it, see
-[OPEN_ITEMS.md](../docs/OPEN_ITEMS.md). Every colour in `styles.css` is a token, with the name it has in
+Teal and gold, the same as the app. Every colour in `styles.css` is a token, with the name it has in
 `lib/theme/app_theme.dart` (`--brand` is `AppTheme.brand`, `--rose` is
 `AppTheme.rose`, and so on). The hero uses `AppTheme.brandWash`. Text is Plus Jakarta Sans and
 headings are DM Serif Display, the same files the app bundles (`fonts/OFL.txt` and

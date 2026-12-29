@@ -13,13 +13,13 @@
     .steps li { counter-increment: step; position: relative; padding: 0 0 12px 40px; }
     .steps li::before {
       content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
-      background: var(--green); color: #fff; font-weight: 800; font-size: 14px; text-align: center; line-height: 28px;
+      background: var(--brand); color: var(--on-brand); font-weight: 800; font-size: 14px; text-align: center; line-height: 28px;
     }
     a.button {
-      display: inline-block; margin-top: 10px; padding: 13px 22px; border-radius: 999px; background: var(--green);
-      color: #fff; font-weight: 700; text-decoration: none;
+      display: inline-block; margin-top: 10px; padding: 13px 22px; border-radius: 999px; background: var(--brand);
+      color: var(--on-brand); font-weight: 700; text-decoration: none;
     }
-    a.button.light { background: var(--card); color: var(--green); border: 1px solid var(--line); }
+    a.button.light { background: var(--card); color: var(--brand); border: 1px solid var(--line); }
     .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   </style>
 </head>

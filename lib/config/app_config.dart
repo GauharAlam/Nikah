@@ -29,7 +29,7 @@ class AppConfig {
 
   /// This build's number, the part after + in pubspec.yaml. The team can
   /// require a newer one from admin Settings. A test keeps the two the same.
-  static const int build = 18;
+  static const int build = 19;
 
   /// The version as members see it, such as 1.0.0+17. The first part is the
   /// part before + in pubspec.yaml, and the same test checks it.
