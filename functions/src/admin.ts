@@ -13,6 +13,7 @@ import { startDeletion } from './account';
 import { legalHoldOf } from './legal';
 import { takeUpExpertInvite } from './qa';
 import { publicReportId } from './safety';
+import { giveRole, owners, staffInviteRef, takeUpStaffRole } from './staff';
 import * as R from './rules';
 import { getStorage } from 'firebase-admin/storage';
 import {
@@ -21,7 +22,6 @@ import {
 } from './shared';
 
 const DAY = 86400000;
-const owners = (): string[] => R.parseAdminEmails(process.env.ADMIN_EMAILS);
 
 /** Staff never act on their own account from here. */
 function notSelf(actor: string, target: string): void {
@@ -35,44 +35,12 @@ async function setApprovedClaim(uid: string, approved: boolean): Promise<void> {
   if (user) await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved });
 }
 
-/** An invitation to the team, kept under the email until its person proves it. An email may hold a slash. */
-const inviteRef = (email: string) => db.doc(`staffInvites/${encodeURIComponent(email)}`);
-
 /** Who is signed in to the admin website, and what they may do. */
 export const adminSession = onCall(async (req) => {
   const uid = anyUid(req);
   const token = req.auth!.token;
-  let role = R.roleOf(token as Record<string, unknown>);
-  let promoted = false;
-  if (role !== 'admin' && R.isOwner(token.email, token.email_verified, owners())) {
-    const user = await getAuth().getUser(uid);
-    await getAuth().setCustomUserClaims(uid, R.claimsForRole(user.customClaims, 'admin'));
-    await db.doc(`staff/${uid}`).set({
-      email: token.email, role: 'admin', owner: true, addedBy: 'ADMIN_EMAILS', updatedAt: FieldValue.serverTimestamp(),
-    }, { merge: true });
-    const batch = db.batch();
-    audit(batch, uid, 'owner_promoted', uid);
-    await batch.commit();
-    role = 'admin';
-    promoted = true;
-  }
-  // An invitation is taken up by whoever proves the address: Google, or the link in our email.
-  if (role === 'none' && token.email && token.email_verified === true) {
-    const email = token.email.toLowerCase();
-    const invite = (await inviteRef(email).get()).data();
-    const given = R.invitedRole(invite, Date.now());
-    if (given) {
-      const user = await getAuth().getUser(uid);
-      await getAuth().setCustomUserClaims(uid, R.claimsForRole(user.customClaims, given));
-      const batch = db.batch();
-      batch.set(db.doc(`staff/${uid}`), { email, role: given, addedBy: invite!.by, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      batch.delete(inviteRef(email));
-      audit(batch, uid, 'invite_accepted', uid, `${email}, ${given}`);
-      await batch.commit();
-      role = given;
-      promoted = true;
-    }
-  }
+  const { role, promoted: given } = await takeUpStaffRole(uid, token);
+  let promoted = given;
   // A scholar or other expert the owner added by email may start here as well as in the app.
   const scholar = token.scholar === true || (!R.isUnprovedPassword(token) && await takeUpExpertInvite(uid, token));
   if (scholar && token.scholar !== true) promoted = true;
@@ -736,23 +704,21 @@ export const adminSetRole = onCall(async (req) => {
     throw new HttpsError('failed-precondition', 'This person is an owner. Remove them from ADMIN_EMAILS first.');
   }
   if (!user?.emailVerified) return role === 'none' ? withdrawInvite(actor, email, user) : invite(actor, email, role, user);
-  await getAuth().setCustomUserClaims(user.uid, R.claimsForRole(user.customClaims, role));
+  await giveRole(user.uid, role, { email, addedBy: actor }, (batch) => {
+    batch.delete(staffInviteRef(email));
+    audit(batch, actor, `role_${role}`, user.uid, email);
+  });
   // A removed role ends their sessions now, not when their token expires.
   if (role === 'none') await getAuth().revokeRefreshTokens(user.uid);
-  const batch = db.batch();
-  batch.set(db.doc(`staff/${user.uid}`), { email, role, addedBy: actor, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  batch.delete(inviteRef(email));
-  audit(batch, actor, `role_${role}`, user.uid, email);
-  await batch.commit();
   return { ok: true, uid: user.uid, invited: false };
 });
 
 /** Keeps the role for [email] until they prove it. The account is made now, with no way in, so our email can reach it. */
 async function invite(actor: string, email: string, role: 'admin' | 'reviewer', user: UserRecord | null) {
-  const before = (await inviteRef(email).get()).data();
+  const before = (await staffInviteRef(email).get()).data();
   if (!user) await getAuth().createUser({ email });
   const batch = db.batch();
-  batch.set(inviteRef(email), {
+  batch.set(staffInviteRef(email), {
     email, role, by: actor, at: FieldValue.serverTimestamp(), expiresAt: Date.now() + R.STAFF_INVITE_DAYS * DAY,
     madeAccount: !user || before?.madeAccount === true,
   });
@@ -763,11 +729,11 @@ async function invite(actor: string, email: string, role: 'admin' | 'reviewer', 
 
 /** Takes an invitation back, with the empty account made for it. */
 async function withdrawInvite(actor: string, email: string, user: UserRecord | null) {
-  const before = (await inviteRef(email).get()).data();
+  const before = (await staffInviteRef(email).get()).data();
   if (!before) throw new HttpsError('not-found', 'There is no invitation for that email.');
   if (user && before.madeAccount === true && user.providerData.length === 0) await getAuth().deleteUser(user.uid);
   const batch = db.batch();
-  batch.delete(inviteRef(email));
+  batch.delete(staffInviteRef(email));
   audit(batch, actor, 'invite_withdrawn', 'staffInvites', email);
   await batch.commit();
   return { ok: true, uid: null, invited: false };

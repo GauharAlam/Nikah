@@ -156,6 +156,8 @@ export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
   suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions', qa: 'account',
   support: 'account', expert: 'questions',
+  // Work for the team. A report always comes: someone may be in trouble.
+  team_report: 'account', team_profile: 'teamProfiles', team_chat: 'teamChats', team_question: 'teamQuestions',
 };
 
 /** Whether a member wants a push for this kind of event. Everything is on by default. */
@@ -195,7 +197,19 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Your profile was checked": ["आपकी प्रोफ़ाइल जाँच ली गई", "Aapki profile check ho gayi"],
   "Our team checked your profile. Thank you.": ["हमारी टीम ने आपकी प्रोफ़ाइल जाँच ली। शुक्रिया।", "Hamari team ne aapki profile check kar li. Shukriya."],
   "New profile to check": ["जाँचने के लिए नई प्रोफ़ाइल", "Check karne ke liye nayi profile"],
-  "A new member is live. Check them on the admin site.": ["एक नया सदस्य लाइव है। एडमिन साइट पर जाँचें।", "Ek naya member live hai. Admin site par check karein."],
+  "A new member is live. Open it to check them.": ["एक नया सदस्य लाइव है। जाँचने के लिए खोलें।", "Ek naya member live hai. Check karne ke liye kholein."],
+  "It stays hidden until you check it.": ["आपकी जाँच तक यह छिपी रहेगी।", "Aapke check karne tak yeh chhupi rahegi."],
+  "Changes to check": ["जाँचने के लिए बदलाव", "Check karne ke liye badlav"],
+  "A member changed their live profile.": ["एक सदस्य ने अपनी लाइव प्रोफ़ाइल बदली है।", "Ek member ne apni live profile badli hai."],
+  "A document to check": ["जाँचने के लिए दस्तावेज़", "Check karne ke liye document"],
+  "A member sent a new file.": ["एक सदस्य ने नई फ़ाइल भेजी है।", "Ek member ne nayi file bheji hai."],
+  "New report": ["नई रिपोर्ट", "Nayi report"],
+  "New report, high priority": ["नई रिपोर्ट, बहुत ज़रूरी", "Nayi report, bahut zaroori"],
+  "Open it to see what happened.": ["क्या हुआ, देखने के लिए खोलें।", "Kya hua, dekhne ke liye kholein."],
+  "A member wrote to the team": ["एक सदस्य ने टीम को लिखा है", "Ek member ne team ko likha hai"],
+  "Open the chat to answer.": ["जवाब देने के लिए चैट खोलें।", "Jawab dene ke liye chat kholein."],
+  "New community question": ["कम्युनिटी में नया सवाल", "Community mein naya sawal"],
+  "Read it before an expert sees it.": ["जानकार तक पहुँचने से पहले इसे पढ़ें।", "Expert tak pahunchne se pehle ise padhein."],
   "Profile held for your check": ["आपकी जाँच के लिए रोकी गई प्रोफ़ाइल", "Aapke check ke liye roki gayi profile"],
   "A new profile has warning signs. It stays hidden until you check it.": ["एक नई प्रोफ़ाइल में चेतावनी के संकेत हैं। जाँच तक यह छिपी रहेगी।", "Ek nayi profile mein warning signs hain. Check tak yeh chhupi rahegi."],
   "Someone visited your profile": ["किसी ने आपकी प्रोफ़ाइल देखी", "Kisi ne aapki profile dekhi"],
@@ -1178,6 +1192,8 @@ export function visibleInDiscovery(h: Hidden, nowMillis: number): boolean {
 }
 
 export const REPORT_REASONS = ['Asked for money', 'Pushed investment or crypto', 'Asked to leave the app quickly', 'Fake profile', 'Already married', 'Inappropriate photos or messages', 'Harassment'];
+/** Money, or a marriage that already exists: these are looked at first. See docs/SAFETY_ESCALATION.md. */
+export const REPORT_REASONS_HIGH = ['Asked for money', 'Pushed investment or crypto', 'Already married'];
 export const REPORT_DETAILS_MAX = 500;
 export const REPORT_DECISIONS: Record<string, string> = { dismiss: 'dismissed', uphold: 'upheld' };
 
@@ -1835,6 +1851,27 @@ export function holdReasons(draft: Record<string, unknown>): string[] {
   if (!name) reasons.push('No name');
   return reasons;
 }
+
+/** What the team should look at twice in [draft]. Prompts, never verdicts: a person decides. */
+export function thingsToCheck(draft: Record<string, any>, docTypes: string[], isEdit: boolean, now: Date): string[] {
+  const age = typeof draft.dateOfBirth === 'number' ? ageOn(draft.dateOfBirth, now) : null;
+  return [
+    ...holdReasons(draft),
+    ...(age !== null && age < 18 ? ['Under 18. This profile must be rejected.'] : []),
+    ...(age !== null && age >= 18 && age < 21 ? ['Very young. Look at the date of birth on the ID.'] : []),
+    ...(docTypes.includes('name-proof') ? [] : ['No government ID yet']),
+    ...(isEdit || docTypes.includes(LIVE_PHOTO) ? [] : ['No live photo yet']),
+  ];
+}
+
+/** What the team sees of a profile on the phone. Their email and numbers stay on the server. */
+export const TEAM_PROFILE_FIELDS = [
+  'managedBy', 'gender', 'maritalStatus', 'marriageReadiness', 'height', 'homeCity', 'homeState', 'homeCountry',
+  'workSameAsHome', 'workCity', 'currentState', 'currentCountry', 'qualification', 'almaMaters', 'profession', 'company',
+  'careerDescription', 'sect', 'madhab', 'caste', 'familyLocation', 'familyValues', 'familyBackground', 'aboutMe',
+];
+export const teamFacts = (draft: Record<string, any>): Record<string, unknown> =>
+  Object.fromEntries(TEAM_PROFILE_FIELDS.filter((k) => draft[k] !== undefined && draft[k] !== '').map((k) => [k, draft[k]]));
 
 // ─── Paging through members ────────────────────────────────────────────────
 export const MEMBER_PAGE_SIZES = [25, 50, 100];

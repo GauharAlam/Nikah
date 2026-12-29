@@ -6,7 +6,7 @@ import { tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
   accountRef, approvedUid, audit, blockRef, closeMatch, countAttention, db, idArg, limits, logEvent, notify, rateLimit, refundCredit,
-  reviewerUid, stringArg, uidOf,
+  reviewerUid, stringArg, tellTeam, uidOf,
 } from './shared';
 
 export const updatePrivacy = onCall(async (req) => {
@@ -174,8 +174,16 @@ export const reportProfile = onCall(async (req) => {
   // Only in the reporter's history: the reported member never learns who.
   if (created) await logEvent(null, uid, 'reported', target, { reason, context });
   if (created) await applyReportCount(target);
+  if (created) await tellOfReport(ref, reason);
   return { ok: true };
 });
+
+/** Tells the team about a new report. Its link never says who made it, and the reported person is never told. */
+export async function tellOfReport(ref: FirebaseFirestore.DocumentReference, reason: string): Promise<void> {
+  const doc = await ref.get();
+  await tellTeam('report', R.REPORT_REASONS_HIGH.includes(reason) ? 'New report, high priority' : 'New report',
+    'Open it to see what happened.', `/team/report/${await publicReportId(doc)}`, doc.data()?.target);
+}
 
 /** Holds a profile once enough different members have reported it. */
 async function applyReportCount(target: string): Promise<void> {

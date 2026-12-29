@@ -147,6 +147,30 @@ export function notify(
   });
 }
 
+/** The work a notification for the team is about. Each may switch off all but reports. */
+export type TeamWork = 'report' | 'profile' | 'chat' | 'question';
+
+/**
+ * Tells the team that something waits. Everyone with a role gets it, except
+ * [except] (never told about themselves), and only admins when it is about a
+ * member's chat with the team. Written on its own after the member's action is
+ * saved, so a failure here never stops them.
+ */
+export async function tellTeam(
+  work: TeamWork, title: string, body: string, deepLink: string, except?: string,
+): Promise<void> {
+  try {
+    const roles = work === 'chat' ? ['admin'] : ['admin', 'reviewer'];
+    const staff = (await db.collection('staff').where('role', 'in', roles).get()).docs.filter((s) => s.id !== except);
+    if (staff.length === 0) return;
+    const batch = db.batch();
+    for (const s of staff) notify(batch, s.id, `team_${work}`, title, body, deepLink);
+    await batch.commit();
+  } catch (e) {
+    console.error('team not told', work, e);
+  }
+}
+
 type Writer = Transaction | FirebaseFirestore.WriteBatch;
 
 /**

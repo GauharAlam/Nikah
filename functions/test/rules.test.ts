@@ -1224,6 +1224,28 @@ test('a legal topic goes with the legal desk and a fiqh topic with a madhab, and
   for (const t of ['The Nikah team replied', 'Open the chat to read it.', 'A legal expert answered your question.', 'A relationship advisor answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
 });
 
+test('the team is told what to look at in a profile, and never sees an email or a number field', () => {
+  const draft = { fullName: 'Huma', aboutMe: 'Simple family.', dateOfBirth: Date.UTC(1998, 1, 1), email: 'a@b.co', phone: '+919876543210' };
+  const docs = ['name-proof', 'live-photo'];
+  assert.deepEqual(r.thingsToCheck(draft, docs, false, now), []);
+  assert.deepEqual(r.thingsToCheck(draft, [], false, now), ['No government ID yet', 'No live photo yet']);
+  assert.deepEqual(r.thingsToCheck(draft, ['name-proof'], true, now), [], 'a live member is not asked for a live photo again here');
+  const born = (years: number) => ({ ...draft, dateOfBirth: Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate() - 1) });
+  assert.match(r.thingsToCheck(born(17), docs, false, now)[0], /^Under 18/);
+  assert.match(r.thingsToCheck(born(20), docs, false, now)[0], /^Very young/);
+  assert.deepEqual(r.thingsToCheck(born(21), docs, false, now), []);
+  assert.deepEqual(r.teamFacts(draft), { aboutMe: 'Simple family.' });
+  for (const field of ['email', 'phone', 'waliPhone', 'photos', 'photoPaths', 'referredBy']) assert.ok(!r.TEAM_PROFILE_FIELDS.includes(field), field);
+});
+
+test('the team may turn off everything but reports, and every text it gets is translated', () => {
+  assert.equal(r.wantsPush({ teamProfiles: false }, 'team_profile'), false);
+  assert.equal(r.wantsPush({ teamChats: false }, 'team_chat'), false);
+  assert.equal(r.wantsPush({ teamQuestions: false }, 'team_question'), false);
+  assert.ok(r.wantsPush({ teamProfiles: false, teamChats: false, teamQuestions: false }, 'team_report'));
+  for (const t of ['New profile to check', 'Profile held for your check', 'Changes to check', 'A document to check', 'New report', 'New report, high priority', 'A member wrote to the team', 'New community question']) assert.ok(r.PUSH_TEXT[t], t);
+});
+
 test('what a scholar studied: both what and where, a real year, and no empty rows', () => {
   assert.deepEqual(
     r.expertStudies([{ course: ' Alim ', place: 'Darul Uloom Deoband', year: '2012' }, { course: '', place: ' ', year: '' }, { course: 'Ifta', place: 'Nadwa' }], now),

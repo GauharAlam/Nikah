@@ -3,6 +3,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
+import { tellOfReport } from './safety';
 import { accountRef, db, limits, logEvent, stringArg, uidOf } from './shared';
 
 export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}', async (event) => {
@@ -56,10 +57,12 @@ async function watchVolume(uid: string): Promise<void> {
     return next;
   });
   if (count === lim.suspiciousMessagesPerDay + 1) {
-    await db.doc(`reports/system_${uid}`).set({
+    const report = db.doc(`reports/system_${uid}`);
+    await report.set({
       reporter: 'system', target: uid, reason: 'High message volume', details: '', context: 'conversation',
       status: 'open', createdAt: FieldValue.serverTimestamp(),
     }, { merge: true });
+    await tellOfReport(report, 'High message volume');
   }
 }
 

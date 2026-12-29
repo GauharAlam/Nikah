@@ -10,7 +10,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { adminUid, audit, db, idArg, notify, rateLimit, stringArg, uidOf } from './shared';
+import { adminUid, audit, db, idArg, notify, rateLimit, stringArg, tellTeam, uidOf } from './shared';
 
 const DAY = 86400000;
 const supportRef = (uid: string) => db.doc(`support/${uid}`);
@@ -28,7 +28,7 @@ export const supportSend = onCall(async (req) => {
   const text = textArg(req.data?.text);
   await rateLimit(uid, 'support', R.SUPPORT_PER_DAY, DAY);
   const ref = supportRef(uid);
-  await db.runTransaction(async (tx) => {
+  const waited = await db.runTransaction(async (tx) => {
     const before = (await tx.get(ref)).data();
     tx.set(ref, {
       lastText: preview(text), lastFrom: 'member', lastAt: FieldValue.serverTimestamp(), waiting: true,
@@ -37,7 +37,10 @@ export const supportSend = onCall(async (req) => {
       ...(before ? {} : { createdAt: FieldValue.serverTimestamp(), unreadMember: 0 }),
     }, { merge: true });
     tx.set(ref.collection('messages').doc(), { from: 'member', text, at: FieldValue.serverTimestamp() });
+    return before?.waiting === true;
   });
+  // Once for each wait, not for every line they write.
+  if (!waited) await tellTeam('chat', 'A member wrote to the team', 'Open the chat to answer.', `/team/chat/${uid}`, uid);
   return { ok: true };
 });
 

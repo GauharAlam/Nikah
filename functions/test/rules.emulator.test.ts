@@ -249,6 +249,8 @@ test('purchases and the credit ledger are readable by their owner and written by
 test('notification settings accept known categories, and devices are server-written', async () => {
   await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { messages: false }));
   await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { billing: false }));
+  await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { teamProfiles: false, teamChats: false, teamQuestions: true }));
+  await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { teamReports: false }));
   await assertSucceeds(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { messages: false, lang: 'hi' }));
   await assertFails(setDoc(doc(member('a'), 'accounts/a/settings/notifications'), { lang: 'klingon' }));
   await assertFails(setDoc(doc(member('b'), 'accounts/a/settings/notifications'), { messages: false }));

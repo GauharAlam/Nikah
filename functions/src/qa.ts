@@ -27,7 +27,8 @@ import { getAuth } from 'firebase-admin/auth';
 import { DocumentSnapshot, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, adminUid, approvedUid, audit, db, idArg, notify, ownerUid, reviewerUid, stringArg, uidOf } from './shared';
+import { accountRef, adminUid, approvedUid, audit, db, idArg, notify, ownerUid, reviewerUid, stringArg, tellTeam, uidOf } from './shared';
+import { takeUpStaffRole } from './staff';
 
 const DAY = 86400000;
 /** A scholar who took a question and went quiet frees it for others after this long. */
@@ -103,6 +104,8 @@ export const qaAsk = onCall(async (req) => {
     // time on both would tell them who asked.
     tx.set(ownerRef(ref.id), { uid, at: FieldValue.serverTimestamp() });
   });
+  // Not left out if they are on the team themselves: that would tell the others who asked.
+  await tellTeam('question', 'New community question', 'Read it before an expert sees it.', `/team/question/${ref.id}`);
   return { id: ref.id };
 });
 
@@ -642,8 +645,12 @@ export async function takeUpExpertInvite(uid: string, token: { email?: string; e
   return (await scholarRef(uid).get()).data()?.active === true;
 }
 
-/** Asked by the app when someone new signs in: whether the owner added them as an expert. */
-export const expertJoin = onCall(async (req) => ({ expert: await takeUpExpertInvite(uidOf(req), req.auth!.token) }));
+/** Asked by the app when someone new signs in: whether the owner added them as an expert, or to the team. */
+export const expertJoin = onCall(async (req) => {
+  const uid = uidOf(req);
+  const expert = await takeUpExpertInvite(uid, req.auth!.token);
+  return { expert, team: (await takeUpStaffRole(uid, req.auth!.token)).role };
+});
 
 /**
  * On account deletion. An answered public question stays, since it never

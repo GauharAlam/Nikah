@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { issueSubjectCode } from './family';
 import { goLiveBeforeReview, holdForReview } from './review';
 import * as R from './rules';
-import { accountRef, activeUid, checkUpload, db, isBanned, limits, logEvent, rateLimit, stringArg, uidOf } from './shared';
+import { accountRef, activeUid, checkUpload, db, isBanned, limits, logEvent, rateLimit, stringArg, tellTeam, uidOf } from './shared';
 
 async function policyVersion(): Promise<string> {
   return (await db.doc('config/app').get()).data()?.policyVersion ?? R.POLICY_VERSION;
@@ -90,7 +90,12 @@ export const submitProfile = onCall(async (req) => {
     } catch (e) {
       // Saved and in the queue either way: if publishing fails, it waits for review as before.
       console.error('go live failed', uid, e);
+      await tellTeam('profile', 'New profile to check', 'It stays hidden until you check it.', `/team/profile/${uid}`, uid);
     }
+  }
+  // Every profile waits for the team while the setting asks for review first.
+  if (result.stage === 'submitted' && submitted && lim.reviewBeforeLive && !needsSubjectCode) {
+    await tellTeam('profile', 'New profile to check', 'It stays hidden until you check it.', `/team/profile/${uid}`, uid);
   }
   // The person the profile is about confirms from their own phone.
   if (result.stage === 'submitted' && needsSubjectCode) {
@@ -105,6 +110,8 @@ export const submitProfile = onCall(async (req) => {
 export const submitEdits = onCall(async (req) => {
   const uid = await activeUid(req);
   const lim = await limits();
+  // Sent again before the team looked: they were told already.
+  const waiting = (await db.doc(`submissions/${uid}`).get()).exists;
   await db.runTransaction(async (tx) => {
     const [draftSnap, accSnap] = await Promise.all([tx.get(db.doc(`drafts/${uid}`)), tx.get(accountRef(uid))]);
     const draft = draftSnap.data() as R.Draft | undefined;
@@ -124,6 +131,7 @@ export const submitEdits = onCall(async (req) => {
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
     }, { merge: true });
   });
+  if (!waiting) await tellTeam('profile', 'Changes to check', 'A member changed their live profile.', `/team/profile/${uid}`, uid);
   return { ok: true };
 });
 
@@ -169,6 +177,11 @@ export const submitDocument = onCall(async (req) => {
       });
     }
   });
+  // Files sent with a new profile are looked at together with it.
+  const [account, submission] = await Promise.all([accountRef(uid).get(), db.doc(`submissions/${uid}`).get()]);
+  if (account.data()?.stage === 'approved' && !submission.exists) {
+    await tellTeam('profile', 'A document to check', 'A member sent a new file.', `/team/profile/${uid}`, uid);
+  }
   return { status: 'pending' };
 });
 

@@ -5,7 +5,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
-  accountRef, adminUid, audit, checkUpload, db, idArg, isOwnerRequest, ledger, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg,
+  accountRef, adminUid, audit, checkUpload, db, idArg, isOwnerRequest, ledger, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg, tellTeam,
 } from './shared';
 
 /**
@@ -82,7 +82,6 @@ export async function goLiveBeforeReview(uid: string, draft: Record<string, any>
   const paths = photosOf(uid, draft);
   const [published, approvedDocs] = await Promise.all([publishPhotos(uid, paths, version), approvedDocsOf(uid)]);
   const blur = await blurFor(uid, draft, published);
-  const staff = await db.collection('staff').where('role', 'in', ['admin', 'reviewer']).get();
   // Suspended or held while the photos were copied: it waits in the queue instead.
   const account = (await accountRef(uid).get()).data();
   if (!R.inGoodStanding({ ...account, stage: 'approved' })) throw new Error('not in good standing');
@@ -98,13 +97,11 @@ export async function goLiveBeforeReview(uid: string, draft: Record<string, any>
   batch.set(db.doc(`submissions/${uid}`), { live: true }, { merge: true });
   notify(batch, uid, 'review', 'Your profile is live', 'Members can now see you. Our team will also check it soon.', '/home/discovery');
   logEvent(batch, uid, 'profile_live', undefined, { version });
-  for (const s of staff.docs) {
-    if (s.id !== uid) notify(batch, s.id, 'review', 'New profile to check', 'A new member is live. Check them on the admin site.', '/notifications');
-  }
   await batch.commit();
   await removeOldPublished(uid, [...published, ...blur]);
   const user = await getAuth().getUser(uid);
   await getAuth().setCustomUserClaims(uid, { ...(user.customClaims ?? {}), approved: true });
+  await tellTeam('profile', 'New profile to check', 'A new member is live. Open it to check them.', `/team/profile/${uid}`, uid);
 }
 
 /** The draft's photos, refused if any is not this member's own upload. */
@@ -116,15 +113,9 @@ function photosOf(uid: string, draft: Record<string, any>): string[] {
 
 /** A submission with warning signs: hidden until checked, and the team told why. */
 export async function holdForReview(uid: string, reasons: string[]): Promise<void> {
-  const staff = await db.collection('staff').where('role', 'in', ['admin', 'reviewer']).get();
-  const batch = db.batch();
-  batch.set(db.doc(`submissions/${uid}`), { holdReasons: reasons }, { merge: true });
-  for (const s of staff.docs) {
-    if (s.id !== uid) {
-      notify(batch, s.id, 'review', 'Profile held for your check', 'A new profile has warning signs. It stays hidden until you check it.', '/notifications');
-    }
-  }
-  await batch.commit();
+  await db.doc(`submissions/${uid}`).set({ holdReasons: reasons }, { merge: true });
+  await tellTeam('profile', 'Profile held for your check', 'A new profile has warning signs. It stays hidden until you check it.',
+    `/team/profile/${uid}`, uid);
 }
 
 export const listReviewQueue = onCall(async (req) => {
