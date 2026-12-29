@@ -25,12 +25,12 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
-# The app palette: #F4FFF7, #298F06, #000000, #CBEFA3, #FFFFFF.
-# LEAF is the mark on dark surfaces: light green, shading to the brand green.
-# GREEN is the mark on light surfaces. WASH is the deep green of the tiles.
-LEAF = ('#DDF7C0', '#B6E583', '#6CBF38')
-GREEN = '#298F06'
-WASH = ('#061C02', '#0B2E04', '#155A04')
+# The palette of the app, from lib/theme/app_theme.dart.
+# GOLD is the mark on dark surfaces, BRAND the mark on light ones, and WASH the
+# dark teal of the tiles.
+GOLD = ('#FCE3AE', '#F7CB73', '#E3AC45')
+BRAND = '#0B6B65'
+WASH = ('#042322', '#06302F', '#12625D')
 
 # The mark, in its own units. Each arch is an equilateral pointed arch: two
 # arcs whose radius is the arch's width.
@@ -80,11 +80,11 @@ def mark(fill_id, scale, cx, cy):
 def svg(size, body, background=''):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">
   <defs>
-    <linearGradient id="leaf" gradientUnits="userSpaceOnUse" x1="{-MARK_W / 2}" y1="{-MARK_H / 2}" x2="{MARK_W * 0.2}" y2="{MARK_H / 2}">
-      <stop offset="0" stop-color="{LEAF[0]}"/><stop offset="0.5" stop-color="{LEAF[1]}"/><stop offset="1" stop-color="{LEAF[2]}"/>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="{-MARK_W / 2}" y1="{-MARK_H / 2}" x2="{MARK_W * 0.2}" y2="{MARK_H / 2}">
+      <stop offset="0" stop-color="{GOLD[0]}"/><stop offset="0.5" stop-color="{GOLD[1]}"/><stop offset="1" stop-color="{GOLD[2]}"/>
     </linearGradient>
-    <linearGradient id="green" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
-      <stop offset="0" stop-color="{GREEN}"/><stop offset="1" stop-color="{GREEN}"/>
+    <linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
+      <stop offset="0" stop-color="{BRAND}"/><stop offset="1" stop-color="{BRAND}"/>
     </linearGradient>
     <linearGradient id="white" gradientUnits="userSpaceOnUse" x1="0" y1="{-MARK_H / 2}" x2="0" y2="{MARK_H / 2}">
       <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/>
@@ -107,30 +107,30 @@ def adaptive_foreground(size):
     # across. The mark's diagonal stays inside that circle.
     diagonal = math.hypot(MARK_W, MARK_H)
     scale = 0.60 * size / diagonal
-    return svg(size, mark('leaf', scale, size / 2, size / 2))
+    return svg(size, mark('gold', scale, size / 2, size / 2))
 
 
 def legacy_icon(size):
-    """The full icon for Android 7 and older: the deep green tile with the mark."""
+    """The full icon for Android 7 and older: the dark teal tile with the mark."""
     radius = size * 0.22
     tile = f'\n  <rect width="{size}" height="{size}" rx="{radius}" fill="url(#wash)"/>'
-    return svg(size, mark('leaf', 0.58 * size / MARK_H, size / 2, size / 2), tile)
+    return svg(size, mark('gold', 0.58 * size / MARK_H, size / 2, size / 2), tile)
 
 
 def store_icon(size):
     """Square and unrounded: Play and the web mask it themselves."""
     tile = f'\n  <rect width="{size}" height="{size}" fill="url(#wash)"/>'
-    return svg(size, mark('leaf', 0.56 * size / MARK_H, size / 2, size / 2), tile)
+    return svg(size, mark('gold', 0.56 * size / MARK_H, size / 2, size / 2), tile)
 
 
 def outputs(sites):
     res = 'android/app/src/main/res'
     densities = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
     files = {
-        'assets/brand/nikah-logo.png': fitted(512, 'leaf', 0.80),
-        'assets/brand/nikah-word-light.png': fitted(256, 'leaf', 0.86),
-        'assets/brand/nikah-word-dark.png': fitted(256, 'green', 0.86),
-        f'{res}/drawable-nodpi/launch_logo.png': fitted(480, 'leaf', 0.42),
+        'assets/brand/nikah-logo.png': fitted(512, 'gold', 0.80),
+        'assets/brand/nikah-word-light.png': fitted(256, 'gold', 0.86),
+        'assets/brand/nikah-word-dark.png': fitted(256, 'brand', 0.86),
+        f'{res}/drawable-nodpi/launch_logo.png': fitted(480, 'gold', 0.42),
         'web/icons/Icon-192.png': store_icon(192),
         'web/icons/Icon-512.png': store_icon(512),
         'web/icons/Icon-maskable-192.png': store_icon(192),
@@ -171,12 +171,12 @@ def main():
     out = os.path.join(ROOT, 'tool/brand/out')
     os.makedirs(out, exist_ok=True)
     svgs = {
-        'tool/brand/out/nikah-mark.svg': fitted(512, 'leaf', 0.80),
+        'tool/brand/out/nikah-mark.svg': fitted(512, 'gold', 0.80),
         'tool/brand/out/nikah-icon.svg': store_icon(512),
     }
     if sites:
         # The websites carry their own copies; the names are the ones they link.
-        svgs['landing/img/nikah-mark-gold.svg'] = fitted(512, 'leaf', 0.80)
+        svgs['landing/img/nikah-mark-gold.svg'] = fitted(512, 'gold', 0.80)
         svgs['landing/img/nikah-icon.svg'] = legacy_icon(512)
     for path, text in svgs.items():
         with open(os.path.join(ROOT, path), 'w') as f:

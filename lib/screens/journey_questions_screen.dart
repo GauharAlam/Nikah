@@ -107,7 +107,6 @@ class _JourneyQuestionsScreenState extends State<JourneyQuestionsScreen> {
     final MatchProfile match = store.profileById(widget.matchId);
     final Map<String, String>? theirs = _theirs;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Important Questions'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

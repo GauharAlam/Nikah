@@ -6,6 +6,7 @@ import 'dart:ui' show PathMetric, lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
+import '../theme/app_theme.dart';
 
 /// Where a sent message is.
 enum TickState { sending, sent, seen, failed }
@@ -14,17 +15,13 @@ enum TickState { sending, sent, seen, failed }
 /// once the other person has read it. The second tick is drawn and the colour
 /// turns blue as it happens; a message already seen shows so at once.
 class ChatTicks extends StatefulWidget {
-  const ChatTicks({super.key, required this.state, this.color = const Color(0xC7FFFFFF), this.seenColor = seenBlue});
+  const ChatTicks({super.key, required this.state, this.color = Colors.white70, this.seenColor = AppTheme.seen});
 
   final TickState state;
   final Color color;
+
+  /// [AppTheme.seen] on the member's own bubble, [AppTheme.seenOnLight] on white.
   final Color seenColor;
-
-  /// Light enough to read on the dark green of the member's own bubble.
-  static const Color seenBlue = Color(0xFF7CCBFF);
-
-  /// The same blue for white surfaces.
-  static const Color seenBlueOnLight = Color(0xFF1C7ED6);
 
   static String label(TickState state) => switch (state) {
         TickState.sending => tr('Sending…'),

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
 import '../providers/app_store.dart';
-import '../theme/app_theme.dart';
 import '../widgets/how_to_use_sheet.dart';
 
 /// The member's number and how it is shared.
@@ -16,7 +15,6 @@ class ContactDetailsScreen extends StatelessWidget {
     final AppStore store = context.watch<AppStore>();
     final WardProfile? p = store.profile;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Contact Details')),
         actions: <Widget>[

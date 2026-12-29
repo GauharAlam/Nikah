@@ -972,7 +972,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             gradient: LinearGradient(colors: <Color>[
-              AppTheme.moonlight.withValues(alpha: 0.55),
+              AppTheme.moonlight.withValues(alpha: 0.35),
               AppTheme.brandSoft,
             ]),
             borderRadius: BorderRadius.circular(18),
@@ -1106,7 +1106,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 28,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: <Color>[AppTheme.brand, AppTheme.goldAccent]),
+                  gradient: AppTheme.brandGradient,
                 ),
                 child: Icon(part.icon, size: 15, color: Colors.white),
               ),

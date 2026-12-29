@@ -123,7 +123,6 @@ class _TeamListState extends State<_TeamList> {
     final AppStore store = context.watchStore(const <StoreArea>{StoreArea.team, StoreArea.session});
     final TeamInbox? inbox = store.teamInbox;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, tr('Team'), actions: widget.actions),
       body: inbox == null
           ? store.teamError == null

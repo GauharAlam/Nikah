@@ -263,7 +263,6 @@ class _LoginDetailsScreenState extends State<LoginDetailsScreen> with WidgetsBin
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{StoreArea.session});
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: widget.fromSettings ? AppBar() : null,
       body: SafeArea(
         child: Form(

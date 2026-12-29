@@ -111,7 +111,6 @@ class _WaliSmsPortalScreenState extends State<WaliSmsPortalScreen> {
     final WardProfile ward = store.profile ?? WardProfile.demoWard;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: const Text('Wali Verification Portal')),
       body: guardian.isVerified
           ? _VerifiedBody(name: guardian.name)
@@ -238,7 +237,7 @@ class _WaliSmsPortalScreenState extends State<WaliSmsPortalScreen> {
   }
 }
 
-/// Green confirmation state shown when SMS verification was already
+/// Gold confirmation state shown when SMS verification was already
 /// completed by the guardian.
 class _VerifiedBody extends StatelessWidget {
   const _VerifiedBody({required this.name});

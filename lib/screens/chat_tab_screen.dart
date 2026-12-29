@@ -30,7 +30,6 @@ class ChatTabScreen extends StatelessWidget {
     final List<String> threadIds = store.chatThreadIds;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Messages'))),
       body: threadIds.isEmpty
           ? EmptyState(
@@ -75,7 +74,7 @@ class ChatTabScreen extends StatelessWidget {
 }
 
 /// One conversation: who, the last words, and where they stand. Ticks for the
-/// member's own message, a green number for what they have not read.
+/// member's own message, a number for what they have not read.
 class _ConversationRow extends StatelessWidget {
   const _ConversationRow({
     super.key,
@@ -185,7 +184,7 @@ class _ConversationRow extends StatelessWidget {
                         ChatTicks(
                           state: seen! ? TickState.seen : TickState.sent,
                           color: AppTheme.slate400,
-                          seenColor: ChatTicks.seenBlueOnLight,
+                          seenColor: AppTheme.seenOnLight,
                         ),
                         const SizedBox(width: 5),
                       ],

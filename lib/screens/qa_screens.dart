@@ -98,7 +98,6 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
   Widget build(BuildContext context) {
     final QaItem? item = _item;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Question')),
         actions: <Widget>[
@@ -372,7 +371,6 @@ class _QaAskScreenState extends State<QaAskScreen> {
   Widget build(BuildContext context) {
     int step = 0;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Ask a question'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + tabBarInset(context)),
@@ -728,7 +726,6 @@ class _QaMineScreenState extends State<QaMineScreen> {
   Widget build(BuildContext context) {
     final List<QaItem>? items = _items;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('My questions'))),
       body: _error != null
           ? ErrorState(message: _error!, onRetry: _load)
@@ -823,7 +820,6 @@ class _QaSavedScreenState extends State<QaSavedScreen> {
   Widget build(BuildContext context) {
     final List<QaItem>? items = _items;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Saved answers'))),
       body: items == null
           ? const AppSkeleton(rows: 3)

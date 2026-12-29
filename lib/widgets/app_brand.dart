@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The Nikah mark, in light green, for dark surfaces: two interlaced arches with a
+/// The Nikah mark, in gold, for dark surfaces: two interlaced arches with a
 /// door between them. Drawn by `tool/brand/render_brand.py`.
 class NikahLogo extends StatelessWidget {
   const NikahLogo({super.key, this.size = 96});
@@ -18,12 +18,12 @@ class NikahLogo extends StatelessWidget {
       );
 }
 
-/// The mark cropped tight, for small sizes. Light green on dark, or green on light.
+/// The mark cropped tight, for small sizes. Gold on dark, or teal on light.
 class NikahWordmark extends StatelessWidget {
   const NikahWordmark({super.key, this.size = 24, this.dark = false});
 
   final double size;
-  /// Green, for light surfaces. Light green otherwise.
+  /// Teal, for light surfaces. Gold otherwise.
   final bool dark;
 
   @override
@@ -35,7 +35,7 @@ class NikahWordmark extends StatelessWidget {
       );
 }
 
-/// The app mark: the light green mark on a rounded deep green tile.
+/// The app mark: the gold mark on a rounded dark teal tile.
 class NikahLogoMark extends StatelessWidget {
   const NikahLogoMark({super.key, this.size = 34});
 
@@ -113,7 +113,7 @@ class GoldSeal extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFF7FCB4E), AppTheme.goldAccent, Color(0xFF298F06)],
+          colors: <Color>[AppTheme.ivoryWarm, AppTheme.gold, AppTheme.goldAccent],
         ),
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: <BoxShadow>[
@@ -127,17 +127,17 @@ class GoldSeal extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Icon(Icons.workspace_premium_rounded, size: size * 0.30, color: Colors.white),
+          Icon(Icons.workspace_premium_rounded, size: size * 0.30, color: AppTheme.goldInk),
           Text(
             '100%',
-            style: AppTheme.ts(size * 0.17, FontWeight.w800, color: Colors.white),
+            style: AppTheme.ts(size * 0.17, FontWeight.w800, color: AppTheme.goldInk),
           ),
           Text(
             'REVIEWED',
             style: AppTheme.ts(
               size * 0.115,
               FontWeight.w800,
-              color: Colors.white,
+              color: AppTheme.goldInk,
               letterSpacing: 0.3,
             ),
           ),

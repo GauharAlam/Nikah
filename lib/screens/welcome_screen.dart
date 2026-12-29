@@ -50,7 +50,6 @@ class _WelcomePagesState extends State<WelcomePages> {
         if (!didPop) _go(_page - 1);
       },
       child: Scaffold(
-        backgroundColor: AppTheme.paper,
         body: SafeArea(
           child: Column(
             children: <Widget>[
@@ -96,7 +95,7 @@ class _WelcomePagesState extends State<WelcomePages> {
                       children: <Widget>[
                         Text(
                           _page == 0 ? tr('Get started') : tr('Continue'),
-                          style: AppTheme.ts(16, FontWeight.w700, color: AppTheme.gold),
+                          style: AppTheme.ts(16, FontWeight.w700, color: Colors.white),
                         ),
                         const SizedBox(width: 8),
                         const Icon(Icons.arrow_forward_rounded, size: 20, color: AppTheme.gold),
@@ -278,16 +277,7 @@ class DuskScene extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[AppTheme.night, AppTheme.midnight, Color(0xFF3E7D22), AppTheme.goldAccent],
-              stops: <double>[0, 0.45, 0.78, 1],
-            ),
-          ),
-        ),
+        const DecoratedBox(decoration: BoxDecoration(gradient: AppTheme.dawn)),
         CustomPaint(painter: _SkyPainter()),
         const Align(
           alignment: Alignment.bottomCenter,

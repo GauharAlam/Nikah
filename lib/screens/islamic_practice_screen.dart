@@ -103,7 +103,6 @@ class _IslamicPracticeStepScreenState extends State<IslamicPracticeStepScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Deen & Practice'))),
       bottomNavigationBar: SafeArea(
         top: false,

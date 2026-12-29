@@ -184,7 +184,6 @@ class _FilesState extends State<_Files> with TeamBusy<_Files> {
     final TeamCapture? taken = live?.capture;
     final int earlier = m.documents.fold(0, (int n, TeamDocument d) => n + d.earlier);
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, tr('ID and live photo')),
       bottomNavigationBar: both.isEmpty
           ? null

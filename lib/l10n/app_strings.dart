@@ -1239,7 +1239,6 @@ class AppStrings {
     'Sign out?': <String>['साइन आउट करें?', 'Sign out karein?'],
     'You can sign back in at any time. Your profile stays saved, ready when you return.': <String>['आप कभी भी वापस साइन इन कर सकते हैं। आपकी प्रोफ़ाइल सुरक्षित रहेगी।', 'Aap kabhi bhi wapas sign in kar sakte hain. Aapki profile save rahegi.'],
     'Stay': <String>['रुकें', 'Rukein'],
-    'Tap the green heart on a profile to send your first proposal.': <String>['पहला प्रस्ताव भेजने के लिए प्रोफ़ाइल पर हरे दिल को टैप करें।', 'Pehla proposal bhejne ke liye profile par hare dil ko tap karein.'],
     'When someone sends you a proposal it will appear here for you to accept or decline.': <String>['कोई प्रस्ताव भेजेगा तो वह यहाँ दिखेगा, और आप उसे स्वीकार या अस्वीकार कर सकेंगे।', 'Koi proposal bhejega to wo yahan dikhega, aur aap use accept ya mana kar sakenge.'],
     'Requested your contact details': <String>['आपके संपर्क विवरण का अनुरोध किया', 'Aapke contact details ki request ki'],
     'Share my contact': <String>['मेरा संपर्क साझा करें', 'Mera contact share karein'],

@@ -179,7 +179,6 @@ class _FamilyChatScreenState extends State<FamilyChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(widget.name.isEmpty ? tr('Chat') : widget.name),
         actions: <Widget>[

@@ -29,7 +29,6 @@ class TeamSettingsScreen extends StatelessWidget {
           onChanged: (bool v) => store.setWantsNotification(key, v),
         );
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, tr('Team settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

@@ -125,7 +125,6 @@ class _PlansScreenState extends State<PlansScreen> {
               );
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       bottomNavigationBar: bottom,
       body: ListView(
         padding: EdgeInsets.zero,
@@ -309,7 +308,7 @@ class _WhatOpens extends StatelessWidget {
                             padding: EdgeInsets.symmetric(horizontal: 6),
                             child: Icon(Icons.arrow_forward_rounded, size: 14, color: AppTheme.slate400),
                           ),
-                          Text(rows[i].$4, style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.rose)),
+                          Text(rows[i].$4, style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.brand)),
                         ],
                       ),
                     ),
@@ -554,7 +553,7 @@ class _PayButton extends StatelessWidget {
         child: Ink(
           height: 56,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: <Color>[AppTheme.rose, Color(0xFF1E6A04)]),
+            gradient: AppTheme.brandGradient,
           ),
           child: InkWell(
             key: const Key('paywall_buy'),

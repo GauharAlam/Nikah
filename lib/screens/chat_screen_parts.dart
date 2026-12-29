@@ -14,13 +14,7 @@ class _ChatBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFF6FFF8), Color(0xFFEAF7E4)],
-        ),
-      ),
+      decoration: const BoxDecoration(gradient: AppTheme.chatWash),
       child: CustomPaint(
         painter: const _StarPattern(),
         child: child,
@@ -66,7 +60,7 @@ class _StarPattern extends CustomPainter {
 
 // ─── Header ───────────────────────────────────────────────────────────────────
 
-/// The match's photo in a green ring, their name, and a quiet status line.
+/// The match's photo in a ring, their name, and a quiet status line.
 class _ChatTitle extends StatelessWidget {
   const _ChatTitle({required this.match, required this.onTap});
 
@@ -157,7 +151,7 @@ class _ChatTitle extends StatelessWidget {
   }
 }
 
-/// A small green dot that breathes while the match is active.
+/// A small dot that breathes while the match is active.
 class _PulseDot extends StatefulWidget {
   const _PulseDot();
 
@@ -598,7 +592,7 @@ class _MessageBubble extends StatelessWidget {
                 key: ValueKey<String>('ticks_${message.id}'),
                 state: _ticks,
                 color: failed ? AppTheme.danger : AppTheme.slate500,
-                seenColor: ChatTicks.seenBlueOnLight,
+                seenColor: AppTheme.seenOnLight,
               ),
             ],
           ],

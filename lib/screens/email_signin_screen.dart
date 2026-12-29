@@ -221,7 +221,6 @@ class _EmailSignInScreenState extends State<EmailSignInScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(),
       body: SafeArea(
         child: Form(

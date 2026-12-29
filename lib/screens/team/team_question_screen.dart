@@ -108,7 +108,6 @@ class _QuestionState extends State<_Question> with TeamBusy<_Question> {
     final TeamInbox? inbox = store.teamInbox;
     if (inbox == null) {
       return Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: teamBar(context, tr('Question')),
         body: store.teamError == null
             ? const AppSkeleton(rows: 3)
@@ -124,7 +123,6 @@ class _QuestionState extends State<_Question> with TeamBusy<_Question> {
     final String asked = _category ?? q.category;
     final String category = kind.topics.contains(asked) ? asked : kind.topics.first;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, tr('Question')),
       bottomNavigationBar: TeamActions(
         children: <Widget>[

@@ -36,7 +36,6 @@ class ProfileScreen extends StatelessWidget {
     final WardProfile profile = store.profile ?? const WardProfile();
     final String name = profile.displayName.isEmpty ? tr('Member') : profile.displayName;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: ListView(

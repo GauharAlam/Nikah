@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../l10n/app_strings.dart';
 import '../models/ward_profile.dart';
+import '../theme/app_theme.dart';
 
 /// Builds a one-page biodata a member can send to families. No photo, and no
 /// phone number unless the member chooses to add it.
@@ -71,7 +72,7 @@ class BiodataPdf {
     required String link,
     bool includePhone = false,
   }) async {
-    const PdfColor brand = PdfColor.fromInt(0xFF298F06);
+    final PdfColor brand = PdfColor.fromInt(AppTheme.brand.toARGB32());
     final pw.Document doc = pw.Document(title: localized('Biodata'), theme: await _theme());
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,

@@ -30,7 +30,6 @@ class CommunityScreen extends StatelessWidget {
     // Answers are for approved members, as on the server. Someone looking
     // around sees what this is and how to join.
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -168,7 +167,6 @@ class _CommunityState extends State<_Community> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -241,8 +239,6 @@ class _CommunityState extends State<_Community> {
             key: const Key('qa_ask'),
             heroTag: 'qa_ask',
             tooltip: tr('Ask a question'),
-            backgroundColor: AppTheme.brand,
-            foregroundColor: Colors.white,
             shape: const CircleBorder(),
             onPressed: () => context.push(AppRoutes.qaAsk),
             child: const Icon(Icons.edit_rounded, size: 26),

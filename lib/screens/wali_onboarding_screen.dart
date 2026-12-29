@@ -167,9 +167,7 @@ class _WaliOnboardingStepScreenState extends State<WaliOnboardingStepScreen> {
     final List<Widget> sections = _buildSections();
     if (widget.isStandalone) {
       return Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: AppBar(
-          backgroundColor: AppTheme.paper,
           leading: IconButton(
             tooltip: 'Back',
             icon: const Icon(Icons.arrow_back_rounded),

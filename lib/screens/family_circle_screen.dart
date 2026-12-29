@@ -149,7 +149,6 @@ class FamilyCircleScreen extends StatelessWidget {
     final List<FamilyInvitation> pending =
         admin.invitations.where((FamilyInvitation i) => i.isPending).toList();
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Family Circle'))),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -753,7 +752,6 @@ class _FamilyViewScreenState extends State<FamilyViewScreen> {
     final FamilyState? family = store.guardianView;
     _loadOverview(store);
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Family Circle'))),
       body: ListView(
         padding: const EdgeInsets.all(18),

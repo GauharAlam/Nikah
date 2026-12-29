@@ -45,7 +45,7 @@ class PersonCircle extends StatelessWidget {
   }
 }
 
-/// An icon on a square with round corners. Green on dark cards; [dark] is for
+/// An icon on a square with round corners. Gold on dark cards; [dark] is for
 /// light pages.
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, {super.key, this.size = 48, this.dark = false});
@@ -72,7 +72,7 @@ class IconTile extends StatelessWidget {
 /// A short gold rule with a small eight-point star in the middle, used under
 /// section titles in place of plain dividers.
 class StarRule extends StatelessWidget {
-  const StarRule({super.key, this.color = const Color(0xFF4FAE1E), this.width = 120});
+  const StarRule({super.key, this.color = AppTheme.goldAccent, this.width = 120});
 
   final Color color;
   final double width;

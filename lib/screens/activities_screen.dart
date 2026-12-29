@@ -27,7 +27,6 @@ class ActivitiesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const Key('activity_page'),
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -256,7 +255,7 @@ class _VisitorRow extends StatelessWidget {
                       visit.count > 1
                           ? trArgs('Visited {count} times · last {ago}', <String, Object>{'count': visit.count, 'ago': _ago(visit.at)})
                           : trArgs('Visited {ago}', <String, Object>{'ago': _ago(visit.at)}),
-                      style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.rose),
+                      style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.brand),
                     ),
                   ],
                 ),
@@ -319,7 +318,7 @@ class _HiddenVisitorRow extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   trArgs('Someone visited {ago}', <String, Object>{'ago': _ago(visit.at)}),
-                  style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.rose),
+                  style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.brand),
                 ),
               ],
             ),

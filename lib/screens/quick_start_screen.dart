@@ -143,7 +143,6 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
         );
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: Form(
           key: _form,

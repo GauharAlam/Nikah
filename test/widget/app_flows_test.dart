@@ -1187,7 +1187,7 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('the green pill glides to the tapped tab, see-through on the way', (WidgetTester tester) async {
+  testWidgets('the pill glides to the tapped tab, see-through on the way', (WidgetTester tester) async {
     await pumpApp(tester, prefs: activePrefs);
     Rect pill() => tester.getRect(find.byKey(const Key('tab_pill')));
     double alpha() => (tester.widget<Container>(find.byKey(const Key('tab_pill'))).decoration! as BoxDecoration).color!.a;

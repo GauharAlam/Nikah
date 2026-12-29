@@ -169,7 +169,6 @@ class _FiltersScreenState extends State<FiltersScreen> {
   Widget build(BuildContext context) {
     _recountIfChanged();
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(

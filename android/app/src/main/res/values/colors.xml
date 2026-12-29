@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nikah_midnight">#0B2E04</color>
-    <color name="nikah_green">#298F06</color>
+    <!-- The same as night and brand in lib/theme/app_theme.dart. -->
+    <color name="nikah_midnight">#06302F</color>
+    <color name="nikah_brand">#0B6B65</color>
 </resources>

@@ -109,7 +109,6 @@ class _PersonalityQuizScreenState extends State<PersonalityQuizScreen> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: AppBar(
           title: Text(tr('Personality quiz')),
           leading: IconButton(

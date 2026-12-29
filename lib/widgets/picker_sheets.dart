@@ -73,7 +73,7 @@ class PickerField extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: AnimatedContainer(
-        // Turns a little green once answered.
+        // Turns a little teal once answered.
         duration: still ? Duration.zero : const Duration(milliseconds: 260),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
@@ -599,7 +599,6 @@ class _MultiOptionSheetState extends State<_MultiOptionSheet> {
                     CheckboxListTile(
                       key: Key('${widget.keyPrefix}_$o'),
                       value: _picked.contains(o),
-                      activeColor: AppTheme.brand,
                       title: Text(tr(o)),
                       // A full list still lets one be taken off.
                       enabled: _picked.contains(o) || !full,

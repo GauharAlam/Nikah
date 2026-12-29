@@ -42,7 +42,6 @@ class _RegisteredScreenState extends State<RegisteredScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) => SingleChildScrollView(
@@ -107,7 +106,7 @@ class _RegisteredScreenState extends State<RegisteredScreen> with SingleTickerPr
                         onPressed: () => context.go(AppRoutes.startProfile),
                         child: Text(
                           tr('Yes, create now'),
-                          style: AppTheme.ts(16, FontWeight.w700, color: AppTheme.gold),
+                          style: AppTheme.ts(16, FontWeight.w700, color: Colors.white),
                         ),
                       ),
                     ),

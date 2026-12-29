@@ -189,7 +189,6 @@ class VerificationScreen extends StatelessWidget {
           ),
         ),
       ),
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
         leading: canPop

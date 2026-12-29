@@ -26,7 +26,6 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('About & Help'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),

@@ -23,7 +23,6 @@ class ExpertWelcomeScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppTheme.paper,
         body: DeskLoader(
           builder: (BuildContext context, AppStore store, ExpertDesk desk) => Column(
             children: <Widget>[

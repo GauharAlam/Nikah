@@ -43,7 +43,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final List<NotificationItem> fresh = items.where(isNew).toList();
     final List<NotificationItem> earlier = items.where((NotificationItem n) => !isNew(n)).toList();
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Notifications'))),
       body: items.isEmpty
           ? EmptyState(

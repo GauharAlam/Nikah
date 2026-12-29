@@ -166,7 +166,7 @@ class _Stage extends StatelessWidget {
                 bottom: 0,
                 child: fadeUp(
                   _span(t, 0.08, 0.5),
-                  const MosqueSkyline(color: AppTheme.midnight, windows: Color(0x66CBEFA3)),
+                  MosqueSkyline(color: AppTheme.midnight, windows: AppTheme.gold.withValues(alpha: 0.4)),
                   by: 40,
                 ),
               ),

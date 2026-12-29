@@ -171,7 +171,6 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Search')),
         actions: <Widget>[

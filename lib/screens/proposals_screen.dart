@@ -60,7 +60,6 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
         ),
       ],
       child: Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -613,7 +612,7 @@ class _ReceivedProposalCard extends StatelessWidget {
               Expanded(
                 child: FilledButton.icon(
                   key: Key('accept_proposal_${profile.id}'),
-                  style: FilledButton.styleFrom(backgroundColor: AppTheme.rose, shape: const StadiumBorder()),
+                  style: FilledButton.styleFrom(shape: const StadiumBorder()),
                   icon: const Icon(Icons.favorite_rounded, size: 17),
                   label: Text(tr('Accept')),
                   onPressed: () {

@@ -167,7 +167,7 @@ class FieldLabel extends StatelessWidget {
 }
 
 /// A short list of answers, shown as pills to tap. The chosen one fills with
-/// green and gains a tick. With [clearable], tapping it again clears it.
+/// teal and gains a tick. With [clearable], tapping it again clears it.
 class ChoicePills extends StatelessWidget {
   const ChoicePills({
     super.key,
@@ -247,11 +247,7 @@ class _ChoicePillState extends State<ChoicePill> {
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
             decoration: BoxDecoration(
-              gradient: on
-                  ? const LinearGradient(
-                      colors: <Color>[AppTheme.brand, AppTheme.goldAccent],
-                    )
-                  : null,
+              gradient: on ? AppTheme.brandGradient : null,
               color: on ? null : AppTheme.paper,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(

@@ -30,7 +30,6 @@ class ExpertQuestionScreen extends StatelessWidget {
     final ExpertDesk? desk = store.expertDesk;
     if (desk == null) {
       return Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: _bar(context, tr('Question')),
         body: DeskLoader(builder: (_, _, _) => const SizedBox.shrink()),
       );
@@ -64,7 +63,6 @@ class _Gone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: _bar(context, tr('Question')),
         body: RefreshIndicator(
           onRefresh: onRefresh,
@@ -150,7 +148,6 @@ class _FreeState extends State<_Free> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: _bar(context, tr('Question')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
@@ -183,7 +180,6 @@ class _Answered extends StatelessWidget {
   Widget build(BuildContext context) {
     final QaAnswer? a = question.answer;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: _bar(context, tr('Your answer')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
@@ -432,7 +428,6 @@ class _EditorState extends State<_Editor> {
   }
 
   Widget _seen(BuildContext context) => Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: _bar(context, tr('How members will see it'), onBack: () => setState(() => _preview = false)),
         body: ListView(
           key: const Key('desk_preview'),
@@ -469,7 +464,6 @@ class _EditorState extends State<_Editor> {
   Widget _write(BuildContext context) {
     final int length = _body.text.trim().length;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: _bar(context, tr('Write your answer')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),

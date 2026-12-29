@@ -26,7 +26,7 @@ class InfoBanner extends StatelessWidget {
       InfoVariant.success => (AppTheme.successBg, AppTheme.success),
       InfoVariant.warning => (AppTheme.warningBg, AppTheme.warning),
       InfoVariant.danger => (AppTheme.dangerBg, AppTheme.danger),
-      InfoVariant.gold => (AppTheme.gold, AppTheme.goldDeep),
+      InfoVariant.gold => (AppTheme.ivoryWarm, AppTheme.goldDeep),
       InfoVariant.info => (AppTheme.infoBg, AppTheme.info),
       InfoVariant.neutral => (AppTheme.slate100, AppTheme.slate700),
     };

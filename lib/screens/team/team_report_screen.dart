@@ -83,7 +83,6 @@ class _ReportState extends State<_Report> with TeamBusy<_Report> {
     final TeamInbox? inbox = store.teamInbox;
     if (inbox == null) {
       return Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: teamBar(context, tr('Reported member')),
         body: store.teamError == null
             ? const AppSkeleton(rows: 3)
@@ -96,7 +95,6 @@ class _ReportState extends State<_Report> with TeamBusy<_Report> {
     final String name = r.name.isEmpty ? tr('This member') : r.name;
     final TextStyle small = AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45);
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, tr('Reported member')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),

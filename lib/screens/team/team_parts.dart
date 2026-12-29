@@ -80,10 +80,9 @@ class _TeamGateState extends State<TeamGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final AppStore store = context.watchStore(const <StoreArea>{StoreArea.session});
     // The role went away while the page was open. The router leads them out.
-    if (!store.isReviewer) return const Scaffold(backgroundColor: AppTheme.paper);
+    if (!store.isReviewer) return const Scaffold();
     if (_lock.isOpen) return widget.builder(context);
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, widget.title, actions: widget.actions),
       body: SafeArea(
         child: LayoutBuilder(
@@ -240,7 +239,6 @@ class _TeamMemberLoaderState extends State<TeamMemberLoader> {
     final TeamProfile? member = _member;
     if (member != null) return widget.builder(context, member, _load);
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, widget.title),
       body: _error == null
           ? const AppSkeleton(rows: 4)
@@ -265,7 +263,6 @@ class TeamGone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(context, title),
       body: Center(
         child: SingleChildScrollView(
@@ -310,7 +307,7 @@ class TeamTick extends StatelessWidget {
 }
 
 /// A short word about the state of someone: red for a serious report, brown
-/// for hidden, green for the rest.
+/// for hidden, teal for the rest.
 class TeamTag extends StatelessWidget {
   const TeamTag(this.text, {super.key}) : _ink = AppTheme.goldDeep, _fill = AppTheme.brandSoft;
   const TeamTag.high(this.text, {super.key}) : _ink = AppTheme.dangerInk, _fill = AppTheme.dangerBg;

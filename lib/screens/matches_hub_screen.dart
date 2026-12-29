@@ -147,7 +147,6 @@ class _MatchesHubScreenState extends State<MatchesHubScreen> {
         ),
       ],
       child: Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -777,7 +776,7 @@ class _Steps extends StatelessWidget {
         done ? Icons.check_rounded : journeyIcon(step),
         size: now ? 17 : 14,
         color: done
-            ? Colors.white
+            ? AppTheme.goldInk
             : now
                 ? AppTheme.moonlight
                 : AppTheme.slate400,

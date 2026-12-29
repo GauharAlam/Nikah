@@ -134,7 +134,6 @@ class _ChatState extends State<_Chat> with TeamBusy<_Chat> {
     final TeamThread? t = _thread;
     if (t == null) {
       return Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: teamBar(context, tr('Chat')),
         body: _error == null
             ? const AppSkeleton(rows: 3)
@@ -150,7 +149,6 @@ class _ChatState extends State<_Chat> with TeamBusy<_Chat> {
     final String name = t.name.isEmpty ? tr('Member') : t.name;
     final String first = name.split(' ').first;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         titleSpacing: 0,
         centerTitle: false,

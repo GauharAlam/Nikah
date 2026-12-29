@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/expert_desk.dart';
 import '../../providers/app_store.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/app_snacks.dart';
 import '../../widgets/glass_tab_bar.dart';
 
@@ -68,7 +67,6 @@ class _ExpertShellState extends State<ExpertShell> {
       },
       child: Scaffold(
         extendBody: true,
-        backgroundColor: AppTheme.paper,
         body: widget.shell,
         bottomNavigationBar: GlassTabBar(
           tabs: <GlassTab>[

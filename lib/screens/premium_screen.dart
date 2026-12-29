@@ -23,7 +23,6 @@ class PremiumScreen extends StatelessWidget {
     final int? views = store.freeProfilesLeft;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Membership'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 4, 20, 28 + tabBarInset(context)),

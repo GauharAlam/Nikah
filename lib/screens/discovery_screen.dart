@@ -259,7 +259,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         ),
       ],
       child: Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -590,7 +589,7 @@ class _TodayStrip extends StatelessWidget {
                   width: 9,
                   height: 9,
                   decoration: BoxDecoration(
-                    color: i < left ? AppTheme.rose : AppTheme.slate300,
+                    color: i < left ? AppTheme.brand : AppTheme.slate300,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -794,20 +793,12 @@ class _IntroCard extends StatelessWidget {
                 // Faces sit in the upper part of most portraits.
                 AppNetworkImage(url: profile.imageUrl, alignment: const Alignment(0, -0.3)),
               // A light shade at the top keeps the badges readable on any photo.
-              const Positioned(
+              Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
                 height: 110,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: <Color>[Color(0x590B2E04), Color(0x000B2E04)],
-                    ),
-                  ),
-                ),
+                child: DecoratedBox(decoration: BoxDecoration(gradient: AppTheme.photoTopScrim)),
               ),
               Positioned(
                 left: 12,
@@ -1096,8 +1087,8 @@ class _IntroCard extends StatelessWidget {
                                   key: Key('discovery_pass_${profile.id}'),
                                   tooltip: tr('Not for me'),
                                   icon: Icons.close_rounded,
-                                  color: AppTheme.danger,
-                                  background: AppTheme.dangerBg,
+                                  color: AppTheme.slate700,
+                                  background: AppTheme.slate100,
                                   onTap: onPass,
                                 ),
                               ),
@@ -1108,8 +1099,8 @@ class _IntroCard extends StatelessWidget {
                                   key: Key('discovery_intro_${profile.id}'),
                                   tooltip: tr('Send proposal'),
                                   icon: Icons.favorite_rounded,
-                                  color: AppTheme.brand,
-                                  background: AppTheme.brandSoft,
+                                  color: AppTheme.rose,
+                                  background: AppTheme.roseSoft,
                                   onTap: onProposal,
                                 ),
                               ),
@@ -1125,8 +1116,6 @@ class _IntroCard extends StatelessWidget {
                                     style: FilledButton.styleFrom(
                                       minimumSize: const Size(0, 52),
                                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                                      backgroundColor: AppTheme.brand,
-                                      foregroundColor: Colors.white,
                                       shape: const StadiumBorder(),
                                       elevation: 3,
                                       shadowColor: AppTheme.brand.withValues(alpha: 0.4),
@@ -1201,8 +1190,6 @@ class _LookFirstSheet extends StatelessWidget {
                 key: const Key('look_first_view'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 54),
-                  backgroundColor: AppTheme.brand,
-                  foregroundColor: Colors.white,
                   shape: const StadiumBorder(),
                   textStyle: AppTheme.ts(16, FontWeight.w700),
                 ),
@@ -1336,8 +1323,6 @@ class _GlassPill extends StatelessWidget {
 class _LivePill extends StatelessWidget {
   const _LivePill();
 
-  static const Color _dot = Color(0xFF7DE85A);
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1355,9 +1340,9 @@ class _LivePill extends StatelessWidget {
             width: 8,
             height: 8,
             decoration: BoxDecoration(
-              color: _dot,
+              color: AppTheme.gold,
               shape: BoxShape.circle,
-              boxShadow: <BoxShadow>[BoxShadow(color: _dot.withValues(alpha: 0.8), blurRadius: 6)],
+              boxShadow: <BoxShadow>[BoxShadow(color: AppTheme.gold.withValues(alpha: 0.8), blurRadius: 6)],
             ),
           ),
           const SizedBox(width: 6),

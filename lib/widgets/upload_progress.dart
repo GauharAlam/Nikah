@@ -265,7 +265,7 @@ class _ProgressLine extends StatelessWidget {
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: done
-                                  ? const <Color>[AppTheme.success, Color(0xFF7FCB4E)]
+                                  ? const <Color>[AppTheme.success, AppTheme.mist]
                                   : const <Color>[AppTheme.midnight, AppTheme.goldAccent],
                             ),
                           ),

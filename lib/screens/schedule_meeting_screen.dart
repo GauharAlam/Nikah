@@ -154,7 +154,6 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
     final MeetingSlot? replacing = _replacing;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Plan a family meeting'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),

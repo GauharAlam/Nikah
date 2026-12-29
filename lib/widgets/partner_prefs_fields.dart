@@ -110,7 +110,6 @@ class PartnerPrefsFields extends StatelessWidget {
           max: _ceiling.toDouble(),
           divisions: _ceiling - _floor,
           labels: RangeLabels('$min', '$max'),
-          activeColor: AppTheme.brand,
           inactiveColor: AppTheme.slate200,
           onChanged: (RangeValues v) => onChanged(value.withAges(v.start.round(), v.end.round())),
         ),

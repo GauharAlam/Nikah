@@ -51,7 +51,6 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget build(BuildContext context) {
     final WalletSummary? wallet = _wallet;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Credit wallet'))),
       body: wallet == null
           ? Center(

@@ -19,7 +19,6 @@ class ReviewStatusScreen extends StatelessWidget {
     final bool changes = store.reviewStage == ReviewStage.changesRequested;
     final bool rejected = changes || store.reviewStage == ReviewStage.rejected;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

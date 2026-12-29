@@ -521,7 +521,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final bool canSave = _dirty && !_busy;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Edit Biodata')),
         actions: <Widget>[

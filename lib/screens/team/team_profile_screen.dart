@@ -124,7 +124,6 @@ class _ProfileState extends State<_Profile> with TeamBusy<_Profile> {
       if (m.held && m.waiting) PopupMenuItem<String>(key: const Key('team_show_menu'), value: 'show', child: Text(tr('Show the profile again'))),
     ];
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: teamBar(
         context,
         tr('Profile'),

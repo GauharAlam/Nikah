@@ -90,7 +90,7 @@ class DeskNote extends StatelessWidget {
   }
 }
 
-/// The quieter button of these pages, in green on a light surface.
+/// The quieter button of these pages, in teal on a light surface.
 final ButtonStyle deskOutlined = OutlinedButton.styleFrom(
   foregroundColor: AppTheme.goldDeep,
   minimumSize: const Size.fromHeight(48),

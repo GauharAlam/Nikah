@@ -81,7 +81,7 @@ class GlassTab {
   final String? photo;
 }
 
-/// The tabs, with one green pill behind the open tab. On a tap the pill
+/// The tabs, with one gold pill behind the open tab. On a tap the pill
 /// glides to the new tab instead of jumping: it stretches a little and turns
 /// see-through on the way, like glass, and is solid again when it lands.
 class _SlidingTabs extends StatefulWidget {
@@ -243,7 +243,7 @@ class _TabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            // The green pill behind the open tab is drawn by _SlidingTabs.
+            // The gold pill behind the open tab is drawn by _SlidingTabs.
             AnimatedScale(
               scale: active ? 1.08 : 1,
               duration: const Duration(milliseconds: 320),

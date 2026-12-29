@@ -93,10 +93,9 @@ class OnboardingShell extends StatelessWidget {
     final int index = inPart.indexOf(s) + 1;
     final bool showBreak = breakAfter != null;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: Stack(
         children: <Widget>[
-          // A soft green glow behind the top of the page.
+          // A soft glow behind the top of the page.
           Positioned(
             top: -140,
             right: -90,
@@ -106,7 +105,7 @@ class OnboardingShell extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(colors: <Color>[
-                  AppTheme.moonlight.withValues(alpha: 0.55),
+                  AppTheme.moonlight.withValues(alpha: 0.28),
                   AppTheme.moonlight.withValues(alpha: 0),
                 ]),
               ),
@@ -277,7 +276,7 @@ class _PartNode extends StatelessWidget {
           height: active ? 36 : 32,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: lit ? const LinearGradient(colors: <Color>[AppTheme.brand, AppTheme.goldAccent]) : null,
+            gradient: lit ? AppTheme.brandGradient : null,
             color: lit ? null : Colors.white,
             border: Border.all(color: lit ? Colors.transparent : AppTheme.slate200, width: 1.5),
             boxShadow: active
@@ -377,11 +376,7 @@ class _StepHero extends StatelessWidget {
             height: 54,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[AppTheme.brand, AppTheme.goldAccent],
-              ),
+              gradient: AppTheme.brandGradient,
               boxShadow: <BoxShadow>[
                 BoxShadow(color: AppTheme.brand.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6)),
               ],
@@ -435,11 +430,7 @@ class PartBreak extends StatelessWidget {
               height: 116,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[AppTheme.brand, AppTheme.goldAccent],
-                ),
+                gradient: AppTheme.brandGradient,
                 boxShadow: <BoxShadow>[
                   BoxShadow(color: AppTheme.brand.withValues(alpha: 0.35), blurRadius: 30, spreadRadius: 4),
                 ],
@@ -514,7 +505,6 @@ class ProfileSectionShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: ListView(

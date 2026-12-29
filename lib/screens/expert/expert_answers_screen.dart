@@ -36,7 +36,6 @@ class _ExpertAnswersScreenState extends State<ExpertAnswersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: DeskLoader(
         builder: (BuildContext context, AppStore store, ExpertDesk desk) {
           final List<ExpertQuestion> items = desk.answered.where(_fits).toList();

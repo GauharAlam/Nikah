@@ -55,13 +55,11 @@ class _ExpertScreenState extends State<ExpertScreen> {
     final QaExpert? e = _expert;
     if (e == null) {
       return Scaffold(
-        backgroundColor: AppTheme.paper,
         appBar: AppBar(),
         body: _error == null ? const AppSkeleton(rows: 4) : ErrorState(message: _error!, onRetry: _load),
       );
     }
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         backgroundColor: AppTheme.night,
         foregroundColor: Colors.white,

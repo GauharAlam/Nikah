@@ -19,7 +19,7 @@ const LinearGradient chatMineGradient = LinearGradient(
   colors: <Color>[AppTheme.brand, AppTheme.midnight],
 );
 
-/// A rounded field that lights up on focus, and a green send button that grows
+/// A rounded field that lights up on focus, and a teal send button that grows
 /// in once there is something to send. The paper plane flies off on each send.
 ///
 /// [check] says why the words cannot be sent, as an English key for `tr()`. The
@@ -227,7 +227,7 @@ class _SendButton extends StatelessWidget {
 
   final Key buttonKey;
 
-  /// Painted green: a tap sends.
+  /// Painted teal: a tap sends.
   final bool ready;
 
   /// There are words. A tap may still only shake, when they cannot go.

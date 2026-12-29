@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
-import '../theme/app_theme.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/glass_tab_bar.dart';
 import '../widgets/tab_page.dart';
@@ -182,7 +181,6 @@ class _HomeShellState extends State<HomeShell> {
         // Pages run behind the bar, a pane of frosted glass; tab pages pad
         // their lists with tabBarInset() so nothing ends up stuck under it.
         extendBody: true,
-        backgroundColor: AppTheme.paper,
         body: shell,
         bottomNavigationBar: GlassTabBar(tabs: tabs, index: shell.currentIndex, onTap: _openTab),
       ),

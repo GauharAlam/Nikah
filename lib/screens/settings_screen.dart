@@ -49,7 +49,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Settings & Privacy'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),

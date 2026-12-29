@@ -1,89 +1,98 @@
 import 'package:flutter/material.dart';
 
-/// Nikah design tokens: the green palette (#F4FFF7, #298F06, #000000,
-/// #CBEFA3, #FFFFFF), with deeper and lighter shades of the green for dark
-/// surfaces and soft fills. The names are older than the palette: [night] and
-/// [midnight] are deep greens, [gold] the light green #CBEFA3, [rose] the green.
+/// Every colour, font and text style of the app, in one class.
 ///
-/// All screens read colors from this file instead of hardcoding hex values.
-/// [paper] is the app background, [brand] the green of primary actions, [gold]
-/// the light green accent, [rose] the green of proposals and hearts, and the
-/// [slate] scale is the neutral companion.
+/// **This is the only file with colour codes.** A page never writes one: it
+/// takes a name from here, and most need no name at all, because buttons,
+/// fields, switches, dialogs and bars already get their colours from
+/// [lightTheme]. So a new palette is a change of this file alone.
+///
+/// The palette is teal and gold: teal ([brand], [night]) does the work, [gold]
+/// is what shines on dark teal, and the warm red [rose] is only for proposals
+/// and hearts. test/unit/theme_test.dart keeps the codes in here, and checks
+/// that text on every surface is easy to read.
 class AppTheme {
   AppTheme._();
 
-  // ─── Brand: deep greens ───────────────────────────────────────────────────────
-  /// Deepest green — dark hero and card backgrounds.
-  static const Color night = Color(0xFF0B2E04);
+  // ─── Brand: teal ──────────────────────────────────────────────────────────
+  /// The very dark start of [brandWash].
+  static const Color abyss = Color(0xFF042322);
 
-  /// Dark green — elevated dark surfaces.
-  static const Color midnight = Color(0xFF155A04);
+  /// Deepest teal: dark cards, page titles, text on gold.
+  static const Color night = Color(0xFF06302F);
 
-  /// Primary green — buttons, active states, links.
-  static const Color brand = Color(0xFF298F06);
+  /// Dark teal: the second colour of dark cards.
+  static const Color midnight = Color(0xFF12625D);
 
-  /// Light green — icons and text on dark surfaces.
-  static const Color moonlight = Color(0xFFCBEFA3);
+  /// Teal: buttons, active states, links. White reads well on it.
+  static const Color brand = Color(0xFF0B6B65);
 
-  /// Mist — secondary green fills and borders.
-  static const Color mist = Color(0xFFB2E089);
+  /// A little lighter, only as the end of [brandGradient].
+  static const Color brandBright = Color(0xFF148078);
 
-  /// The lightest brand tint — selected rows, soft panels.
-  static const Color brandSoft = Color(0xFFE6F8D6);
+  /// Pale teal: borders and quiet fills.
+  static const Color mist = Color(0xFFA9D6CF);
+
+  /// The lightest teal: selected rows, soft panels.
+  static const Color brandSoft = Color(0xFFE3F3F0);
+
+  // ─── Accent: gold ─────────────────────────────────────────────────────────
+  // White on gold cannot be read. Text and icons on it are [goldInk].
+  /// Light gold: pills and badges, and text on dark teal.
+  static const Color gold = Color(0xFFF7CB73);
+
+  /// The same light gold, for text and icons on dark teal.
+  static const Color moonlight = gold;
+
+  /// Deeper gold: the open tab, done steps, thin borders, small dots.
+  static const Color goldAccent = Color(0xFFE3AC45);
+
+  /// Teal text on [gold].
+  static const Color goldDeep = Color(0xFF0B5550);
+
+  /// The darkest text on [gold] and [goldAccent].
+  static const Color goldInk = night;
 
   // ─── Accent: proposals ────────────────────────────────────────────────────
-  /// Proposals, hearts and warm highlights.
-  static const Color rose = Color(0xFF298F06);
+  /// Warm red: hearts, proposals, and the number on an icon. Nothing else.
+  static const Color rose = Color(0xFFB9441F);
 
   /// Soft wash behind [rose].
-  static const Color roseSoft = Color(0xFFE6F8D6);
+  static const Color roseSoft = Color(0xFFFCEADF);
 
-  // ─── Accent: light green ───────────────────────────────────────────────
-  /// Light green — badge pills, soft surfaces.
-  static const Color gold = Color(0xFFCBEFA3);
-
-  /// Mid green — borders, highlights on dark surfaces.
-  static const Color goldAccent = Color(0xFF4FAE1E);
-
-  /// Deep green — text on [gold] surfaces.
-  static const Color goldDeep = Color(0xFF1E6A04);
-
-  /// Darkest green — high-contrast text on [gold].
-  static const Color goldInk = Color(0xFF0B2E04);
-
-  // ─── Neutrals: paper ─────────────────────────────────────────────────
+  // ─── Surfaces ─────────────────────────────────────────────────────────────
   /// Pure white cards.
   static const Color ivory = Color(0xFFFFFFFF);
 
-  /// Pale green — premium and marketing surfaces.
-  static const Color ivoryWarm = Color(0xFFEAF9E1);
+  /// Warm cream: Premium and gold panels.
+  static const Color ivoryWarm = Color(0xFFFDF5E3);
 
   /// App background.
-  static const Color paper = Color(0xFFF4FFF7);
+  static const Color paper = Color(0xFFF7FBFA);
 
   /// Deeper tint for framed areas on [paper].
-  static const Color cream = Color(0xFFDDF3CC);
+  static const Color cream = Color(0xFFE0F0EC);
 
-  /// Black for text and dark chips.
-  static const Color ink = Color(0xFF000000);
+  // ─── Text, borders and quiet fills ────────────────────────────────────────
+  /// Almost black, for text and dark chips.
+  static const Color ink = Color(0xFF0A1F1E);
 
-  /// Muted gray for outlines and neutral icons.
-  static const Color outline = Color(0xFF6E7A6E);
+  /// Outlines and neutral icons.
+  static const Color outline = Color(0xFF667674);
 
-  // ─── Neutral slate scale (secondary text, borders, fills) ──────────────────
-  static const Color slate900 = Color(0xFF000000);
-  static const Color slate800 = Color(0xFF1B211B);
-  static const Color slate700 = Color(0xFF343C34);
-  static const Color slate600 = Color(0xFF4E574E);
-  static const Color slate500 = Color(0xFF6B746B);
-  static const Color slate400 = Color(0xFF9AA49A);
-  static const Color slate300 = Color(0xFFCDD9CD);
-  static const Color slate200 = Color(0xFFDDEBDF);
-  static const Color slate100 = Color(0xFFEBF5EC);
+  static const Color slate900 = ink;
+  static const Color slate800 = Color(0xFF1A302F);
+  static const Color slate700 = Color(0xFF334846);
+  static const Color slate600 = Color(0xFF4C605E);
+  static const Color slate500 = Color(0xFF5E706E);
+  static const Color slate400 = Color(0xFF98A6A4);
+  static const Color slate300 = Color(0xFFCAD6D4);
+  static const Color slate200 = Color(0xFFDCE6E4);
+  static const Color slate100 = Color(0xFFEDF3F2);
 
-  // ─── Status ────────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF298F06);
-  static const Color successBg = Color(0xFFE6F8D6);
+  // ─── Status ───────────────────────────────────────────────────────────────
+  static const Color success = Color(0xFF2B7549);
+  static const Color successBg = Color(0xFFE4F3EA);
   static const Color warning = Color(0xFF9A6A00);
   static const Color warningBg = Color(0xFFFCF3E0);
   static const Color danger = Color(0xFFD64545);
@@ -94,6 +103,11 @@ class AppTheme {
   static const Color dangerInk = Color(0xFFB23030);
   static const Color info = Color(0xFF2F4AA8);
   static const Color infoBg = Color(0xFFE8ECFA);
+
+  /// The two ticks of a message that was read: on the member's own dark bubble,
+  /// and on white.
+  static const Color seen = Color(0xFF7CCBFF);
+  static const Color seenOnLight = Color(0xFF1C7ED6);
 
   // ─── Compatibility aliases (older screens) ────────────────────────────────
   static const Color primary = night;
@@ -106,19 +120,41 @@ class AppTheme {
   static const Color onSurface = ink;
   static const Color goldLight = gold;
 
-  /// Dark green wash behind hero, deck and header areas.
+  // ─── Gradients ────────────────────────────────────────────────────────────
+  /// Dark teal wash behind hero, deck and header areas.
   static const LinearGradient brandWash = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF061C02), night, midnight],
+    colors: <Color>[abyss, night, midnight],
   );
 
-  /// Bottom fade used on profile photos so overlays stay legible.
-  static const LinearGradient deckPhotoScrim = LinearGradient(
-    begin: Alignment.bottomCenter,
-    end: Alignment.topCenter,
-    stops: [0, 0.45, 0.75],
-    colors: [Color(0xF20B2E04), Color(0x800B2E04), Color(0x000B2E04)],
+  /// Behind a white icon or white words: chosen pills, step icons, the pay button.
+  static const LinearGradient brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: <Color>[brand, brandBright],
+  );
+
+  /// Behind the messages of a chat.
+  static const LinearGradient chatWash = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[paper, brandSoft],
+  );
+
+  /// The sky of the welcome page, from night to the first light.
+  static const LinearGradient dawn = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[night, midnight, brandBright, gold],
+    stops: <double>[0, 0.45, 0.72, 1],
+  );
+
+  /// Behind the pills at the top of a photo, so they stay easy to read.
+  static final LinearGradient photoTopScrim = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[night.withValues(alpha: 0.35), night.withValues(alpha: 0)],
   );
 
   /// The display serif, for names and page titles. Latin only: other scripts
@@ -319,12 +355,16 @@ class AppTheme {
           (states) => states.contains(WidgetState.selected) ? brand : slate300,
         ),
       ),
-      sliderTheme: const SliderThemeData(
+      sliderTheme: SliderThemeData(
         activeTrackColor: brand,
         thumbColor: brand,
-        overlayColor: Color(0x22298F06),
+        overlayColor: brand.withValues(alpha: 0.13),
         inactiveTrackColor: slate200,
         trackHeight: 4,
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: brand,
+        foregroundColor: Colors.white,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: slate100,

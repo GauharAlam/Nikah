@@ -64,10 +64,8 @@ class _InviteScreenState extends State<InviteScreen> {
   Widget build(BuildContext context) {
     final InviteInfo? info = _info;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
-        backgroundColor: AppTheme.paper,
         title: Text(tr('Refer and earn'), style: AppTheme.ts(18, FontWeight.w800, color: AppTheme.slate900)),
       ),
       bottomNavigationBar: info == null
@@ -247,7 +245,7 @@ class _Gift extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
                     Icon(Icons.people_alt_rounded, size: 34, color: AppTheme.brand),
-                    Icon(Icons.favorite_rounded, size: 22, color: AppTheme.goldAccent),
+                    Icon(Icons.favorite_rounded, size: 22, color: AppTheme.rose),
                   ],
                 ),
               ),
@@ -275,14 +273,14 @@ class _Coin extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: <Color>[Color(0xFFFFE68A), Color(0xFFE0A920)],
+            colors: <Color>[AppTheme.gold, AppTheme.goldAccent],
           ),
-          border: Border.all(color: const Color(0xFFFFF3C4), width: 2),
+          border: Border.all(color: AppTheme.ivoryWarm, width: 2),
           boxShadow: <BoxShadow>[
             BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3)),
           ],
         ),
-        child: Icon(Icons.star_rounded, size: size * 0.55, color: const Color(0xFFFFF8DD)),
+        child: Icon(Icons.star_rounded, size: size * 0.55, color: AppTheme.ivoryWarm),
       );
 }
 
@@ -395,7 +393,6 @@ class _LinkCard extends StatelessWidget {
                 tooltip: tr('Share'),
                 style: IconButton.styleFrom(
                   fixedSize: const Size(50, 50),
-                  backgroundColor: AppTheme.brand,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: onShare,

@@ -313,7 +313,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final bool fresh = !incoming && !shared && !approved && !requested && !proposed && !waiting;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       // Read the profile first; the proposal waits at the bottom the whole way.
       bottomNavigationBar: fresh ? _ProposalBar(store: store, onSend: () => _sendProposal(match)) : null,
       appBar: AppBar(
@@ -743,7 +742,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 child: Text.rich(
                   TextSpan(children: <InlineSpan>[
                     TextSpan(text: match.name),
-                    TextSpan(text: '  ${match.age}', style: AppTheme.serif(26, color: AppTheme.rose)),
+                    TextSpan(text: '  ${match.age}', style: AppTheme.serif(26, color: AppTheme.brand)),
                   ]),
                   style: AppTheme.serif(28, color: AppTheme.night, height: 1.1),
                   maxLines: 1,
@@ -1443,8 +1442,6 @@ class _ProposalBar extends StatelessWidget {
                   key: const Key('detail_intro'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    backgroundColor: AppTheme.brand,
-                    foregroundColor: Colors.white,
                     shape: const StadiumBorder(),
                     elevation: 2,
                     shadowColor: AppTheme.brand.withValues(alpha: 0.4),
@@ -1578,7 +1575,7 @@ class _CoverPill extends StatelessWidget {
   final String label;
   final bool highlight;
 
-  /// A green dot: active in the last few days.
+  /// A small dot: active in the last few days.
   final bool dot;
 
   @override

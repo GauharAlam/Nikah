@@ -82,7 +82,6 @@ class _SupportScreenState extends State<SupportScreen> {
   Widget build(BuildContext context) {
     context.watchStore(const <StoreArea>{StoreArea.inbox});
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         titleSpacing: 0,
         // Opened from a notification there is no page behind this one.

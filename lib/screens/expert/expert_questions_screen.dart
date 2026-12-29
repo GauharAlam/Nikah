@@ -48,7 +48,6 @@ class _ExpertQuestionsScreenState extends State<ExpertQuestionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: DeskLoader(
         builder: (BuildContext context, AppStore store, ExpertDesk desk) => SafeArea(
           bottom: false,

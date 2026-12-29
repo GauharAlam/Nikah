@@ -226,7 +226,6 @@ class _JourneyScreenState extends State<JourneyScreen> {
     final MatchProfile match = store.profileById(_id);
     final NikahJourney j = store.journey(_id);
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(trArgs('Journey with {name}', <String, Object>{'name': match.firstName}))),
       body: store.chatEnd(_id) != null
           ? EmptyState(
@@ -370,6 +369,7 @@ class _BothSaidYes extends StatelessWidget {
             const SizedBox(height: 18),
             PrimaryButton(
               key: const Key('agreed_meeting'),
+              gold: true,
               label: tr('Plan a family meeting'),
               icon: Icons.event_outlined,
               onPressed: () => context.push(AppRoutes.schedule(match.id)),
@@ -449,7 +449,7 @@ class _StepCard extends StatelessWidget {
                             key: done ? Key('done_${step.name}') : null,
                             size: 18,
                             color: done
-                                ? Colors.white
+                                ? AppTheme.goldInk
                                 : current
                                     ? AppTheme.moonlight
                                     : AppTheme.slate500,

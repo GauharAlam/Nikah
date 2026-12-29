@@ -267,7 +267,7 @@ class _PhotoTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x22000000), blurRadius: 6)],
+                boxShadow: <BoxShadow>[BoxShadow(color: AppTheme.ink.withValues(alpha: 0.13), blurRadius: 6)],
               ),
               child: Text(
                 tr('Main photo'),

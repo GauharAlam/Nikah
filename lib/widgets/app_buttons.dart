@@ -12,6 +12,7 @@ class PrimaryButton extends StatelessWidget {
     this.icon,
     this.progress = false,
     this.block,
+    this.gold = false,
   });
 
   final String label;
@@ -20,24 +21,28 @@ class PrimaryButton extends StatelessWidget {
   final bool progress;
   final bool? block;
 
+  /// Gold with dark words, for the main button on a dark card.
+  final bool gold;
+
   @override
   Widget build(BuildContext context) {
     final bool filled = block ?? true;
+    final Color on = gold ? AppTheme.goldInk : Colors.white;
     final Widget child = Row(
       mainAxisSize: filled ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         if (progress)
-          const SizedBox(
+          SizedBox(
             width: 16,
             height: 16,
             child: CircularProgressIndicator(
               strokeWidth: 2.2,
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              valueColor: AlwaysStoppedAnimation<Color>(on),
             ),
           )
         else if (icon != null)
-          Icon(icon, size: 18, color: Colors.white),
+          Icon(icon, size: 18, color: on),
         if ((progress || icon != null)) const SizedBox(width: 9),
         Flexible(
           child: Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -48,6 +53,7 @@ class PrimaryButton extends StatelessWidget {
       width: filled ? double.infinity : null,
       child: ElevatedButton(
         onPressed: progress ? null : onPressed,
+        style: gold ? ElevatedButton.styleFrom(backgroundColor: AppTheme.gold, foregroundColor: on) : null,
         child: child,
       ),
     );
