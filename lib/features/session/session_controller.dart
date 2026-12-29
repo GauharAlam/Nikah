@@ -42,16 +42,32 @@ class SessionController extends FeatureController {
   String? get startupError => _startupError;
   bool get isSignedIn => _stage != AuthStage.guest;
   bool get isActive => _stage == AuthStage.active;
-  bool get isReviewer => _user?.isReviewer ?? false;
+
+  /// Their role on the team: `admin`, `reviewer` or `none`. Taken away, the
+  /// Team page closes at once, before the sign-in is refreshed.
+  String get teamRole {
+    if (_account.staff == 'none') return 'none';
+    if (_joinedTeam != 'none') return _joinedTeam;
+    return _signedInRole;
+  }
+
+  /// The role the sign-in itself carries.
+  String get _signedInRole => (_user?.isAdmin ?? false) ? 'admin' : (_user?.isReviewer ?? false) ? 'reviewer' : 'none';
+
+  bool get isReviewer => teamRole != 'none';
+  bool get isAdmin => teamRole == 'admin';
+  String _joinedTeam = 'none';
 
   /// They answer questions. Switched off, the desk closes at once, before the
   /// sign-in is refreshed.
   bool get isExpert => (_account.expert ?? true) && ((_user?.isExpert ?? false) || _joinedAsExpert);
   bool _joinedAsExpert = false;
 
-  /// The server made them an expert just now. The sign-in says so a moment later.
-  void joinedAsExpert() {
-    _joinedAsExpert = true;
+  /// The server took up their invitation just now: to answer questions, to the
+  /// team, or both. The sign-in says so a moment later.
+  void joined({bool expert = false, String team = 'none'}) {
+    if (expert) _joinedAsExpert = true;
+    if (team != 'none') _joinedTeam = team;
     notifyListeners();
   }
 
@@ -132,7 +148,12 @@ class SessionController extends FeatureController {
     // The owner added them as an expert, or switched them off, while the app was open.
     if (account.expert == false) _joinedAsExpert = false;
     final bool? expert = account.expert;
-    if (expert != null && expert != (_user?.isExpert ?? false) && !_joinedAsExpert) send(backend.refreshClaims);
+    // The same for a role on the team.
+    final String? staff = account.staff;
+    if (staff != null && staff != _joinedTeam) _joinedTeam = 'none';
+    final bool expertNews = expert != null && expert != (_user?.isExpert ?? false) && !_joinedAsExpert;
+    final bool staffNews = staff != null && staff != _signedInRole && _joinedTeam == 'none';
+    if (expertNews || staffNews) send(backend.refreshClaims);
     notifyListeners();
   }
 
@@ -141,6 +162,7 @@ class SessionController extends FeatureController {
     await super.stop();
     _account = const AccountState();
     _joinedAsExpert = false;
+    _joinedTeam = 'none';
     _purchases = <PurchaseRecord>[];
   }
 }

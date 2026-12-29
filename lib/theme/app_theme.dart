@@ -88,6 +88,10 @@ class AppTheme {
   static const Color warningBg = Color(0xFFFCF3E0);
   static const Color danger = Color(0xFFD64545);
   static const Color dangerBg = Color(0xFFFBEBEB);
+
+  /// Small text on [warningBg] and [dangerBg], dark enough to read easily.
+  static const Color warningInk = Color(0xFF7D5600);
+  static const Color dangerInk = Color(0xFFB23030);
   static const Color info = Color(0xFF2F4AA8);
   static const Color infoBg = Color(0xFFE8ECFA);
 

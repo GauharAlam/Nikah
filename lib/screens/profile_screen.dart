@@ -21,6 +21,7 @@ import '../widgets/menu_rows.dart';
 import '../widgets/own_avatar.dart';
 import '../widgets/premium_badge.dart';
 import '../widgets/tab_bar_inset.dart';
+import 'team/team_home_screen.dart' show TeamRow;
 
 /// Me tab: the member's own card, membership, and everything about their
 /// profile, family, safety and account, in grouped lists.
@@ -75,6 +76,10 @@ class ProfileScreen extends StatelessWidget {
               photo: profile.photos.isEmpty ? null : profile.photos.first,
               onEdit: () => store.isExplorer ? context.go(AppRoutes.startProfile) : context.push(AppRoutes.editProfile),
             ),
+            if (store.isReviewer) ...<Widget>[
+              const SizedBox(height: 14),
+              const MenuGroup(children: <Widget>[TeamRow()]),
+            ],
             if (store.isExpert) ...<Widget>[
               const SizedBox(height: 14),
               MenuGroup(children: <Widget>[
@@ -256,13 +261,6 @@ class ProfileScreen extends StatelessWidget {
                 subtitle: tr('FAQs and guidelines'),
                 onTap: () => context.push(AppRoutes.about),
               ),
-              if (store.isReviewer)
-                MenuRow(
-                  icon: Icons.fact_check_outlined,
-                  title: 'Review queue',
-                  subtitle: 'Reviewer tools',
-                  onTap: () => context.push(AppRoutes.reviewQueue),
-                ),
             ]),
             if (store.isLoggedIn) ...<Widget>[
               const SizedBox(height: 22),

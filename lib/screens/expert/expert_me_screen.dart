@@ -15,6 +15,7 @@ import '../../widgets/menu_rows.dart';
 import '../../widgets/picker_sheets.dart';
 import '../../widgets/tab_bar_inset.dart';
 import '../settings_screen.dart';
+import '../team/team_home_screen.dart' show TeamRow;
 import 'desk_parts.dart';
 
 /// The expert's own page, as the team wrote it, and the few things they can
@@ -94,6 +95,10 @@ class ExpertMeScreen extends StatelessWidget {
                             onTap: () => context.go(AppRoutes.homeDiscovery),
                           ),
                         ]),
+                      ],
+                      if (store.isReviewer) ...<Widget>[
+                        const SizedBox(height: 14),
+                        const MenuGroup(children: <Widget>[TeamRow()]),
                       ],
                       const SizedBox(height: 22),
                       MenuGroup(children: <Widget>[

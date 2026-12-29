@@ -126,7 +126,7 @@ void main() {
 
   testWidgets('someone the owner invited goes straight to their own pages, never to the steps of a member', (WidgetTester tester) async {
     await open(tester, invited: true, claim: false, welcomed: false, desk: ExpertDesk(me: mufti, open: <ExpertQuestion>[question('a')]));
-    expect(backend.calls, containsAllInOrder(<String>['joinAsExpert', 'refreshClaims', 'getExpertDesk']));
+    expect(backend.calls, containsAllInOrder(<String>['takeUpInvites', 'refreshClaims', 'getExpertDesk']));
     expect(backend.calls, isNot(contains('findMyAccount')));
     expect(at(), AppRoutes.expertWelcome);
     expect(find.text('Mufti Salman Qureshi'), findsOneWidget);
@@ -144,7 +144,7 @@ void main() {
 
   testWidgets('anyone else new starts as a member', (WidgetTester tester) async {
     await open(tester, claim: false);
-    expect(backend.calls, contains('joinAsExpert'));
+    expect(backend.calls, contains('takeUpInvites'));
     expect(at(), AppRoutes.quickStart);
     router.go(AppRoutes.expertHome);
     await tester.pumpAndSettle();
@@ -293,7 +293,7 @@ void main() {
         stage: ReviewStage.approved,
         draft: <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Salman'},
         desk: ExpertDesk(me: mufti, open: <ExpertQuestion>[question('a')]));
-    expect(backend.calls, isNot(contains('joinAsExpert')));
+    expect(backend.calls.where((String c) => c == 'takeUpInvites'), hasLength(1), reason: 'asked once, since they may be on the team too');
     expect(at(), AppRoutes.expertHome);
     await tapOn(tester, 'desk_tab_me');
     await tapOn(tester, 'open_member_app');

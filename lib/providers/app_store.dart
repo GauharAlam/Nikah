@@ -20,18 +20,20 @@ import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/support.dart';
+import '../models/team_work.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/wallet.dart';
 import '../models/ward_profile.dart';
 import '../services/live_capture.dart';
+import '../services/team_lock.dart';
 
 export '../features/session/session_controller.dart' show AuthStage, LoginStep;
 export 'remote_app_store.dart';
 
 /// The parts of the store that change independently. A screen names the ones
 /// it shows, so a change elsewhere does not rebuild it.
-enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors, expert }
+enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors, expert, team }
 
 /// The pages that explain themselves once to a new member. See `widgets/first_tips.dart`.
 enum AppTips { today, proposals, journey }
@@ -163,8 +165,11 @@ abstract class AppStore extends ChangeNotifier {
   bool get isRestoring;
   bool get isSignedIn;
   bool get isLoggedIn;
-  bool get isReviewer;
 
+  /// On the Nikah team, with the Team page in the app. An admin also answers
+  /// members' chats there.
+  bool get isReviewer => false;
+  bool get isAdmin => false;
 
   /// A scholar, legal expert or relationship advisor, with a desk of their own.
   bool get isExpert => false;
@@ -621,6 +626,19 @@ abstract class AppStore extends ChangeNotifier {
     unawaited(prefs.setBool(_expertWelcomeKey, true));
     notifyListeners();
   }
+
+  // ─── The Team page ────────────────────────────────────────────────────────
+  /// Asks for the phone's lock before the page opens.
+  final TeamLock teamLock = TeamLock();
+
+  /// What waits for the team. Null while it loads, or when it could not: see
+  /// [teamError]. Changes [StoreArea.team].
+  TeamInbox? get teamInbox => null;
+  String? get teamError => null;
+  Future<void> refreshTeam() async {}
+
+  /// Runs one decision on the server, and loads the list again.
+  Future<void> teamDecide(Future<void> Function(Backend server) decision) async {}
 
   static const String _qaMadhabKey = 'bk_qa_madhab';
 

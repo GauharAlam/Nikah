@@ -17,8 +17,8 @@ void main() {
     }
   }
 
-  Future<void> member(ReviewStage stage, {bool reviewer = false, bool pledged = true}) async {
-    backend.auth.add(AuthUser(uid: 'me', isApproved: stage == ReviewStage.approved, isReviewer: reviewer));
+  Future<void> member(ReviewStage stage, {bool reviewer = false, bool admin = false, bool pledged = true}) async {
+    backend.auth.add(AuthUser(uid: 'me', isApproved: stage == ReviewStage.approved, isReviewer: reviewer || admin, isAdmin: admin));
     await settle();
     backend.account.add(AccountState(stage: stage));
     await settle();
@@ -64,7 +64,7 @@ void main() {
     await settle();
     expect(guardRoute(store, AppRoutes.homeDiscovery), AppRoutes.landing);
     expect(guardRoute(store, AppRoutes.matchDetail('a')), AppRoutes.landing);
-    expect(guardRoute(store, AppRoutes.reviewQueue), AppRoutes.landing);
+    expect(guardRoute(store, AppRoutes.team), AppRoutes.landing);
     expect(guardRoute(store, AppRoutes.signIn), isNull);
   });
 
@@ -141,13 +141,53 @@ void main() {
     expect(safeDeepLink(AppRoutes.support), AppRoutes.support);
   });
 
-  test('the review queue needs the reviewer claim', () async {
+  final List<String> teamPages = <String>[
+    AppRoutes.team, AppRoutes.teamSettings, AppRoutes.teamProfile('a'), AppRoutes.teamFiles('a'),
+    AppRoutes.teamReport('a.0123456789abcdef'), AppRoutes.teamChat('a'), AppRoutes.teamQuestion('a'),
+  ];
+
+  test('no page of the team opens for a member', () async {
     await member(ReviewStage.approved);
-    expect(guardRoute(store, AppRoutes.reviewQueue), AppRoutes.homeDiscovery);
+    for (final String page in teamPages) {
+      expect(guardRoute(store, page), AppRoutes.homeDiscovery, reason: page);
+    }
   });
 
-  test('a reviewer reaches the queue', () async {
+  test('a reviewer with a profile keeps the app as it is, and opens all of the team but the chats', () async {
     await member(ReviewStage.approved, reviewer: true);
-    expect(guardRoute(store, AppRoutes.reviewQueue), isNull);
+    expect(guardRoute(store, '/'), AppRoutes.homeDiscovery);
+    expect(guardRoute(store, AppRoutes.homeProposals), isNull);
+    for (final String page in teamPages) {
+      expect(guardRoute(store, page), page == AppRoutes.teamChat('a') ? AppRoutes.team : null, reason: page);
+    }
+  });
+
+  test('an admin opens the chats too, also while their own profile waits', () async {
+    await member(ReviewStage.submitted, admin: true);
+    expect(guardRoute(store, '/'), AppRoutes.reviewStatus);
+    for (final String page in teamPages) {
+      expect(guardRoute(store, page), isNull, reason: page);
+    }
+  });
+
+  test('someone on the team without a profile goes straight to the team page, and to nothing with members in it', () async {
+    await member(ReviewStage.draft, reviewer: true);
+    for (final String page in <String>['/', AppRoutes.landing, AppRoutes.homeDiscovery, AppRoutes.homeProfile, AppRoutes.matchDetail('a'), AppRoutes.chat('a'), AppRoutes.onboarding]) {
+      expect(guardRoute(store, page), AppRoutes.team, reason: page);
+    }
+    for (final String page in <String>[AppRoutes.team, AppRoutes.notifications, AppRoutes.support, AppRoutes.settingsLogin, AppRoutes.deleteAccount]) {
+      expect(guardRoute(store, page), isNull, reason: page);
+    }
+    expect(guardRoute(store, AppRoutes.quickStart), isNull, reason: 'they may make a profile of their own');
+  });
+
+  test('a role taken away closes the team at once, before the sign-in is refreshed', () async {
+    await member(ReviewStage.approved, reviewer: true);
+    expect(guardRoute(store, AppRoutes.team), isNull);
+    backend.account.add(const AccountState(stage: ReviewStage.approved, staff: 'none'));
+    await settle();
+    expect(store.isReviewer, isFalse);
+    expect(guardRoute(store, AppRoutes.team), AppRoutes.homeDiscovery);
+    expect(backend.calls, contains('refreshClaims'));
   });
 }

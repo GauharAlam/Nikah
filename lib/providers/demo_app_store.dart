@@ -61,8 +61,6 @@ class DemoAppStore extends AppStore {
   @override
   bool get isSignedIn => _stage != AuthStage.guest;
   @override
-  bool get isReviewer => false;
-  @override
   ReviewStage get reviewStage =>
       _onboarded ? ReviewStage.approved : ReviewStage.draft;
   @override

@@ -13,6 +13,7 @@ import 'package:nikah_app/models/personality.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/qa.dart';
 import 'package:nikah_app/models/support.dart';
+import 'package:nikah_app/models/team_work.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/models/wallet.dart';
 import 'package:nikah_app/services/live_capture.dart';
@@ -335,10 +336,13 @@ class FakeBackend implements Backend {
   /// The chat with the team.
   /// Whether the owner invited this email as an expert.
   bool invited = false;
+
+  /// The role on the team waiting for this email.
+  String invitedTeam = 'none';
   @override
-  Future<bool> joinAsExpert() async {
-    await _record('joinAsExpert');
-    return invited;
+  Future<({bool expert, String team})> takeUpInvites() async {
+    await _record('takeUpInvites');
+    return (expert: invited, team: invitedTeam);
   }
 
   ExpertDesk? desk;
@@ -553,19 +557,49 @@ class FakeBackend implements Backend {
       _record('respondMeeting:$otherId:$meetingId:$action${at == null ? '' : ':${format?.name}'}');
   @override
   Future<void> setNotificationLanguage(String uid, String lang) => _record('pushLanguage:$lang');
+  /// What waits for the team, and the members it can open.
+  TeamInbox teamInbox = const TeamInbox();
+  Map<String, TeamProfile> teamProfiles = <String, TeamProfile>{};
+  Map<String, TeamThread> teamThreads = <String, TeamThread>{};
+  Map<String, List<String>> files = <String, List<String>>{};
   @override
-  Future<List<Map<String, dynamic>>> listReviewQueue() async => queue;
-  List<Map<String, dynamic>> queue = <Map<String, dynamic>>[];
-  List<ReportItem> reports = <ReportItem>[];
+  Future<TeamInbox> getTeamInbox() async {
+    await _record('getTeamInbox');
+    return teamInbox;
+  }
+
   @override
-  Future<List<ReportItem>> listReports() async => reports;
+  Future<TeamProfile> getTeamProfile(String uid) async {
+    await _record('getTeamProfile:$uid');
+    return teamProfiles[uid] ?? (throw const BackendException('This member is not here any more.', code: 'not-found'));
+  }
+
+  @override
+  Future<TeamThread> getTeamThread(String uid) async {
+    await _record('getTeamThread:$uid');
+    return teamThreads[uid] ?? (throw const BackendException('This member has not written to the team.', code: 'not-found'));
+  }
+
+  @override
+  Future<void> replyAsTeam(String uid, String text) => _record('replyAsTeam:$uid:$text');
+  @override
+  Future<void> closeTeamThread(String uid) => _record('closeTeamThread:$uid');
+  @override
+  Future<void> holdProfile(String uid, String reason) => _record('holdProfile:$uid:$reason');
+  @override
+  Future<void> decideQuestion(String id, {required String action, String reason = '', String? category, String? madhab}) =>
+      _record('decideQuestion:$id:$action:${reason.isEmpty ? '$madhab/$category' : reason}');
   @override
   Future<void> resolveReport(String id, {required String decision, String note = ''}) =>
       _record('resolveReport:$id:$decision');
   @override
   Future<void> releaseHold(String uid) => _record('releaseHold:$uid');
   @override
-  Future<List<String>> documentUrls(String uid, String type) async => const <String>[];
+  Future<List<String>> documentUrls(String uid, String type, {String? upload}) async {
+    await _record('documentUrls:$uid:$type:$upload');
+    return files[type] ?? const <String>[];
+  }
+
   @override
   Future<void> reviewProfile(
     String uid, {
@@ -574,8 +608,8 @@ class FakeBackend implements Backend {
     String reason = '',
     List<String> rejectedPhotos = const <String>[],
   }) =>
-      _record('reviewProfile:$uid:$decision:$version');
+      _record('reviewProfile:$uid:$decision:$version${reason.isEmpty ? '' : ':$reason'}${rejectedPhotos.isEmpty ? '' : ':${rejectedPhotos.join(',')}'}');
   @override
-  Future<void> reviewDocument(String uid, String type, {required String decision, String reason = ''}) =>
-      _record('reviewDocument:$uid:$type:$decision');
+  Future<void> reviewDocument(String uid, String type, {required String decision, String reason = '', String? upload}) =>
+      _record('reviewDocument:$uid:$type:$decision:$upload${reason.isEmpty ? '' : ':$reason'}');
 }

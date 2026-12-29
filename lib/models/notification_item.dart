@@ -22,6 +22,9 @@ enum NotificationType {
   /// For someone who answers questions: a new one, or news about their answer.
   expert,
 
+  /// For the Nikah team itself: a report, profile, chat or question that waits.
+  team,
+
   /// From the Nikah team: announcements, reminders, and anything newer than this app.
   system;
 
@@ -38,6 +41,7 @@ enum NotificationType {
         'review' || 'verification' => review,
         'qa' => scholar,
         'expert' => expert,
+        'team_report' || 'team_profile' || 'team_chat' || 'team_question' => team,
         'support' => chat,
         _ => system,
       };

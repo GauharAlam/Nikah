@@ -14,6 +14,7 @@ import '../features/proposals/connections_controller.dart';
 import '../features/session/session_controller.dart';
 import '../features/settings/settings_controller.dart';
 import '../features/support/support_controller.dart';
+import '../features/team/team_controller.dart';
 import '../features/visitors/visitors_controller.dart';
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
@@ -28,6 +29,7 @@ import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/support.dart';
+import '../models/team_work.dart';
 import '../models/verification_doc.dart';
 import '../models/wali.dart';
 import '../models/wallet.dart';
@@ -53,6 +55,9 @@ class RemoteAppStore extends AppStore {
     expertDeskController = ExpertController(_backend, _report, session);
     session.addListener(expertDeskController.sync);
     inbox.addListener(() => expertDeskController.onNotifications(inbox.items));
+    teamController = TeamController(_backend, _report, session);
+    session.addListener(teamController.sync);
+    inbox.addListener(() => teamController.onNotifications(inbox.items));
     discovery.canPreview = () => isExplorer;
     session.onFamilyLink = circle.link;
     <StoreArea, Listenable>{
@@ -66,6 +71,7 @@ class RemoteAppStore extends AppStore {
       StoreArea.settings: settings,
       StoreArea.visitors: visitorsController,
       StoreArea.expert: expertDeskController,
+      StoreArea.team: teamController,
     }.forEach((StoreArea area, Listenable controller) {
       controller.addListener(() => _areaChanged(area));
     });
@@ -90,6 +96,7 @@ class RemoteAppStore extends AppStore {
   late final SettingsController settings;
   late final VisitorsController visitorsController;
   late final ExpertController expertDeskController;
+  late final TeamController teamController;
 
   final Map<StoreArea, int> _revisions = <StoreArea, int>{};
   int _storeWide = 0;
@@ -150,6 +157,8 @@ class RemoteAppStore extends AppStore {
     await supportChat.stop();
     await visitorsController.stop();
     await expertDeskController.stop();
+    await teamController.stop();
+    teamLock.close();
   }
 
   Future<void> _onAuth(AuthUser? user) async {
@@ -161,9 +170,11 @@ class RemoteAppStore extends AppStore {
         return;
       }
       if (session.refresh(user)) unawaited(discovery.refresh());
+      _lookForInvites(user);
       return;
     }
     _existing = null;
+    _askedInvites = null;
     await _stopAll();
     if (user == null) {
       session.signedOut();
@@ -200,30 +211,51 @@ class RemoteAppStore extends AppStore {
       unawaited(visitorsController.refresh());
     }
     final bool started = drafts.profile?.quickStart ?? false;
-    if (!started && !user.isExpert && user.emailProved) {
-      await _takeUpExpertInvite();
+    if (started) {
+      _lookForInvites(user);
+    } else if (!user.isExpert && !user.isReviewer && user.emailProved) {
+      await _takeUpInvites();
       // They may have signed out meanwhile.
       if (session.uid != uid) return;
     }
-    _looking = !started && !session.isExpert && user.email.isNotEmpty;
+    _looking = !started && !session.isExpert && !session.isReviewer && user.email.isNotEmpty;
     session.restored();
     if (_looking) unawaited(_lookForExistingAccount(user.uid));
   }
 
-  /// Someone new may be a scholar, lawyer or advisor the owner added by email.
-  /// Asked before anything opens, so they never see the steps of a member. A
-  /// slow or failed answer only means they get their desk a little later.
-  Future<void> _takeUpExpertInvite() async {
+  /// Someone new may be a scholar, lawyer or advisor, or on the Nikah team, all
+  /// added by email. Asked before anything opens, so they never see the steps of
+  /// a member. A slow or failed answer only means their page opens a little later.
+  Future<bool> _takeUpInvites() async {
     final String uid = session.uid;
     try {
-      if (!await _backend.joinAsExpert().timeout(const Duration(seconds: 8))) return;
+      final ({bool expert, String team}) got = await _backend.takeUpInvites().timeout(const Duration(seconds: 8));
+      final bool news = (got.expert && !session.isExpert) || (got.team != 'none' && got.team != session.teamRole);
+      if (!news) return true;
       // The server goes by the sign-in, which does not say it yet.
       await _backend.refreshClaims();
-      if (session.uid == uid) session.joinedAsExpert();
+      if (session.uid == uid) session.joined(expert: got.expert, team: got.team);
+      return true;
     } on Object {
       // Their account says so too, once it is done.
+      return false;
     }
   }
+
+  /// A member may be invited as well, before their email was proved here. Asked
+  /// once for each proved email on this phone, while the app is already open.
+  void _lookForInvites(AuthUser user) {
+    if (!user.emailProved || user.email.isEmpty || (user.isExpert && user.isReviewer)) return;
+    if (!(drafts.profile?.quickStart ?? false)) return;
+    final String key = 'bk_invites_${user.uid}';
+    if (_askedInvites == user.email || prefs.getString(key) == user.email) return;
+    _askedInvites = user.email;
+    unawaited(() async {
+      if (await _takeUpInvites()) await prefs.setString(key, user.email);
+    }());
+  }
+
+  String? _askedInvites;
 
   ExistingAccount? _existing;
 
@@ -275,6 +307,8 @@ class RemoteAppStore extends AppStore {
   bool get isLoggedIn => session.isActive;
   @override
   bool get isReviewer => session.isReviewer;
+  @override
+  bool get isAdmin => session.isAdmin;
   @override
   bool get isExpert => session.isExpert;
   @override
@@ -809,6 +843,8 @@ class RemoteAppStore extends AppStore {
     circle.dispose();
     inbox.dispose();
     expertDeskController.dispose();
+    teamController.dispose();
+    teamLock.dispose();
     supportChat.dispose();
     settings.dispose();
     super.dispose();
@@ -862,6 +898,16 @@ class RemoteAppStore extends AppStore {
   @override
   Future<bool> answerQuestion(String id, String body, List<QaReference> references) =>
       expertDeskController.answer(id, body, references);
+
+  // ─── The Team page ────────────────────────────────────────────────────────
+  @override
+  TeamInbox? get teamInbox => teamController.inbox;
+  @override
+  String? get teamError => teamController.error;
+  @override
+  Future<void> refreshTeam() => teamController.refresh();
+  @override
+  Future<void> teamDecide(Future<void> Function(Backend server) decision) => teamController.decide(decision);
 
   // ─── Chat with the team ───────────────────────────────────────────────────
   @override

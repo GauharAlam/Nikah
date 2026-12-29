@@ -100,8 +100,7 @@ Future<void> approvedMember(FirebaseBackend b, String uid, String name, Gender g
   await b.submitDocument(uid, 'name-proof', <String>[await jpegFile('$uid-d')]);
   await b.submitProfile();
   await signInAs(reviewer);
-  final Map<String, dynamic> item = (await b.listReviewQueue()).firstWhere((Map<String, dynamic> i) => i['uid'] == uid);
-  await b.reviewProfile(uid, decision: 'approve', version: (item['version'] as num).toInt());
+  await b.reviewProfile(uid, decision: 'approve', version: (await b.getTeamProfile(uid)).version!);
   await signInAs(uid);
 }
 

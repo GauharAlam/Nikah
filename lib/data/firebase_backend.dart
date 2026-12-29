@@ -22,6 +22,7 @@ import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/support.dart';
+import '../models/team_work.dart';
 import '../models/verification_doc.dart';
 import '../models/wallet.dart';
 import '../services/live_capture.dart';
@@ -131,7 +132,8 @@ class FirebaseBackend implements Backend {
           phone: user.phoneNumber ?? '',
           email: user.email ?? '',
           isApproved: token.claims?['approved'] == true,
-          isReviewer: token.claims?['reviewer'] == true,
+          isReviewer: token.claims?['reviewer'] == true || token.claims?['admin'] == true,
+          isAdmin: token.claims?['admin'] == true,
           isExpert: token.claims?['scholar'] == true,
           // From the token, not the user: it is what the server goes by.
           emailProved: token.claims?['email_verified'] == true,
@@ -400,6 +402,7 @@ class FirebaseBackend implements Backend {
           browsePrivately: d['browsePrivately'] as bool? ?? false,
           personality: Personality.fromMap(d['personality']),
           expert: d['expert'] as bool?,
+          staff: d['staff'] as String?,
         );
       });
 
@@ -916,7 +919,11 @@ class FirebaseBackend implements Backend {
       QaExpert.fromJson(await _call('qaExpert', <String, dynamic>{'id': id}));
 
   @override
-  Future<bool> joinAsExpert() async => (await _call('expertJoin'))['expert'] == true;
+  Future<({bool expert, String team})> takeUpInvites() async {
+    final Map<String, dynamic> res = await _call('expertJoin');
+    // A server older than this app answers without the second one.
+    return (expert: res['expert'] == true, team: res['team'] as String? ?? 'none');
+  }
 
   @override
   Future<ExpertDesk> getExpertDesk() async => ExpertDesk.fromJson(await _call('scholarQueue'));
@@ -1521,33 +1528,14 @@ class FirebaseBackend implements Backend {
     return result;
   }
 
-  // ─── Review tools ──────────────────────────────────────────────────────────
+  // ─── The Team page ─────────────────────────────────────────────────────────
 
   @override
-  Future<List<Map<String, dynamic>>> listReviewQueue() async {
-    final Map<String, dynamic> res = await _call('listReviewQueue');
-    return (res['items'] as List? ?? const <dynamic>[])
-        .map((dynamic i) => Map<String, dynamic>.from(i as Map))
-        .toList();
-  }
+  Future<TeamInbox> getTeamInbox() async => TeamInbox.fromJson(await _call('teamInbox'));
 
   @override
-  Future<List<ReportItem>> listReports() async {
-    final Map<String, dynamic> res = await _call('listReports');
-    return (res['reports'] as List? ?? const <dynamic>[]).map((dynamic raw) {
-      final Map<dynamic, dynamic> r = raw as Map<dynamic, dynamic>;
-      return ReportItem(
-        id: r['id'] as String,
-        target: r['target'] as String,
-        name: r['name'] as String? ?? '',
-        reason: r['reason'] as String? ?? '',
-        details: r['details'] as String? ?? '',
-        context: r['context'] as String? ?? 'profile',
-        held: r['held'] as bool? ?? false,
-        count: (r['count'] as num?)?.toInt() ?? 0,
-      );
-    }).toList();
-  }
+  Future<TeamProfile> getTeamProfile(String uid) async =>
+      TeamProfile.fromJson(await _call('teamProfile', <String, dynamic>{'uid': uid}));
 
   @override
   Future<void> resolveReport(String id, {required String decision, String note = ''}) =>
@@ -1558,14 +1546,39 @@ class FirebaseBackend implements Backend {
       });
 
   @override
+  Future<void> holdProfile(String uid, String reason) =>
+      _call('adminHoldProfile', <String, dynamic>{'uid': uid, 'reason': reason});
+
+  @override
   Future<void> releaseHold(String uid) => _call('releaseHold', <String, dynamic>{'uid': uid});
 
   @override
-  Future<List<String>> documentUrls(String uid, String type) async {
+  Future<List<String>> documentUrls(String uid, String type, {String? upload}) async {
     final Map<String, dynamic> res =
-        await _call('getDocumentUrl', <String, dynamic>{'uid': uid, 'type': type});
+        await _call('getDocumentUrl', <String, dynamic>{'uid': uid, 'type': type, 'upload': ?upload});
     return (res['urls'] as List? ?? const <dynamic>[]).cast<String>();
   }
+
+  @override
+  Future<TeamThread> getTeamThread(String uid) async =>
+      TeamThread.fromJson(await _call('adminSupportThread', <String, dynamic>{'uid': uid}));
+
+  @override
+  Future<void> replyAsTeam(String uid, String text) =>
+      _call('adminSupportReply', <String, dynamic>{'uid': uid, 'text': text});
+
+  @override
+  Future<void> closeTeamThread(String uid) => _call('adminSupportDone', <String, dynamic>{'uid': uid});
+
+  @override
+  Future<void> decideQuestion(String id, {required String action, String reason = '', String? category, String? madhab}) =>
+      _call('adminQaDecide', <String, dynamic>{
+        'id': id,
+        'action': action,
+        if (reason.isNotEmpty) 'reason': reason,
+        'category': ?category,
+        'madhab': ?madhab,
+      });
 
   @override
   Future<void> reviewProfile(
@@ -1589,11 +1602,13 @@ class FirebaseBackend implements Backend {
     String type, {
     required String decision,
     String reason = '',
+    String? upload,
   }) =>
       _call('reviewDocument', <String, dynamic>{
         'uid': uid,
         'type': type,
         'decision': decision,
         'reason': reason,
+        'upload': ?upload,
       });
 }

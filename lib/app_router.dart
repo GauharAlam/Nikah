@@ -14,7 +14,6 @@ import 'screens/quick_start_screen.dart';
 import 'screens/registered_screen.dart';
 import 'screens/personality_quiz_screen.dart';
 import 'screens/plans_screen.dart';
-import 'screens/review_queue_screen.dart';
 import 'screens/review_status_screen.dart';
 import 'screens/safety_center_screen.dart';
 import 'screens/saved_profiles_screen.dart';
@@ -57,6 +56,13 @@ import 'screens/partner_preferences_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/support_screen.dart';
+import 'screens/team/team_chat_screen.dart';
+import 'screens/team/team_files_screen.dart';
+import 'screens/team/team_home_screen.dart';
+import 'screens/team/team_profile_screen.dart';
+import 'screens/team/team_question_screen.dart';
+import 'screens/team/team_report_screen.dart';
+import 'screens/team/team_settings_screen.dart';
 import 'screens/verification_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/wali_hub_screen.dart';
@@ -150,7 +156,15 @@ class AppRoutes {
   static const String savedProfiles = '/saved';
   static const String contactDetails = '/profile/contact';
   static const String verifyPhone = '/profile/phone';
-  static const String reviewQueue = '/admin/review';
+
+  /// The Nikah team: what waits for them, and each piece of it.
+  static const String team = '/team';
+  static const String teamSettings = '/team/settings';
+  static String teamProfile(String uid) => '/team/profile/$uid';
+  static String teamFiles(String uid) => '/team/files/$uid';
+  static String teamReport(String id) => '/team/report/$id';
+  static String teamChat(String uid) => '/team/chat/$uid';
+  static String teamQuestion(String id) => '/team/question/$id';
   static const String waliHub = '/wali/hub';
   static const String waliOnboarding = '/wali/onboarding';
   static const String waliPortal = '/wali/portal';
@@ -171,10 +185,12 @@ String? safeDeepLink(Object? link) {
     AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities, AppRoutes.journeyActivity,
     AppRoutes.notifications, AppRoutes.reviewStatus, AppRoutes.verifyProfile, AppRoutes.editProfile,
     AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite, AppRoutes.qa, AppRoutes.qaMine,
-    AppRoutes.support, AppRoutes.expertHome, AppRoutes.expertAnswers,
+    AppRoutes.support, AppRoutes.expertHome, AppRoutes.expertAnswers, AppRoutes.team,
   };
   if (fixed.contains(link)) return link;
-  return RegExp(r'^/((chat|match|journey)|home/matches/qa|expert/q)/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
+  // A report is known by its member and a random part, never by who made it.
+  if (RegExp(r'^/team/report/[A-Za-z0-9_-]{1,128}\.[0-9a-f]{16}$').hasMatch(link)) return link;
+  return RegExp(r'^/((chat|match|journey)|home/matches/qa|expert/q|team/(profile|chat|question))/[A-Za-z0-9_-]{1,128}$').hasMatch(link) ? link : null;
 }
 
 /// Opens pages without stacking copies of the same one.
@@ -212,6 +228,25 @@ abstract final class AppNav {
       pushOnce(router, link);
     }
   }
+
+  /// [openLink] for a notification that started the app: it waits until the
+  /// app knows who is signed in and shows their first page, and opens on top
+  /// of that. Before, the link would be lost behind the splash.
+  static void openWhenReady(GoRouter router, AppStore store, String link) {
+    bool ready() => !const <String>{'/', AppRoutes.splash}.contains(router.routerDelegate.currentConfiguration.uri.path);
+    void open() {
+      if (store.isSignedIn) openLink(router, link);
+    }
+
+    if (ready()) return open();
+    void look() {
+      if (!ready()) return;
+      router.routerDelegate.removeListener(look);
+      WidgetsBinding.instance.addPostFrameCallback((_) => open());
+    }
+
+    router.routerDelegate.addListener(look);
+  }
 }
 
 /// The profile id in a shared link such as `/p/abc123`, or null.
@@ -241,6 +276,13 @@ String? guardRoute(AppStore store, String location) {
     return allowed ? null : AppRoutes.loginDetails;
   }
 
+  if (at(AppRoutes.team) || location.startsWith('${AppRoutes.team}/')) {
+    // Not on the team, or not any more. Their role is checked again on the
+    // server for everything they open.
+    if (!store.isReviewer) return guardRoute(store, '/') ?? AppRoutes.homeDiscovery;
+    return location.startsWith(AppRoutes.teamChat('')) && !store.isAdmin ? AppRoutes.team : null;
+  }
+
   final bool desk = at(AppRoutes.expertHome) || location.startsWith('${AppRoutes.expertHome}/');
   if (store.isExpert) {
     // One answer, never a second redirect: the router follows only the first.
@@ -254,6 +296,12 @@ String? guardRoute(AppStore store, String location) {
   } else if (desk) {
     // Not an expert, or not any more.
     return guardRoute(store, '/') ?? AppRoutes.homeDiscovery;
+  }
+
+  // On the team without a profile of their own: their work is the whole app,
+  // until they choose to make a profile.
+  if (store.isReviewer && !store.isExpert && !store.hasMemberProfile) {
+    return _expertMayOpen(location) || at(AppRoutes.quickStart) ? null : AppRoutes.team;
   }
 
   if (store.isLoggedIn) {
@@ -271,9 +319,6 @@ String? guardRoute(AppStore store, String location) {
     if (entry) return AppRoutes.homeDiscovery;
     final bool guardianRoute = location.startsWith('/wali');
     if (guardianRoute && !AppConfig.guardianFeatures) {
-      return AppRoutes.homeDiscovery;
-    }
-    if (at(AppRoutes.reviewQueue) && !store.isReviewer) {
       return AppRoutes.homeDiscovery;
     }
     return null;
@@ -306,7 +351,7 @@ String? guardRoute(AppStore store, String location) {
   };
 }
 
-/// The pages an expert shares with members.
+/// The pages an expert, or someone on the team, shares with members.
 bool _expertMayOpen(String location) =>
     const <String>{
       AppRoutes.support, AppRoutes.notifications, AppRoutes.settingsLogin, AppRoutes.deleteAccount,
@@ -408,9 +453,28 @@ GoRouter buildRouter(AppStore store) {
       ),
       GoRoute(path: AppRoutes.plans, builder: (_, _) => const PlansScreen()),
       GoRoute(path: AppRoutes.personality, builder: (_, _) => const PersonalityQuizScreen()),
+      // ── The Nikah team ────────────────────────────────────────────────────
+      GoRoute(path: AppRoutes.team, builder: (_, _) => const TeamHomeScreen()),
+      GoRoute(path: AppRoutes.teamSettings, builder: (_, _) => const TeamSettingsScreen()),
       GoRoute(
-        path: AppRoutes.reviewQueue,
-        builder: (_, _) => const ReviewQueueScreen(),
+        path: '/team/profile/:id',
+        builder: (_, GoRouterState s) => TeamProfileScreen(key: ValueKey<String>(s.pathParameters['id']!), uid: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/team/files/:id',
+        builder: (_, GoRouterState s) => TeamFilesScreen(key: ValueKey<String>(s.pathParameters['id']!), uid: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/team/report/:id',
+        builder: (_, GoRouterState s) => TeamReportScreen(key: ValueKey<String>(s.pathParameters['id']!), id: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/team/chat/:id',
+        builder: (_, GoRouterState s) => TeamChatScreen(key: ValueKey<String>(s.pathParameters['id']!), uid: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/team/question/:id',
+        builder: (_, GoRouterState s) => TeamQuestionScreen(key: ValueKey<String>(s.pathParameters['id']!), id: s.pathParameters['id']!),
       ),
 
       // ── Main tabs shell: Today · Proposals · Journey · Community · Me ──────────────────

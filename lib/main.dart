@@ -76,7 +76,7 @@ void main() async {
     _followUniversities(backend);
   }
   final GoRouter router = buildRouter(store);
-  if (mode == BackendMode.firebase) unawaited(_routePushTaps(router));
+  if (mode == BackendMode.firebase) unawaited(_routePushTaps(router, store));
 
   runApp(
     MultiProvider(
@@ -117,11 +117,11 @@ void _followUniversities(FirebaseBackend backend) {
 }
 
 /// Opens the screen named by a tapped notification.
-Future<void> _routePushTaps(GoRouter router) async {
+Future<void> _routePushTaps(GoRouter router, AppStore store) async {
   void open(RemoteMessage message) {
     final String? link = safeDeepLink(message.data['deepLink']);
     // Never a second copy of a page that is already open.
-    if (link != null) AppNav.openLink(router, link);
+    if (link != null) AppNav.openWhenReady(router, store, link);
   }
 
   final RemoteMessage? initial = await FirebaseMessaging.instance.getInitialMessage();

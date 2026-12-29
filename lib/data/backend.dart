@@ -10,6 +10,7 @@ import '../models/personality.dart';
 import '../models/proposal.dart';
 import '../models/qa.dart';
 import '../models/support.dart';
+import '../models/team_work.dart';
 import '../models/verification_doc.dart';
 import '../models/wallet.dart';
 import '../services/live_capture.dart';
@@ -50,6 +51,7 @@ class AuthUser {
     this.email = '',
     this.isApproved = false,
     this.isReviewer = false,
+    this.isAdmin = false,
     this.isExpert = false,
     this.emailProved = false,
     this.byPassword = false,
@@ -73,7 +75,11 @@ class AuthUser {
   /// answers nothing until the link is opened.
   bool get mustProveEmail => byPassword && !emailProved;
   final bool isApproved;
+  /// On the Nikah team: may check reports, profiles and questions.
   final bool isReviewer;
+
+  /// On the team too, and may also read and answer members' chats with it.
+  final bool isAdmin;
 
   /// A scholar, legal expert or relationship advisor who may answer questions.
   final bool isExpert;
@@ -102,6 +108,7 @@ class AccountState {
     this.browsePrivately = false,
     this.personality,
     this.expert,
+    this.staff,
   });
 
   final ReviewStage stage;
@@ -148,6 +155,10 @@ class AccountState {
   /// Set when the owner adds this person as an expert, and false once they are
   /// switched off. The server goes by the sign-in and its own list.
   final bool? expert;
+
+  /// Set when they get or lose a role on the team: `admin`, `reviewer` or
+  /// `none`. The server goes by the sign-in.
+  final String? staff;
 
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
@@ -613,28 +624,6 @@ class ChatReaders {
   bool get isEmpty => mine.isEmpty && theirs.isEmpty;
 }
 
-/// A report as a reviewer sees it. Never names the reporter.
-class ReportItem {
-  const ReportItem({
-    required this.id,
-    required this.target,
-    required this.name,
-    required this.reason,
-    this.details = '',
-    this.context = 'profile',
-    this.held = false,
-    this.count = 0,
-  });
-  final String id;
-  final String target;
-  final String name;
-  final String reason;
-  final String details;
-  final String context;
-  final bool held;
-  final int count;
-}
-
 class BlockedMember {
   const BlockedMember(this.id, this.name);
   final String id;
@@ -813,9 +802,10 @@ abstract class Backend {
   Future<QaExpert> getExpert(String id);
 
   // For the people who answer
-  /// Takes up the invitation waiting for this proved email, if there is one.
-  /// Whether this person answers questions.
-  Future<bool> joinAsExpert();
+  /// Takes up the invitations waiting for this proved email, if there are any:
+  /// whether this person answers questions, and their role on the team
+  /// (`admin`, `reviewer` or `none`).
+  Future<({bool expert, String team})> takeUpInvites();
   /// The questions waiting for them, their answers and their page.
   Future<ExpertDesk> getExpertDesk();
   /// Takes a question so nobody else writes the same answer, or gives it back.
@@ -934,13 +924,32 @@ abstract class Backend {
   /// 0 to 3, for each of [personalityQuestions].
   Future<Personality> savePersonality(List<int> answers);
 
-  // Review tools, reviewer accounts only
-  Future<List<Map<String, dynamic>>> listReviewQueue();
-  Future<List<ReportItem>> listReports();
-  Future<void> resolveReport(String id, {required String decision, String note});
-  Future<void> releaseHold(String uid);
-  Future<List<String>> documentUrls(String uid, String type);
+  // The Team page, for accounts with a role. The server checks it on every call.
+  /// What waits for the team. Chats only for an admin.
+  Future<TeamInbox> getTeamInbox();
+  Future<TeamProfile> getTeamProfile(String uid);
 
+  /// [decision] is `uphold` or `dismiss`.
+  Future<void> resolveReport(String id, {required String decision, String note});
+
+  /// Hides a profile from everyone while the team looks. [reason] is for the audit log.
+  Future<void> holdProfile(String uid, String reason);
+  Future<void> releaseHold(String uid);
+
+  /// Short-lived links to one document. Opening them is written in the audit
+  /// log. [upload] is the one on screen: a newer file is refused, not shown.
+  Future<List<String>> documentUrls(String uid, String type, {String? upload});
+
+  /// A member's chat with the team, admins only. Also in the audit log.
+  Future<TeamThread> getTeamThread(String uid);
+  Future<void> replyAsTeam(String uid, String text);
+
+  /// Nothing more to answer in this chat.
+  Future<void> closeTeamThread(String uid);
+
+  /// [action] is `accept`, which sends it to the experts of [madhab], or
+  /// `decline` with a [reason] the person who asked reads.
+  Future<void> decideQuestion(String id, {required String action, String reason, String? category, String? madhab});
 
   /// [decision] is `approve`, `changes` or `reject`. [version] is the
   /// submission the reviewer actually saw.
@@ -952,11 +961,12 @@ abstract class Backend {
     List<String> rejectedPhotos,
   });
 
-  /// [decision] is `approve`, `reject` or `resubmit`.
+  /// [decision] is `approve`, `reject` or `resubmit`. [upload] is the one they saw.
   Future<void> reviewDocument(
     String uid,
     String type, {
     required String decision,
     String reason,
+    String? upload,
   });
 }
