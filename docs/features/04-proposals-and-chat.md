@@ -190,7 +190,8 @@ flowchart LR
 - **Only new chats.** The rule is written on a chat when it opens. Chats from before the setting was on never change.
 - **Not for a profile her family runs**, because then the family writes itself.
 - A waiting chat takes one of the four places, and closes after `chatIdleDays` like any quiet chat.
-- **Numbers wait too.** While the chat waits, nobody can ask for a number or say yes to an older request. No credit is used.
+- **Numbers wait too.** While the chat waits, nobody can ask for a number or say yes to an older request. No credit is used. A
+  Google Meet link in the note of a meeting waits as well.
 - The server and the security rules check it. In an app older than build 19 the message shows "Not sent"; the notification still
   tells her to add her wali.
 - Turning the setting off opens every chat that waits.

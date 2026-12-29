@@ -12,7 +12,7 @@ Rules are the security boundary; route guards exist only for navigation.
 |---|---|---|---|
 | Public profile | First name, age, education, city, profession, verified flag | Approved members allowed by `canViewProfile` | `fetchIntroductions`, `getProfiles` |
 | Matched-user | Full name, employer, family details, meeting times | Active matches | `redactCard`, rules on `meetings` |
-| Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner, and staff through the admin website | Rules. Preferences are used by `fetchIntroductions` and never sent in a card |
+| Private personal | Draft, date of birth, verified phone, settings, partner preferences | Owner, and staff through the admin website and the Team page | Rules: a draft opens only for its owner. Staff see it through functions, which leave out what they do not need and write down who looked. Preferences are used by `fetchIntroductions` and never sent in a card |
 | Private from the match too | Istikhara, and yes or no at the end of the journey | Owner only. The other person learns only of a yes from both | Rules on `accounts/{uid}/journeys`, written by `saveJourney` |
 | Family-only | Shortlist summaries, memberships | Owner, and guardians by permission | Rules, callables |
 | Verification documents | ID, degree files, with the earlier uploads | Reviewers only | Five-minute signed URLs, each one logged, also for an earlier upload |
@@ -38,8 +38,11 @@ The app writes only tidy values. A script can write anything the rules allow, so
 
 A sign-in token says `approved` for up to an hour after the team holds, rejects or suspends someone. So what shows or
 reaches other members uses `activeUid`, which also reads the account: the Today list, opening profiles, visitors,
-proposals, contact requests, meetings, sending edits and sharing with family. Open chats read only the token, so those
-can work until it expires.
+proposals, contact requests, meetings, sending edits and sharing with family.
+
+**Writing in a chat, and answering the Important Questions,** go straight to the database, so the rules check the same thing:
+`inGoodStanding` reads the account of the writer. Somebody held or suspended cannot write to anybody from that moment. They can
+still read their open chats until the token ends. Suggesting another time for a meeting asks the same, because it brings a note.
 
 Whether a profile is shown is decided in one place, `showsProfile`: approved, not held, not suspended, not paused.
 Approving an edit, lifting a suspension and releasing a hold all ask it.
@@ -51,9 +54,21 @@ Approving an edit, lifting a suspension and releasing a hold all ask it.
 | `photos/{uid}/*` | Owner | Owner: create and delete only, never replace |
 | `published/{uid}/*` | Nobody directly | Server only |
 
-Approval copies reviewed bytes to `published/`. Each viewer then receives one-hour signed links
+Approval makes a **new, clean picture** from the reviewed one and puts it in `published/` (`publishCopy` in `photos.ts`). A photo
+from a phone often holds the place where it was taken, sometimes the member's home. The new picture holds none of that: no
+place, no time, no phone model. It is also smaller (1440 pixels at most), so it opens faster and costs less. A photo the server
+cannot open is refused. The live photo and documents keep everything, because only staff open them.
+
+Photos published before 29 December 2026 are cleaned by the hourly `retryDeletions`, 40 at a time. It stops by itself when all are
+done; how far it is stands in `config/upkeep`.
+
+Each viewer then receives one-hour signed links
 only for photos they may see. Turning on "photos after match" stops new links at once; a link
 already issued works until it expires, at most an hour later.
+
+**On the phone** the app keeps photos of other members for 14 days, in its own private folder, so they are not downloaded on
+every visit ([photo_store.dart](../lib/services/photo_store.dart)). An ID, a document or a live photo is never kept. Everything is
+deleted at sign-out and when the account is deleted.
 
 **Deployment requirement:** the Functions service account needs the Service Account Token
 Creator role, or signed URLs fail. This path cannot run on the emulator.
@@ -106,6 +121,42 @@ the server. Staff see `{target}.{ref}`, where `ref` is random, in lists, member 
 audit log. No staff tool can read private messages, except the owner's legal record, which needs a case
 reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 
+## A block tells nobody
+
+The other person must not learn that they were blocked. So a block closes the match exactly like *End conversation*: the
+status is `closed`, and `endedBy` is the one who did it. Their copy of the data (`exportMyData`) says the same. Only the
+owner of the block, staff, and the audit log know. Matches with the old status `blocked` are changed by the daily job.
+
+The same care for `reviewedBy`: which person of our team decided is only in the audit log, not on the account or the documents, which
+the member can read.
+
+## Limits on calls
+
+- **300 calls in 10 minutes** for one account and one function (`BurstLimit` in `rules.ts`, asked in `anyUid`). It is counted in the
+  memory of the server, so it costs nothing. It stops a script, not a person. With several copies of a function running, a script
+  could get a few times more.
+- What costs money or can be guessed has its own limit in the database (`rateLimit`): codes, uploads for review, messages to
+  the team, and more.
+- At most 20 copies of a function run at once, so a flood cannot make an endless bill.
+- An account keeps its 10 newest phones for notifications.
+- `onAppStoreNotification` is open to the internet, and answers *not found* while Apple payments are off.
+
+## No numbers or links, anywhere two members meet
+
+The chat, the note of a meeting and the answers to the Important Questions all refuse phone numbers, links, emails and social media
+names. Without the last two, they would be a way around the chat. The app says why before sending; the rules (`onlyText`) and the
+server (`noteTextProblem`) decide.
+
+One exception: the note of a **video call** may hold one Google Meet link (`meetingNoteProblem`), because the app hosts no call. Only the
+plain link, as anything behind it could carry a number, and not before her wali is in a chat that waits for him.
+
+## The phone
+
+- Android makes **no backup** of the app's data, not to Google Drive and not to a new phone (`allowBackup="false"` and
+  `data_extraction_rules.xml`). The member signs in again on the new phone.
+- The server and app libraries were brought up to date on 29 December 2026. Look again every few months:
+  `cd functions && npm audit --omit=dev`, and the same in `admin/`.
+
 ## Test matrix
 
 | Actor | Covered by |
@@ -113,6 +164,7 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Anonymous | `rules.emulator.test.ts`: nobody can read while signed out |
 | Normal and unapproved user | `flow`, `rules`: cannot act on anyone, or grant themselves anything |
 | Approved user | `flow`, `connections`: discovery, proposals, contact |
+| Held or suspended user | `rules`: cannot write in a chat or answer questions, even while the sign-in says approved. `safety`, `security`: the rest |
 | Profile owner | `rules`, `account`: own draft, export, pause |
 | Invited guardian | `family`, `rules`: only granted permissions. Chats only with `read_chats`, only open ones, and a member cannot fake a guardian's or system message |
 | Revoked guardian | `family`, `rules`: loses access on the next request |

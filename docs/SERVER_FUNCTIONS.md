@@ -53,26 +53,22 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `sendProposal` | Member | Sends a proposal, with all limits |
 | `respondProposal` | Member | Accept or decline |
 | `withdrawProposal` | Member | Takes back a proposal |
-| `expireProposals` | Automatic, daily | Ends old proposals, closes quiet chats, ends matches that waited too long |
 | `requestContact` | Member | Asks for contact details, only with an open chat after an accepted proposal. Costs 1 credit |
 | `respondContact` | Member | Accept or decline. A decline gives the credit back |
-| `expireContactRequests` | Automatic, daily | Ends old requests and gives credits back |
 | `proposeMeeting` | Member | Suggests a time |
 | `respondMeeting` | Member | Accept, decline, cancel, or suggest another time |
 | `saveJourney` | Member | Saves their istikhara or decision privately. Tells both only when both said yes |
 | `onAnswersWritten` | Automatic, when the Important Questions are answered | Marks on the match who has answered, never the answers |
 
-## Messages and notifications · `messaging.ts`, `suggestions.ts`
+## Messages and notifications · `messaging.ts`, `suggestions.ts`, `jobs.ts`
 
 | Function | Who | What it does |
 |---|---|---|
-| `registerDevice` | Signed in | Saves the phone's push token |
+| `registerDevice` | Signed in | Saves the phone's push token. Keeps the 10 newest |
 | `onMessageCreated` | Automatic, on a new message | Counts unread, sends the push, watches for too many messages |
 | `onNotificationCreated` | Automatic, on a new notification | Sends the push |
 | `sendProfileOfDay` | Automatic, 7 PM daily | The best person they have not seen |
-| `remindPendingProposals` | Automatic, 11 AM daily | Proposals that close in 2 days |
-| `nudgeUnfinishedProfiles` | Automatic, 12 noon daily | "Finish your profile" |
-| `sendWeeklyDigest` | Automatic, Sunday 10 AM | New members who fit |
+| `everyMorning` | Automatic, 11 AM daily | Everything of the day in one job (`jobs.ts`): ends old proposals; ends old contact requests and gives credits back; closes quiet chats and matches that waited too long; reminds about proposals that close in 2 days; "Finish your profile"; and on Sunday, new members who fit |
 
 ## Family · `family.ts`
 
@@ -137,7 +133,7 @@ The decisions are the functions of the admin website: `reviewProfile`, `reviewDo
 | `walletHistory` | Signed in | Credit balances (this month and bought), the member's monthly allowance (bigger while Premium), and every credit bought, used or given back |
 | `refreshPurchase` | Reviewer | Reads a purchase again, for support |
 | `onPlayNotification` | Automatic, from Google | Renewals and refunds |
-| `onAppStoreNotification` | Automatic, from Apple | For later. Apple payments are off |
+| `onAppStoreNotification` | Automatic, from Apple | For later. Apple payments are off, so it answers *not found* |
 | `getInviteCode` | Member | The invite code and how it is going |
 
 ## Safety and privacy · `safety.ts`
@@ -165,7 +161,7 @@ The decisions are the functions of the admin website: `reviewProfile`, `reviewDo
 | `setAccountPaused` | Member | Pause or return |
 | `exportMyData` | Signed in | A copy of their own data |
 | `requestAccountDeletion` | Signed in, in the last 10 minutes | Starts the deletion |
-| `retryDeletions` | Automatic, hourly | Continues deletions that stopped, and moves old legal holds off the account |
+| `retryDeletions` | Automatic, hourly | Continues deletions that stopped, and moves old legal holds off the account. Cleans the photos published before 29 December 2026, 40 at a time, until all are done |
 | `resumeDeletion` | Reviewer | Continues one now |
 
 ## Admin website · `admin.ts`
@@ -223,7 +219,8 @@ All of these are for the owner only, and each is written in the audit log when i
 | [shared.ts](../functions/src/shared.ts) | Helpers everyone uses: roles, limits, `notify`, `tellTeam`, `audit`, credits, opening a match |
 | [staff.ts](../functions/src/staff.ts) | Gives a role on our team, and takes up an invitation to it once the email is proved |
 | [cards.ts](../functions/src/cards.ts) | Makes the profile card another member may see. Says `premium: true` for a Premium member, never the end date |
-| [photos.ts](../functions/src/photos.ts) | Makes the small, soft, blurred copy of each photo of a masked profile, next to the photo in storage |
+| [photos.ts](../functions/src/photos.ts) | Makes the picture members see: clean, without the place it was taken, and not too big. And the small, soft, blurred copy for a masked profile, next to it in storage |
+| [jobs.ts](../functions/src/jobs.ts) | What runs every morning, and in which order. Add a new daily task here: more than three jobs cost money |
 | [chats.ts](../functions/src/chats.ts) | The daily cleaning of chats |
 | [expiry.ts](../functions/src/expiry.ts) | Ends old proposals |
 | [stores.ts](../functions/src/stores.ts) | Talks to Google Play and Apple |
@@ -247,4 +244,5 @@ Run by hand from your computer, rarely:
 5. Add it to this page.
 6. Deploy: `npx --prefix functions firebase deploy --only functions:theName`.
 
-Facts to know: Node 22, region `asia-south1` (Mumbai), at most 20 copies of a function at once.
+Facts to know: Node 22, region `asia-south1` (Mumbai), at most 20 copies of a function at once, and at most 300 calls in 10
+minutes from one account to one function.

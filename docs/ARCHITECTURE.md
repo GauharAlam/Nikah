@@ -144,19 +144,23 @@ Tapping a tab opens its main page, not the page left open inside it (`_openTab` 
 membership, and back returns to Me. Activity was a tab too: `/home/activities` redirects to
 `/home/matches/activity`.
 
-**Scheduled notifications** (`functions/src/suggestions.ts`, times in IST). Each records what it
+**Scheduled jobs.** There are three, because Google charges for every job after the third: `everyMorning` (`jobs.ts`),
+`sendProfileOfDay`, and the hourly `retryDeletions`. The morning one runs its parts one after another, and a part that fails never
+stops the others. **A new daily task goes into `runMorning`, not into a job of its own;** a test counts the jobs.
+
+**Notifications they send** (`functions/src/suggestions.ts`, times in IST). Each records what it
 sent first, so a rerun sends nothing twice, and none names anyone on the lock screen.
 
-| Job | When | Who | What |
+| Part | When | Who | What |
 |---|---|---|---|
 | `sendProfileOfDay` | Daily 19:00 | Live members active in 30 days | The best unseen two-way fit (score 60 or more), never repeated. Free to view, leads Today for 24 hours with a small tag. Nothing is sent when nothing fits well |
-| `remindPendingProposals` | Daily 11:00 | Receivers of proposals closing within two days | One reminder per proposal |
-| `sendWeeklyDigest` | Sunday 10:00 | Live members active in 30 days | One notice when members approved this week fit them both ways |
-| `nudgeUnfinishedProfiles` | Daily 12:00 | Sign-ups from two to three days ago with no submission | One "Finish your profile" nudge |
+| `remindClosingProposals` | Daily 11:00 | Receivers of proposals closing within two days | One reminder per proposal |
+| `sendWeeklyDigest` | Sunday 11:00 | Live members active in 30 days | One notice when members approved this week fit them both ways |
+| `nudgeUnfinishedProfiles` | Daily 11:00 | Sign-ups from two to three days ago with no submission | One "Finish your profile" nudge |
 
 Profile of the day and the digest can be turned off under "Profile of the day and weekly picks".
-At scale, the two member-wide jobs read about 180 profiles per active member; move them to a
-queue before the member count reaches the tens of thousands.
+The two that go through all members read every live profile once per run (`liveMembers`), and then a few small things per
+active member. Move them to a queue before the member count reaches the tens of thousands.
 
 **Profile visitors.** Opening a full profile calls `recordVisit`; repeat visits within six hours
 count once, and the visited member is notified at most every twelve hours. `listVisitors` gives

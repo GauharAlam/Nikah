@@ -36,6 +36,23 @@ together. The new notifications open pages that only build 19 has: on build 18 a
 everyone on the team updates first. Then try it on a real phone with a second email of your own as a reviewer: the lock, one
 ID, one report, and a tap on a notification while the app is closed. Not yet tried on a real phone.
 
+**The security and cost check of 29 December 2026** is in the code, and not live. Until it is deployed, the live server still
+has every hole it closes, see *Not released yet* in the [CHANGELOG](../CHANGELOG.md). Deploy it in this order:
+
+1. `firestore:indexes`. This also turns on the deleting of old counters (`rateLimits`).
+2. `firestore:rules`. From then on, a draft opens only for its owner. The admin website and the app already ask the server.
+3. `functions`, all of them, because the libraries changed. The tool asks whether to delete the five functions below. **Say
+   yes.** `everyMorning` does their work, and while they stay, they cost money and send the same notices.
+
+   ```text
+   expireProposals  expireContactRequests  remindPendingProposals  nudgeUnfinishedProfiles  sendWeeklyDigest
+   ```
+
+4. A day later, look at `config/upkeep` in the database: `photosClean` must be true. Then no old photo holds a place any more.
+5. The app with build 19. Older builds keep working.
+
+Then open one profile with photos, and send one message, on a real phone.
+
 **To do soon:** raise the minimum build (admin website → Settings), once people have had a few days to update. Until
 then:
 - On build 17, a member can tap the journey steps but cannot say yes or no. Someone who set partner states on build 18
@@ -72,7 +89,7 @@ both people are told.
 | 2 | A release key, and a backup of it somewhere safe. Today the app is signed with a debug key | You |
 | 3 | A lawyer checks the privacy policy and terms. Fill every "To be confirmed": legal name and address, grievance officer, how long data is kept, liability, governing law. Then remove the draft notice | You and a lawyer |
 | 4 | The privacy policy must say that messages can be kept for a legal case | Lawyer |
-| 5 | Remove the 100 test profiles (`test-f-…`, `test-m-…`). Admin → Members → Test profiles → delete | You |
+| 5 | See that no test profile is left: Admin → Members → Test profiles. The 100 were deleted on 18 December | You |
 | 6 | Products, prices, licence testers, and Google's notification topic, for payments | You. Steps are in [DEPLOYMENT.md](DEPLOYMENT.md) |
 | 7 | A first real payment, a renewal and a refund | You |
 | 8 | Put the app's signing fingerprint in `public/.well-known/assetlinks.json`, so shared links open the app directly | Developer |
@@ -119,11 +136,13 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 |---|---|
 | 2-step verification for every staff Google account, and a strong password for anyone who uses one | The admin website has no other second lock. A password has no second step at all, so admins and the owner should use Google |
 | App Check is off | It blocks fake apps from calling our server. Turn it on after the Play release |
-| A suspended or held member can still write in chats they have open, for up to one hour | Their token lives that long. The list, profiles, proposals and contact requests stop at once |
+| Limit the API key of Firebase in the Google Cloud Console: the Android key to our app ID and its fingerprint, the browser key to our website addresses | The key is not a secret, but without a limit anyone can use it to ask for SMS codes on our bill |
+| Look again that SMS codes go only to India (Firebase Console → Authentication → Settings → SMS region policy) | Fake sign-ins from other countries are the most common way to get a big SMS bill |
 | No limit on how many photos or documents one person can upload | Storage rules cannot count files. Each is under 10 MB, but a script could fill the storage and cost money. App Check and a budget alert are the answer |
 | The email a member types is not checked | Someone could type another person's. It is shared only by a member without a number, after both agree. Either send a link to check it, or always share the Google address |
 | Check that **Anonymous** is off in Firebase Console → Authentication → Sign-in method | With it on, anyone could make accounts without a number or a Google account. Email and password was off on 14 December. Switch it on with build 18, see section 1 |
-| Photos and documents have no backup | Only the database has a daily backup |
+| Photos and documents have no backup | Only the database has a daily backup. *Soft delete* on the storage bucket brings a deleted file back for 7 days; see in the Google Cloud Console that it is on |
+| 7 moderate warnings in `npm audit` | All are in tools used only on our computer. What runs on the server has none |
 | Add both website addresses to Firebase's authorized domains, if not done | Google sign-in on the website is refused without it |
 
 ## 7. Money
@@ -133,17 +152,20 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
   Some screens may now take a few seconds to open after a quiet time.
 - Deploy only the functions that changed (`--only functions:name`), and several changes together. A full deploy builds every
   function again and costs about ₹3.
-- Google gives 3 scheduled jobs free. We have 7. Joining them into 2 could save up to about ₹35 a month.
+- Google gives 3 scheduled jobs free. From the next deploy we have 3, not 7. That saves about ₹35 a month.
+- Also from the next deploy: smaller photos, photos kept on the phone for 14 days, and far fewer reads for the evening and Sunday
+  notifications, visitors, Community and opening profiles. Reads and photo downloads are what grows with the number of members.
 - Every SMS code costs money. Google sign-in is free.
-- Set a **budget alert** in Google Cloud. Not done. (Old function builds are already deleted after 1 day.)
+- Set a **budget alert** in Google Cloud (Billing → Budgets & alerts), for example at ₹500 a month. Not done. It only sends an
+  email; it stops nothing. (Old function builds are already deleted after 1 day.)
 
 ## 8. For later, when there are many members
 
 | Item | When |
 |---|---|
 | The list on Today is put in order 60 profiles at a time, not across everyone | After a few thousand members |
-| The profile of the day and the weekly job go through every active member one by one | Tens of thousands |
-| Search in Community looks at the newest 500 answers | Thousands of answers |
+| The profile of the day and the weekly note go through every active member one by one | Tens of thousands |
+| Community shows the newest 120 answers, and a search or a filter looks at the newest 500 | Thousands of answers |
 | Admin name search matches only the start of a name | When staff need more |
 | Tests and deploys by themselves (CI/CD) | Planned by you |
 | The legal pages exist twice, in `landing/` and `public/` | Any time. Remove the `public/` ones |

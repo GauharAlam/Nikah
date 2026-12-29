@@ -95,6 +95,8 @@ side: a step tapped there counts here for *Families talk* only. Both need build 
 Answers are in `matches/{pairId}/answers/{uid}`, one document for each person. Both people and nobody else
 in the app can read them.
 
+An answer cannot hold a phone number, link, email or social media name, the same as in the chat.
+
 **To add or change a question,** edit the list `journeyQuestions` in `nikah_journey.dart` and add the Hindi
 and Hinglish text in `app_strings.dart`. Do not change the `id` of an old question, or its saved answers
 are lost. The server allows up to 40.
@@ -108,7 +110,11 @@ time.** The app does not host the call or share an address. The two people settl
 
 **Rules**
 - Only inside an open match.
-- The time must be in the future, up to 90 days ahead. A note can have up to 300 letters.
+- The time must be in the future, up to 90 days ahead. A note can have up to 300 letters, and no
+  phone number, link, email or social media name, the same as in the chat.
+- **One exception: a video call may have one Google Meet link** in its note. It shows nobody's number. Zoom and all other links are
+  refused, and so is anything added behind the link. Once the time is agreed, the button *Open Google Meet* is on it.
+- In a chat that waits for [her wali](04-proposals-and-chat.md#her-wali-in-a-new-chat), a time can be agreed, but the link waits too.
 - At most 3 unanswered times at once.
 - Only the person who was asked can accept, decline or suggest another time.
 - The person who suggested it can withdraw it. After it is agreed, either one can cancel.
@@ -116,7 +122,7 @@ time.** The app does not host the call or share an address. The two people settl
 
 **Code.** [schedule_meeting_screen.dart](../../lib/screens/schedule_meeting_screen.dart),
 [meeting.dart](../../lib/models/meeting.dart), [meetings.ts](../../functions/src/meetings.ts). The rules are
-`meetingProblem` and `meetingTransition` in [rules.ts](../../functions/src/rules.ts).
+`meetingProblem`, `meetingNoteProblem` and `meetingTransition` in [rules.ts](../../functions/src/rules.ts).
 
 ## The states of a match
 
@@ -124,8 +130,9 @@ time.** The app does not host the call or share an address. The two people settl
 |---|---|---|
 | `active` | The chat is open | Yes |
 | `waiting` | One of them is full and must make room, for up to 7 days | No |
-| `closed` | Someone ended it, it was quiet for 30 days, or our team closed it | No |
+| `closed` | Someone ended it, one blocked the other, it was quiet for 30 days, or our team closed it | No |
 | `lapsed` | There was no room in time, so the chat never opened | No |
-| `blocked` | One blocked the other | No |
+
+Until 29 December 2026 a block had a state of its own, `blocked`. It told the other person, so it is gone.
 
 How these change is in [04-proposals-and-chat.md](04-proposals-and-chat.md).

@@ -45,6 +45,7 @@ erDiagram
 |---|---|---|---|---|
 | `config/app` | Limits, eligibility, plans, feature switches | signed-in | admins through functions | n/a |
 | `config/status` | `minAppBuild`, `maintenance`: copied from `config/app` when an admin changes them, so the app can read them before sign-in | anyone | server | n/a |
+| `config/upkeep` | How far the cleaning of old photos is: `photosPage`, `photosClean`. Not needed once `photosClean` is true | server | server | n/a |
 | `config/universities` | `added` (`name`, `code`, `group`) and `hidden` names: the team's changes to the app's university list | anyone | admins through functions | n/a |
 | `announcements/{id}` | One sent announcement: `title`, `body`, `audience`, `deepLink`, `by`, `day`, `sent`, `at` | admins through functions | server | per policy |
 | `legalHolds/{uid}` | A legal hold on a member: `caseRef`, `reason`, `by`, `at`. Apart from the account, so the member cannot see it | owner through functions | server, through `adminLegalHold` | when lifted, or with the account |
@@ -76,7 +77,7 @@ erDiagram
 | `contactRequests/{from}_{to}` | Contact request state, with the `month` and `creditSource` of the credit it took. `refunded` and `refundedAt` once the credit came back | the two people | server | deleted with account |
 | `contactShares/{pair}` | Shared verified numbers | the pair | server | deleted on close |
 | `accounts/{uid}/journeys/{other}` | The member's private steps with one match: `istikhara`, `decision` (yes or no), `updatedAt` | owner | server, through `saveJourney` | deleted when the conversation ends, and with either account |
-| `matches/{pair}` | Match with counters. For the journey: `talkedAt`, `answered.{uid}`, `meetingAt`, `agreedAt`, and `journey.{uid}`, the member's own step | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
+| `matches/{pair}` | Match with counters. For the journey: `talkedAt`, `answered.{uid}`, `meetingAt`, `agreedAt`, and `journey.{uid}`, the member's own step. `status` is `active`, `waiting`, `closed` or `lapsed`; a block is `closed` too, because both people can read this | the pair | server, members set own read marker and journey step | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/messages/{id}` | Messages: `sender`, `text`, `sentAt`. From a family member also `waliOf` (whose family), `senderName`, `relationship`. A line about family access has `sender` 'system', `system` ('wali_on' or 'wali_off'), `waliOf`, `relationship` | the pair while active; family with `read_chats` through the server | sender (only the three plain fields), server | see `FIREBASE_SECURITY.md` |
 | `matches/{pair}/answers/{uid}` | Important Questions | participant after answering | owner | with the match |
 | `matches/{pair}/meetings/{id}` | Proposed and agreed meeting times: `at`, `mode`, `notes`, `proposedBy`, `status`, `replaces` | the pair while active | server | with the match |
@@ -94,7 +95,7 @@ erDiagram
 | `creditLedger/{id}` | Credit movements | owner | server | kept for payment obligations |
 | `deletionRequests/{uid}` | Deletion job state, no personal data. `requestedBy` is `member` or `admin` | owner | server | minimal completion record |
 | `inviteCodes/{code}`, `inviteClaims/{uid}` | Member invites | server | server | removed with account |
-| `rateLimits/{action}_{uid}` | Short-lived counters | server | server | set a TTL policy on `expiresAt` |
+| `rateLimits/{action}_{uid}` | Short-lived counters | server | server | deleted by itself (TTL on `expiresAt`) |
 | `familyInviteIndex/{hash}` | Finds an invitation from its code | server | server | removed when used |
 | `subjectConfirmations/{hash}` | Confirmation by the person a family profile is about | server | server | deleted with account |
 | `familySubjects/{uid}` | Links a subject to the profile they confirmed | server | server | removed on withdrawal |
@@ -146,7 +147,7 @@ language pushes are written in.
 | Path | Reader | Writer |
 |---|---|---|
 | `photos/{uid}/{file}` | owner | owner, create and delete, JPEG, PNG or WebP, under 10 MB |
-| `published/{uid}/{photoId}` | server, viewers through signed URLs | server |
+| `published/{uid}/{photoId}` | server, viewers through signed URLs | server. A clean JPEG, 1440 pixels at most, without the place it was taken |
 | `published/{uid}/{photoId}-blur.jpg` | the blurred copy of a masked photo, shown until a match | server |
 | `verification/{uid}/{type}/{file}` | server, reviewers through signed URLs | owner, create only, image or PDF, under 10 MB |
 

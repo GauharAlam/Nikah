@@ -154,8 +154,9 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 |---|---|
 | [app_lock.dart](../lib/services/app_lock.dart) | Fingerprint or face lock |
 | [biodata_pdf.dart](../lib/services/biodata_pdf.dart) | The PDF |
-| [chat_text.dart](../lib/services/chat_text.dart) | No numbers or links in a chat |
+| [chat_text.dart](../lib/services/chat_text.dart) | No numbers or links in a chat, a meeting note or an answer. A video call may have a Google Meet link |
 | [live_capture.dart](../lib/services/live_capture.dart) | The live photo: camera, place and clock |
+| [photo_store.dart](../lib/services/photo_store.dart) | Keeps members' photos on the phone for 14 days, so they are not downloaded again. Never an ID |
 | [plan_options.dart](../lib/services/plan_options.dart) | Reads Premium plans from Google Play |
 | [purchase_service.dart](../lib/services/purchase_service.dart) | Buying |
 | [privacy_shield.dart](../lib/services/privacy_shield.dart) | Blocks screenshots |

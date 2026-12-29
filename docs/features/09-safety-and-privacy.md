@@ -28,7 +28,7 @@ Blocking works both ways and at once. The two never see each other again, anywhe
 
 - Open proposals and contact requests between them are closed, and the credit comes back.
 - The match closes.
-- The other person is not told.
+- The other person is not told, and cannot find out: to them it looks like any conversation somebody ended.
 - Someone without an approved profile can block only people they have a match, a proposal or a contact request with.
 - It can be undone in Settings → Blocked members, but a closed match stays closed.
 
@@ -114,6 +114,10 @@ bugs can be shown.
 - Notifications never show a name or the words of a message.
 - Documents open for staff through a link that works for 5 minutes, and every look is logged.
 - Photo links for members stop working after 60 minutes.
+- A photo on a profile never holds the place where it was taken. The server makes a clean copy without it.
+- Photos seen are kept on the phone for 14 days, only inside the app, and are deleted at sign-out.
+- Android does not copy the app's data to Google Drive or to a new phone.
+- Somebody our team hides or suspends cannot write in a chat from that moment.
 - Banned phone numbers and emails cannot send a profile.
 - Staff never read chats. The one exception, the owner's locked legal record, is in
   [ADMIN_GUIDE.md](../ADMIN_GUIDE.md).

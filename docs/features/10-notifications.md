@@ -59,17 +59,19 @@ another expert, a reply from our team, a new report (for our team), and the remi
 
 All times are India time.
 
-| Job | When | What | Only if |
+| When | What | Only if | Job |
 |---|---|---|---|
-| `remindPendingProposals` | 11 AM daily | "A proposal is waiting for your answer" | It closes within 2 days |
-| `nudgeUnfinishedProfiles` | 12 noon daily | "Finish your profile" | The person started but did not finish |
-| `sendProfileOfDay` | 7 PM daily | "Your profile of the day is ready" | There is a fit of 60 or more |
-| `sendWeeklyDigest` | Sunday 10 AM | "New members match your preferences" | Someone new fits |
+| 11 AM daily | "A proposal is waiting for your answer" | It closes within 2 days | `everyMorning` |
+| 11 AM daily | "Finish your profile" | The person started but did not finish | `everyMorning` |
+| 11 AM on Sunday | "New members match your preferences" | Someone new fits | `everyMorning` |
+| 7 PM daily | "Your profile of the day is ready" | There is a fit of 60 or more | `sendProfileOfDay` |
+
+Everything of the morning is one job, because Google gives only three jobs free.
 
 The profile of the day and the weekly one have switches in the admin Settings (`featureProfileOfDay`,
 `featureWeeklyDigest`).
 
-Other jobs that send a notice: proposals and contact requests that expire, and quiet chats that close. All
+The morning job also closes old proposals, old contact requests and quiet chats, and sends the notice for them. All
 jobs are listed in [SERVER_FUNCTIONS.md](../SERVER_FUNCTIONS.md).
 
 ## Announcements from our team
@@ -98,7 +100,7 @@ signed in on it now, so the last person never gets the next person's news.
 | Icon and label in the list | `_look` in the list screen, `NotificationType.fromServer` in [notification_item.dart](../../lib/models/notification_item.dart) |
 | Sending the push | [messaging.ts](../../functions/src/messaging.ts) |
 | Words and translations | `PUSH_TEXT` in [rules.ts](../../functions/src/rules.ts), and the same words in [app_strings.dart](../../lib/l10n/app_strings.dart) |
-| Daily jobs | [suggestions.ts](../../functions/src/suggestions.ts) |
+| Daily jobs | [jobs.ts](../../functions/src/jobs.ts) for the morning, [suggestions.ts](../../functions/src/suggestions.ts) for what is sent |
 
 ## To add a new notification
 

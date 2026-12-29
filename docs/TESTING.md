@@ -57,7 +57,8 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `admin-powers` | Many members at once, bans, switches, maintenance |
 | `admin-tools` | Announcements, closing a chat, removing a photo, products, universities |
 | `legal` | Legal records and holds |
-| `security` | Every hole found in the security check of December 2026, so none comes back |
+| `security` | Every hole found in the security checks of December 2026, so none comes back |
+| `jobs` | The one job of the morning: every part runs, one that fails stops nothing, and there are never more than three jobs |
 
 ## What the app tests cover
 
@@ -66,6 +67,8 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `test/unit/` | Store and controllers, page guards, preferences (with partner states), addresses, places, plans, proposals, reply ideas, scam warning |
 | `test/unit/translations_test.dart` | Every text has Hindi and Hinglish |
 | `test/unit/truthful_copy_test.dart`, `public_site_test.dart` | The app and websites promise nothing false |
+| `test/unit/launch_security_test.dart` | No backup of the app's data, nothing sent without encryption, no exact location, and drafts and profiles only through the server |
+| `test/unit/photo_store_test.dart` | Which photos stay on the phone, for how long, and that sign-out deletes them |
 | `test/unit/architecture_test.dart` | Demo data stays out of release, and each account keeps its own data |
 | `test/widget/status_gate_test.dart` | Update and maintenance screens, and the same build number in both places |
 | `test/unit/university_badge_test.dart` | Every logo has a source written down |

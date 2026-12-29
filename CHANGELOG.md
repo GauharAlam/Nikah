@@ -31,6 +31,31 @@ What changed in each build, newest first. The build is the number after `+` in t
 - **Fixed:** a notification that also started the app only opened the first page. It now opens what it is about.
 - The small review page from the first builds is gone. The Team page takes its place.
 - Father, mother and the other relations in Family Circle are now in Hindi and Hinglish too.
+- **A meeting note and the answers to the Important Questions refuse numbers, links and emails,** the same as the chat. They were a
+  way around it. For a video call, the note may have one Google Meet link, and *Open Google Meet* is on the agreed time.
+- Photos of members are kept on the phone for 14 days, so pages open faster and use less data. An ID or live photo is never kept.
+  Signing out deletes them.
+- Android no longer copies the app's data to Google Drive or to a new phone.
+
+**Security check before the launch, 29 December 2026**
+- **Photos no longer give away a home.** A photo from a phone can hold the place it was taken, and members got the file as it
+  was. Now they get a new, clean picture. The photos from before are cleaned by themselves after the deploy.
+- **A block tells nobody.** The blocked person could see it in the match and in the copy of their data. It now looks like any
+  conversation that ended.
+- **Somebody held or suspended cannot write to anybody from that moment.** Before, open chats worked for up to an hour more.
+- A draft, with its number and email, opens only for its owner. Before, a reviewer could read every draft past the audit log.
+- A member could read which person of our team had decided about them. That is now only in the audit log.
+- At most 300 calls in 10 minutes from one account to one function.
+- When our team removed a photo, its blurred copy stayed. A masked profile then showed no photo at all. Both go now.
+- A visit is checked before anything is written about it. The address for Apple payments answers nothing while they are off.
+- New versions of the server libraries. The check for known holes finds none in what runs on the server (13 before).
+- **Fixed:** a paid subscription could fail to be confirmed, because Google moved the order number to another place.
+
+**Cost**
+- Three jobs run by themselves, not seven. More than three cost money every month. `everyMorning` does the work of five.
+- The evening and Sunday notifications read every profile once, not up to 180 to 500 for each member.
+- Visitors, Community and opening profiles read much less from the database. Old counters are deleted by themselves.
+- Photos are smaller: 1440 pixels at most.
 
 **Server**
 - `submitDocument` takes a `live-photo` with its time and place, refuses one older than 30 minutes, and records the consent.

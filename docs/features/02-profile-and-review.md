@@ -122,7 +122,8 @@ Biodata).
 - The upload card shows one line per photo and plays a small sound when all are done. A phone on
   silent stays silent.
 - The member's own files are in `photos/{uid}/`. Only they can read them. When a profile goes live,
-  the server copies the photos to `published/{uid}/`, and members get links that work for 60 minutes.
+  the server puts a clean, smaller copy of each photo in `published/{uid}/`, without the place where it was taken, and
+  members get links that work for 60 minutes. A photo that cannot be opened is refused, and our team asks for another.
 - **Mask my profile:** when on, others see a soft, blurred copy of each photo until you match. Your
   name and details still show. The server makes the blurred copies (`published/{uid}/{photoId}-blur.jpg`)
   when the profile goes live, when an edit is approved, and at once when the switch is turned on. The
