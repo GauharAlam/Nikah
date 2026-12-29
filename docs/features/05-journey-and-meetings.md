@@ -17,7 +17,7 @@ The home for everyone the member is talking to. From top to bottom:
    buttons: Message and Journey.
 5. **Pending** and **Closed** lists.
 
-The chat icon at the top opens the plain list of conversations. A green number on it (from build 18) says how many messages
+The chat icon at the top opens the plain list of conversations. A red number on it (from build 18) says how many messages
 are not read yet, in all open chats together. It goes down as chats are opened, and is gone when all are read. Messages in
 a closed chat, or from someone blocked, are not counted.
 

@@ -115,5 +115,6 @@ What each page does is in [ADMIN_GUIDE.md](ADMIN_GUIDE.md). How to set it up is 
 
 ## The same look everywhere
 
-All three use the app's green colours, fonts and logo. The logo files are made by one script, never by hand. See
-[DESIGN.md](DESIGN.md).
+All three have the same fonts and logo. The logo files are made by one script, never by hand. See [DESIGN.md](DESIGN.md).
+
+**The websites are still green.** The app is teal and gold from build 19. What to change is in [OPEN_ITEMS.md](OPEN_ITEMS.md).

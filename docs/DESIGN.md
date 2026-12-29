@@ -6,34 +6,61 @@ Colours, fonts, the logo and the main building blocks, so every new page looks l
 
 ## The feeling
 
-Calm, modest and serious. It is for nikah, not for dating. So: much empty space, one clear action on a page, soft
-green, no loud badges, and kind words.
+Calm, modest and serious. It is for nikah, not for dating. So: much empty space, one clear action on a page, calm
+teal, a little gold, no loud badges, and kind words.
 
 ## Colours
 
-The palette is five colours: `#F4FFF7`, `#298F06`, `#000000`, `#CBEFA3`, `#FFFFFF`.
+**Teal and gold.** Dark teal does the work, gold shines on it, and a warm red is kept for proposals and hearts.
 
-**Never write a colour code in a screen.** Use a name from
-[app_theme.dart](../lib/theme/app_theme.dart), so one change fixes the whole app.
+### One class for all of it
+
+Every colour, font and text style is in one class, `AppTheme`, in [app_theme.dart](../lib/theme/app_theme.dart).
+**No other file has a colour code.** So a new palette is a change of that one file.
+
+- **Most pages need nothing.** `AppTheme.lightTheme` is given to the app once, in [main.dart](../lib/main.dart). The background
+  of a page, buttons, text fields, switches, sliders, dialogs and top bars take their colours from it by themselves.
+- **A page that draws something special takes a name**, for example `AppTheme.gold`. Never a code.
+
+```dart
+// Good: teal with white words, from the theme.
+FilledButton(onPressed: send, child: Text(tr('Send')))
+
+// Good: something special, by its name.
+Icon(Icons.star_rounded, color: AppTheme.goldAccent)
+
+// Wrong: this one stays behind when the palette changes. A test stops it.
+Icon(Icons.star_rounded, color: Color(0xFFE3AC45))
+```
+
+**To change a colour:** change its code in `AppTheme`, then run `flutter test test/unit/theme_test.dart`. It checks that no page has a
+code of its own, and that every text can still be read. Android's start screen, the web page and the logo script cannot read the
+class, so they have a copy; the same test says which copy is old. Then draw the logo again, see [below](#the-logo).
+
+### The names
 
 | Name | Colour | Use it for |
 |---|---|---|
-| `paper` | `#F4FFF7` | The page background |
+| `paper` | `#F7FBFA` | The page background |
 | `ivory` | `#FFFFFF` | Cards |
-| `brand` | `#298F06` | Main buttons, links, the active tab |
-| `brandSoft` | `#E6F8D6` | Soft panels, selected rows |
-| `gold` | `#CBEFA3` | Light green pills and highlights |
-| `goldAccent` | `#4FAE1E` | Borders and small highlights on dark green |
-| `goldDeep` | `#1E6A04` | Text on light green |
-| `night` | `#0B2E04` | Page titles, dark panels |
-| `midnight` | `#155A04` | The second dark green |
-| `slate900` to `slate100` | black to very light grey-green | Text, borders, quiet fills |
+| `ivoryWarm` | `#FDF5E3` | Cream panels: Premium, and quiet gold messages |
+| `brand` | `#0B6B65` | Teal. Main buttons, links, chosen things. White words on it |
+| `brandSoft` | `#E3F3F0` | Soft panels, selected rows |
+| `night` | `#06302F` | Page titles, dark panels, words on gold |
+| `midnight` | `#12625D` | The second dark teal |
+| `gold` | `#F7CB73` | Words and icons on dark teal, and pills |
+| `goldAccent` | `#E3AC45` | The open tab, done steps, thin borders, small dots |
+| `goldDeep` | `#0B5550` | Teal words on `gold` |
+| `goldInk` | `#06302F` | The darkest words on `gold` and `goldAccent` |
+| `rose`, `roseSoft` | `#B9441F`, `#FCEADF` | Warm red: hearts, proposals, the number on an icon. Nothing else |
+| `slate900` to `slate100` | almost black to very light grey | Text, borders, quiet fills |
 | `success`, `warning`, `danger`, `info` | green, brown, red, blue | Messages. Each has a light `…Bg` version |
 | `warningInk`, `dangerInk` | `#7D5600`, `#B23030` | Small text on the light `…Bg` of the same kind, dark enough to read |
-| `brandWash` | dark green gradient | Big panels at the top of a page |
+| `seen`, `seenOnLight` | `#7CCBFF`, `#1C7ED6` | The two blue ticks of a message that was read |
+| `brandWash` | dark teal gradient | Big panels at the top of a page |
+| `brandGradient` | teal gradient | Behind a white icon or white words: chosen pills, the pay button |
 
-> **Some names are older than the colours.** `gold` is light green, `rose` is green, `midnight` is dark green. The
-> app was first blue, gold and rose. We changed the colours and kept the names, so nothing broke.
+**White words never go on gold**, they cannot be read. Use `goldInk` or `goldDeep`.
 
 Red (`danger`) is only for deleting, ending and real warnings.
 
@@ -73,7 +100,7 @@ is only in the logo: no photo, icon or card is cut to it.
 | A person in a list, or an expert | A circle, with the first letter when there is no photo | `PersonCircle` |
 | An icon | A square with round corners | `IconTile` |
 
-A photo or a letter is never on a square, so people and icons are easy to tell apart. Small light green circles behind
+A photo or a letter is never on a square, so people and icons are easy to tell apart. Small light teal circles behind
 an icon, as on the welcome pages, are fine. Both widgets are in [frames.dart](../lib/widgets/frames.dart).
 
 ## Building blocks
@@ -113,6 +140,8 @@ Use these before making something new. All are in [lib/widgets/](../lib/widgets/
 
 - **Landing:** the colours are at the top of [styles.css](../landing/styles.css), with the same names (`--brand` is
   `AppTheme.brand`).
+  **It is still green.** The app became teal and gold on 29 December 2026; the websites follow with build 19, see
+  [OPEN_ITEMS.md](OPEN_ITEMS.md).
 - **Admin:** the colours are at the top of [styles.css](../admin/src/styles.css). See below.
 
 If a colour changes in the app, change the landing website too.

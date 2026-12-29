@@ -36,6 +36,16 @@ together. The new notifications open pages that only build 19 has: on build 18 a
 everyone on the team updates first. Then try it on a real phone with a second email of your own as a reviewer: the lock, one
 ID, one report, and a tap on a notification while the app is closed. Not yet tried on a real phone.
 
+**With build 19, the new colours.** The app is teal and gold, and so are its logo and icon. The websites are still green, with
+green pictures of the app. Change them together with build 19, not before, or the site shows an app nobody can download:
+
+1. The codes at the top of [landing/styles.css](../landing/styles.css) and in [public/site.css](../public/site.css), from
+   [DESIGN.md](DESIGN.md#the-names).
+2. `python3 tool/brand/render_brand.py --sites`, for the logo of the landing and admin websites.
+3. `python3 tool/landing/make_screens.py`, for the pictures of the app.
+4. `node landing/check.cjs`, then look at every page. The brand colour of the admin website can stay or follow; its other colours
+   say which job a page is for, and stay.
+
 **The security and cost check of 29 December 2026** is in the code, and not live. Until it is deployed, the live server still
 has every hole it closes, see *Not released yet* in the [CHANGELOG](../CHANGELOG.md). Deploy it in this order:
 

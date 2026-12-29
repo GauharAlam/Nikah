@@ -25,13 +25,13 @@ What messages the app sends, when, and how to change them.
 
 ## How it looks
 
-**On the phone.** The Nikah logo in the status bar, on a green circle in the notification. In the phone's settings
+**On the phone.** The Nikah logo in the status bar, on a teal circle in the notification. In the phone's settings
 the app's notifications are called *Nikah updates*. The push itself is drawn by Android, so its shape and font follow
 the phone.
 
 **In the list**
 - At the top, the logo and how many are new, or *You are all caught up*.
-- Two groups: **New**, with a green dot, and **Earlier**. The new ones stay in New while the page is open.
+- Two groups: **New**, with a teal dot, and **Earlier**. The new ones stay in New while the page is open.
 - Each kind has its own icon on a rounded square, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
   Payment, Review, Scholar, Question, Team) and the time. One from our team says *From Nikah* and wears the logo.
 - An arrow shows on those that open a page.

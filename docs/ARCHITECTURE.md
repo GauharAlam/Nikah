@@ -116,12 +116,12 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 
 ## Look and navigation
 
-The app has its own identity. It was first "Midnight & Gold" (2026-11-15), and has been **green**
-since build 8 (2026-12-06). Full guide: [DESIGN.md](DESIGN.md).
+The app has its own identity. It was first "Midnight & Gold" (2026-11-15), green from build 8 (2026-12-06), and is
+**teal and gold** from build 19 (not released yet). Full guide: [DESIGN.md](DESIGN.md).
 
-- **Colours.** Five colours: `#F4FFF7`, `#298F06`, `#000000`, `#CBEFA3`, `#FFFFFF`. Tokens live in
-  `lib/theme/app_theme.dart`. Some names are older than the palette: `gold` is light green, `rose` is
-  green. Screens never hard-code colours.
+- **Colours.** All in one class, `AppTheme` in `lib/theme/app_theme.dart`. Its `lightTheme` colours pages, buttons and fields
+  by itself, and a screen that needs more takes a name from it. `test/unit/theme_test.dart` fails if another file has a
+  colour code.
 - **Type.** Plus Jakarta Sans for text, DM Serif Display (`AppTheme.serif`) for page titles
   and names. Both are bundled with their OFL licences.
 - **Shapes.** People are circles (`PersonCircle`), icons are rounded squares (`IconTile`), and section breaks use

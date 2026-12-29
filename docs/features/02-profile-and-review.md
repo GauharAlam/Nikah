@@ -42,7 +42,7 @@ Each part has its own colour circle at the top, so it is always clear whose deta
 - Short choices (gender, marital status, school of thought, family type, income and so on) are pills you tap,
   not drop-down lists. Long lists (height, caste, university, profession) open a search sheet.
 - Each step is a set of white cards with a big title. Cards slide in one after another; the step slides left
-  going forward and right going back. A filled picker turns green with a tick.
+  going forward and right going back. A filled picker gets a teal border and a tick.
 - The bar at the top says the part, the step in that part and how much is done (for example
   "About you · Step 2 of 5", "25% done").
 - When a part is finished, a small page says so (for example "About you: done") and shows what comes next.

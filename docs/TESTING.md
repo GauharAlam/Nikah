@@ -67,6 +67,7 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `test/unit/` | Store and controllers, page guards, preferences (with partner states), addresses, places, plans, proposals, reply ideas, scam warning |
 | `test/unit/translations_test.dart` | Every text has Hindi and Hinglish |
 | `test/unit/truthful_copy_test.dart`, `public_site_test.dart` | The app and websites promise nothing false |
+| `test/unit/theme_test.dart` | Colours only in `AppTheme`, every text easy to read on its background, and the same colours in Android and the logo |
 | `test/unit/launch_security_test.dart` | No backup of the app's data, nothing sent without encryption, no exact location, and drafts and profiles only through the server |
 | `test/unit/photo_store_test.dart` | Which photos stay on the phone, for how long, and that sign-out deletes them |
 | `test/unit/architecture_test.dart` | Demo data stays out of release, and each account keeps its own data |

@@ -45,7 +45,7 @@ flowchart TD
 
 - The person who was declined is told "One of your proposals was answered", never why.
 
-**The Proposals tab** has two lists, Received and Sent. The green card at the top shows how many
+**The Proposals tab** has two lists, Received and Sent. The dark teal card at the top shows how many
 proposals are left today, as a ring that empties, and the contact credits, which open the wallet when tapped. Contact requests are answered here too.
 
 A tap on the person on any card opens their full profile (from build 18; before that only the small arrow in Sent did), so a
@@ -107,21 +107,21 @@ start in time, or our team closed it.
 - A message that was not sent turns red and shows "Not sent" with a "Tap to retry" button.
 
 **How it looks.**
-- At the top: their photo in a green ring, their name, a gold crown if they are Premium, and a line
+- At the top: their photo in a teal ring, their name, a gold crown if they are Premium, and a line
   under the name. That line says "Active now" (with a softly pulsing dot) or "Active today" only when
   the server says so; otherwise "Your match on Nikah". We never make up an online status. Tapping
   the name opens their profile.
-- Behind the messages: a soft green wash with a faint pattern of eight-point stars.
-- Your messages are green bubbles, theirs are white. Messages one after another from the same person,
+- Behind the messages: a soft teal wash with a faint pattern of eight-point stars.
+- Your messages are teal bubbles, theirs are white. Messages one after another from the same person,
   within 5 minutes, sit close together, and only the last has a tail.
 - "Today", "Yesterday" or the date sits between days.
 - New messages spring up from their own corner; older ones are simply there when the chat opens. The send button
-  grows and turns green once there is text, its paper plane flies off when you send, and the box lights up green while
+  grows and turns teal once there is text, its paper plane flies off when you send, and the box gets a gold border while
   you type. Phones set to reduce motion get no animation.
 - One to three emoji alone are shown large, without a bubble.
 - When you read older messages, a round button takes you back to the newest.
 - Before the first message, a card says "Say salam to {name}".
-- The **list of chats** has a green ring around the photo and a number for unread messages, and a dot only for someone
+- The **list of chats** has a teal ring around the photo and a number for unread messages, and a dot only for someone
   who is active now.
 - **Personality.** If the other person took the personality quiz, their type follows the line under
   their name. Under the header, when both took it, a strip says "86% personality fit · Sara is a

@@ -9,6 +9,10 @@ What changed in each build, newest first. The build is the number after `+` in t
 ## Not released yet
 
 **App**
+- **New colours: teal and gold.** Dark teal in place of green, gold for what shines on it, and a warm red for proposals and hearts.
+  The logo and the app icon too. The websites are still green.
+- **One class for every colour.** `AppTheme` is the only file with colour codes, and pages, buttons and fields take their colours
+  from it by themselves. A new test stops a page from having a code of its own, and checks that every text is easy to read.
 - **First tips.** After a profile goes live, a new member sees what each button does, on the page itself: three tips on
   Today, one on the first proposal, and one on the first match. *Skip* turns them off. *How to use the app* on the Me tab
   shows them again. Members from before do not get them. The sheet after approval is shorter and only shows the limits.
