@@ -216,6 +216,21 @@ async function passwordLink(email) {
   await page.getByRole('button', { name: /^Add relationship advisor/ }).click();
   await page.getByRole('cell', { name: /Counsellor Sana Khan/ }).waitFor();
   check('a relationship advisor is added', true);
+  // Deleting comes only after switching off, and asks for a typed word.
+  const advisorRow = page.getByRole('row', { name: /Counsellor Sana Khan/ });
+  check('someone who can answer has no Delete button', (await advisorRow.getByRole('button', { name: 'Delete' }).count()) === 0);
+  await advisorRow.getByRole('button', { name: 'Change' }).click();
+  await page.getByLabel(/^Can answer/).uncheck();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await advisorRow.getByText('Switched off').waitFor();
+  await advisorRow.getByRole('button', { name: 'Delete' }).click();
+  const sure = page.getByRole('dialog');
+  check('deleting an expert waits for the typed word', await sure.getByRole('button', { name: 'Delete' }).isDisabled());
+  await shot('11b-delete-expert');
+  await sure.getByLabel(/to confirm/).fill('DELETE');
+  await sure.getByRole('button', { name: 'Delete' }).click();
+  await advisorRow.waitFor({ state: 'detached' });
+  check('an expert who is switched off can be deleted', true);
   await menu.getByRole('link', { name: /Community questions/ }).click();
   await page.getByLabel('Who answers').first().selectOption('legal');
   await page.getByLabel('Topic').first().selectOption('nikahnama');
@@ -236,7 +251,7 @@ async function passwordLink(email) {
   await page.getByRole('cell', { name: 'limits changed' }).waitFor({ timeout: 60000 }).catch(async () => { await shot('fail-audit'); throw new Error('audit page'); });
   await shot('12-audit');
   const audit = await page.locator('tbody').innerText();
-  for (const a of ['profile approve', 'profile changes', 'document approve', 'report uphold', 'member suspended', 'member granted', 'role reviewer', 'limits changed', 'support reply', 'scholar add']) {
+  for (const a of ['profile approve', 'profile changes', 'document approve', 'report uphold', 'member suspended', 'member granted', 'role reviewer', 'limits changed', 'support reply', 'scholar add', 'scholar delete']) {
     check(`audit has "${a}"`, audit.includes(a));
   }
 

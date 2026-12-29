@@ -345,6 +345,8 @@ export interface ReasonOptions {
   tone?: 'primary' | 'danger' | 'warn';
   /** Empty text allowed. */
   optional?: boolean;
+  /** No reason is asked, only a yes. */
+  noReason?: boolean;
   /** The exact text that must be typed, for actions that cannot be undone. */
   typeToConfirm?: string;
   /** A box to tick, off at first. Read it with useAskChoice. */
@@ -381,7 +383,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     state?.resolve(value === null ? null : { reason: value, checked });
     setState(null);
   };
-  const ok = state && (state.optional || text.trim().length > 0) &&
+  const ok = state && (state.optional || state.noReason || text.trim().length > 0) &&
     (!state.typeToConfirm || typed.trim() === state.typeToConfirm);
 
   return (
@@ -398,10 +400,12 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                   {state.templates.map((t) => <button key={t} type="button" onClick={() => setText(t)}>{t}</button>)}
                 </div>
               )}
-              <label className="field">
-                <span>{state.label ?? 'Reason'}{state.optional ? ' (optional)' : ''}</span>
-                <textarea className="input" value={text} maxLength={300} autoFocus onChange={(e) => setText(e.target.value)} />
-              </label>
+              {!state.noReason && (
+                <label className="field">
+                  <span>{state.label ?? 'Reason'}{state.optional ? ' (optional)' : ''}</span>
+                  <textarea className="input" value={text} maxLength={300} autoFocus onChange={(e) => setText(e.target.value)} />
+                </label>
+              )}
               {state.checkbox && (
                 <label className="check">
                   <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />

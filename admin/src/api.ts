@@ -307,6 +307,7 @@ export const api = {
   supportDone: (uid: string) => call<{ ok: true }>('adminSupportDone', { uid }),
   scholars: () => call<{ scholars: Scholar[] }>('adminScholars'),
   saveScholar: (s: ScholarInput) => call<{ uid: string | null; invited?: boolean }>('adminScholarSave', { ...s }),
+  deleteScholar: (uid: string) => call<{ ok: true }>('adminScholarDelete', { uid }),
   scholarDesk: () => call<ScholarDesk>('scholarQueue'),
   scholarClaim: (id: string, release = false) => call<{ ok: true }>('scholarClaim', { id, release }),
   scholarAnswer: (id: string, body: string, references: QaReference[]) =>

@@ -452,3 +452,46 @@ test('an expert hears about a new question and what became of their answer, and 
     ['A new question for you', 'Your answer came back', 'Your answer is published', 'Your answer was taken down']);
   assert.equal(JSON.stringify(all).includes('qn1'), false);
 });
+
+test('the owner deletes an expert who is switched off, and their answers stay', async () => {
+  const own = await owner();
+  const team = await user('qdrev', { admin: true, reviewer: true });
+  const member = await user('qd1', { approved: true });
+  const sch = await scholar('schd1', 'maliki');
+  // One member may ask only two a week.
+  const ask = async (n: number) => {
+    const { id } = await (await user(`qd-ask${n}`, { approved: true }))('qaAsk', { category: 'nikah', madhab: 'maliki', text: QUESTION, public: true });
+    await own('adminQaDecide', { id, action: 'accept' });
+    await sch('scholarClaim', { id });
+    return id as string;
+  };
+  const answer = (id: string) => sch('scholarAnswer', { id, body: BODY, references: REFS });
+  const [read, waits, bad, taken] = [await ask(1), await ask(2), await ask(3), await ask(4)];
+  await Promise.all([answer(read), answer(waits), answer(bad)]);
+  await own('adminQaCheck', { id: read, action: 'publish' });
+
+  assert.equal(await code(own('adminScholarDelete', { uid: 'schd1' })), 'functions/failed-precondition', 'switched off first');
+  const page = { email: 'schd1@scholar.test', name: 'Name schd1', title: 'Mufti', madhab: 'maliki' };
+  await own('adminScholarSave', { ...page, active: false });
+  assert.equal(await code(team('adminScholarDelete', { uid: 'schd1' })), 'functions/permission-denied', 'the owner alone');
+  await own('adminScholarDelete', { uid: 'schd1' });
+  assert.equal(await code(own('adminScholarDelete', { uid: 'schd1' })), 'functions/not-found');
+
+  assert.equal((await own('adminScholars')).scholars.some((s: any) => s.uid === 'schd1'), false);
+  assert.equal((await getAuth().getUser('schd1')).customClaims?.scholar, undefined, 'they cannot answer');
+  assert.equal((await member('qaGet', { id: read })).answer.name, 'Name schd1', 'an answer members read stays');
+  const free = (await db.doc(`qa/${taken}`).get()).data()!;
+  assert.deepEqual([free.status, free.assignedTo], ['open', undefined], 'the others can take their question');
+
+  // Answers the team had not read yet can still go either way, and never bring the entry back.
+  await own('adminQaCheck', { id: waits, action: 'publish' });
+  await own('adminQaCheck', { id: bad, action: 'return', note: 'Please add the page number.' });
+  const back = (await db.doc(`qa/${bad}`).get()).data()!;
+  assert.deepEqual([back.status, back.assignedTo, back.draft, back.answer], ['open', undefined, undefined, undefined]);
+  assert.equal((await db.doc('scholars/schd1').get()).exists, false);
+  await own('adminScholars');
+
+  // Added again, they start new.
+  await own('adminScholarSave', page);
+  assert.equal((await getAuth().getUser('schd1')).customClaims?.scholar, true);
+});

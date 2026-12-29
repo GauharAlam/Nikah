@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Desk, type Scholar, type ScholarInput, type Study, type Work } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, fmtDate, useAction, useLoad, useToast } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, fmtDate, useAction, useAskReason, useLoad, useToast } from '../components/ui';
 import {
   DESK_LABEL, MADHABS, MADHAB_LABEL, STUDIES_MAX, WORK_MAX, cleanStudies, cleanWork, coursesOf, emptyStudy, emptyWork, inviteMessage, isScholarDesk,
   studiesOf, studiesProblem, titlesOf, workProblem,
@@ -37,6 +37,7 @@ export function Scholars() {
   const list = useLoad(api.scholars, []);
   const { busy, run } = useAction();
   const toast = useToast();
+  const ask = useAskReason();
   const [form, setForm] = useState<ScholarInput>(blank);
   /** The person added just now, whose invite message is shown until the next one. */
   const [added, setAdded] = useState<{ name: string; message: string } | null>(null);
@@ -88,6 +89,18 @@ export function Scholars() {
     const message = inviteMessage({ ...s, email: s.email ?? '' });
     setAdded({ name: `${s.title} ${s.name}`, message });
     await copy(message);
+  };
+  const remove = async (s: Scholar) => {
+    const sure = await ask({
+      title: `Delete ${s.title} ${s.name}?`,
+      body: 'Their page, email, studies and work are deleted. This cannot be undone. Answers members can already read stay, with their name. If they have an account in the app, it stays too.',
+      confirm: 'Delete', tone: 'danger', typeToConfirm: 'DELETE', noReason: true,
+    });
+    if (sure === null) return;
+    if (await run(`delete-${s.uid}`, () => api.deleteScholar(s.uid), `${s.name} is deleted.`)) {
+      if (form.email === s.email) setForm(blank);
+      await list.reload();
+    }
   };
   const edit = (s: Scholar) => setForm({
     email: s.email ?? '', name: s.name, title: s.title, madhab: s.madhab, institution: s.institution,
@@ -210,7 +223,7 @@ export function Scholars() {
           <label className="check"><input type="checkbox" checked={form.paid} onChange={(e) => set({ paid: e.target.checked })} /><span>Paid per answer</span></label>
           <label className="check"><input type="checkbox" checked={form.trusted} onChange={(e) => set({ trusted: e.target.checked })} />
             <span>Trusted: answers go out without the team reading them first</span></label>
-          <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /><span>Can answer</span></label>
+          <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /><span>Can answer (off hides their page; after that they can be deleted)</span></label>
         </div>
         <div className="actions">
           <button type="submit" className="btn primary" disabled={busy === 'save'}>{editing ? 'Save' : `Add ${kind.noun} and copy the invite`}</button>
@@ -257,6 +270,7 @@ export function Scholars() {
                         <div className="actions">
                           <Button small onClick={() => edit(s)}>Change</Button>
                           {s.active && s.invited && <Button small variant="ghost" onClick={() => void invite(s)}>Copy invite</Button>}
+                          {!s.active && !s.invited && <Button small variant="danger" disabled={busy !== null} onClick={() => void remove(s)}>Delete</Button>}
                         </div>
                       </td>
                     </tr>

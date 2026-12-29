@@ -331,6 +331,11 @@ export const scholarClaim = onCall(async (req) => {
   return { ok: true };
 });
 
+/** A question nobody has taken. What the last person wrote goes too: it was for them alone. */
+const unclaimed = {
+  assignedTo: FieldValue.delete(), assignedAt: FieldValue.delete(), returnNote: FieldValue.delete(), draft: FieldValue.delete(),
+};
+
 /** What the asker reads when their question is answered. */
 const answeredText = (desk: unknown): string =>
   desk === R.QA_LEGAL ? 'A legal expert answered your question.'
@@ -446,11 +451,16 @@ export const adminQaCheck = onCall(async (req) => {
   await db.runTransaction(async (tx) => {
     const q = (await tx.get(qaRef(id))).data();
     if (!q || q.status !== 'answered' || !q.answer) throw new HttpsError('failed-precondition', 'There is no answer waiting here.');
+    // The owner may have deleted them since. Nothing may bring their entry back.
+    const here = (await tx.get(scholarRef(q.answer.scholar))).exists;
     if (action === 'publish') {
       await tellAsker(tx, id, 'Your question was answered', answeredText(q.madhab));
-      notify(tx, q.answer.scholar, 'expert', 'Your answer is published', 'Our team read it and sent it on.', '/expert/answers');
+      if (here) notify(tx, q.answer.scholar, 'expert', 'Your answer is published', 'Our team read it and sent it on.', '/expert/answers');
       tx.update(qaRef(id), published(q));
-      countAnswer(tx, q.answer.scholar);
+      if (here) countAnswer(tx, q.answer.scholar);
+    } else if (!here) {
+      // Nobody is left to change it, so another expert may take the question.
+      tx.update(qaRef(id), { status: 'open', answer: FieldValue.delete(), ...unclaimed });
     } else {
       notify(tx, q.answer.scholar, 'expert', 'Your answer came back', 'Read the note from our team, then send it again.', `/expert/q/${id}`);
       // Back to the same scholar, with their words kept as a draft to edit.
@@ -608,6 +618,27 @@ export const adminScholarSave = onCall(async (req) => {
   }
   await enroll(user.uid, fields, owner, owner);
   return { uid: user.uid, invited: false };
+});
+
+/**
+ * Deletes an expert who is switched off: their page, email and everything
+ * written about them. Published answers stay, with the name they were given
+ * under. A question they had taken goes back to the others.
+ */
+export const adminScholarDelete = onCall(async (req) => {
+  const owner = ownerUid(req);
+  const uid = idArg(req.data?.uid, 'uid');
+  await db.runTransaction(async (tx) => {
+    const s = (await tx.get(scholarRef(uid))).data();
+    if (!s) throw new HttpsError('not-found', 'They are not on the list any more.');
+    // Switching off is what takes their right to answer away, so it comes first.
+    if (s.active === true) throw new HttpsError('failed-precondition', 'Switch them off first, then delete them.');
+    const taken = await tx.get(db.collection('qa').where('assignedTo', '==', uid).where('status', '==', 'open'));
+    taken.docs.forEach((d) => tx.update(d.ref, unclaimed));
+    tx.delete(scholarRef(uid));
+    audit(tx, owner, 'scholar_delete', uid, `${s.title} ${s.name}, ${s.madhab}`);
+  });
+  return { ok: true };
 });
 
 /** Writes an expert's page and gives or takes the right to answer. [by] is the owner who added them. */
