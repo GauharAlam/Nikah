@@ -5,7 +5,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 
+    <!-- Never backed up or moved to another phone: it holds the sign-in, chats and photos. -->
     <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Nikah"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

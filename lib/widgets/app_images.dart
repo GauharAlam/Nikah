@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/photo_store.dart';
 import '../theme/app_theme.dart';
 
 /// Network image with graceful error + loading states (fixes the old
@@ -43,8 +44,8 @@ class AppNetworkImage extends StatelessWidget {
         child: empty,
       );
     }
-    final Widget image = Image.network(
-      url,
+    final Widget image = Image(
+      image: MemberPhoto(url),
       fit: fit,
       alignment: alignment,
       color: color,
@@ -89,7 +90,7 @@ class AppAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: AppTheme.slate300,
-      foregroundImage: trimmed == null ? null : NetworkImage(trimmed),
+      foregroundImage: trimmed == null ? null : MemberPhoto(trimmed),
       onForegroundImageError: trimmed == null ? null : (_, _) {},
       child: initials == null
           ? const Icon(Icons.person, color: AppTheme.slate500)

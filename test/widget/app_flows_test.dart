@@ -723,16 +723,28 @@ void main() {
     await tap(tester, find.byKey(const Key('journey_questions')));
     expect(find.byKey(const Key('journey_open_chat')), findsNothing);
     await tap(tester, find.byKey(const Key('journey_answers')));
-    await tester.enterText(find.byKey(const Key('answer_deen1')), 'Five prayers');
-    await tester.pump();
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('save_answers')),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    Future<void> saveAnswer(String text) async {
+      await tester.scrollUntilVisible(find.byKey(const Key('answer_deen1')), -300, scrollable: find.byType(Scrollable).first);
+      await tester.enterText(find.byKey(const Key('answer_deen1')), text);
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('save_answers')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('save_answers')));
+      await tester.pumpAndSettle();
+    }
+
+    // A number has to go through a contact request, here as in the chat.
+    await saveAnswer('Call me on 98765 43210');
+    expect(find.textContaining('cannot be written here'), findsOneWidget);
+    expect(await store.myAnswers('zayd-1'), isEmpty);
+    // The message goes away and leaves the button free again.
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('save_answers')));
-    await tester.pumpAndSettle();
+    await saveAnswer('Five prayers');
     expect((await store.myAnswers('zayd-1'))['deen1'], 'Five prayers');
     expect(router.state.uri.path, AppRoutes.journey('zayd-1'), reason: 'back on the journey');
     expect(find.byKey(const Key('done_questions')), findsOneWidget);

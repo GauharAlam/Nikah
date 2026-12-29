@@ -9,6 +9,7 @@ import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../models/nikah_journey.dart';
 import '../providers/app_store.dart';
+import '../services/chat_text.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
@@ -72,6 +73,11 @@ class _JourneyQuestionsScreenState extends State<JourneyQuestionsScreen> {
     };
     if (answers.isEmpty) {
       showAppSnack(context, tr('Answer at least one question first.'));
+      return;
+    }
+    final String? problem = answers.values.map(noteTextProblem).nonNulls.firstOrNull;
+    if (problem != null) {
+      showAppSnack(context, tr(problem), icon: Icons.warning_amber_rounded);
       return;
     }
     setState(() => _saving = true);

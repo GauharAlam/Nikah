@@ -14,6 +14,7 @@ import '../l10n/app_strings.dart';
 import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../services/app_lock.dart';
+import '../services/photo_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_brand.dart';
@@ -253,7 +254,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       final String json = await store.exportData();
       final Directory dir = await getTemporaryDirectory();
-      final File file = File('${dir.path}/my-nikah-data.json');
+      final File file = File('${dir.path}/${PhotoStore.exportName}');
       await file.writeAsString(json);
       await SharePlus.instance.share(ShareParams(files: <XFile>[XFile(file.path)]));
     } on BackendException catch (e) {

@@ -35,6 +35,7 @@ import '../models/wali.dart';
 import '../models/wallet.dart';
 import '../models/ward_profile.dart';
 import '../services/live_capture.dart';
+import '../services/photo_store.dart';
 import 'app_store.dart';
 
 /// Production [AppStore]. Owns the feature controllers, starts and stops them
@@ -375,7 +376,10 @@ class RemoteAppStore extends AppStore {
   @override
   Future<bool> setLoginPassword(String password) => _backend.setLoginPassword(password);
   @override
-  void signOut() => _send(_backend.signOut);
+  void signOut() => _send(() async {
+        await _backend.signOut();
+        await PhotoStore.forgetAll();
+      });
   @override
   void enterOnboarding() {}
 
@@ -383,6 +387,7 @@ class RemoteAppStore extends AppStore {
   Future<void> deleteAccount() async {
     await _backend.deleteAccount();
     await prefs.clear();
+    await PhotoStore.forgetAll();
   }
 
   // ─── Limits ───────────────────────────────────────────────────────────────

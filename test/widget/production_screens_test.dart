@@ -598,6 +598,56 @@ void main() {
       expect(find.text('Meeting agreed.'), findsNothing);
     });
 
+    testWidgets('a number in the notes is refused before anything is sent', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      final Finder page = find.byType(Scrollable).first;
+      for (final String field in <String>['meeting_date', 'meeting_time']) {
+        await tester.scrollUntilVisible(find.byKey(Key(field)), 200, scrollable: page);
+        await tester.tap(find.byKey(Key(field)));
+        await tester.pumpAndSettle();
+        if (field == 'meeting_date') {
+          // Today at this very minute is not in the future.
+          await tester.tap(find.byTooltip('Next month'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('15'));
+        }
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(find.byKey(const Key('meeting_notes')), 200, scrollable: page);
+      await tester.enterText(find.byKey(const Key('meeting_notes')), 'Call me on 98765 43210');
+      final Finder send = find.byKey(const ValueKey<String>('submit_meeting'));
+      await tester.scrollUntilVisible(send, 200, scrollable: page);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Only one Google Meet link can be written here'), findsOneWidget);
+      expect(backend.calls.where((String c) => c.startsWith('proposeMeeting')), isEmpty);
+
+      // The link of the call itself is fine.
+      await tester.enterText(find.byKey(const Key('meeting_notes')), 'https://meet.google.com/abc-defg-hij');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(backend.calls.where((String c) => c.startsWith('proposeMeeting')), hasLength(1));
+    });
+
+    testWidgets('an agreed video call opens Google Meet; one still waiting does not', (WidgetTester tester) async {
+      MeetingSlot call(String id, MeetingSlotStatus status, {MeetingFormat format = MeetingFormat.video}) => MeetingSlot(
+            id: id, format: format, at: DateTime.now().add(const Duration(days: 2)),
+            status: status, proposedByMe: false, notes: 'https://meet.google.com/abc-defg-hij',
+          );
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      await slots(tester, <MeetingSlot>[call('m1', MeetingSlotStatus.proposed)]);
+      expect(find.byKey(const Key('meeting_join')), findsNothing);
+      await slots(tester, <MeetingSlot>[call('m1', MeetingSlotStatus.accepted)]);
+      expect(find.byKey(const Key('meeting_join')), findsOneWidget);
+      await slots(tester, <MeetingSlot>[slot('m2', mine: true, status: MeetingSlotStatus.accepted)]);
+      expect(find.byKey(const Key('meeting_join')), findsNothing, reason: 'no link, no button');
+    });
+
     testWidgets('past and closed times are not listed, and no guardian is promised', (WidgetTester tester) async {
       await signIn(tester);
       await show(tester, const ScheduleMeetingScreen(matchId: 'p'));

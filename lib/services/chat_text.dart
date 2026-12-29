@@ -31,6 +31,35 @@ String? chatTextProblem(String text) {
   return null;
 }
 
+/// The same for meeting notes and the answers of the journey, or a number kept
+/// out of the chat would simply go there.
+String? noteTextProblem(String text) => chatTextProblem(text) == null
+    ? null
+    : 'Phone numbers, links and handles cannot be written here. Use a contact request instead.';
+
+/// A Google Meet link and nothing behind it, because that could carry a number.
+/// The server checks the same pattern, and both are tested with
+/// `test/fixtures/meeting_note_cases.json`.
+final RegExp _meetLink = RegExp(
+  r'(?<![\w.@/-])(?:https?://)?meet\.google\.com/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:\?authuser=\d)?(?![\w/?#&=%@-]|\.\w)',
+  caseSensitive: false,
+);
+
+/// Why a meeting cannot have this note, or null. The app hosts no call, so a
+/// video call may bring one Google Meet link. It shows no number.
+String? meetingNoteProblem(String text, {required bool video}) {
+  if (!video) return noteTextProblem(text);
+  return noteTextProblem(text.replaceFirst(_meetLink, ' ')) == null
+      ? null
+      : 'Only one Google Meet link can be written here. No other links, phone numbers or handles.';
+}
+
+/// The Google Meet call in [text], if there is one.
+Uri? meetLinkIn(String text) {
+  final String? code = _meetLink.firstMatch(text)?.group(1);
+  return code == null ? null : Uri.https('meet.google.com', '/${code.toLowerCase()}');
+}
+
 // The lint does not read unicode patterns; test/unit/chat_text_test.dart does.
 final RegExp _onlyEmoji = RegExp(
   // ignore: valid_regexps
