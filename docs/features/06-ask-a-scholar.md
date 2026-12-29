@@ -10,8 +10,8 @@ psychologists). Answers of scholars and legal experts carry their references.
 > **Live since build 18** (23 December 2026): the simple tab with *Questions* and *Experts*, relationship advisors, and the new page of an
 > expert. In build 17 the tab has a large green card to ask, and the scholars side by side.
 >
-> **Not released yet** (build 19): experts have their own pages in the app, the owner adds them by email alone, and they get
-> notifications. Until then they answer only on the admin website.
+> **Live since build 19** (29 December 2026): experts have their own pages in the app, the owner adds them by email alone, and they
+> get notifications.
 
 ```mermaid
 flowchart TD
@@ -172,7 +172,7 @@ itself is never in the notification ([10](10-notifications.md)).
 |---|---|
 | Reviewer | Let a new question through (and correct its topic or who answers), or decline it with a reason |
 | Admin | Also publish or send back an answer, take one down, and add common questions |
-| Owner | Also add the experts, change them, trust them, and switch them off |
+| Owner | Also add the experts, change them, trust them, switch them off, and then delete them |
 
 **To add an expert**
 1. Ask for the Google email they use on their phone. They do not have to sign in anywhere first.

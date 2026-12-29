@@ -103,6 +103,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
 | `adminQaCheck` | Admin | Publish an answer or send it back |
 | `adminQaRemove`, `adminQaSeed` | Admin | Take one down, or add a common question |
+| `adminScholarDelete` | Owner | Deletes an expert who is switched off: page, email and details. Published answers stay with their name, and a question they had taken goes back to the others |
 | `adminScholars`, `adminScholarSave` | Owner | The list of scholars, legal experts and relationship advisors, and those invited. An email nobody has proved yet gets an invitation |
 
 ## Chat with our team · `support.ts`

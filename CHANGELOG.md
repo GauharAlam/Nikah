@@ -8,9 +8,22 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+Nothing.
+
+---
+
+## Server and admin website · 29 December 2026
+
+- **Deleting an expert.** *Scholars & experts* has *Delete* for someone who is switched off. Their page, email and details go. Answers
+  members can read stay, with their name, and a question they had taken goes back to the others.
+
+---
+
+## 1.0.0+19 · 29 December 2026
+
 **App**
 - **New colours: teal and gold.** Dark teal in place of green, gold for what shines on it, and a warm red for proposals and hearts.
-  The logo and the app icon too. The websites are still green.
+  The logo, the app icon and the websites too.
 - **One class for every colour.** `AppTheme` is the only file with colour codes, and pages, buttons and fields take their colours
   from it by themselves. A new test stops a page from having a code of its own, and checks that every text is easy to read.
 - **First tips.** After a profile goes live, a new member sees what each button does, on the page itself: three tips on
@@ -43,7 +56,7 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 **Security check before the launch, 29 December 2026**
 - **Photos no longer give away a home.** A photo from a phone can hold the place it was taken, and members got the file as it
-  was. Now they get a new, clean picture. The photos from before are cleaned by themselves after the deploy.
+  was. Now they get a new, clean picture. The photos from before are cleaned by themselves in the days after.
 - **A block tells nobody.** The blocked person could see it in the match and in the copy of their data. It now looks like any
   conversation that ended.
 - **Somebody held or suspended cannot write to anybody from that moment.** Before, open chats worked for up to an hour more.

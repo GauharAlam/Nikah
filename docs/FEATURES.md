@@ -84,7 +84,7 @@ it.
 | Page of an expert | About, experience, education, and what they answered | ✅ |
 | Legal experts | Advocates answer on marriage law | ✅ Needs one to be added |
 | Relationship advisors | Counsellors answer on getting along | ✅ Build 18. Needs one to be added |
-| Pages for experts | They sign in to the app with the email the owner added, and answer there. Three tabs, with notifications | ✅ Build 19, not released yet |
+| Pages for experts | They sign in to the app with the email the owner added, and answer there. Three tabs, with notifications | ✅ Since build 19 |
 | Scholar's desk | The same questions on the admin website | ✅ |
 
 ## Family · [read more](features/07-family.md)
@@ -158,9 +158,9 @@ it.
 
 | Feature | In one line | State |
 |---|---|---|
-| Role sign-in | One sign-in for all. The app opens what belongs to the role | ✅ Build 19, not released yet |
-| Team page | Reports, profiles, IDs, questions and chats, in one list on the phone | ✅ Build 19, not released yet |
-| Notifications for the team | A new report, profile, question or message. A tap opens it | ✅ Build 19, not released yet |
+| Role sign-in | One sign-in for all. The app opens what belongs to the role | ✅ Since build 19 |
+| Team page | Reports, profiles, IDs, questions and chats, in one list on the phone | ✅ Since build 19 |
+| Notifications for the team | A new report, profile, question or message. A tap opens it | ✅ Since build 19 |
 
 ---
 

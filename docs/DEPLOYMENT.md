@@ -235,6 +235,9 @@ npx --prefix functions firebase appdistribution:distribute build/app/outputs/flu
   --app <Android app id from google-services.json> --testers "a@gmail.com,b@gmail.com"
 ```
 
+**Build it alone.** `flutter test` and `make_screens.py` at the same time change a file the build needs, and it fails. An old APK then
+stays in the folder, so check the build number: `aapt2 dump badging <apk>`.
+
 Pass the real links, or the app shows `example.com` placeholders. **The first tester build
 (1.0.0 (1)) and build 16 were built without them**, so their privacy, terms and support links point to
 example.com. Before sharing, check that `strings` on `libapp.so` from the APK shows the real links:

@@ -2,7 +2,7 @@
 
 The people who run Nikah check profiles, reports, questions and messages on their phone, in the same app members use.
 
-> **Not released yet** (build 19). Until then the team works on the [admin website](../ADMIN_GUIDE.md), which stays.
+> **Live since build 19** (29 December 2026). The [admin website](../ADMIN_GUIDE.md) stays, and has everything else.
 
 ```mermaid
 flowchart TD

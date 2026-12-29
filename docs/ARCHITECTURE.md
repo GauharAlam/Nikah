@@ -117,7 +117,7 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 ## Look and navigation
 
 The app has its own identity. It was first "Midnight & Gold" (2026-11-15), green from build 8 (2026-12-06), and is
-**teal and gold** from build 19 (not released yet). Full guide: [DESIGN.md](DESIGN.md).
+**teal and gold** since build 19 (2026-12-29). Full guide: [DESIGN.md](DESIGN.md).
 
 - **Colours.** All in one class, `AppTheme` in `lib/theme/app_theme.dart`. Its `lightTheme` colours pages, buttons and fields
   by itself, and a screen that needs more takes a name from it. `test/unit/theme_test.dart` fails if another file has a

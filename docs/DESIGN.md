@@ -140,11 +140,10 @@ Use these before making something new. All are in [lib/widgets/](../lib/widgets/
 
 - **Landing:** the colours are at the top of [styles.css](../landing/styles.css), with the same names (`--brand` is
   `AppTheme.brand`).
-  **It is still green.** The app became teal and gold on 29 December 2026; the websites follow with build 19, see
-  [OPEN_ITEMS.md](OPEN_ITEMS.md).
 - **Admin:** the colours are at the top of [styles.css](../admin/src/styles.css). See below.
 
-If a colour changes in the app, change the landing website too.
+If a colour changes in the app, change the landing website and [site.css](../public/site.css) of the public one too. Then run
+`render_brand.py --sites` and `python3 tool/landing/make_screens.py`, for the logo and the pictures of the app.
 
 ### The admin website
 

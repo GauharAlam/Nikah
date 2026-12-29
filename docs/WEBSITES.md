@@ -65,8 +65,8 @@ npx --prefix functions firebase emulators:start --only hosting:landing --project
 
 Open http://127.0.0.1:5002. To check all pages on desktop and phone by machine: `node landing/check.cjs`.
 
-**Not on the website yet,** because it is not released: the live photo, the pages for experts, and the wali rule in a new chat.
-Add them when build 19 is live.
+**Not on the website yet:** the live photo, the pages for experts, and the wali rule in a new chat. They are live since build 19, so they
+can be added. The wali rule only when its setting is on.
 
 **To publish:** `npx --prefix functions firebase deploy --only hosting:landing`. It builds again by itself, and refuses if a fake
 email address is still there.
@@ -117,4 +117,5 @@ What each page does is in [ADMIN_GUIDE.md](ADMIN_GUIDE.md). How to set it up is 
 
 All three have the same fonts and logo. The logo files are made by one script, never by hand. See [DESIGN.md](DESIGN.md).
 
-**The websites are still green.** The app is teal and gold from build 19. What to change is in [OPEN_ITEMS.md](OPEN_ITEMS.md).
+The landing and public websites are teal and gold like the app, since 29 December 2026. The admin website has its own quiet colours,
+with the logo of the app.

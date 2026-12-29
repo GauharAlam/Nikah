@@ -109,7 +109,7 @@ cd admin && npm run e2e:seed && npm run e2e
 ```
 
 It signs in as the test owner, reviews two seeded profiles (one full of scam signs), approves a
-document, upholds a report, answers a member who wrote to the team, adds a legal expert and a relationship advisor, suspends a member, gives credits, adds a reviewer, changes a limit,
+document, upholds a report, answers a member who wrote to the team, adds a legal expert and a relationship advisor, deletes the advisor, suspends a member, gives credits, adds a reviewer, changes a limit,
 reads the audit log, and checks that a reviewer is turned away from admin pages. It also tries a wrong
 password, changes a password, and follows an invitation from the emailed link to a working role. Last, it
 checks phone width and dark mode. Each run changes the data, so start fresh emulators and seed again before the

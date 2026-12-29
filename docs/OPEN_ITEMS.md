@@ -9,14 +9,22 @@ Last checked: 29 December 2026.
 
 ## 1. Built, but not live yet
 
-**The live photo** (for build 19). Try it on a real phone first: camera, location, and the buttons that open the phone's
-settings. The server must go live before the app. From that moment, someone on build 18 or older cannot send a new profile
-until they update; the message tells them so. If build 19 is late, turn *Live photo required* off in Settings until it is
-out. The privacy text for it needs the lawyer, and location must be in the Play data-safety form.
+**Build 19 was released on 29 December 2026:** indexes, rules, all functions, the admin, landing and public websites, and the app to the
+*Early users* testers and the public download link. The five old jobs are deleted. It was opened on an Android emulator up to the
+first page. **Nothing of it was tried on a real phone with the live server yet.** Try these first:
 
-Build 18 was released on 23 December 2026: Firestore and Storage rules, all functions, the admin website, the
-landing and public websites, and the app to the *Early users* testers and the public download link. It was opened on an
-Android emulator, but the new pages were not yet tried on a real phone with the live server.
+1. **Live photo:** camera, location, and the buttons that open the phone's settings. Someone on build 18 or older cannot send a new
+   profile until they update; the message tells them so. If the live photo makes trouble, turn *Live photo required* off in Settings.
+   The privacy text for it needs the lawyer, and location must be in the Play data-safety form.
+2. **One profile with photos, and one message**, to see that the new rules let members through.
+3. **Pages of experts:** add one expert with a second Google email of your own. Sign in, take a question, answer it, and see that the
+   notification comes. Then send invites.
+4. **Team page** ([13](features/13-for-our-team.md)): with a second email of your own as a reviewer, try the lock, one ID, one report, and
+   a tap on a notification while the app is closed. Everyone on the team updates first: on build 18 a tap on a team
+   notification in the list says *Page not found*.
+5. **Google Meet:** the button on an agreed video meeting.
+
+**From 30 December 2026,** look at `config/upkeep` in the database: `photosClean` must be true. Then no old photo holds a place any more.
 
 **To do now, for email and password** (steps 2 to 7 in [DEPLOYMENT.md](DEPLOYMENT.md#email-and-password)). Rules, functions and
 the app are live. Email/Password still has to be turned on in the Firebase Console. Until then *Continue with email* does
@@ -26,45 +34,9 @@ not work. The setting *Email and password required* stays off until the last ste
 agree to show them. Until then their page shows neither. Lawyers and relationship advisors show *Nobody here yet* until
 one is added.
 
-**With build 19, for the pages of experts:** functions, rules, the admin website and the app go out together. Then add one expert
-with a second Google email of your own, and try it on a real phone: sign in, take a question, answer it, and see that the
-notification comes. Not yet tried on a real phone. Send invites only when build 19 can be downloaded, because build 18 does not
-have these pages.
-
-**With build 19, for the Team page** ([13](features/13-for-our-team.md)): functions, rules, the admin website and the app go out
-together. The new notifications open pages that only build 19 has: on build 18 a tap in the list says *Page not found*, so
-everyone on the team updates first. Then try it on a real phone with a second email of your own as a reviewer: the lock, one
-ID, one report, and a tap on a notification while the app is closed. Not yet tried on a real phone.
-
-**With build 19, the new colours.** The app is teal and gold, and so are its logo and icon. The websites are still green, with
-green pictures of the app. Change them together with build 19, not before, or the site shows an app nobody can download:
-
-1. The codes at the top of [landing/styles.css](../landing/styles.css) and in [public/site.css](../public/site.css), from
-   [DESIGN.md](DESIGN.md#the-names).
-2. `python3 tool/brand/render_brand.py --sites`, for the logo of the landing and admin websites.
-3. `python3 tool/landing/make_screens.py`, for the pictures of the app.
-4. `node landing/check.cjs`, then look at every page. The brand colour of the admin website can stay or follow; its other colours
-   say which job a page is for, and stay.
-
-**The security and cost check of 29 December 2026** is in the code, and not live. Until it is deployed, the live server still
-has every hole it closes, see *Not released yet* in the [CHANGELOG](../CHANGELOG.md). Deploy it in this order:
-
-1. `firestore:indexes`. This also turns on the deleting of old counters (`rateLimits`).
-2. `firestore:rules`. From then on, a draft opens only for its owner. The admin website and the app already ask the server.
-3. `functions`, all of them, because the libraries changed. The tool asks whether to delete the five functions below. **Say
-   yes.** `everyMorning` does their work, and while they stay, they cost money and send the same notices.
-
-   ```text
-   expireProposals  expireContactRequests  remindPendingProposals  nudgeUnfinishedProfiles  sendWeeklyDigest
-   ```
-
-4. A day later, look at `config/upkeep` in the database: `photosClean` must be true. Then no old photo holds a place any more.
-5. The app with build 19. Older builds keep working.
-
-Then open one profile with photos, and send one message, on a real phone.
-
 **To do soon:** raise the minimum build (admin website → Settings), once people have had a few days to update. Until
 then:
+- On build 18, a new profile cannot be sent, because it has no live photo. The app is still green.
 - On build 17, a member can tap the journey steps but cannot say yes or no. Someone who set partner states on build 18
   and later saves preferences on build 17 loses the states.
 - On build 16, a message with a number or link only says "Not sent", and the privacy, terms and support links open
