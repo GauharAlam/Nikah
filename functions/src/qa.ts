@@ -120,7 +120,9 @@ export const qaList = onCall(async (req) => {
   const legal = req.data?.legal === true || madhab === R.QA_LEGAL;
   const advisor = req.data?.advisor === true || madhab === R.QA_ADVISOR;
   const query = typeof req.data?.query === 'string' ? req.data.query.trim().slice(0, 100) : '';
-  const snap = await db.collection('qa').where('listed', '==', true).orderBy('publishedAt', 'desc').limit(500).get();
+  // Opening the page needs only the newest. Looking for something reads further back.
+  const narrowed = query !== '' || R.isQaDesk(madhab) || (typeof category === 'string' && category !== '');
+  const snap = await db.collection('qa').where('listed', '==', true).orderBy('publishedAt', 'desc').limit(narrowed ? 500 : 120).get();
   const items = snap.docs.filter((d) => {
     const q = d.data();
     if (q.madhab === R.QA_LEGAL && !legal) return false;

@@ -1,0 +1,24 @@
+{
+  "fine": [
+    "",
+    "After Asr, with my father",
+    "https://meet.google.com/abc-defg-hij",
+    "meet.google.com/abc-defg-hij",
+    "Join here: https://meet.google.com/abc-defg-hij. My father will be there at 5:30.",
+    "Meet: https://meet.google.com/abc-defg-hij?authuser=0\nAbu bhi honge"
+  ],
+  "refused": [
+    "https://zoom.us/j/81234567890",
+    "https://meet.example.com/abc-defg-hij",
+    "https://meet.google.com.evil.com/abc-defg-hij",
+    "https://evil.com/meet.google.com/abc-defg-hij",
+    "https://meet.google.com/abc-defg-hij?x=9876543210",
+    "https://meet.google.com/abc-defg-hij/wa.me/919876543210",
+    "https://meet.google.com/lookup/sarakhan",
+    "https://meet.google.com/abc-defg-hij https://meet.google.com/xyz-abcd-efg",
+    "https://meet.google.com/abc-defg-hij or call 98765 43210",
+    "98765 https://meet.google.com/abc-defg-hij 43210",
+    "https://meet.google.com/abc-defg-hij and I am @sara.khan",
+    "sara@gmail.com"
+  ]
+}

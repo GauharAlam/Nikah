@@ -9,7 +9,7 @@ import {
   reviewerUid, stringArg, tellTeam, uidOf,
 } from './shared';
 
-export const updatePrivacy = onCall(async (req) => {
+export const updatePrivacy = onCall({ memory: '512MiB' }, async (req) => {
   const uid = approvedUid(req);
   const update: Record<string, unknown> = {};
   if (typeof req.data?.nearbyOptIn === 'boolean') update.nearbyOptIn = req.data.nearbyOptIn;
@@ -107,7 +107,8 @@ export const blockProfile = onCall(async (req) => {
   await blockRef(uid, target).set({ target, createdAt: FieldValue.serverTimestamp() });
   // Only in the history of the one who blocked.
   await logEvent(null, uid, 'blocked', target);
-  await closeMatch(uid, target, 'blocked');
+  // The other one can read their match, so it only says the conversation was ended, as when somebody unmatches.
+  await closeMatch(uid, target, 'closed', uid);
   await Promise.all([
     accountRef(uid).collection('bookmarks').doc(target).delete(),
     accountRef(target).collection('bookmarks').doc(uid).delete(),

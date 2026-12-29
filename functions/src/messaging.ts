@@ -76,6 +76,9 @@ export const registerDevice = onCall(async (req) => {
   await accountRef(uid).collection('devices').doc(token).set({
     token, platform: stringArg(req.data?.platform, 'platform', 16), updatedAt: FieldValue.serverTimestamp(),
   });
+  // Old phones are forgotten, so the list never grows without end.
+  const mine = await accountRef(uid).collection('devices').orderBy('updatedAt', 'desc').get();
+  await Promise.all(mine.docs.slice(R.DEVICES_MAX).map((d) => d.ref.delete()));
   return { ok: true };
 });
 

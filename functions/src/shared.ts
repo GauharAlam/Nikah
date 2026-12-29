@@ -14,10 +14,15 @@ setGlobalOptions({ region: 'asia-south1', maxInstances: 20, enforceAppCheck: pro
 export const db = getFirestore();
 // A missing optional field must not fail a whole write.
 db.settings({ ignoreUndefinedProperties: true });
+const bursts = new R.BurstLimit();
 
 /** Anyone signed in, in any way. Only for adminSession, which a person invited to the team calls before they have a role. */
 export function anyUid(req: CallableRequest): string {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in.');
+  // Every function runs on servers of its own, so this counts calls to one function.
+  if (!bursts.allow(`${process.env.FUNCTION_TARGET ?? ''} ${req.auth.uid}`, Date.now())) {
+    throw new HttpsError('resource-exhausted', 'Too many attempts. Please try again later.');
+  }
   return req.auth.uid;
 }
 
@@ -327,6 +332,19 @@ export function refundCredit(
 /** One movement of something bought or earned: credits, or a boost. */
 export function ledger(tx: Transaction, uid: string, delta: number, reason: string, detail: Record<string, unknown>): void {
   tx.set(db.collection('creditLedger').doc(), { uid, delta, reason, ...detail, createdAt: FieldValue.serverTimestamp() });
+}
+
+/** Which of [ids] cannot be shown to [uid], because one of the two blocked the other. */
+export async function blockedAmong(uid: string, ids: string[]): Promise<Set<string>> {
+  // For one or two people it is cheaper to ask about them than to read the whole list.
+  if (ids.length <= 2) {
+    const hit = await Promise.all(ids.map((id) => blockedEitherWay(uid, id)));
+    return new Set(ids.filter((_, i) => hit[i]));
+  }
+  const [out, into] = await Promise.all([
+    accountRef(uid).collection('blocks').get(), db.collectionGroup('blocks').where('target', '==', uid).get(),
+  ]);
+  return new Set([...out.docs.map((d) => d.id), ...into.docs.map((d) => d.ref.parent.parent!.id)]);
 }
 
 /** A fixed-window limit per member. Transactional, so parallel calls cannot pass it. */

@@ -1,9 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { expiredProposalIds } from './expiry';
 import * as R from './rules';
-import { tidyChats } from './chats';
 import {
   accountRef, activeUid, approvedUid, blockedEitherWay, chatLimitError, chatSlots, countAttention, db, idArg, isPremium, limits,
   logEvent, logPair, notify, openMatch, waliTerms,
@@ -115,7 +113,8 @@ export const withdrawProposal = onCall(async (req) => {
   return { ok: true };
 });
 
-export const expireProposals = onSchedule('every 24 hours', async () => {
+/** Closes proposals nobody answered in time. Run once a day by `everyMorning`. */
+export async function expireProposals(): Promise<void> {
   // Drains the backlog page by page, so a busy day never leaves proposals behind.
   for (;;) {
     const due = await db.collection('proposals').where('status', '==', 'pending')
@@ -123,6 +122,4 @@ export const expireProposals = onSchedule('every 24 hours', async () => {
     await expiredProposalIds(db, due.docs.map((d) => d.ref));
     if (due.size < 200) break;
   }
-  // The same daily run tidies chats, so no extra scheduled job is needed.
-  await tidyChats(Date.now());
-});
+}

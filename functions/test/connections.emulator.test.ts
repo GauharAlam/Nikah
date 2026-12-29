@@ -71,7 +71,7 @@ test('SEC-05: a block made by the requester also stops the exchange', async () =
   await a('blockProfile', { target: 'c4' });
   assert.equal(await code(b('respondContact', { from: 'c3', accept: true })), 'functions/failed-precondition');
   assert.equal((await db.doc('contactShares/c3_c4').get()).exists, false);
-  assert.equal((await db.doc('matches/c3_c4').get()).data()?.status, 'blocked', 'the block ends the match');
+  assert.equal((await db.doc('matches/c3_c4').get()).data()?.status, 'closed', 'the block ends the match');
 });
 
 test('SEC-05: a block landing between request and answer is checked in the transaction', async () => {

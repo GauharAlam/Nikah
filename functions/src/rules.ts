@@ -123,6 +123,31 @@ export interface VerifiedPurchase {
   transactionId: string; productId: string; state: StoreState; expiresAt?: number;
 }
 
+const PLAY_STATES: Record<string, StoreState> = {
+  SUBSCRIPTION_STATE_ACTIVE: 'active', SUBSCRIPTION_STATE_IN_GRACE_PERIOD: 'active',
+  SUBSCRIPTION_STATE_CANCELED: 'active', SUBSCRIPTION_STATE_PENDING: 'pending',
+  SUBSCRIPTION_STATE_ON_HOLD: 'expired', SUBSCRIPTION_STATE_PAUSED: 'expired',
+  SUBSCRIPTION_STATE_EXPIRED: 'expired',
+};
+
+/**
+ * A subscription as Google Play describes it. Google moved the order number
+ * from the purchase (`latestOrderId`) to the item bought, so both are read. One
+ * not paid yet has no order.
+ */
+export function playSubscription(d: {
+  subscriptionState?: string | null; latestOrderId?: string | null;
+  lineItems?: { productId?: string | null; expiryTime?: string | null; latestSuccessfulOrderId?: string | null }[];
+}): VerifiedPurchase | null {
+  const line = d.lineItems?.[0];
+  const state = PLAY_STATES[d.subscriptionState ?? ''] ?? 'pending';
+  const order = line?.latestSuccessfulOrderId ?? d.latestOrderId ?? '';
+  if (!line?.productId || (order === '' && state !== 'pending')) return null;
+  return {
+    transactionId: order, productId: line.productId, expiresAt: line.expiryTime ? Date.parse(line.expiryTime) : undefined, state,
+  };
+}
+
 export type ProductKind =
   'subscription' | 'credits' | 'daily_proposal_boost' | 'pending_limit_boost' | 'profile_views_boost';
 
@@ -1411,7 +1436,7 @@ export function meetingProblem(m: { at: unknown; mode: unknown; notes: unknown }
   if (m.notes !== undefined && (typeof m.notes !== 'string' || m.notes.length > MEETING_NOTES_MAX)) {
     return 'Notes are too long.';
   }
-  return null;
+  return typeof m.notes === 'string' ? meetingNoteProblem(m.mode as MeetingMode, m.notes) : null;
 }
 
 /**
@@ -2226,9 +2251,68 @@ const CHAT_NUMBER = new RegExp(`(\\p{Nd}[\\s.()+_*-]{0,3}){8,}\\p{Nd}|(\\b${DIGI
 /** Endings people also type after a missing space ("fine.in sha Allah") count only with a path after them. */
 const CHAT_LINK = /(https?:\/\/|www\.|@[a-z0-9_.]{3,}|\b[a-z0-9-]{2,}\.(com|net|org|io|app|link|ly|gg|xyz|info|online|site|shop|co\.in)\b|\b(wa|t|fb|ig)\.me\b|\b[a-z0-9-]{2,}\.(in|me|co|be|us)\/\S)/i;
 
+/**
+ * The same for everything else two members write to each other: meeting notes
+ * (see `meetingNoteProblem`) and the answers of the journey. Otherwise a number kept out of the chat, or
+ * held back until her wali joins, would simply go there.
+ */
+export function noteTextProblem(text: string): string | null {
+  return chatTextProblem(text) === null ? null : 'Phone numbers, links and handles cannot be written here. Use a contact request instead.';
+}
+
+/**
+ * A Google Meet link and nothing behind it, because that could carry a number.
+ * The same pattern is in lib/services/chat_text.dart, and
+ * test/fixtures/meeting_note_cases.json is checked against both.
+ */
+const MEET_LINK = /(?<![\w.@/-])(?:https?:\/\/)?meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:\?authuser=\d)?(?![\w/?#&=%@-]|\.\w)/i;
+export const hasMeetLink = (text: string): boolean => MEET_LINK.test(text);
+
+/**
+ * Why a meeting cannot have this note, or null. The app hosts no call, so a
+ * video call may bring one Google Meet link. It shows no number.
+ */
+export function meetingNoteProblem(mode: MeetingMode, text: string): string | null {
+  if (mode !== 'video') return noteTextProblem(text);
+  return noteTextProblem(text.replace(MEET_LINK, ' ')) === null
+    ? null : 'Only one Google Meet link can be written here. No other links, phone numbers or handles.';
+}
+
 /** Why [text] cannot be sent in a chat, or null. */
 export function chatTextProblem(text: string): string | null {
   if (CHAT_NUMBER.test(text)) return 'Phone numbers cannot be sent in the chat. Use a contact request instead.';
   if (CHAT_LINK.test(text)) return 'Links, emails and social handles cannot be sent in the chat.';
   return null;
 }
+
+// ─── Too many calls ──────────────────────────────────────────────────────────
+
+/** Calls one account may make to one function in [BURST_MINUTES]. Nobody using the app comes near it. */
+export const BURST_MAX = 300;
+export const BURST_MINUTES = 10;
+
+/**
+ * Counts calls in memory, so stopping a script costs no database read or
+ * write. Every server counts on its own, so the true limit can be a few times
+ * higher. Limits that must be exact are kept in the database (`rateLimit`).
+ */
+export class BurstLimit {
+  private readonly seen = new Map<string, { start: number; count: number }>();
+
+  constructor(private readonly max = BURST_MAX, private readonly windowMs = BURST_MINUTES * 60_000) {}
+
+  /** Whether [key] may make one more call now. */
+  allow(key: string, now: number): boolean {
+    const s = this.seen.get(key);
+    if (!s || now - s.start >= this.windowMs) {
+      // Forgets everyone whose window is over, before the list grows long.
+      if (this.seen.size >= 5000) for (const [k, v] of this.seen) if (now - v.start >= this.windowMs) this.seen.delete(k);
+      this.seen.set(key, { start: now, count: 1 });
+      return true;
+    }
+    return ++s.count <= this.max;
+  }
+}
+
+/** Phones one account gets pushes on. An older one is forgotten when another signs in. */
+export const DEVICES_MAX = 10;

@@ -2,7 +2,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { tryBlurCopies } from './photos';
+import { publishCopy, tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
   accountRef, adminUid, audit, checkUpload, db, idArg, isOwnerRequest, ledger, limits, logEvent, notify, readUrl, reviewerUid, selfReview, stringArg, tellTeam,
@@ -167,15 +167,15 @@ export const getDocumentUrl = onCall(async (req) => {
   return { urls };
 });
 
-/** Copies reviewed photos to a path no client can write, so approval cannot be bypassed. */
+/** Puts clean copies of the photos at a path no client can write, so approval cannot be bypassed. */
 async function publishPhotos(uid: string, paths: string[], version: number): Promise<string[]> {
-  const bucket = getStorage().bucket();
-  return Promise.all(paths.map(async (path, i) => {
+  const out: string[] = [];
+  // One after another, as an open photo takes a lot of memory.
+  for (const [i, path] of paths.entries()) {
     await checkUpload(path, R.PHOTO_TYPES);
-    const target = `published/${uid}/${version}-${i}.jpg`;
-    await bucket.file(path).copy(bucket.file(target));
-    return target;
-  }));
+    out.push(await publishCopy(path, `published/${uid}/${version}-${i}.jpg`));
+  }
+  return out;
 }
 
 async function removeOldPublished(uid: string, keep: string[]): Promise<void> {
@@ -183,7 +183,8 @@ async function removeOldPublished(uid: string, keep: string[]): Promise<void> {
   await Promise.all(files.filter((f) => !keep.includes(f.name)).map((f) => f.delete().catch(() => undefined)));
 }
 
-export const reviewProfile = onCall(async (req) => {
+/** Who decided is only in the audit log: members can read their own account, and never learn it. */
+export const reviewProfile = onCall({ memory: '512MiB' }, async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
   const self = selfReview(req, reviewer, uid, 'profile');
@@ -216,7 +217,7 @@ export const reviewProfile = onCall(async (req) => {
   logEvent(batch, uid, `review_${decision}`, undefined, { edit: isEdit, version: sub.version });
   batch.delete(subSnap.ref);
   if (!approve && isEdit) {
-    batch.set(accountRef(uid), { editsPending: false, rejectionReason: reason, rejectedPhotos, reviewedBy: reviewer }, { merge: true });
+    batch.set(accountRef(uid), { editsPending: false, rejectionReason: reason, rejectedPhotos }, { merge: true });
     notify(batch, uid, 'review', 'Your changes were not published', reason, '/profile/edit');
     await batch.commit();
     return { ok: true };
@@ -241,7 +242,7 @@ export const reviewProfile = onCall(async (req) => {
       ...(isEdit || wasLive ? {} : justLive()), ...premiumOf(fresh), ...personalityOf(fresh),
     }, { merge: true });
     batch.set(accountRef(uid), {
-      stage: 'approved', ...(wasLive ? {} : { approvedAt: FieldValue.serverTimestamp() }), reviewedBy: reviewer,
+      stage: 'approved', ...(wasLive ? {} : { approvedAt: FieldValue.serverTimestamp() }),
       editsPending: false, reviewPending: FieldValue.delete(),
       rejectionReason: FieldValue.delete(), rejectedPhotos: FieldValue.delete(),
     }, { merge: true });
@@ -256,7 +257,7 @@ export const reviewProfile = onCall(async (req) => {
   } else {
     const stage = decision === 'changes' ? 'changes_requested' : 'rejected';
     batch.set(accountRef(uid), {
-      stage, rejectionReason: reason, rejectedPhotos, reviewedBy: reviewer, reviewPending: FieldValue.delete(),
+      stage, rejectionReason: reason, rejectedPhotos, reviewPending: FieldValue.delete(),
     }, { merge: true });
     if ((await db.doc(`profiles/${uid}`).get()).exists) batch.update(db.doc(`profiles/${uid}`), { live: false });
     notify(batch, uid, 'review', 'Your profile needs changes', reason, '/review/status');
@@ -339,7 +340,7 @@ export const reviewDocument = onCall(async (req) => {
       throw new HttpsError('failed-precondition', 'This document is not waiting for review.');
     }
     tx.set(ref, {
-      status: outcome, reviewedBy: reviewer, reviewedAt: FieldValue.serverTimestamp(),
+      status: outcome, reviewedAt: FieldValue.serverTimestamp(),
       rejectionReason: approve ? FieldValue.delete() : reason,
       // The approved file becomes the document, and the newer one joins the earlier uploads.
       ...(earlier ? { paths: earlier.paths, submittedAt: earlier.submittedAt, previous: R.uploadsAfter(d, earlier.paths),

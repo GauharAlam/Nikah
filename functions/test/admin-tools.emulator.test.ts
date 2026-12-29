@@ -65,13 +65,17 @@ test('the team can close a chat for safety without reading it', async () => {
 test('one photo or one piece of text can be removed, and the member is told why', async () => {
   const path = 'published/rp1/a.jpg';
   await bucket.file(path).save(Buffer.from([0xff, 0xd8, 0xff]));
-  await member('rp1', 'female', { photoPaths: [path, 'published/rp1/b.jpg'], aboutMe: 'Call me on 98765 43210' });
+  await bucket.file('published/rp1/a-blur.jpg').save(Buffer.from([0xff, 0xd8, 0xff]));
+  await member('rp1', 'female', { photoPaths: [path, 'published/rp1/b.jpg'], blurPaths: ['published/rp1/a-blur.jpg', 'published/rp1/b-blur.jpg'], aboutMe: 'Call me on 98765 43210' });
   await db.doc('drafts/rp1').set({ photos: ['photos/rp1/c.jpg'], aboutMe: 'Call me on 98765 43210' });
   const r = await reviewer();
   assert.equal(await code(r('adminRemovePhoto', { uid: 'rp1', path: 'published/other/a.jpg', reason: 'x' })), 'functions/invalid-argument');
   await r('adminRemovePhoto', { uid: 'rp1', path, reason: 'Shows contact details' });
   assert.deepEqual((await db.doc('profiles/rp1').get()).data()?.photoPaths, ['published/rp1/b.jpg']);
   assert.equal((await bucket.file(path).exists())[0], false);
+  // Its blurred copy too, so the other photos of a masked profile keep showing.
+  assert.deepEqual((await db.doc('profiles/rp1').get()).data()?.blurPaths, ['published/rp1/b-blur.jpg']);
+  assert.equal((await bucket.file('published/rp1/a-blur.jpg').exists())[0], false);
   assert.ok((await notes('rp1')).some((n) => n.title === 'Our team removed a photo' && n.body === 'Shows contact details'));
 
   assert.equal(await code(r('adminClearField', { uid: 'rp1', field: 'name', reason: 'x' })), 'functions/invalid-argument');

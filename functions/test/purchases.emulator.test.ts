@@ -2,6 +2,7 @@
 // that path only exists when FUNCTIONS_EMULATOR is set.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Timestamp } from 'firebase-admin/firestore';
 import { admin, code, profile, user } from './helpers';
 
 let db: FirebaseFirestore.Firestore;
@@ -290,3 +291,13 @@ test('the wallet is private to its owner', async () => {
   assert.deepEqual(w.entries, [], 'nothing of another member');
 });
 
+test('an account keeps its ten newest phones, and the oldest are forgotten', async () => {
+  const u = await user('dv1', {});
+  const devices = db.collection('accounts/dv1/devices');
+  for (let i = 0; i < 11; i++) await devices.doc(`old-${i}`).set({ token: `old-${i}`, platform: 'android', updatedAt: Timestamp.fromMillis(1000 + i) });
+  await u('registerDevice', { token: 'new', platform: 'android' });
+  const left = (await devices.get()).docs.map((d) => d.id);
+  assert.equal(left.length, 10);
+  assert.ok(left.includes('new') && left.includes('old-10'));
+  assert.ok(!left.includes('old-0') && !left.includes('old-1'));
+});

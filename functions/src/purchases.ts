@@ -192,7 +192,12 @@ export const onPlayNotification = onMessagePublished({ topic: 'play-notification
  * App Store Server Notifications. The payload is only a hint: the transaction is
  * read back from Apple, so a forged request can change nothing.
  */
-export const onAppStoreNotification = onRequest({ secrets: STORE_SECRETS }, async (req, res) => {
+export const onAppStoreNotification = onRequest({ secrets: STORE_SECRETS, maxInstances: 1 }, async (req, res) => {
+  // Open to the whole internet, so it does nothing at all while the app is not on the App Store.
+  if (!APPLE_BILLING) {
+    res.status(404).end();
+    return;
+  }
   try {
     const part = (jws: string) => JSON.parse(Buffer.from(jws.split('.')[1], 'base64url').toString());
     const signed: string | undefined = part(req.body.signedPayload).data?.signedTransactionInfo;

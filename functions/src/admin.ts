@@ -11,6 +11,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { startDeletion } from './account';
 import { legalHoldOf } from './legal';
+import { blurPathOf } from './photos';
 import { takeUpExpertInvite } from './qa';
 import { publicReportId } from './safety';
 import { giveRole, owners, staffInviteRef, takeUpStaffRole } from './staff';
@@ -370,12 +371,19 @@ export const adminRemovePhoto = onCall(async (req) => {
   const inDraft = (draft.data()?.photos ?? []).includes(path);
   if (!onProfile && !inDraft) throw new HttpsError('not-found', 'That photo is no longer there.');
   const batch = db.batch();
-  if (onProfile) batch.update(profile.ref, { photoPaths: FieldValue.arrayRemove(path) });
+  // Its blurred copy goes with it. One copy too many, and a masked profile would show no photo at all.
+  if (onProfile) {
+    batch.update(profile.ref, {
+      photoPaths: FieldValue.arrayRemove(path),
+      ...(profile.data()?.blurPaths ? { blurPaths: FieldValue.arrayRemove(blurPathOf(path)) } : {}),
+    });
+  }
   if (inDraft) batch.update(draft.ref, { photos: FieldValue.arrayRemove(path) });
   audit(batch, actor, 'photo_removed', uid, reason);
   notify(batch, uid, 'review', 'Our team removed a photo', reason, '/profile/edit');
   await batch.commit();
-  await getStorage().bucket().file(path).delete().catch(() => undefined);
+  await Promise.all((onProfile ? [path, blurPathOf(path)] : [path])
+    .map((p) => getStorage().bucket().file(p).delete().catch(() => undefined)));
   return { ok: true };
 });
 

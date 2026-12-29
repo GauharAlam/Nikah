@@ -4,14 +4,19 @@ import * as R from './rules';
 import { activeUid, approvedUid, db, idArg, logPair, notify } from './shared';
 
 // A meeting is an agreed time and nothing more. The app hosts no call and
-// shares no address; the two members settle those in their conversation.
+// shares no address; the two members settle those in their conversation. For a
+// video call, the note may hold one Google Meet link.
 
-/** The active match between the caller and [other], read inside [tx]. */
-async function activeMatch(tx: FirebaseFirestore.Transaction, uid: string, other: string) {
+/** The active match between the caller and [other], read inside [tx], for sending [note] if there is one. */
+async function activeMatch(tx: FirebaseFirestore.Transaction, uid: string, other: string, note = '') {
   const ref = db.doc(`matches/${R.pairId(uid, other)}`);
   const match = (await tx.get(ref)).data();
   if (!match || match.status !== 'active' || !(match.users as string[]).includes(uid)) {
     throw new HttpsError('failed-precondition', 'You can plan a meeting only with an active match.');
+  }
+  // They could talk without her wali, which the chat does not allow yet.
+  if (match.waliIn === false && R.hasMeetLink(note)) {
+    throw new HttpsError('failed-precondition', 'The link can be sent once her wali joins the chat.');
   }
   return ref;
 }
@@ -49,7 +54,7 @@ export const proposeMeeting = onCall(async (req) => {
   const other = idArg(req.data?.other, 'other');
   const proposal = slot(req.data);
   return db.runTransaction(async (tx) => {
-    const match = await activeMatch(tx, uid, other);
+    const match = await activeMatch(tx, uid, other, proposal.notes);
     const open = await tx.get(match.collection('meetings').where('status', '==', 'proposed').limit(R.MEETING_OPEN_LIMIT));
     if (open.size >= R.MEETING_OPEN_LIMIT) {
       throw new HttpsError('resource-exhausted', 'Answer the times already suggested before adding another.');
@@ -59,7 +64,8 @@ export const proposeMeeting = onCall(async (req) => {
 });
 
 export const respondMeeting = onCall(async (req) => {
-  const uid = approvedUid(req);
+  // A new time brings a note, and somebody the team stopped writes to nobody.
+  const uid = req.data?.action === 'reschedule' ? await activeUid(req) : approvedUid(req);
   const other = idArg(req.data?.other, 'other');
   const meetingId = idArg(req.data?.meetingId, 'meetingId');
   const action = req.data?.action as R.MeetingAction;
@@ -69,7 +75,7 @@ export const respondMeeting = onCall(async (req) => {
   // A new time is checked before anything is written, so a bad one changes nothing.
   const next = action === 'reschedule' ? slot(req.data) : null;
   return db.runTransaction(async (tx) => {
-    const match = await activeMatch(tx, uid, other);
+    const match = await activeMatch(tx, uid, other, next?.notes);
     const ref = match.collection('meetings').doc(meetingId);
     const meeting = (await tx.get(ref)).data() as
       { proposedBy: string; status: R.MeetingStatus; at: Timestamp } | undefined;

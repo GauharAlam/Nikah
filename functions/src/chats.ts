@@ -58,6 +58,11 @@ export async function tidyChats(nowMillis: number): Promise<void> {
   }
 
   for (const uid of freed) await openWaitingChats(uid);
+
+  // Until 29 December 2026 a block was written on the match, where the blocked
+  // member could read it. It now looks like any conversation somebody ended.
+  const told = await db.collection('matches').where('status', '==', 'blocked').limit(PAGE).get();
+  await Promise.all(told.docs.map((d) => d.ref.update({ status: 'closed' })));
 }
 
 function idle(m: Record<string, any>, nowMillis: number, days: number): boolean {

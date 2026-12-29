@@ -23,7 +23,7 @@ function recordConsents(tx: Transaction, uid: string, draft: R.Draft, version: s
  * Validates the draft and freezes a copy. Reviewers decide on that copy, so a
  * later draft edit cannot reach members.
  */
-export const submitProfile = onCall(async (req) => {
+export const submitProfile = onCall({ memory: '512MiB' }, async (req) => {
   const uid = uidOf(req);
   const phone = req.auth?.token.phone_number as string | undefined;
   await rateLimit(uid, 'submit', 10, 86400000);

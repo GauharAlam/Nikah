@@ -8,7 +8,6 @@ service cloud.firestore {
     }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
     function isApproved() { return signedIn() && request.auth.token.approved == true; }
-    function isReviewer() { return signedIn() && request.auth.token.reviewer == true; }
 
     // The same fields are in `DRAFT_TEXT` and `DRAFT_LISTS` in functions/src/rules.ts. A test keeps them equal.
     function under(d, field, max) {
@@ -97,9 +96,11 @@ service cloud.firestore {
     }
 
     // The onboarding draft is the only member-written profile data. Nothing
-    // here reaches other members until a reviewer approves it.
+    // here reaches other members until a reviewer approves it. It holds their
+    // number and email, so not even the team reads it here: the server shows
+    // them what they need (teamProfile, adminGetMember) and writes it down.
     match /drafts/{uid} {
-      allow read: if isUser(uid) || isReviewer();
+      allow read: if isUser(uid);
       allow create, update: if isUser(uid) && validDraft(request.resource.data);
       allow delete: if false;
     }
@@ -226,11 +227,13 @@ service cloud.firestore {
           return a.keys().hasOnly(['deen1', 'deen2', 'char1', 'money1', 'money2', 'mahr1', 'mahr2', 'kids1', 'fam1', 'fam2', 'work1', 'health1'])
             && answer(a, 'deen1') && answer(a, 'deen2') && answer(a, 'char1') && answer(a, 'money1')
             && answer(a, 'money2') && answer(a, 'mahr1') && answer(a, 'mahr2') && answer(a, 'kids1')
-            && answer(a, 'fam1') && answer(a, 'fam2') && answer(a, 'work1') && answer(a, 'health1');
+            && answer(a, 'fam1') && answer(a, 'fam2') && answer(a, 'work1') && answer(a, 'health1')
+            // A number kept out of the chat must not go here instead. The line between two answers keeps their digits apart.
+            && onlyText(a.values().join(' | '));
         }
         allow read: if participant() && (request.auth.uid == uid
           || exists(/databases/$(database)/documents/matches/$(pair)/answers/$(request.auth.uid)));
-        allow create, update: if participant() && open() && request.auth.uid == uid
+        allow create, update: if participant() && open() && request.auth.uid == uid && inGoodStanding()
           && request.resource.data.keys().hasOnly(['answers', 'updatedAt'])
           && request.resource.data.answers is map
           && validAnswers(request.resource.data.answers)
@@ -253,10 +256,18 @@ service cloud.firestore {
           && !t.matches('(?is).*(https?://|www\\.|@[a-z0-9_.]{3,}|\\b[a-z0-9-]{2,}\\.(com|net|org|io|app|link|ly|gg|xyz|info|online|site|shop|co\\.in)\\b|\\b(wa|t|fb|ig)\\.me\\b|\\b[a-z0-9-]{2,}\\.(in|me|co|be|us)/\\S).*');
       }
 
+      // A sign-in says "approved" for up to an hour after the team took it back. The account
+      // does not, so somebody held or suspended for what they write is stopped at once.
+      // The same check is `inGoodStanding` in functions/src/rules.ts.
+      function inGoodStanding() {
+        let a = get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data;
+        return a.get('held', false) != true && a.get('suspended', false) != true && a.get('stage', 'approved') == 'approved';
+      }
+
       // Closing or blocking a match, or losing approval, ends access to it.
       match /messages/{id} {
         allow read: if participant() && open() && isApproved();
-        allow create: if participant() && open() && waliReady() && isApproved()
+        allow create: if participant() && open() && waliReady() && isApproved() && inGoodStanding()
           && request.resource.data.keys().hasOnly(['sender', 'text', 'sentAt'])
           && request.resource.data.sender == request.auth.uid
           && request.resource.data.text is string

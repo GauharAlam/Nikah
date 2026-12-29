@@ -1,6 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as R from './rules';
 import {
   accountRef, activeUid, blockedEitherWay, db, idArg, limits, logEvent, logPair, notify, refundCredit,
@@ -83,7 +82,8 @@ export const respondContact = onCall(async (req) => {
   return { ok: true };
 });
 
-export const expireContactRequests = onSchedule('every 24 hours', async () => {
+/** Closes contact requests nobody answered in time, and gives the credit back. Run once a day by `everyMorning`. */
+export async function expireContactRequests(): Promise<void> {
   const lim = await limits();
   const cutoff = Timestamp.fromMillis(Date.now() - lim.contactExpiryDays * 86400000);
   const due = await db.collection('contactRequests').where('status', '==', 'pending')
@@ -97,4 +97,4 @@ export const expireContactRequests = onSchedule('every 24 hours', async () => {
     refundCredit(tx, request.from, acc, request, doc.id);
     logPair(tx, request.from, request.to, 'contact_expired');
   })));
-});
+}

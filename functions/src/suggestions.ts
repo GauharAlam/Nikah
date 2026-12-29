@@ -43,14 +43,22 @@ async function excludedFor(uid: string, now: number): Promise<Set<string>> {
   ]);
 }
 
-/** Live members of the other gender, newest first. */
-async function othersOf(me: Record<string, any>, sinceMs?: number, limit = 180) {
-  let q = db.collection('profiles')
-    .where('gender', '==', me.gender === 'male' ? 'female' : 'male')
-    .where('live', '==', true);
-  if (sinceMs !== undefined) q = q.where('approvedAt', '>=', Timestamp.fromMillis(sinceMs));
-  return (await q.orderBy('approvedAt', 'desc').limit(limit).get()).docs;
+/** A live member, with when they went live. */
+interface LiveMember { id: string; data: Record<string, any>; since: number }
+/** Every live member, newest first. */
+interface LiveMembers { men: LiveMember[]; women: LiveMember[] }
+
+/** A run reads everyone once, and all suggestions come out of this one list. */
+async function liveMembers(): Promise<LiveMembers> {
+  const snap = await db.collection('profiles').where('live', '==', true).get();
+  const all = snap.docs.map((d) => ({ id: d.id, data: d.data(), since: (d.get('approvedAt') as Timestamp | undefined)?.toMillis() ?? 0 }))
+    .sort((a, b) => b.since - a.since);
+  return { men: all.filter((m) => m.data.gender === 'male'), women: all.filter((m) => m.data.gender === 'female') };
 }
+
+/** Members of the other gender than [me], newest first. */
+const othersOf = (live: LiveMembers, me: Record<string, any>, limit = 180): LiveMember[] =>
+  (me.gender === 'male' ? live.women : live.men).filter((m) => m.since > 0).slice(0, limit);
 
 // ─── Profile of the day ────────────────────────────────────────────────────
 
@@ -58,7 +66,7 @@ async function othersOf(me: Record<string, any>, sinceMs?: number, limit = 180) 
  * Picks one unseen profile that fits [uid] both ways and tells them. The pick
  * is free to view, shows first on Today for a day, and is never picked again.
  */
-export async function offerProfileOfDay(uid: string, me: Record<string, any>, now: Date): Promise<string | null> {
+export async function offerProfileOfDay(uid: string, me: Record<string, any>, now: Date, live?: LiveMembers): Promise<string | null> {
   const t = now.getTime();
   if (!R.recentlyActive((me.lastActiveAt as Timestamp | undefined)?.toMillis(), t)) return null;
   const day = R.dayKey(now);
@@ -66,17 +74,18 @@ export async function offerProfileOfDay(uid: string, me: Record<string, any>, no
   if (acc.profileOfDay?.day === day) return null;
   const lim = await limits();
   if (!lim.featureProfileOfDay) return null;
-  const [excluded, viewed, picked, others] = await Promise.all([
+  const [excluded, viewed, picked, everyone] = await Promise.all([
     excludedFor(uid, t),
     accountRef(uid).collection('viewed').get(),
     accountRef(uid).collection('potd').get(),
-    othersOf(me),
+    live ?? liveMembers(),
   ]);
+  const others = othersOf(everyone, me);
   const seen = new Set(viewed.docs.map((d) => d.id));
   const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };
   const viewer = scoreInputOf(me, now);
   const candidates = others.flatMap((doc) => {
-    const d = doc.data();
+    const d = doc.data;
     if (excluded.has(doc.id) || seen.has(doc.id)) return [];
     const lastActive = (d.lastActiveAt as Timestamp | undefined)?.toMillis();
     if (lastActive !== undefined && t - lastActive > lim.staleDays * 86400000) return [];
@@ -98,23 +107,24 @@ export async function offerProfileOfDay(uid: string, me: Record<string, any>, no
 
 export const sendProfileOfDay = onSchedule({ schedule: '0 19 * * *', timeZone: IST, timeoutSeconds: 540 }, async () => {
   const now = new Date();
-  const members = await db.collection('profiles').where('live', '==', true).get();
-  await inBatches(members.docs, async (m) => { await offerProfileOfDay(m.id, m.data(), now); });
+  const live = await liveMembers();
+  await inBatches([...live.men, ...live.women], async (m) => { await offerProfileOfDay(m.id, m.data, now, live); });
 });
 
 // ─── Weekly digest ─────────────────────────────────────────────────────────
 
 /** How many members approved this week fit [uid] both ways. Tells them if any. */
-export async function sendDigestTo(uid: string, me: Record<string, any>, now: Date): Promise<number> {
+export async function sendDigestTo(uid: string, me: Record<string, any>, now: Date, live?: LiveMembers): Promise<number> {
   const t = now.getTime();
   if (!R.recentlyActive((me.lastActiveAt as Timestamp | undefined)?.toMillis(), t)) return 0;
   const week = R.weekKey(now);
   if (!(await limits()).featureWeeklyDigest) return 0;
   if ((await accountRef(uid).get()).data()?.digestWeek === week) return 0;
-  const [excluded, newcomers] = await Promise.all([excludedFor(uid, t), othersOf(me, t - 7 * 86400000, 500)]);
+  const [excluded, everyone] = await Promise.all([excludedFor(uid, t), live ?? liveMembers()]);
+  const newcomers = othersOf(everyone, me, 500).filter((m) => m.since >= t - 7 * 86400000);
   const mine = { prefs: R.parsePartnerPrefs(me).prefs, seen: seenOf(me, now) };
   const fits = newcomers.filter((doc) => !excluded.has(doc.id)
-    && R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(doc.data()).prefs, seen: seenOf(doc.data(), now) })).length;
+    && R.mutuallyCompatible(mine, { prefs: R.parsePartnerPrefs(doc.data).prefs, seen: seenOf(doc.data, now) })).length;
   if (fits === 0) return 0;
   const batch = db.batch();
   batch.set(accountRef(uid), { digestWeek: week }, { merge: true });
@@ -123,11 +133,11 @@ export async function sendDigestTo(uid: string, me: Record<string, any>, now: Da
   return fits;
 }
 
-export const sendWeeklyDigest = onSchedule({ schedule: '0 10 * * 0', timeZone: IST, timeoutSeconds: 540 }, async () => {
-  const now = new Date();
-  const members = await db.collection('profiles').where('live', '==', true).get();
-  await inBatches(members.docs, async (m) => { await sendDigestTo(m.id, m.data(), now); });
-});
+/** Run on Sundays by `everyMorning`. */
+export async function sendWeeklyDigest(now: Date): Promise<void> {
+  const live = await liveMembers();
+  await inBatches([...live.men, ...live.women], async (m) => { await sendDigestTo(m.id, m.data, now, live); });
+}
 
 // ─── A proposal about to close ─────────────────────────────────────────────
 
@@ -150,10 +160,6 @@ export async function remindClosingProposals(now: Date): Promise<number> {
   return sent;
 }
 
-export const remindPendingProposals = onSchedule({ schedule: '0 11 * * *', timeZone: IST }, async () => {
-  await remindClosingProposals(new Date());
-});
-
 // ─── Finish your profile ───────────────────────────────────────────────────
 
 /** One nudge to a member who signed up two days ago and has not sent a profile for review. */
@@ -173,8 +179,8 @@ export async function nudgeIfUnfinished(user: Pick<UserRecord, 'uid' | 'customCl
   return true;
 }
 
-export const nudgeUnfinishedProfiles = onSchedule({ schedule: '0 12 * * *', timeZone: IST, timeoutSeconds: 540 }, async () => {
-  const now = new Date();
+/** Run once a day by `everyMorning`. */
+export async function nudgeUnfinishedProfiles(now: Date): Promise<void> {
   let pageToken: string | undefined;
   do {
     const page = await getAuth().listUsers(1000, pageToken);
@@ -184,4 +190,4 @@ export const nudgeUnfinishedProfiles = onSchedule({ schedule: '0 12 * * *', time
     await inBatches(recent, async (u) => { await nudgeIfUnfinished(u, now); });
     pageToken = page.pageToken;
   } while (pageToken);
-});
+}

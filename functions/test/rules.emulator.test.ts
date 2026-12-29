@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, deleteDoc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, addDoc, collection } from 'firebase/firestore';
+import { doc, deleteDoc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc, addDoc, collection, getDocs } from 'firebase/firestore';
 import { deleteObject, getBytes, listAll, ref, uploadBytes } from 'firebase/storage';
 
 let env: RulesTestEnvironment;
@@ -20,6 +20,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore();
     await setDoc(doc(db, 'accounts/a'), { stage: 'approved', creditsSpent: 0 });
+    await setDoc(doc(db, 'accounts/b'), { stage: 'approved' });
     await setDoc(doc(db, 'profiles/b'), { name: 'B', gender: 'female', live: true });
     await setDoc(doc(db, 'proposals/a_b'), { from: 'a', to: 'b', status: 'pending' });
     await setDoc(doc(db, 'contactShares/a_b'), { users: ['a', 'b'], phones: { a: '1', b: '2' } });
@@ -106,6 +107,30 @@ test('a decision about a match is readable by its owner only, and no client writ
 
 test('published profiles cannot be read directly', async () => {
   await assertFails(getDoc(doc(member('a'), 'profiles/b')));
+});
+
+test('a member the team stopped cannot write to anybody, even while the sign-in still says approved', async () => {
+  const set = (data: object) => env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), 'accounts/a'), data));
+  const chat = () => addDoc(collection(member('a'), 'matches/a_b/messages'), message('a'));
+  const answers = () => setDoc(doc(member('a'), 'matches/a_b/answers/a'), { answers: { deen1: 'Yes' } });
+  for (const stopped of [
+    { stage: 'approved', held: true }, { stage: 'approved', suspended: true }, { stage: 'changes_requested' }, { stage: 'rejected' },
+  ]) {
+    await set(stopped);
+    await assertFails(chat());
+    await assertFails(answers());
+  }
+  // Nor somebody whose account was deleted a minute ago.
+  await env.withSecurityRulesDisabled((c) => deleteDoc(doc(c.firestore(), 'accounts/a')));
+  await assertFails(chat());
+  await assertFails(answers());
+  // The other person writes on, and so does the member once the team lets them back in.
+  await assertSucceeds(addDoc(collection(member('b'), 'matches/a_b/messages'), message('b')));
+  for (const fine of [{ stage: 'approved', held: false, suspended: false }, { stage: 'approved', paused: true }, {}]) {
+    await set(fine);
+    await assertSucceeds(chat());
+    await assertSucceeds(answers());
+  }
 });
 
 test('proposals are visible to the two people only and never client-written', async () => {
@@ -198,6 +223,26 @@ test('answers stay hidden until you give yours', async () => {
   await assertFails(setDoc(doc(a, 'matches/a_b/answers/b'), { answers: {} }));
   await assertFails(getDoc(doc(member('z'), 'matches/a_b/answers/a')));
   await assertFails(setDoc(doc(a, 'matches/a_c/answers/a'), { answers: {} }));
+});
+
+test('a number, link or handle cannot be passed on through the answers', async () => {
+  const a = member('a');
+  const save = (answers: object) => setDoc(doc(a, 'matches/a_b/answers/a'), { answers });
+  for (const text of ['Call 98765 43210', 'I am @sara.khan', 'See https://example.com', 'nine eight seven six five four three two one']) {
+    await assertFails(save({ deen1: 'Yes', health1: text }));
+  }
+  // Money and years are fine, also when each answer has some.
+  await assertSucceeds(save({ mahr1: '5,00,000 rupees', money1: '40000 a month', money2: '25000', kids1: '2 or 3, after 2028' }));
+  // Every answer at its longest still saves.
+  await assertSucceeds(save(Object.fromEntries(['deen1', 'deen2', 'char1', 'money1', 'money2', 'mahr1', 'mahr2', 'kids1', 'fam1', 'fam2', 'work1', 'health1']
+    .map((id) => [id, 'We talk about it. '.repeat(55)]))));
+});
+
+test('not even the team reads a draft straight from the database: it holds a number and an email', async () => {
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'drafts/z'), { fullName: 'Z', phone: '+911', email: 'z@x.y' }); });
+  const staff = env.authenticatedContext('rev', { reviewer: true, admin: true }).firestore();
+  await assertFails(getDoc(doc(staff, 'drafts/z')));
+  await assertFails(getDocs(collection(staff, 'drafts')));
 });
 
 test('family summaries reach only the member and their guardians', async () => {

@@ -149,7 +149,7 @@ test('blocks can be listed and lifted without reopening anything', async () => {
   assert.deepEqual((await a('listBlocks')).blocks, [{ id: 'bl2', name: 'Sara' }]);
   await a('unblockProfile', { target: 'bl2' });
   assert.equal((await a('listBlocks')).blocks.length, 0);
-  assert.equal((await db.doc('matches/bl1_bl2').get()).data()?.status, 'blocked');
+  assert.equal((await db.doc('matches/bl1_bl2').get()).data()?.status, 'closed');
 });
 
 test('a member can turn off contact requests', async () => {

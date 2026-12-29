@@ -100,7 +100,7 @@ test('blocking stops proposals both ways and closes the match', async () => {
   await f('blockProfile', { target: 'm' });
   assert.equal(await code(m('sendProposal', { to: 'f' })), 'functions/not-found');
   const pair = ['f', 'm'].sort().join('_');
-  assert.equal((await db.doc(`matches/${pair}`).get()).data()?.status, 'blocked');
+  assert.equal((await db.doc(`matches/${pair}`).get()).data()?.status, 'closed');
   const ids = (await m('getProfiles', { ids: ['f'] })).profiles;
   assert.equal(ids.length, 0);
 });

@@ -7,7 +7,10 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnviro
 import { getAuth } from 'firebase-admin/auth';
 import { Timestamp } from 'firebase-admin/firestore';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import sharp from 'sharp';
+import { tidyChats } from '../src/chats';
 import { legalHoldOf, moveOldLegalHolds } from '../src/legal';
+import { cleanOldPhotos } from '../src/photos';
 import { admin, code, profile, user, validDraft } from './helpers';
 
 let db: FirebaseFirestore.Firestore;
@@ -220,6 +223,7 @@ test('a legal hold and the number of reports are not readable by the member', as
 test('a read marker is a time, and answers are texts to the real questions', async () => {
   const pair = 'sc18a_sc18b';
   await db.doc(`matches/${pair}`).set({ users: ['sc18a', 'sc18b'], status: 'active', readAt: {}, unread: { sc18a: 2, sc18b: 0 } });
+  await db.doc('accounts/sc18a').set({ stage: 'approved' });
   const a = client('sc18a');
   await assertFails(updateDoc(doc(a, `matches/${pair}`), { 'readAt.sc18a': 'not a time' }));
   await assertSucceeds(updateDoc(doc(a, `matches/${pair}`), { 'readAt.sc18a': serverTimestamp(), 'unread.sc18a': 0 }));
@@ -258,7 +262,7 @@ test('blocking needs a profile or a connection, so nobody learns a name from an 
   // A member on hold can still end and block a conversation they have.
   await db.doc('matches/sc21_sc21v').set({ users: ['sc21', 'sc21v'], status: 'active' });
   assert.equal(await code(u('blockProfile', { target: 'sc21v' })), 'ok');
-  assert.equal((await db.doc('matches/sc21_sc21v').get()).data()?.status, 'blocked');
+  assert.equal((await db.doc('matches/sc21_sc21v').get()).data()?.status, 'closed');
 });
 
 test('an email is shared only when there is no number', async () => {
@@ -277,4 +281,78 @@ test('removing someone who is not in the circle changes nobody', async () => {
   const u = await approved('sc23', 'male');
   assert.equal(await code(u('removeGuardian', { guardian: 'sc23-stranger' })), 'ok');
   assert.equal((await db.doc('accounts/sc23-stranger').get()).exists, false);
+});
+
+// ─── 29 December 2026 ────────────────────────────────────────────────────────
+
+/** A photo as a phone takes it, with the place and the camera hidden inside. */
+const withPlace = () => sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#836' } }).jpeg()
+  .withExif({ IFD0: { Make: 'Phone', Model: 'Camera' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '28/1 36/1 0/1', GPSLongitudeRef: 'E', GPSLongitude: '77/1 12/1 0/1' } })
+  .toBuffer();
+const metadataOf = async (path: string) => sharp((await admin().bucket.file(path).download())[0]).metadata();
+
+test('a shown photo never says where it was taken', async () => {
+  const bytes = await withPlace();
+  assert.ok((await sharp(bytes).metadata()).exif, 'the upload does say it');
+  await admin().bucket.file('photos/sg1/1.jpg').save(bytes, { contentType: 'image/jpeg' });
+  await join('sg1', { photos: ['photos/sg1/1.jpg'], photoPrivacy: 'matches' });
+  const p = (await db.doc('profiles/sg1').get()).data()!;
+  for (const path of [p.photoPaths[0], p.blurPaths[0]]) {
+    const m = await metadataOf(path);
+    assert.equal(m.exif, undefined, path);
+    assert.ok(Math.max(m.width!, m.height!) <= 1440, 'and is no larger than a phone needs');
+  }
+});
+
+test('a photo that cannot be opened is never shown as it is', async () => {
+  await admin().bucket.file('photos/sg2/1.jpg').save(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]), { contentType: 'image/jpeg' });
+  const { u, res } = await join('sg2', { photos: ['photos/sg2/1.jpg'] });
+  assert.equal(res.live, undefined, 'it waits for the team');
+  assert.equal((await admin().bucket.file('published/sg2/1-0.jpg').exists())[0], false);
+  const rev = await user('sg-rev', { reviewer: true });
+  assert.equal(await code(rev('reviewProfile', { uid: 'sg2', decision: 'approve', version: res.version })), 'functions/failed-precondition');
+  void u;
+});
+
+test('photos shown before this are cleaned once, a few at a time', async () => {
+  const bucket = admin().bucket;
+  await db.doc('config/upkeep').delete();
+  const old = ['published/sg3/1-0.jpg', 'published/sg3/1-1.jpg', 'published/sg4/1-0.jpg'];
+  for (const path of old) await bucket.file(path).save(await withPlace(), { contentType: 'image/jpeg' });
+  for (let i = 0; i < 200 && (await db.doc('config/upkeep').get()).data()?.photosClean !== true; i++) await cleanOldPhotos(5);
+  for (const path of old) assert.equal((await metadataOf(path)).exif, undefined, path);
+  // Done for good: a later run reads one document and stops.
+  await bucket.file(old[0]).save(await withPlace(), { contentType: 'image/jpeg' });
+  assert.equal(await cleanOldPhotos(5), 0);
+  assert.ok((await metadataOf(old[0])).exif);
+});
+
+test('somebody who is blocked cannot find out', async () => {
+  const her = await approved('sb1', 'female');
+  const him = await approved('sb2', 'male');
+  await db.doc('matches/sb1_sb2').set({ users: ['sb1', 'sb2'], status: 'active' });
+  await her('blockProfile', { target: 'sb2' });
+  // He can read this document himself.
+  const m = (await db.doc('matches/sb1_sb2').get()).data()!;
+  assert.deepEqual([m.status, m.endedBy], ['closed', 'sb1'], 'exactly what unmatching writes');
+  await db.collection('events').add({ uid: 'sb2', other: 'sb1', type: 'chat_closed', reason: 'blocked', at: Timestamp.now() });
+  assert.equal(/block/i.test(JSON.stringify(await him('exportMyData'))), false, 'nor from the data he downloads');
+
+  // One closed the old way is put right by the daily run.
+  await db.doc('matches/sb3_sb4').set({ users: ['sb3', 'sb4'], status: 'blocked' });
+  await tidyChats(Date.now());
+  assert.equal((await db.doc('matches/sb3_sb4').get()).data()?.status, 'closed');
+});
+
+test('a member never learns who on the team decided', async () => {
+  const { res } = await join('sr1');
+  const rev = await user('sr-rev', { reviewer: true });
+  await rev('reviewProfile', { uid: 'sr1', decision: 'changes', reason: 'Please add a photo', version: res.version });
+  assert.equal(JSON.stringify(await account('sr1')).includes('sr-rev'), false);
+  assert.equal((await db.collection('auditLogs').where('target', '==', 'sr1').where('actor', '==', 'sr-rev').get()).empty, false, 'the audit log does');
+});
+
+test('a deletion is only resumed for a real id', async () => {
+  const rev = await user('sd-rev', { reviewer: true });
+  for (const uid of ['', 'a/b', undefined, 7]) assert.equal(await code(rev('resumeDeletion', { uid })), 'functions/invalid-argument');
 });

@@ -607,6 +607,18 @@ test('a meeting slot must be a real, near, future time', () => {
   assert.ok(r.meetingProblem({ ...ok, notes: 'x'.repeat(301) }, now));
 });
 
+test('the note of a video call may hold one Google Meet link, and nothing else that leads out of the app', () => {
+  const cases = JSON.parse(readFileSync('../test/fixtures/meeting_note_cases.json', 'utf8')) as Record<'fine' | 'refused', string[]>;
+  for (const t of cases.fine) assert.equal(r.meetingNoteProblem('video', t), null, t);
+  for (const t of cases.refused) assert.match(r.meetingNoteProblem('video', t) ?? '', /Only one Google Meet link/, t);
+  // Only where there is a video call to join.
+  for (const mode of ['audio', 'in_person'] as const) {
+    assert.match(r.meetingNoteProblem(mode, 'https://meet.google.com/abc-defg-hij') ?? '', /cannot be written here/);
+    assert.equal(r.meetingNoteProblem(mode, 'After Asr'), null);
+  }
+  assert.match(r.chatTextProblem('https://meet.google.com/abc-defg-hij') ?? '', /Links/, 'never in the chat');
+});
+
 test('only the person asked answers a meeting; the proposer may withdraw it', () => {
   const open = { proposedBy: 'a', status: 'proposed' as const };
   assert.equal(r.meetingTransition(open, 'b', 'accept'), 'accepted');
@@ -1328,4 +1340,24 @@ test('an earlier live photo keeps its own time and place', () => {
   assert.equal(list.capture?.place, 'Gaya');
   assert.equal(list.previous[0].capture?.place, 'Patna');
   assert.equal('capture' in r.uploadList({ paths: ['verification/a/name-proof/1.jpg'] }), false);
+});
+
+test('a script that calls without pause is stopped, and a person never is', () => {
+  const limit = new r.BurstLimit(3, 1000);
+  assert.deepEqual([0, 1, 2, 3, 4].map((t) => limit.allow('a', t)), [true, true, true, false, false]);
+  assert.equal(limit.allow('b', 5), true, 'each account on its own');
+  assert.equal(limit.allow('a', 1000), true, 'and again once the time is over');
+  // One call every two seconds, for ten minutes.
+  assert.ok(r.BURST_MAX >= r.BURST_MINUTES * 60 / 2);
+});
+
+test('a Google Play subscription is read with the order number in its new and its old place', () => {
+  const line = { productId: 'premium_monthly', expiryTime: '2027-01-29T00:00:00Z' };
+  const bought = { transactionId: 'GPA.1', productId: 'premium_monthly', expiresAt: Date.UTC(2027, 0, 29), state: 'active' };
+  assert.deepEqual(r.playSubscription({ subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', lineItems: [{ ...line, latestSuccessfulOrderId: 'GPA.1' }] }), bought);
+  assert.deepEqual(r.playSubscription({ subscriptionState: 'SUBSCRIPTION_STATE_CANCELED', latestOrderId: 'GPA.1', lineItems: [line] }), bought);
+  assert.equal(r.playSubscription({ subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE', lineItems: [line] }), null, 'nothing is given without an order');
+  assert.equal(r.playSubscription({ subscriptionState: 'SUBSCRIPTION_STATE_PENDING', lineItems: [line] })?.state, 'pending');
+  assert.equal(r.playSubscription({ subscriptionState: 'SUBSCRIPTION_STATE_ON_HOLD', lineItems: [{ ...line, latestSuccessfulOrderId: 'GPA.1' }] })?.state, 'expired');
+  assert.equal(r.playSubscription({}), null);
 });

@@ -6,10 +6,11 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { randomUUID } from 'node:crypto';
 import { dropGuardian } from './family';
 import { heldAmong, moveOldLegalHolds, recordChat } from './legal';
+import { cleanOldPhotos } from './photos';
 import { expertPageOf, forgetAsker, forgetScholar, questionsOf } from './qa';
 import { forgetSupport, supportOf } from './support';
 import * as R from './rules';
-import { accountRef, approvedUid, audit, db, journeyRef, logEvent, mustStand, rateLimit, reviewerUid, stringArg, uidOf } from './shared';
+import { accountRef, approvedUid, audit, db, idArg, journeyRef, logEvent, mustStand, rateLimit, reviewerUid, stringArg, uidOf } from './shared';
 
 /** Deletes everything a query matches, a page at a time. */
 async function deleteAll(query: Query): Promise<void> {
@@ -174,17 +175,18 @@ function ignoreMissingUser(e: { code?: string }): void {
   if (e.code !== 'auth/user-not-found') throw e;
 }
 
-export const retryDeletions = onSchedule('every 1 hours', async () => {
+export const retryDeletions = onSchedule({ schedule: 'every 1 hours', memory: '512MiB', timeoutSeconds: 300 }, async () => {
   const stuck = await db.collection('deletionRequests').where('status', '==', 'pending').limit(50).get();
   for (const doc of stuck.docs) await processDeletion(doc.id).catch(() => undefined);
   // Last, so a problem here never stops a deletion.
   await moveOldLegalHolds();
+  await cleanOldPhotos();
 });
 
 /** Reviewer tool for a job that needs attention now. */
 export const resumeDeletion = onCall(async (req) => {
   const reviewer = reviewerUid(req);
-  const uid = String(req.data?.uid ?? '');
+  const uid = idArg(req.data?.uid, 'uid');
   if (!(await db.doc(`deletionRequests/${uid}`).get()).exists) throw new HttpsError('not-found', 'No such request.');
   await processDeletion(uid);
   const batch = db.batch();
@@ -377,6 +379,8 @@ export const exportMyData = onCall(async (req) => {
     // What happened and when, without who: other members' ids stay out, as above.
     history: events.docs.map((d) => {
       const { uid: _u, other, ids, nearFit, by, waitingFor, endedBy, ...rest } = d.data();
+      // Written so before 29 December 2026. It would tell someone they were blocked.
+      if (rest.type === 'chat_closed' && rest.reason === 'blocked') rest.reason = 'closed';
       return { ...rest, ...(other ? { withAnotherMember: true } : {}), ...(ids ? { profilesShown: ids.length } : {}) };
     }),
   });

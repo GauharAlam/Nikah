@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
 import { rankOf, seenOf, toPublicCard, withPhotos } from './cards';
 import {
-  accountRef, activeUid, approvedUid, blockedEitherWay, db, idArg, isPremium, limits, logEvent, mustStand, notify, rateLimit, uidOf,
+  accountRef, activeUid, approvedUid, blockedAmong, blockedEitherWay, db, idArg, isPremium, limits, logEvent, mustStand, notify, rateLimit, uidOf,
 } from './shared';
 
 /** Profiles read per window, and windows read per call when one has nobody to show. */
@@ -101,12 +101,13 @@ export const fetchIntroductions = onCall(async (req) => {
 
   const [deck, viewedSnap, accSnap] = await Promise.all([
     deckOf(uid, me, now, lim),
-    accountRef(uid).collection('viewed').get(),
+    // Only free members have views to count, so for Premium this long list is not read.
+    premium ? null : accountRef(uid).collection('viewed').get(),
     accountRef(uid).get(),
   ]);
   const { blocked, proposed, matched } = deck;
   mustStand(accSnap.data());
-  const viewed = new Set(viewedSnap.docs.map((d) => d.id));
+  const viewed = new Set(viewedSnap?.docs.map((d) => d.id));
   // The free limit plus any views bought in this window.
   let viewLimit = R.profileViewAllowance(lim, accSnap.data() ?? {}, viewKey);
   let remaining = premium ? Number.POSITIVE_INFINITY : R.viewsLeft(
@@ -303,21 +304,20 @@ export const getProfiles = onCall(async (req) => {
   if (!Array.isArray(ids) || ids.length > 30) throw new HttpsError('invalid-argument', 'Too many profiles.');
   const now = new Date();
   const me = (await db.doc(`profiles/${uid}`).get()).data();
-  const premium = await isPremium(uid);
-  const results = await Promise.all(ids.map(async (raw) => {
-    const id = idArg(raw, 'id');
-    const [snap, blocked, match] = await Promise.all([
-      db.doc(`profiles/${id}`).get(), blockedEitherWay(uid, id), db.doc(`matches/${R.pairId(uid, id)}`).get(),
-    ]);
+  const wanted = [...new Set(ids.map((raw) => idArg(raw, 'id')))];
+  const [premium, blockedIds] = await Promise.all([isPremium(uid), blockedAmong(uid, wanted)]);
+  const results = await Promise.all(wanted.map(async (id) => {
+    if (blockedIds.has(id)) return null;
+    const [snap, match] = await Promise.all([db.doc(`profiles/${id}`).get(), db.doc(`matches/${R.pairId(uid, id)}`).get()]);
     const d = snap.data();
     const activeMatch = match.data()?.status === 'active';
     if (!d || !R.canViewProfile({
-      live: d.live === true, activeMatch, blocked, oppositeGender: R.gendersCompatible(me?.gender, d.gender),
+      live: d.live === true, activeMatch, blocked: false, oppositeGender: R.gendersCompatible(me?.gender, d.gender),
     })) return null;
-    if (!premium && !activeMatch) {
-      // Free members may open a profile they were shown or have a connection with.
+    // Free members may open a profile they were shown or have a connection with.
+    // Almost always they were shown it, so the rest is read only if they were not.
+    if (!premium && !activeMatch && !(await accountRef(uid).collection('viewed').doc(id).get()).exists) {
       const links = await Promise.all([
-        accountRef(uid).collection('viewed').doc(id).get(),
         db.doc(`proposals/${R.proposalId(uid, id)}`).get(),
         db.doc(`proposals/${R.proposalId(id, uid)}`).get(),
         db.doc(`contactRequests/${R.proposalId(uid, id)}`).get(),
@@ -326,7 +326,7 @@ export const getProfiles = onCall(async (req) => {
       if (!links.some((l) => l.exists)) return null;
     }
     // One id is a profile being opened, so it gets every photo.
-    return withPhotos(toPublicCard(id, d, now, activeMatch, me), ids.length > 1);
+    return withPhotos(toPublicCard(id, d, now, activeMatch, me), wanted.length > 1);
   }));
   return { profiles: results.filter(Boolean) };
 });
@@ -360,16 +360,17 @@ export const recordVisit = onCall(async (req) => {
   const uid = approvedUid(req);
   const target = idArg(req.data?.target, 'target');
   if (target === uid) return { recorded: false };
-  // In the viewer's own history even when browsing privately: only the
-  // visited member's list of visitors leaves them out.
-  await logEvent(null, uid, 'profile_opened', target);
   const [acc, me, snap, blocked] = await Promise.all([
     accountRef(uid).get(), db.doc(`profiles/${uid}`).get(), db.doc(`profiles/${target}`).get(), blockedEitherWay(uid, target),
   ]);
-  // A member browsing privately leaves no trace.
-  if (acc.data()?.browsePrivately === true) return { recorded: false };
+  // Checked before anything is written, so nobody can fill the history with made-up visits.
   const d = snap.data();
   if (!d || d.live !== true || blocked || !R.gendersCompatible(me.data()?.gender, d.gender)) return { recorded: false };
+  // In the viewer's own history even when browsing privately: only the
+  // visited member's list of visitors leaves them out.
+  await logEvent(null, uid, 'profile_opened', target);
+  // A member browsing privately leaves no trace.
+  if (acc.data()?.browsePrivately === true) return { recorded: false };
   const ref = accountRef(target).collection('visitors').doc(uid);
   const recorded = await db.runTransaction(async (tx) => {
     const [visit, theirs] = await Promise.all([tx.get(ref), tx.get(accountRef(target))]);
@@ -404,12 +405,14 @@ export const listVisitors = onCall(async (req) => {
   ]);
   const now = new Date();
   // Visitors who left, paused, or are blocked either way are not shown.
-  const rows = (await Promise.all(snap.docs.map(async (v) => {
-    const [p, blocked] = await Promise.all([db.doc(`profiles/${v.id}`).get(), blockedEitherWay(uid, v.id)]);
-    const d = p.data();
-    if (!d || d.live !== true || blocked) return null;
-    return { id: v.id, d, at: (v.data().at as Timestamp).toMillis(), count: (v.data().count as number | undefined) ?? 1 };
-  }))).filter((r): r is NonNullable<typeof r> => r !== null);
+  const blocked = await blockedAmong(uid, snap.docs.map((v) => v.id));
+  const seen = snap.docs.filter((v) => !blocked.has(v.id));
+  const profiles = seen.length > 0 ? await db.getAll(...seen.map((v) => db.doc(`profiles/${v.id}`))) : [];
+  const rows = seen.flatMap((v, i) => {
+    const d = profiles[i].data();
+    if (!d || d.live !== true) return [];
+    return [{ id: v.id, d, at: (v.data().at as Timestamp).toMillis(), count: (v.data().count as number | undefined) ?? 1 }];
+  });
   const summary = R.visitorSummary(rows, since, now.getTime());
   const page = rows.slice(0, R.VISITOR_PAGE);
   const visitors = premium

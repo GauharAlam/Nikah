@@ -50,6 +50,40 @@ test('suggesting another time closes the first proposal and opens one from the o
   assert.equal((await meetings('mt3', 'mt4')).find((m) => m.id === fresh.id).status, 'proposed');
 });
 
+test('the notes of a meeting are no way around the chat: no numbers or links', async () => {
+  const [a, b] = await matched('mt18', 'mt19');
+  const at = Date.now() + 3 * day;
+  for (const notes of ['Call me on 98765 43210', 'Join https://meet.example.com/x', 'I am @sara.khan']) {
+    assert.equal(await code(a('proposeMeeting', { other: 'mt19', at, mode: 'video', notes })), 'functions/invalid-argument', notes);
+  }
+  const { id } = await a('proposeMeeting', { other: 'mt19', at, mode: 'video', notes: 'After Asr, with my father' });
+  assert.equal(await code(b('respondMeeting', { other: 'mt18', meetingId: id, action: 'reschedule', at, mode: 'video', notes: '9876543210' })),
+    'functions/invalid-argument');
+  assert.equal((await meetings('mt18', 'mt19'))[0].status, 'proposed');
+});
+
+test('a video call brings its Google Meet link, but not before her wali is in the chat', async () => {
+  const [a, b] = await matched('mt20', 'mt21');
+  const slot = { at: Date.now() + 3 * day, mode: 'video', notes: 'https://meet.google.com/abc-defg-hij' };
+  await db.doc('matches/mt20_mt21').update({ waliFor: 'mt21', waliIn: false });
+  assert.equal(await code(a('proposeMeeting', { other: 'mt21', ...slot })), 'functions/failed-precondition');
+  // The time itself may be agreed meanwhile.
+  const { id } = await a('proposeMeeting', { other: 'mt21', ...slot, notes: 'After Asr' });
+  assert.equal(await code(b('respondMeeting', { other: 'mt20', meetingId: id, action: 'reschedule', ...slot })), 'functions/failed-precondition');
+  await db.doc('matches/mt20_mt21').update({ waliIn: true });
+  await b('respondMeeting', { other: 'mt20', meetingId: id, action: 'reschedule', ...slot });
+  assert.ok((await meetings('mt20', 'mt21')).some((m) => m.notes === slot.notes && m.status === 'proposed'));
+});
+
+test('a member the team stopped cannot write in a new time either, but can still say no', async () => {
+  const [a, b] = await matched('mt22', 'mt23');
+  const slot = { at: Date.now() + 3 * day, mode: 'video' };
+  const { id } = await a('proposeMeeting', { other: 'mt23', ...slot });
+  await db.doc('accounts/mt23').set({ held: true }, { merge: true });
+  assert.equal(await code(b('respondMeeting', { other: 'mt22', meetingId: id, action: 'reschedule', ...slot, notes: 'Salam' })), 'functions/permission-denied');
+  await b('respondMeeting', { other: 'mt22', meetingId: id, action: 'decline' });
+});
+
 test('meetings need an active match between the two people', async () => {
   const [a] = await matched('mt5', 'mt6');
   const slot = { at: Date.now() + day, mode: 'video' };
