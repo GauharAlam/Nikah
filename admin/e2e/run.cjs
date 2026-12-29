@@ -192,18 +192,19 @@ async function passwordLink(email) {
   // A legal expert, added by the owner, then a question sent on.
   await menu.getByRole('link', { name: /Scholars/ }).click();
   await page.getByLabel('Legal expert (advocate)').check();
-  await page.getByLabel('Their Google email').fill('lawyer@nikah.test');
+  await page.getByLabel('Their email (Google account)').fill('lawyer@nikah.test');
   await page.getByLabel('Name members see').fill('Nasreen Ali');
   await page.getByLabel('Enrolment number').fill('D/123/2015');
   await page.getByLabel('Bar council').fill('Bar Council of Delhi');
   await page.getByLabel('City').fill('Delhi');
   await page.getByLabel('Hindi').check();
   await shot('11b-legal-expert');
-  await page.getByRole('button', { name: 'Add legal expert' }).click();
+  await page.getByRole('button', { name: /^Add legal expert/ }).click();
   await page.getByRole('cell', { name: /Advocate Nasreen Ali/ }).waitFor();
   check('a legal expert is added with their enrolment', await page.getByText('Bar Council of Delhi D/123/2015').isVisible());
+  check('a message to send them is ready', (await page.getByLabel('Invite message').inputValue()).includes('lawyer@nikah.test'));
   await page.getByLabel('Relationship advisor').check();
-  await page.getByLabel('Their Google email').fill('advisor@nikah.test');
+  await page.getByLabel('Their email (Google account)').fill('advisor@nikah.test');
   await page.getByLabel('Name members see').fill('Sana Khan');
   check('an advisor cannot be added without what they studied', await page.getByText(/what our team checks for an advisor/).isVisible());
   await page.getByLabel('Study 1: what').fill('MA Psychology');
@@ -212,7 +213,7 @@ async function passwordLink(email) {
   await page.getByLabel('Work 1: where').fill('City Counselling Centre');
   await page.getByLabel('Work 1: year started').fill('2016');
   await shot('11b-advisor');
-  await page.getByRole('button', { name: 'Add relationship advisor' }).click();
+  await page.getByRole('button', { name: /^Add relationship advisor/ }).click();
   await page.getByRole('cell', { name: /Counsellor Sana Khan/ }).waitFor();
   check('a relationship advisor is added', true);
   await menu.getByRole('link', { name: /Community questions/ }).click();
