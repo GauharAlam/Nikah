@@ -1,6 +1,7 @@
 # 12. Chat with our team
 
-A member writes to the Nikah team inside the app, and an admin answers on the admin website.
+A member writes to the Nikah team inside the app, and an admin answers on the admin website, or on the
+[Team page](13-for-our-team.md) of the app (build 19).
 
 > **Live since build 17** (20 December 2026).
 
@@ -33,7 +34,8 @@ it is seen from every tab. Build 17 has a card in Community instead of the heads
 
 ## For our team
 
-**Where.** Admin website → *Chat with members* (`/support`). **Admins only**, not reviewers.
+**Where.** Admin website → *Chat with members* (`/support`), or Team → *Chats* in the app. **Admins only**, not reviewers.
+Admins get a notification when someone starts to wait, not for every line they write.
 
 - The person who has waited longest comes first. The menu and the dashboard show how many wait.
 - The member sees *Nikah team*, never who answered.
@@ -58,5 +60,5 @@ The app reads `support/{uid}` directly, so a reply shows at once. It cannot writ
 | The page in the app | [support_screen.dart](../../lib/screens/support_screen.dart) |
 | App state | [support_controller.dart](../../lib/features/support/support_controller.dart) |
 | Server | [support.ts](../../functions/src/support.ts) |
-| The page for the team | [Support.tsx](../../admin/src/pages/Support.tsx) |
+| The page for the team | [Support.tsx](../../admin/src/pages/Support.tsx), and [team_chat_screen.dart](../../lib/screens/team/team_chat_screen.dart) in the app |
 | Longest message, messages a day | `SUPPORT_…` in [rules.ts](../../functions/src/rules.ts), and `supportTextMax` in [support.dart](../../lib/models/support.dart) |

@@ -238,8 +238,8 @@ with its status and an Upload or View button, and the tips for a good photo.
 1. The server makes a frozen copy of the profile in `submissions/{uid}`. Later edits to the draft do
    not change it.
 2. It saves what the member agreed to, with the policy version and the time.
-3. If nothing is wrong, the profile goes live at once, and the staff get a "New profile to check"
-   notification.
+3. If nothing is wrong, the profile goes live at once, and our team gets a "New profile to check"
+   notification. A tap opens that profile in the app (build 19).
 
 **It does not go live at once when**
 - any field has a phone number, a link or a social handle, or the long texts have money talk, or there is no name
@@ -255,7 +255,7 @@ and `holdForReview` in [review.ts](../../functions/src/review.ts).
 
 ## Review by the team
 
-A reviewer opens Profile reviews on the admin website and chooses:
+A reviewer opens Profile reviews on the admin website, or the profile on the [Team page](13-for-our-team.md) of the app, and chooses:
 
 | Decision | Result |
 |---|---|

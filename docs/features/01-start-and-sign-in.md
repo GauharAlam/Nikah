@@ -15,6 +15,7 @@ flowchart TD
   Q --> F
   P -->|yes| F{Where are they?}
   F -->|scholar, lawyer or advisor| X[Their questions]
+  F -->|our team, no own profile| T[Team page]
   F -->|new| G[Quick start]
   G --> H[Congratulations screen]
   H -->|Create now| I[Full profile form]
@@ -27,6 +28,10 @@ flowchart TD
 **Someone the owner added as an expert** goes to their own pages, never to quick start. The app asks the server once
 (`expertJoin`) right after sign-in, before any page opens. See
 [06](06-ask-a-scholar.md#for-the-person-who-answers).
+
+**Someone on our team** without a profile of their own goes to the Team page in the same way. With a profile the app opens on
+Today as always, and *Team* is a row on the Me tab. Nobody chooses how to sign in: the server knows who they are. See
+[13](13-for-our-team.md).
 
 `guardRoute` in [app_router.dart](../../lib/app_router.dart) makes all of these decisions. If a
 person lands on a wrong screen, look there first.

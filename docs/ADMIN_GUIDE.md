@@ -2,6 +2,9 @@
 
 How our team uses the admin website, page by page. Address: **https://nikah-prod-admin.web.app**
 
+From build 19 the everyday work (reports, profiles, IDs, questions, and chats for admins) can also be done **in the app**, on
+the phone: see [13-for-our-team.md](features/13-for-our-team.md). Everything else is only here.
+
 To run or deploy it, see [admin/README.md](../admin/README.md). To handle a report, see also
 [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 
@@ -30,9 +33,11 @@ To run or deploy it, see [admin/README.md](../admin/README.md). To handle a repo
 
 **To add a reviewer or an admin:** Team → type their email → choose the role → **Add to the team**.
 
-- If they have signed in with Google before, they have the role at once. They sign out and in again.
+- If they have signed in with Google before, they have the role at once. On the website they sign out and in again. The app
+  (build 19) opens the Team page by itself.
 - If the email is new, they are **invited**. We email them a link to choose a password. They can use the link, or
   sign in with Google with the same email. Then the role is theirs. An invitation lasts 14 days.
+- Or they only install the app (build 19) and sign in with that email. The Team page opens. They never need the website.
 
 **Passwords**
 
@@ -104,7 +109,8 @@ Normal). **It never shows who reported.**
 | Hold profile | Hides them from everyone while you look |
 | Release hold | Shows them again |
 
-Three different people reporting someone hides the profile by itself.
+Three different people reporting someone hides the profile by itself. Everyone on the team who uses the app gets a
+notification for each new report.
 
 ### Fraud & risk `/risk`
 

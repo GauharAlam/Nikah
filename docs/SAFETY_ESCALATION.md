@@ -17,7 +17,8 @@ keep it.
 
 ## Steps
 
-1. Open **Reports** in the admin website (`admin/`), or **Review queue → Reports** in the app. The
+1. Open **Reports** in the admin website (`admin/`), or the report on the **Team page** of the app. A notification comes for
+   each new one, and it cannot be turned off. The
    reporter's identity is not shown, so judge the content. A report's id is the target plus a random
    reference, so it never names the reporter either.
 2. Read the reason, details and context. Three open reports hold a profile automatically.

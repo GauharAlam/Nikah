@@ -23,6 +23,13 @@ What changed in each build, newest first. The build is the number after `+` in t
   *Questions*, *My answers* and *My page*. They take a question, write the answer with references, see it as members will, and
   send it. They get a notification for a new question and for news about their answers. They make no profile and see no
   members. An expert who is also a member can go between the two.
+- **The Team page.** Reviewers, admins and the owner do the everyday work on the phone: reports, profiles with their ID and live
+  photo, community questions, and for admins the chats members started with us. Everything that waits is in one list, the urgent
+  first. The fingerprint or PIN of the phone is asked before.
+- **The app opens by role.** Someone added to the team by email signs in and is on the Team page, without the steps of a
+  member. Someone with a profile of their own keeps the app as it is, with one more row on Me.
+- **Fixed:** a notification that also started the app only opened the first page. It now opens what it is about.
+- The small review page from the first builds is gone. The Team page takes its place.
 - Father, mother and the other relations in Family Circle are now in Hindi and Hinglish too.
 
 **Server**
@@ -32,6 +39,10 @@ What changed in each build, newest first. The build is the number after `+` in t
   without being signed out.
 - **Fixed:** when a question went from one expert to another, the second could be sent the first one's draft and the note from
   our team. Now both are deleted.
+- `teamInbox` and `teamProfile` for the Team page. `expertJoin` also takes up an invitation to the team, so the role is there
+  after one sign-in to the app.
+- **The team is told** about a new report, a profile, changes or a document to check, a new question, and (admins) a member who
+  wrote. Never with a name. Each can be turned off, except reports.
 - New setting `requireLivePhoto`, **on**. `submitProfile` refuses a profile without a live photo.
 - New setting `requireWali`, **off** until an SMS code is tried on a real phone. The server and the security rules check it.
 
@@ -40,7 +51,7 @@ What changed in each build, newest first. The build is the number after `+` in t
 - *Scholars & experts* needs only an email. It copies an invite to send, and shows who has not signed in yet.
 - A live photo shows when and where it was taken, with a link to the map and a mark when the place may be faked.
 
-**Websites**
+**Websites** (live since 28 December 2026)
 - **A new home page.** The two arches of the logo meet and make a door, with the real app in it. It tells the story of two
   example people from the first look to the decision, lets the visitor try the rule that one yes is never told, and shows
   what others see and when. Every phone on the site now shows a real screen of the app.

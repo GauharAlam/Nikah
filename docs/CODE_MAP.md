@@ -136,6 +136,7 @@ A screen **never** talks to Firebase directly.
 | [family/family_controller.dart](../lib/features/family/family_controller.dart) | Family Circle |
 | [expert/expert_controller.dart](../lib/features/expert/expert_controller.dart) | The questions and answers of a scholar, lawyer or advisor |
 | [support/support_controller.dart](../lib/features/support/support_controller.dart) | The chat with our team |
+| [team/team_controller.dart](../lib/features/team/team_controller.dart) | What waits for our team, for someone who works on it |
 | [notifications/notifications_controller.dart](../lib/features/notifications/notifications_controller.dart) | Notifications |
 | [visitors/visitors_controller.dart](../lib/features/visitors/visitors_controller.dart) | Who visited |
 | [settings/settings_controller.dart](../lib/features/settings/settings_controller.dart) | Display choices kept on the phone, such as the Arabic lines |
@@ -144,7 +145,7 @@ A screen **never** talks to Firebase directly.
 
 `chat_message` · `expert_desk` (the questions of an expert, the checks on an answer, and the draft kept on the phone) · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
 `notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
-people) · `profile_report` · `proposal` · `qa` (questions, answers and the three kinds of experts) · `support` (the chat with our team) · `verification_doc` · `wallet` (credit balances and
+people) · `profile_report` · `proposal` · `qa` (questions, answers and the three kinds of experts) · `support` (the chat with our team) · `team_work` (what waits for our team, and one member as the team checks them) · `verification_doc` · `wallet` (credit balances and
 history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 
 ### `lib/services/`: small helpers
@@ -161,6 +162,7 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | [profile_strength.dart](../lib/services/profile_strength.dart) | The strength bar |
 | [reply_suggestions.dart](../lib/services/reply_suggestions.dart) | Reply ideas |
 | [scam_detector.dart](../lib/services/scam_detector.dart) | Scam warning |
+| [team_lock.dart](../lib/services/team_lock.dart) | The lock before the pages of our team |
 
 ### `lib/screens/`: every page
 
@@ -216,7 +218,11 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `profile_screen` | `/home/profile` | [11](features/11-settings-and-account.md) |
 | `settings_screen`, `about_screen` | `/settings`, `/about` | [11](features/11-settings-and-account.md) |
 | `account_screens` | `/settings/delete`, `/settings/blocked` | [11](features/11-settings-and-account.md) |
-| `review_queue_screen` | `/admin/review`. A small review page inside the app, for reviewers | [Admin](ADMIN_GUIDE.md) |
+| `team/team_home_screen` | `/team`. Everything that waits for our team | [13](features/13-for-our-team.md) |
+| `team/team_profile_screen`, `team/team_files_screen` | `/team/profile/:id`, `/team/files/:id`. One member, and their ID and live photo | [13](features/13-for-our-team.md) |
+| `team/team_report_screen`, `team/team_chat_screen`, `team/team_question_screen` | `/team/report/:id`, `/team/chat/:id`, `/team/question/:id` | [13](features/13-for-our-team.md) |
+| `team/team_settings_screen` | `/team/settings` | [13](features/13-for-our-team.md) |
+| `team/team_parts` | The lock page, and pieces these pages share | [13](features/13-for-our-team.md) |
 | `wali_hub_screen`, `wali_onboarding_screen`, `wali_sms_portal_screen` | `/wali/hub`, `/wali/onboarding`, `/wali/portal`. Demo only | [7](features/07-family.md) |
 
 Old addresses that only send you on: `/home/activities` → Activity, `/home/premium` → Membership, `/p/:id` → a shared

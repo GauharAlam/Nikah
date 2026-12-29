@@ -108,7 +108,7 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
    search, filters, saving, chat) opens the "Create your profile to continue" sheet. A proposal
    they tried is remembered and offered again once they are live.
 4. **Live at once, reviewed after.** `submitProfile` publishes the profile immediately
-   (`reviewPending` on the account, `live` on the submission) and notifies everyone in `staff`.
+   (`reviewPending` on the account, `live` on the submission) and tells everyone in `staff` (`tellTeam`).
    The review queue marks it "Live · not checked": approving marks it checked, asking for
    changes or rejecting takes it down. Edits by live members are still checked before they are
    shown. The admin setting **Review before profiles go live** (`reviewBeforeLive`) switches
@@ -275,11 +275,14 @@ flowchart LR
   verified email. Admins give and remove roles on the Team page, recorded in `staff/{uid}`. The
   owner adds scholars, who get the `scholar` claim and a document in `scholars/{uid}`. With a new email the document waits
   in `expertInvites` until they sign in. In the app that claim opens `/expert`, with three tabs of its own.
+- **The same team in the app.** `reviewer` and `admin` open `/team`: what waits, from `teamInbox`, and the same functions for
+  every decision. Someone with no profile of their own starts there; a member finds it on the Me tab. See
+  [13-for-our-team.md](features/13-for-our-team.md).
 - **Nobody acts on their own account**, and staff must lose their role before they can be
   suspended or deleted.
 - **Fraud and risk** (`riskScore` in `rules.ts`) scores members from upheld and open reports,
   the message-volume flag, blocks, rejected documents and holds. It never acts by itself.
-- **Profile checks** (`admin/src/checks.ts`) warn a reviewer about phone numbers, links, social
+- **Profile checks** (`admin/src/checks.ts`, and a shorter list for the app in `thingsToCheck` of `rules.ts`) warn a reviewer about phone numbers, links, social
   handles and money talk in a profile's text, odd names, ages and missing documents.
 - **Suspension** disables sign-in, revokes sessions, removes the `approved` claim and hides the
   profile. Lifting it restores the exact earlier state. A session already open can last up to

@@ -3,7 +3,7 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 23 December 2026.
+Last checked: 29 December 2026.
 
 ---
 
@@ -30,6 +30,11 @@ one is added.
 with a second Google email of your own, and try it on a real phone: sign in, take a question, answer it, and see that the
 notification comes. Not yet tried on a real phone. Send invites only when build 19 can be downloaded, because build 18 does not
 have these pages.
+
+**With build 19, for the Team page** ([13](features/13-for-our-team.md)): functions, rules, the admin website and the app go out
+together. The new notifications open pages that only build 19 has: on build 18 a tap in the list says *Page not found*, so
+everyone on the team updates first. Then try it on a real phone with a second email of your own as a reviewer: the lock, one
+ID, one report, and a tap on a notification while the app is closed. Not yet tried on a real phone.
 
 **To do soon:** raise the minimum build (admin website → Settings), once people have had a few days to update. Until
 then:

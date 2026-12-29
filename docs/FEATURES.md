@@ -139,7 +139,7 @@ it.
 
 | Feature | In one line | State |
 |---|---|---|
-| Chat with our team | A member writes in the app, an admin answers on the website | ✅ |
+| Chat with our team | A member writes in the app, an admin answers on the website or in the app | ✅ |
 
 ## For our team · [read more](ADMIN_GUIDE.md)
 
@@ -153,6 +153,14 @@ it.
 | Announcements, funnel, audit log | Talk to members, see numbers, see who did what | ✅ |
 | Legal records | Only the owner, only for a real case | ✅ |
 | Scholars and questions | Who may answer | ✅ |
+
+## The team, in the app · [read more](features/13-for-our-team.md)
+
+| Feature | In one line | State |
+|---|---|---|
+| Role sign-in | One sign-in for all. The app opens what belongs to the role | ✅ Build 19, not released yet |
+| Team page | Reports, profiles, IDs, questions and chats, in one list on the phone | ✅ Build 19, not released yet |
+| Notifications for the team | A new report, profile, question or message. A tap opens it | ✅ Build 19, not released yet |
 
 ---
 

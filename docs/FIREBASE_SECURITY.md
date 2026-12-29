@@ -84,8 +84,8 @@ so anyone can make an account with any address. Until the emailed link is opened
   over HTTPS, is handed to Firebase, and is never stored or logged.
 - A proved password gives no role. Members and staff keep the same claims however they sign in.
 - A role never goes to an address nobody has proved. `adminSetRole` writes `staffInvites/{email}` instead, and
-  `adminSession` gives the role once, when the person signs in with a **verified** email: by Google, or after
-  choosing a password from the emailed link. Someone who registers the address first stays unverified and gets
+  `adminSession` on the website, or `expertJoin` in the app, gives the role once, when the person signs in with a **verified**
+  email: by Google, or after choosing a password from the emailed link. Someone who registers the address first stays unverified and gets
   nothing, and the link replaces their password. An invitation lasts 14 days.
 - An expert is invited the same way: `expertInvites/{email}`, taken up by `expertJoin` in the app or by `adminSession`, only
   with a **verified** email. It does not run out, because it opens questions without names and no member's data. The owner can
@@ -94,7 +94,12 @@ so anyone can make an account with any address. Until the emailed link is opened
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is
 removed, and an owner cannot be demoted from the website. Removing a role revokes the person's
-sessions at once. Every staff action writes to `auditLogs`.
+sessions at once. A sign-in that was already given can still call staff functions until it ends, at most an hour. Every staff
+action writes to `auditLogs`.
+
+**In the app** staff have the same roles and the same functions as on the website, and no rule was opened for them. Every
+page with a member on it waits for the fingerprint or PIN of the phone, and nothing is kept on the phone. `teamProfile`
+never sends an email or a number. What is hard to take back (suspend, delete, credits, roles, settings) is not in the app.
 
 **Reporters stay anonymous.** A report's document id is `{reporter}_{target}`, so it never leaves
 the server. Staff see `{target}.{ref}`, where `ref` is random, in lists, member files and the
@@ -112,7 +117,7 @@ reference and is audited. See [SAFETY_ESCALATION.md](SAFETY_ESCALATION.md).
 | Invited guardian | `family`, `rules`: only granted permissions. Chats only with `read_chats`, only open ones, and a member cannot fake a guardian's or system message |
 | Revoked guardian | `family`, `rules`: loses access on the next request |
 | Unrelated user | `rules`: accounts, drafts, matches, shares and photos closed |
-| Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools |
+| Reviewer | `review`: decides, but never on themselves. `admin`: cannot use admin tools. `team`: gets no chats, never learns who reported or who asked, and does not see a report about themselves |
 | Admin | `admin`: suspension and its undo, grants, roles, limits, deletion, and never on themselves or other staff |
 | Owner | `admin`: promoted only with a verified email listed in `ADMIN_EMAILS`. `legal`: only the owner makes, opens or deletes legal records and holds, and may review their own profile, audited |
 | Scholar | `qa`: sees only open questions of their madhab (a legal expert or relationship advisor, only their own kind), never who asked, and never which other scholar held one, what they wrote, or what our team told them. A role needs a verified email, also through an invitation |

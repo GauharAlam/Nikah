@@ -29,6 +29,7 @@ The palette is five colours: `#F4FFF7`, `#298F06`, `#000000`, `#CBEFA3`, `#FFFFF
 | `midnight` | `#155A04` | The second dark green |
 | `slate900` to `slate100` | black to very light grey-green | Text, borders, quiet fills |
 | `success`, `warning`, `danger`, `info` | green, brown, red, blue | Messages. Each has a light `…Bg` version |
+| `warningInk`, `dangerInk` | `#7D5600`, `#B23030` | Small text on the light `…Bg` of the same kind, dark enough to read |
 | `brandWash` | dark green gradient | Big panels at the top of a page |
 
 > **Some names are older than the colours.** `gold` is light green, `rose` is green, `midnight` is dark green. The

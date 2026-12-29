@@ -20,6 +20,8 @@ What messages the app sends, when, and how to change them.
   the page that is already open never stacks copies, so one Back always returns to where you were
   (`AppNav` in [app_router.dart](../../lib/app_router.dart)). A notification for a main tab switches to
   that tab instead of opening on top.
+- A tap that also starts the app opens the page once the app knows who is signed in (from build 19). Before, the app only
+  opened on its first page.
 
 ## How it looks
 
@@ -31,7 +33,7 @@ the phone.
 - At the top, the logo and how many are new, or *You are all caught up*.
 - Two groups: **New**, with a green dot, and **Earlier**. The new ones stay in New while the page is open.
 - Each kind has its own icon on a rounded square, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
-  Payment, Review, Scholar, Question) and the time. One from our team says *From Nikah* and wears the logo.
+  Payment, Review, Scholar, Question, Team) and the time. One from our team says *From Nikah* and wears the logo.
 - An arrow shows on those that open a page.
 
 ## Categories
@@ -48,9 +50,10 @@ A member can turn each one off in Settings:
 | Visitors | Someone opened your profile |
 | Suggestions | Profile of the day, weekly news, announcements from our team |
 | Questions | Only for scholars, lawyers and advisors, on *My page*: a new question for them, and news about their answers |
+| Profiles, chats and questions to check | Only for our team, in *Team settings*: something waits for them. See [13](13-for-our-team.md#notifications-for-the-team) |
 
 Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar or
-another expert, a reply from our team, and the reminder to finish a profile.
+another expert, a reply from our team, a new report (for our team), and the reminder to finish a profile.
 
 ## When the app sends by itself
 

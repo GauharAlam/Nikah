@@ -102,7 +102,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `qaList`, `qaGet` | Member | Read answers |
 | `qaHelpful`, `qaReport` | Member | Mark as helpful, or report |
 | `qaExperts`, `qaExpert` | Member | The scholars, legal experts and relationship advisors, and the page of one. Advisors, and their answers in `qaList`, come only when the app sends `advisor: true` (build 18) |
-| `expertJoin` | Signed in, email proved | Takes up the owner's invitation for this email, if there is one, and says whether this person is an expert. The app calls it after sign-in |
+| `expertJoin` | Signed in, email proved | Takes up the invitations for this email, if there are any: to answer questions, and to our team. Says whether this person is an expert, and their role on the team. The app calls it after sign-in |
 | `scholarQueue`, `scholarClaim`, `scholarAnswer` | Any expert | See, take and answer questions. The queue also has their own page and answers |
 | `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
 | `adminQaCheck` | Admin | Publish an answer or send it back |
@@ -118,6 +118,16 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `adminSupportThread` | Admin | Reads one conversation. Goes in the audit log |
 | `adminSupportReply` | Admin | Answers as *Nikah team*, and notifies the member |
 | `adminSupportDone` | Admin | Takes one off the waiting list without an answer |
+
+## The Team page in the app · `team.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `teamInbox` | Reviewer | Everything that waits: reports, profiles, documents, questions, who is hidden, and for admins the chats. Never who reported or who asked |
+| `teamProfile` | Reviewer | One member as the team checks them: what they sent, photos for 15 minutes, documents, and what to look at twice. No email or number |
+
+The decisions are the functions of the admin website: `reviewProfile`, `reviewDocument`, `resolveReport`, `adminHoldProfile`,
+`releaseHold`, `adminQaDecide`, `adminSupportReply` and `adminSupportDone`.
 
 ## Premium and invites · `purchases.ts`, `stores.ts`, `invites.ts`
 
@@ -210,7 +220,8 @@ All of these are for the owner only, and each is written in the audit log when i
 | File | What is in it |
 |---|---|
 | [rules.ts](../functions/src/rules.ts) | **All decisions**: limits, scores, who may do what, texts of the push. No database, so it is easy to test |
-| [shared.ts](../functions/src/shared.ts) | Helpers everyone uses: roles, limits, `notify`, `audit`, credits, opening a match |
+| [shared.ts](../functions/src/shared.ts) | Helpers everyone uses: roles, limits, `notify`, `tellTeam`, `audit`, credits, opening a match |
+| [staff.ts](../functions/src/staff.ts) | Gives a role on our team, and takes up an invitation to it once the email is proved |
 | [cards.ts](../functions/src/cards.ts) | Makes the profile card another member may see. Says `premium: true` for a Premium member, never the end date |
 | [photos.ts](../functions/src/photos.ts) | Makes the small, soft, blurred copy of each photo of a masked profile, next to the photo in storage |
 | [chats.ts](../functions/src/chats.ts) | The daily cleaning of chats |
