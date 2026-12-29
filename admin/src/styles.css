@@ -245,6 +245,7 @@ input[type='checkbox'] { accent-color: var(--brand); width: 16px; height: 16px; 
 .todo-label { font-weight: 700; align-self: end; }
 .todo-value { grid-row: span 2; font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .todo-note { color: var(--text-3); font-size: 12.5px; align-self: start; }
+.form-problem { color: var(--danger); font-weight: 600; margin: 0; }
 .todo-note.late { color: var(--danger); font-weight: 700; }
 .todo-card.clear .todo-icon { background: var(--surface-2); color: var(--text-3); }
 .todo-card.clear .todo-value { color: var(--text-3); }

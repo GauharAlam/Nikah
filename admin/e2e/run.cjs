@@ -206,7 +206,7 @@ async function passwordLink(email) {
   await page.getByLabel('Relationship advisor').check();
   await page.getByLabel('Their email (Google account)').fill('advisor@nikah.test');
   await page.getByLabel('Name members see').fill('Sana Khan');
-  check('an advisor cannot be added without what they studied', await page.getByText(/what our team checks for an advisor/).isVisible());
+  check('an advisor cannot be added without what they studied', await page.getByText(/^Cannot save yet.*what our team checks for an advisor/).isVisible());
   await page.getByLabel('Study 1: what').fill('MA Psychology');
   await page.getByLabel('Study 1: where').fill('Jamia Millia Islamia');
   await page.getByLabel('Work 1: what').fill('Family counsellor');
@@ -219,9 +219,30 @@ async function passwordLink(email) {
   // Deleting comes only after switching off, and asks for a typed word.
   const advisorRow = page.getByRole('row', { name: /Counsellor Sana Khan/ });
   check('someone who can answer has no Delete button', (await advisorRow.getByRole('button', { name: 'Delete' }).count()) === 0);
+  // A study with a wrong year says why it is not saved, next to the button.
   await advisorRow.getByRole('button', { name: 'Change' }).click();
-  await page.getByLabel(/^Can answer/).uncheck();
+  await page.getByRole('button', { name: 'Add another study' }).click();
+  await page.getByLabel('Study 2: what').fill('Alim (Dars-e-Nizami)');
+  await page.getByLabel('Study 2: where').fill('Al Amaan Online Islamic Studies');
+  await page.getByLabel('Study 2: year finished').fill('2099');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText(/^Not saved\. Write the year/).waitFor();
+  check('a study that cannot be saved says why', await page.getByText(/^Cannot save yet\. Write the year/).isVisible());
+  await shot('11b-study-problem');
+  await page.getByLabel('Study 2: year finished').fill('');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Sana Khan is saved.').waitFor();
+  await advisorRow.getByRole('button', { name: 'Change' }).click();
+  check('a study without a year is saved', (await page.getByLabel('Study 2: where').inputValue()) === 'Al Amaan Online Islamic Studies');
+  // Off, on and off again from the list, and nothing else is lost.
+  await advisorRow.getByRole('button', { name: 'Switch off' }).click();
+  await advisorRow.getByText('Switched off').waitFor();
+  await advisorRow.getByRole('button', { name: 'Switch on' }).click();
+  await advisorRow.getByText('Active', { exact: true }).waitFor();
+  await advisorRow.getByRole('button', { name: 'Change' }).click();
+  check('switching off and on keeps their page', (await page.getByLabel('Study 2: what').inputValue()) === 'Alim (Dars-e-Nizami)'
+    && (await page.getByLabel('Work 1: what').inputValue()) === 'Family counsellor');
+  await advisorRow.getByRole('button', { name: 'Switch off' }).click();
   await advisorRow.getByText('Switched off').waitFor();
   await advisorRow.getByRole('button', { name: 'Delete' }).click();
   const sure = page.getByRole('dialog');

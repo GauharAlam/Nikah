@@ -53,7 +53,7 @@ export const studiesOf = (s: Pick<Scholar, 'studies' | 'institution' | 'madhab'>
 export function studiesProblem(rows: Study[], thisYear = new Date().getFullYear()): string | null {
   for (const r of cleanStudies(rows)) {
     if (!r.course || !r.place) return 'For each study, write both what they studied and where.';
-    if (r.year !== null && (r.year < 1940 || r.year > thisYear)) return 'Write the year they finished in full, such as 2015, or leave it empty.';
+    if (r.year !== null && (r.year < 1940 || r.year > thisYear)) return 'Write the year they finished in full, such as 2015. If they are still studying, leave Year empty.';
   }
   return null;
 }

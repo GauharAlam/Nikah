@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { api, type Desk, type Scholar, type ScholarInput, type Study, type Work } from '../api';
 import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkTable, fmtDate, useAction, useAskReason, useLoad, useToast } from '../components/ui';
 import {
@@ -37,6 +37,7 @@ export function Scholars() {
   const list = useLoad(api.scholars, []);
   const { busy, run } = useAction();
   const toast = useToast();
+  const top = useRef<HTMLFormElement>(null);
   const ask = useAskReason();
   const [form, setForm] = useState<ScholarInput>(blank);
   /** The person added just now, whose invite message is shown until the next one. */
@@ -65,9 +66,9 @@ export function Scholars() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (problem) return;
+    if (problem) return toast(`Not saved. ${problem}`, true);
     const isNew = !editing && form.active;
-    const done = editing ? 'Saved.' : `${form.name} is added. Send them the invite message.`;
+    const done = editing ? `${form.name.trim()} is saved${form.active ? '' : ' and switched off'}.` : `${form.name} is added. Send them the invite message.`;
     if (await run('save', () => api.saveScholar({ ...form, email: form.email.trim(), name: form.name.trim(), studies: written, work: worked, institution: written.length > 0 ? form.institution.trim() : '', about: form.about.trim() }), done)) {
       const message = inviteMessage({ ...form, name: form.name.trim(), email: form.email.trim() });
       setAdded(isNew ? { name: `${form.title} ${form.name.trim()}`, message } : null);
@@ -102,11 +103,24 @@ export function Scholars() {
       await list.reload();
     }
   };
-  const edit = (s: Scholar) => setForm({
+  const formOf = (s: Scholar): ScholarInput => ({
     email: s.email ?? '', name: s.name, title: s.title, madhab: s.madhab, institution: s.institution,
-    paid: s.paid, trusted: s.trusted, active: s.active, studies: studiesOf(s), work: s.work ?? [],
+    paid: s.paid, trusted: s.trusted, active: s.active, studies: s.studies ?? [], work: s.work ?? [],
     about: s.about, languages: s.languages, showInstitution: s.showInstitution, enrolment: s.enrolment, barCouncil: s.barCouncil, city: s.city,
   });
+  const edit = (s: Scholar) => {
+    setForm({ ...formOf(s), studies: studiesOf(s) });
+    top.current?.scrollIntoView({ block: 'start' });
+  };
+  /** On or off from the list, with everything else as it was saved. */
+  const turn = async (s: Scholar) => {
+    const active = !s.active;
+    const done = active ? `${s.name} can answer again.` : s.invited ? `The invite of ${s.name} is taken back.` : `${s.name} is switched off. You can delete them now.`;
+    if (await run(`turn-${s.uid || s.email}`, () => api.saveScholar({ ...formOf(s), active }), done)) {
+      if (form.email === s.email) setForm(blank);
+      await list.reload();
+    }
+  };
 
   return (
     <div className="stack">
@@ -114,7 +128,7 @@ export function Scholars() {
         title="Scholars & experts"
         intro="Who answers members' questions. Add them here with their email. They download the app, sign in with that email, and their own page opens. They see only their own questions, never who asked or any member."
       />
-      <form className="card card-pad stack" style={{ gap: 12 }} onSubmit={(e) => void save(e)}>
+      <form ref={top} className="card card-pad stack" style={{ gap: 12, scrollMarginTop: 90 }} onSubmit={(e) => void save(e)}>
         <div className="chips" style={{ gap: 18 }} role="group" aria-label="Who to add">
           {KINDS.map((k) => (
             <label key={k.desk} className="check">
@@ -171,7 +185,7 @@ export function Scholars() {
           </div>
         </fieldset>
         {studies.length < STUDIES_MAX && <div className="actions"><Button small onClick={() => set({ studies: [...studies, emptyStudy] })}>Add another study</Button></div>}
-        {studyProblem && <p className="muted" role="alert">{studyProblem}</p>}
+        {studyProblem && <p className="form-problem">{studyProblem}</p>}
         {!legal && (
           <>
             <fieldset className="field" style={{ border: 0, margin: 0, padding: 0 }}><legend><span>Where they work or worked, the newest first</span></legend>
@@ -193,7 +207,7 @@ export function Scholars() {
             </fieldset>
             <p className="muted">Leave To empty if they are still there. Write no house address.</p>
             {work.length < WORK_MAX && <div className="actions"><Button small onClick={() => set({ work: [...work, emptyWork] })}>Add another work</Button></div>}
-            {workWrong && <p className="muted" role="alert">{workWrong}</p>}
+            {workWrong && <p className="form-problem">{workWrong}</p>}
           </>
         )}
         <label className="check"><input type="checkbox" checked={form.showInstitution} onChange={(e) => set({ showInstitution: e.target.checked })} />
@@ -223,11 +237,12 @@ export function Scholars() {
           <label className="check"><input type="checkbox" checked={form.paid} onChange={(e) => set({ paid: e.target.checked })} /><span>Paid per answer</span></label>
           <label className="check"><input type="checkbox" checked={form.trusted} onChange={(e) => set({ trusted: e.target.checked })} />
             <span>Trusted: answers go out without the team reading them first</span></label>
-          <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /><span>Can answer (off hides their page; after that they can be deleted)</span></label>
+          <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /><span>Can answer</span></label>
         </div>
         <div className="actions">
           <button type="submit" className="btn primary" disabled={busy === 'save'}>{editing ? 'Save' : `Add ${kind.noun} and copy the invite`}</button>
           {(form.email || form.name) && <Button variant="ghost" onClick={() => setForm(blank)}>Clear</Button>}
+          {problem && <span className="form-problem" role="alert">Cannot save yet. {problem}</span>}
         </div>
       </form>
 
@@ -269,6 +284,7 @@ export function Scholars() {
                       <td>
                         <div className="actions">
                           <Button small onClick={() => edit(s)}>Change</Button>
+                          {s.email && <Button small disabled={busy !== null} onClick={() => void turn(s)}>{s.invited ? 'Take the invite back' : s.active ? 'Switch off' : 'Switch on'}</Button>}
                           {s.active && s.invited && <Button small variant="ghost" onClick={() => void invite(s)}>Copy invite</Button>}
                           {!s.active && !s.invited && <Button small variant="danger" disabled={busy !== null} onClick={() => void remove(s)}>Delete</Button>}
                         </div>
