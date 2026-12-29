@@ -16,6 +16,8 @@ Nothing.
 
 - **Deleting an expert.** *Scholars & experts* has *Delete* for someone who is switched off. Their page, email and details go. Answers
   members can read stay, with their name, and a question they had taken goes back to the others.
+- *Switch off*, *Switch on* and *Take the invite back* are in the list itself.
+- **Fixed:** *Save* did nothing when a study or work was not complete, and the reason was far up the page. It is now beside the button.
 
 ---
 

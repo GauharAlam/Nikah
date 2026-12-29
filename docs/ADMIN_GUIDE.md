@@ -204,13 +204,14 @@ advocate's enrolment number on the bar council's own list first.
 app, sign in with Google with that email, and their own pages open. The list says *Invited, not signed in yet* until then, and
 *Copy invite* copies the message again. See [06-ask-a-scholar.md](features/06-ask-a-scholar.md).
 
-**To change one:** *Change*, edit, *Save*. The email cannot be changed: another email makes another person. Add them with the new
-email and switch the old one off.
+**To change one:** *Change*, edit, *Save*. If something is missing, the reason is in red beside *Save*. A year must be written in full and
+cannot be in the future: leave it empty for someone who is still studying. The email cannot be changed: another email makes another
+person. Add them with the new email and switch the old one off.
 
 **To take one away:**
 
-1. *Change* → untick *Can answer* → *Save*. Their page is hidden and they cannot answer. Tick it again to bring them back. Someone who
-   has not signed in yet is gone at once.
+1. *Switch off* in the list. Their page is hidden and they cannot answer. *Switch on* brings them back. Someone who has not signed in
+   yet has *Take the invite back*, and is gone at once.
 2. *Delete* now shows beside their name. Type `DELETE`. Their page, email, studies and work are deleted for good. Answers that members
    can already read stay, with the name they were given under. If an account in the app is theirs, it stays.
 
