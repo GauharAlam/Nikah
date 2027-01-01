@@ -52,7 +52,7 @@ person lands on a wrong screen, look there first.
 
 ## Welcome pages
 
-**What it is.** Two pages shown once on a new phone: what Nikah is for, then why it is safe
+**What it is.** Two pages shown once on a new phone: what MyQalb is for, then why it is safe
 (serious, verified, private, family). They have a Skip button and a language button.
 
 **Code.** `WelcomePages` in [welcome_screen.dart](../../lib/screens/welcome_screen.dart). The phone
@@ -235,7 +235,7 @@ The limit of 15 is `PREVIEW_LIMIT` in [rules.ts](../../functions/src/rules.ts).
 `https://nikah-prod.web.app/p/<id>`.
 
 **How it works**
-1. The web page shows **nothing** about the member. It only has *Open in Nikah* and a download button.
+1. The web page shows **nothing** about the member. It only has *Open in MyQalb* and a download button.
 2. In the app, the link is remembered until the person has an approved profile.
 3. Then the profile opens. If they had to wait, it is also put in Saved profiles.
 
@@ -259,8 +259,8 @@ website.
 
 | Admin setting | What the member sees |
 |---|---|
-| `minAppBuild` | "Please update Nikah" if their build number is lower |
-| `maintenance` | "Nikah will be back shortly" |
+| `minAppBuild` | "Please update MyQalb" if their build number is lower |
+| `maintenance` | "MyQalb will be back shortly" |
 
 **How it works.** The app reads `config/status`, which anyone can read, even before sign-in. The app
 underneath stays as it was and comes back when the screen is lifted. If the document is missing or

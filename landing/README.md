@@ -1,4 +1,4 @@
-# Nikah landing page
+# MyQalb landing page
 
 The marketing site for the app: nine pages in plain HTML, CSS and a little JavaScript, with no
 framework. Six explain the app and three are legal pages. It is separate from `public/`, which serves
@@ -46,11 +46,11 @@ The phones show the app's own screens. `python3 tool/landing/make_screens.py` dr
 blurred. Run it again when a screen that the site shows changes. If Today moves, change the crop in that script together
 with `.demo-deck`, `.demo-left` and `.hit` in `styles.css`, which sit on top of the picture.
 
-The door is the logo: two arches that overlap. The same paths are in `index.html` and `layout.html`, in the units of the
-logo's own drawing. `--u` in `styles.css` is one of those units.
+The door is two arches that overlap. They were the logo up to January 2027. The same paths are in `index.html` and
+`layout.html`, in the units of that drawing. `--u` in `styles.css` is one of those units.
 
-`img/nikah-icon.svg`, `img/nikah-mark-gold.svg` and `img/share.png` are written by
-`python3 tool/brand/render_brand.py --sites`, along with the app icons and `admin/public/logo.png`, so
+`img/nikah-icon.svg`, `img/favicon.svg` (the browser tab), `img/nikah-mark-gold.svg` and `img/share.png` are written by
+`python3 tool/brand/render_brand.py --sites`, along with the app icons and the two icons in `admin/public/`, so
 the logo is the same everywhere. Do not edit them by hand.
 
 ## Preview

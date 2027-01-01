@@ -219,7 +219,7 @@ class _PaywallHeader extends StatelessWidget {
           ),
           const IconTile(Icons.workspace_premium_rounded, size: 76),
           const SizedBox(height: 14),
-          Text(tr('Nikah Premium'), style: AppTheme.serif(32, color: Colors.white)),
+          Text(tr('MyQalb Premium'), style: AppTheme.serif(32, color: Colors.white)),
           const SizedBox(height: 6),
           Text(
             tr('Every door open, for a serious nikah search.'),
@@ -237,7 +237,7 @@ class _PaywallHeader extends StatelessWidget {
                 border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.6)),
               ),
               child: Text(
-                trArgs('You are Premium until {date}. Thank you for supporting Nikah.',
+                trArgs('You are Premium until {date}. Thank you for supporting MyQalb.',
                     <String, Object>{'date': AppStore.fmtDate(until!)}),
                 textAlign: TextAlign.center,
                 style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.gold),
@@ -635,7 +635,7 @@ class _Unavailable extends StatelessWidget {
                         style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
                     const SizedBox(height: 3),
                     Text(
-                      tr('Premium can be bought once this copy of Nikah is installed from Google Play.'),
+                      tr('Premium can be bought once this copy of MyQalb is installed from Google Play.'),
                       style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
                     ),
                   ],

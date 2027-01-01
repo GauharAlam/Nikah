@@ -16,7 +16,7 @@ import '../widgets/tab_page.dart';
 ///
 /// Proposals carries a badge with the proposals waiting for an answer, and
 /// Journey one with the visitors since the member last looked (Activity is
-/// inside Journey). Me carries one with unread replies from the Nikah team.
+/// inside Journey). Me carries one with unread replies from the MyQalb team.
 /// Membership lives inside Me.
 ///
 /// A profile shared by link opens here, on top of the tabs, once the member

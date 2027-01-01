@@ -62,8 +62,8 @@ class _StatusGateState extends State<StatusGate> {
         ? _Cover(
             key: const Key('update_required'),
             icon: Icons.system_update_rounded,
-            title: tr('Please update Nikah'),
-            body: tr('This version is no longer supported. Update to keep using Nikah.'),
+            title: tr('Please update MyQalb'),
+            body: tr('This version is no longer supported. Update to keep using MyQalb.'),
             action: tr('Update now'),
             onAction: () => unawaited(launchUrl(Uri.parse(AppConfig.appLink), mode: LaunchMode.externalApplication)),
           )
@@ -71,7 +71,7 @@ class _StatusGateState extends State<StatusGate> {
             ? _Cover(
                 key: const Key('maintenance'),
                 icon: Icons.construction_rounded,
-                title: tr('Nikah will be back shortly'),
+                title: tr('MyQalb will be back shortly'),
                 body: tr('We are making some improvements. Your profile, proposals and chats are safe. Please try again soon.'),
               )
             : null;

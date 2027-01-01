@@ -39,7 +39,7 @@ permission above, and then both people in the chat are told.
    number**, and sends the message the app makes. It has the download link, the code and the steps.
 2. The wali installs the app and signs in.
 3. They tap **I have a family code**. It is on the first page after sign-in, on *Complete your profile*, and in the Me tab
-   for someone who already uses Nikah for themselves.
+   for someone who already uses MyQalb for themselves.
 4. The page has two steps: **your mobile number**, then **the code**. Someone who came in with Google confirms their
    number there first, because the code works only with the number it was sent to.
 5. *You are connected* shows whose profile it is and what they can do.
@@ -115,7 +115,7 @@ The server checks the permission on **every** call. Hiding a button in the app i
 
 ## A profile made by family
 
-**The rule: nobody is put on Nikah without saying yes.**
+**The rule: nobody is put on MyQalb without saying yes.**
 
 1. In the first step of the form, the family member chooses who the profile is for, and gives that person's
    phone number.

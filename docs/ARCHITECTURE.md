@@ -1,6 +1,6 @@
 # Architecture
 
-How the parts of Nikah fit together, and why. For a simple map of the files, read [CODE_MAP.md](CODE_MAP.md) first. For
+How the parts of MyQalb fit together, and why. For a simple map of the files, read [CODE_MAP.md](CODE_MAP.md) first. For
 how one feature works, read [FEATURES.md](FEATURES.md).
 
 ## System
@@ -126,7 +126,7 @@ The app has its own identity. It was first "Midnight & Gold" (2026-11-15), green
 - **Type.** Plus Jakarta Sans for text, DM Serif Display (`AppTheme.serif`) for page titles
   and names. Both are bundled with their OFL licences.
 - **Shapes.** People are circles (`PersonCircle`), icons are rounded squares (`IconTile`), and section breaks use
-  `StarRule`. All are in `lib/widgets/frames.dart`. The arch is only in the logo.
+  `StarRule`. All are in `lib/widgets/frames.dart`. No card or photo is cut to an arch.
 - **Five tabs** on a floating frosted bar (`lib/screens/home_shell.dart`):
 
 | Tab | Route | Screen |
@@ -344,7 +344,7 @@ acted. A declined proposal is final. If the proposer already has the most conver
 | Photos are given as short links by the server | The only way to respect each member's photo privacy |
 | A shared number may open a chat | Both people have agreed |
 | A profile goes live before review (`reviewBeforeLive` off) | A new member can see people, and be seen, at once. Risky profiles still wait |
-| Four conversations for everyone, Premium too | Nikah is for serious talks. It is not sold |
+| Four conversations for everyone, Premium too | MyQalb is for serious talks. It is not sold |
 | Android first | Most members use it |
 
 Older decisions, with their reasons, are in [history/IMPLEMENTATION_ROADMAP.md](history/IMPLEMENTATION_ROADMAP.md).

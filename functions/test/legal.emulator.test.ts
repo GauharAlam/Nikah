@@ -59,7 +59,7 @@ test('only the owner can make a legal record, and it holds every message with a 
     [['lg1', 'Assalamu alaikum'], ['lg2', 'Send me 50,000 first'], ['lg1', 'No']]);
   assert.deepEqual(record.content.members.map((m: any) => m.uid), ['lg1', 'lg2']);
 
-  // The stored file itself hashes to the fingerprint, so it can be checked outside Nikah.
+  // The stored file itself hashes to the fingerprint, so it can be checked outside MyQalb.
   const meta = (await db.doc(`legalRecords/${made.id}`).get()).data()!;
   const [stored] = await bucket.file(meta.path).download();
   assert.equal(createHash('sha256').update(stored).digest('hex'), made.fingerprint);

@@ -121,9 +121,9 @@ class _Top extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             switch (me.kind) {
-              ExpertKind.scholar => tr('The Nikah team has added you as a scholar.'),
-              ExpertKind.legal => tr('The Nikah team has added you as a legal expert.'),
-              ExpertKind.advisor => tr('The Nikah team has added you as a relationship advisor.'),
+              ExpertKind.scholar => tr('The MyQalb team has added you as a scholar.'),
+              ExpertKind.legal => tr('The MyQalb team has added you as a legal expert.'),
+              ExpertKind.advisor => tr('The MyQalb team has added you as a relationship advisor.'),
             },
             style: AppTheme.ts(15, FontWeight.w500, color: Colors.white, height: 1.45),
           ),

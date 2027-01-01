@@ -1,6 +1,6 @@
 # All features
 
-Every feature of Nikah in one list. Open the link to read how it works, its rules, where the code is, and how to change
+Every feature of MyQalb in one list. Open the link to read how it works, its rules, where the code is, and how to change
 it.
 
 **State:** ✅ live · 🟡 built, not deployed yet · 🧪 only in the demo build
@@ -12,7 +12,7 @@ it.
 | Feature | In one line | State |
 |---|---|---|
 | Welcome animation | The logo opens when the app starts | ✅ |
-| Welcome pages | Two pages that explain Nikah, once per phone | ✅ |
+| Welcome pages | Two pages that explain MyQalb, once per phone | ✅ |
 | Sign in | Google, a phone number with an SMS code, or an email and a password | ✅ |
 | Email and password for everyone | Set once, also by old members, when the setting is on | ✅ |
 | Finding an old account | No second account by mistake | ✅ |
@@ -37,7 +37,7 @@ it.
 | Editing | The old version stays until the new one is checked | ✅ |
 | Profile strength | A bar with the next tip | ✅ |
 | University badge | A seal with the logo or short form | ✅ |
-| Biodata PDF | A page for families, without a photo | ✅ |
+| Biodata PDF | A designed page for families, with the Bismillah and no photo | ✅ |
 
 ## Finding people · [read more](features/03-finding-people.md)
 

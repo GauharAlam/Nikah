@@ -86,7 +86,7 @@ void main() {
     expect(find.textContaining('2 घंटे पहले'), findsNWidgets(NotificationType.values.length));
   });
 
-  test('each kind the server sends has its own look; an unknown one is from Nikah', () {
+  test('each kind the server sends has its own look; an unknown one is from MyQalb', () {
     expect(<String, NotificationType>{
       for (final String t in <String>[
         'match', 'suggestion', 'proposal', 'family', 'message', 'meeting', 'visit', 'contact', 'subscription', //

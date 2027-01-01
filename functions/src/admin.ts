@@ -421,7 +421,7 @@ export const adminCloseChat = onCall(async (req) => {
   if (before !== 'active' && before !== 'waiting') throw new HttpsError('failed-precondition', 'This conversation is not open.');
   const batch = db.batch();
   audit(batch, actor, 'chat_closed', uid, `with ${other}: ${reason}`);
-  const text = 'Our team closed this conversation to keep Nikah safe.';
+  const text = 'Our team closed this conversation to keep MyQalb safe.';
   notify(batch, uid, 'match', 'A conversation has ended', text, `/chat/${other}`);
   notify(batch, other, 'match', 'A conversation has ended', text, `/chat/${uid}`);
   await batch.commit();

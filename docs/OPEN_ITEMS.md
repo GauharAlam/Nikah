@@ -16,6 +16,11 @@ as build 20. Before it goes live:
 - The lawyer should check the two ages and the new lines in the terms and the privacy page.
 - Later, set *Oldest app build allowed* to 20. Only then does the server refuse an account with no date of birth.
 
+**The name MyQalb.** In the code everywhere; what is live still says Nikah. It goes with the same deploy. Then:
+- Change the name in the Firebase and Google consoles, and finish the domain: [steps](DEPLOYMENT.md#our-own-domain).
+- Decide the app id before the first Play Store release. It is still `com.gauharalam.nikah`.
+- Check that nobody else has registered the name as a trademark, or uses a logo like ours.
+
 **Build 19 was released on 29 December 2026:** indexes, rules, all functions, the admin, landing and public websites, and the app to the
 *Early users* testers and the public download link. The five old jobs are deleted. It was opened on an Android emulator up to the
 first page. **Nothing of it was tried on a real phone with the live server yet.** Try these first:
@@ -82,10 +87,9 @@ both people are told.
 | 6 | Products, prices, licence testers, and Google's notification topic, for payments | You. Steps are in [DEPLOYMENT.md](DEPLOYMENT.md) |
 | 7 | A first real payment, a renewal and a refund | You |
 | 8 | Put the app's signing fingerprint in `public/.well-known/assetlinks.json`, so shared links open the app directly | Developer |
-| 9 | A support email that is not personal | You |
-| 10 | Confirm the name and the app ID. The ID can never change after release | You |
-| 11 | The Data safety form. The answers are in [DEPLOYMENT.md](DEPLOYMENT.md) | You |
-| 12 | A try on real phones from start to end: SMS sign-in, profile, approval, proposal, chat, push | You |
+| 9 | Confirm the name and the app ID. The ID can never change after release | You |
+| 10 | The Data safety form. The answers are in [DEPLOYMENT.md](DEPLOYMENT.md) | You |
+| 11 | A try on real phones from start to end: SMS sign-in, profile, approval, proposal, chat, push | You |
 
 ## 3. Words that are not true today
 
@@ -145,8 +149,8 @@ None known. The six found on 13 December 2026 are fixed, see [CHANGELOG.md](../C
 - Also from the next deploy: smaller photos, photos kept on the phone for 14 days, and far fewer reads for the evening and Sunday
   notifications, visitors, Community and opening profiles. Reads and photo downloads are what grows with the number of members.
 - Every SMS code costs money. Google sign-in is free.
-- Set a **budget alert** in Google Cloud (Billing → Budgets & alerts), for example at ₹500 a month. Not done. It only sends an
-  email; it stops nothing. (Old function builds are already deleted after 1 day.)
+- The **budget alert** in Google Cloud is on (Billing → Budgets & alerts). It only sends an email; it stops nothing.
+  (Old function builds are already deleted after 1 day.)
 
 ## 8. For later, when there are many members
 

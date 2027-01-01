@@ -135,7 +135,7 @@ void main() {
     });
   });
 
-  testWidgets('How to use Nikah shows the live limits, and unlimited for Premium', (WidgetTester tester) async {
+  testWidgets('How to use MyQalb shows the live limits, and unlimited for Premium', (WidgetTester tester) async {
     Future<void> open() async {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();

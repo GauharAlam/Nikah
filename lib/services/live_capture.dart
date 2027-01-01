@@ -50,10 +50,10 @@ enum CaptureNeed {
   /// Location is off for the whole phone.
   location,
 
-  /// Nikah was not allowed to see the location yet, and may still ask.
+  /// MyQalb was not allowed to see the location yet, and may still ask.
   permission,
 
-  /// The phone does not let Nikah ask again: only its settings can.
+  /// The phone does not let MyQalb ask again: only its settings can.
   permissionInSettings,
 
   /// Date and time are set by hand.

@@ -1,6 +1,6 @@
 # 11. Settings and account
 
-The **Me** tab, the settings page, and leaving Nikah.
+The **Me** tab, the settings page, and leaving MyQalb.
 
 ---
 
@@ -20,8 +20,8 @@ At the top right are the headset (the chat with our team) and the gear (Settings
 | Deen and values | Prayer, Quran, lifestyle |
 | Partner preferences | Who they hope to meet ([03](03-finding-people.md)) |
 | Verification | Documents and the badge |
-| Contact details | Their number, how it is shared, and the "How to use Nikah" help |
-| Biodata PDF | A page to send to families |
+| Contact details | Their number, how it is shared, and the "How to use MyQalb" help |
+| Biodata PDF | A designed page to send to families ([02](02-profile-and-review.md#biodata-pdf)) |
 | *What others see*: **Mask my profile**, **Show my caste** | Nothing: two switches, changed right there ([02](02-profile-and-review.md#photos)) |
 | Family Circle | [07](07-family.md) |
 | Refer and earn | [08](08-premium-and-credits.md) |

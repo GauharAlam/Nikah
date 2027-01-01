@@ -75,7 +75,7 @@ class AuthUser {
   /// answers nothing until the link is opened.
   bool get mustProveEmail => byPassword && !emailProved;
   final bool isApproved;
-  /// On the Nikah team: may check reports, profiles and questions.
+  /// On the MyQalb team: may check reports, profiles and questions.
   final bool isReviewer;
 
   /// On the team too, and may also read and answer members' chats with it.
@@ -345,7 +345,7 @@ enum ChatEnd {
   /// Nobody wrote for a long while.
   idle,
 
-  /// The Nikah team closed it, for safety.
+  /// The MyQalb team closed it, for safety.
   team,
 
   /// It waited too long for room.

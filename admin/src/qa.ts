@@ -135,8 +135,8 @@ export function inviteMessage(s: { title: string; name: string; email: string; m
   const work = s.madhab === 'legal' ? 'a legal expert' : s.madhab === 'advisor' ? 'a relationship advisor' : 'a scholar';
   return [
     `Assalamu alaikum ${s.title} ${s.name},`,
-    `The Nikah team has added you as ${work}, to answer members' questions about marriage.`,
-    `1. Download the Nikah app: ${APP_SITE}`,
+    `The MyQalb team has added you as ${work}, to answer members' questions about marriage.`,
+    `1. Download the MyQalb app: ${APP_SITE}`,
     `2. Choose "Continue with Google" and pick ${s.email}. No other email or phone number will work.`,
     '3. Your own page opens by itself, with the questions waiting for you.',
     'You never see who asked, and members never see your email or number.',

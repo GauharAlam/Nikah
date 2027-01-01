@@ -117,7 +117,7 @@ class _MembershipHero extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(tr('Nikah Premium'), style: AppTheme.serif(26, color: Colors.white)),
+                    Text(tr('MyQalb Premium'), style: AppTheme.serif(26, color: Colors.white)),
                     const SizedBox(height: 2),
                     Text(
                       premium && until != null

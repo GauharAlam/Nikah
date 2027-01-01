@@ -572,7 +572,7 @@ void main() {
     testWidgets('a ready answer is put in the box to read first, then sent as the team', (WidgetTester tester) async {
       await open(tester);
       await go(tester, AppRoutes.teamChat('huma'));
-      expect(find.text('Huma sees "Nikah team", never your name.'), findsOneWidget);
+      expect(find.text('Huma sees "MyQalb team", never your name.'), findsOneWidget);
       await tapOn(tester, 'team_ready_0');
       expect(backend.calls.where((String c) => c.startsWith('replyAsTeam')), isEmpty);
       expect(find.byKey(const Key('team_ready_0')), findsNothing);

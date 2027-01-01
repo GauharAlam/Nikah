@@ -1,6 +1,6 @@
 # Design
 
-Colours, fonts, the logo and the main building blocks, so every new page looks like Nikah.
+Colours, fonts, the logo and the main building blocks, so every new page looks like MyQalb.
 
 ---
 
@@ -76,9 +76,22 @@ phone's own font.
 
 Page titles on the tabs are size 32 in the serif.
 
+## The name
+
+- The app is **MyQalb**: one word, capital M and capital Q. On Google Play: *MyQalb: Muslim Nikah App*. It is the same in Hindi and
+  Hinglish, in English letters.
+- In Arabic it is **قلبي**, *my heart*, under the name on the About page. It is written with ق, never ك: *kalb* is a dog.
+- The word *nikah* means marriage, and stays where it means that: *Nikah Journey*, *Before nikah*, *Five steps to a nikah*.
+- The name was *Nikah* up to build 19. Names nobody sees have not changed: `nikah_app`, `NikahApp`, `NikahLogo`, `nikah-logo.png`, the
+  Firebase project `nikah-prod`, and the app id. Files in [history](history/) keep the old name too.
+
 ## The logo
 
-Two pointed arches that overlap. Where they meet they make a door: two people, two families, one home.
+The Arabic word **قلب** (*qalb*, heart). Its last letter and a gold stroke close into a heart, so the name and the picture say the
+same thing. White and gold on dark, teal and gold on light.
+
+Under about 40 px the letters cannot be read. There only the **heart** is used: browser tabs (`favicon`) and the phone's status
+bar (`ic_notification`). Never use the full logo that small, and never add a letter or a dot to it.
 
 **Never edit a logo file by hand.** One script makes them all:
 
@@ -89,8 +102,8 @@ python3 tool/brand/render_brand.py --sites   # also the landing and admin websit
 
 It needs Google Chrome. The drawings (SVG) go to `tool/brand/out/`, for a designer.
 
-In the app, use `NikahLogo`, `NikahLogoMark` or `NikahWordmark` from [app_brand.dart](../lib/widgets/app_brand.dart). The arch
-is only in the logo: no photo, icon or card is cut to it.
+In the app, use `NikahLogo`, `NikahLogoMark` or `NikahWordmark` from [app_brand.dart](../lib/widgets/app_brand.dart). The two
+arches of the old logo are still on the landing page, as a door. No photo, icon or card is cut to an arch.
 
 ## Shapes
 
@@ -147,12 +160,12 @@ If a colour changes in the app, change the landing website and [site.css](../pub
 
 ### The admin website
 
-It is a work tool, so it does not copy the app. It has its own quiet greys, and **colour says which job you are
-doing**:
+It is a work tool, so its pages do not copy the app. The brand is the same teal and gold, and **colour says which job you
+are doing**:
 
 | Colour | Work | Pages |
 |---|---|---|
-| Green (the brand) | Review | Dashboard, Profile reviews, Documents, Ask a scholar |
+| Teal (the brand) | Review | Dashboard, Profile reviews, Documents, Ask a scholar |
 | Magenta | Safety | Reports, Fraud & risk, Bans |
 | Indigo | People | Members, Team, Scholars |
 | Orange | Business | Payments, Products, Announcements |
@@ -161,7 +174,8 @@ doing**:
 - The menu, page icon and charts of a page all use its colour. It is set once, in [nav.ts](../admin/src/nav.ts).
 - **Red, amber and green tags are for states only** (rejected, waiting, approved), and always have words. Red
   buttons inside lists are pale. The window that asks "are you sure" has the strong red one.
-- **One ornament:** the crossing arches of the logo. Only on the sign-in page, the dashboard banner, the
+- **Gold** is only for the dashboard banner and the sign-in page, on dark teal.
+- **One ornament:** two crossing arches. Only on the sign-in page, the dashboard banner, the
   announcement preview and empty lists.
 - **Letters:** Plus Jakarta Sans everywhere. DM Serif Display only for the name, the greeting and the sign-in page.
 - **Light and dark** follow the computer. The button at the top right changes it, and the browser remembers.

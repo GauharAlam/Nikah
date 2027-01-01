@@ -232,7 +232,7 @@ under Activity.
 **Code.** `recordVisit` and `listVisitors` in [discovery.ts](../../functions/src/discovery.ts),
 [visitors_controller.dart](../../lib/features/visitors/visitors_controller.dart).
 
-## How to use Nikah (help sheet)
+## How to use MyQalb (help sheet)
 
 A small sheet that explains the three choices on a profile (hide, send proposal, ask for a number
 once a proposal is accepted) with the member's own limits. It opens from *Contact Details* on the Me tab.

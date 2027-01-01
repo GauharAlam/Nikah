@@ -19,7 +19,7 @@ class EmptyState extends StatelessWidget {
 
   final IconData? icon;
 
-  /// The Nikah logo in place of an icon.
+  /// The MyQalb logo in place of an icon.
   final bool logo;
   final String title;
   final String body;

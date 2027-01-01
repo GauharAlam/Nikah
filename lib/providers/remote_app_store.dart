@@ -224,7 +224,7 @@ class RemoteAppStore extends AppStore {
     if (_looking) unawaited(_lookForExistingAccount(user.uid));
   }
 
-  /// Someone new may be a scholar, lawyer or advisor, or on the Nikah team, all
+  /// Someone new may be a scholar, lawyer or advisor, or on the MyQalb team, all
   /// added by email. Asked before anything opens, so they never see the steps of
   /// a member. A slow or failed answer only means their page opens a little later.
   Future<bool> _takeUpInvites() async {

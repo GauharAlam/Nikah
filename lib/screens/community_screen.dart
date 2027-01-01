@@ -1,5 +1,5 @@
 // The Community tab: questions and answers on one side, the people who answer
-// on the other. Asking is one pencil. The chat with the Nikah team is in the Me
+// on the other. Asking is one pencil. The chat with the MyQalb team is in the Me
 // tab.
 import 'dart:async';
 

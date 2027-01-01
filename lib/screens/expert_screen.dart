@@ -145,7 +145,7 @@ class _ExpertScreenState extends State<ExpertScreen> {
       if (e.enrolment.isNotEmpty) (Icons.badge_outlined, tr('Enrolment number'), e.enrolment),
       if (e.barCouncil.isNotEmpty) (Icons.account_balance_outlined, tr('Bar council'), e.barCouncil),
       if ((e.answered ?? 0) > 0) (Icons.question_answer_outlined, tr('Questions answered'), '${e.answered}'),
-      if (e.since != null) (Icons.event_outlined, tr('On Nikah since'), AppStore.fmtDate(e.since!)),
+      if (e.since != null) (Icons.event_outlined, tr('On MyQalb since'), AppStore.fmtDate(e.since!)),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     return ExpertSection(

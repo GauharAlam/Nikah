@@ -25,15 +25,15 @@ What messages the app sends, when, and how to change them.
 
 ## How it looks
 
-**On the phone.** The Nikah logo in the status bar, on a teal circle in the notification. In the phone's settings
-the app's notifications are called *Nikah updates*. The push itself is drawn by Android, so its shape and font follow
+**On the phone.** The MyQalb logo in the status bar, on a teal circle in the notification. In the phone's settings
+the app's notifications are called *MyQalb updates*. The push itself is drawn by Android, so its shape and font follow
 the phone.
 
 **In the list**
 - At the top, the logo and how many are new, or *You are all caught up*.
 - Two groups: **New**, with a teal dot, and **Earlier**. The new ones stay in New while the page is open.
 - Each kind has its own icon on a rounded square, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
-  Payment, Review, Scholar, Question, Team) and the time. One from our team says *From Nikah* and wears the logo.
+  Payment, Review, Scholar, Question, Team) and the time. One from our team says *From MyQalb* and wears the logo.
 - An arrow shows on those that open a page.
 
 ## Categories
@@ -106,6 +106,6 @@ signed in on it now, so the last person never gets the next person's news.
 
 1. Call `notify(tx, uid, 'type', 'Title', 'Body', '/page')` on the server.
 2. If the type is new, add it to `NOTIFICATION_CATEGORIES` in `rules.ts` and to `NotificationType.fromServer`. Without
-   the second it shows as *From Nikah*.
+   the second it shows as *From MyQalb*.
 3. Add the title and body to `PUSH_TEXT`, with the Hindi and Hinglish words, and to `app_strings.dart`.
 4. If the page is new, add it to `safeDeepLink`.

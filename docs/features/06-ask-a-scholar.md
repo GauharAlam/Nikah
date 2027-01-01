@@ -67,7 +67,7 @@ starts with none.
 3. **About**: a few words.
 4. **Experience**: what they do and where, with the years. The newest first.
 5. **Education**: what they studied, where, and the year they finished. The highest first.
-6. **Details**: questions answered, and since when they are on Nikah.
+6. **Details**: questions answered, and since when they are on MyQalb.
 7. Their latest public answers.
 
 Experience and education show only if they agreed. A part with nothing in it is not shown. Build 17 shows only the places

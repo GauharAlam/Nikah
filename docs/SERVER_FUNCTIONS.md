@@ -113,7 +113,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `supportSend` | Signed in | Writes to the team. 50 a day |
 | `adminSupportList` | Admin | Who wrote, the longest wait first |
 | `adminSupportThread` | Admin | Reads one conversation. Goes in the audit log |
-| `adminSupportReply` | Admin | Answers as *Nikah team*, and notifies the member |
+| `adminSupportReply` | Admin | Answers as *MyQalb team*, and notifies the member |
 | `adminSupportDone` | Admin | Takes one off the waiting list without an answer |
 
 ## The Team page in the app · `team.ts`

@@ -59,7 +59,7 @@ export function Dashboard() {
           <p>{today.format(new Date())}{s && <>. {waiting === 0 ? 'Nothing is waiting for you.' : `${waiting} thing${waiting === 1 ? '' : 's'} waiting for a decision.`}</>}</p>
         </div>
         <div className="actions">
-          {next && <Link className="btn leaf" to={next[0]}>{next[1]}</Link>}
+          {next && <Link className="btn gold" to={next[0]}>{next[1]}</Link>}
           <Button busy={loading && !!s} onClick={() => void reload()}>Refresh</Button>
         </div>
       </header>

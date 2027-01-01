@@ -57,7 +57,7 @@ test('the team can close a chat for safety without reading it', async () => {
   assert.equal(m?.status, 'closed');
   assert.equal(m?.closedReason, 'team');
   for (const uid of ['cc1', 'cc2']) {
-    assert.ok((await notes(uid)).some((n) => n.body === 'Our team closed this conversation to keep Nikah safe.'));
+    assert.ok((await notes(uid)).some((n) => n.body === 'Our team closed this conversation to keep MyQalb safe.'));
   }
   assert.equal(await code(r('adminCloseChat', { uid: 'cc1', other: 'cc2', reason: 'again' })), 'functions/failed-precondition');
 });

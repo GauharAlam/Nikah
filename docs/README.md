@@ -1,6 +1,6 @@
 # Documents
 
-Everything about Nikah, in simple English. **Start here.**
+Everything about MyQalb, in simple English. **Start here.**
 
 ## I want to understand…
 

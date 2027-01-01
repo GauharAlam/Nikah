@@ -18,7 +18,7 @@ export function Bans() {
     <div className="stack">
       <PageHead
         title="Bans"
-        intro="Numbers and emails that cannot be used to join Nikah again. A profile submitted with one is refused."
+        intro="Numbers and emails that cannot be used to join MyQalb again. A profile submitted with one is refused."
         actions={<Button small busy={list.loading && !!list.data} onClick={() => void list.reload()}>Refresh</Button>}
       />
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}

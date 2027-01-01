@@ -121,7 +121,7 @@ abstract final class PhotoStore {
     try {
       await for (final FileSystemEntity f in (await root()).list(recursive: true, followLinks: false)) {
         final String name = f.uri.pathSegments.last.toLowerCase();
-        if (f is File && (_personal.contains(name.split('.').last) || name == exportName)) {
+        if (f is File && (_personal.contains(name.split('.').last) || name == exportName || name == _oldExportName)) {
           await f.delete().catchError((Object _) => f);
         }
       }
@@ -131,7 +131,9 @@ abstract final class PhotoStore {
   }
 
   /// The file "Download my data" makes.
-  static const String exportName = 'my-nikah-data.json';
+  static const String exportName = 'myqalb-data.json';
+  /// Its name up to build 19, so an old one is still cleared.
+  static const String _oldExportName = 'my-nikah-data.json';
 }
 
 /// A photo from the server, kept by [PhotoStore].

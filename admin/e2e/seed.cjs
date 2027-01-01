@@ -61,7 +61,7 @@ async function main() {
       intentConfirmed: true, dataConsent: true,
     }],
     ['newrizwan', {
-      fullName: 'RIZWAN', gender: 'male', dateOfBirth: Date.UTC(2006, 6, 1), maritalStatus: 'Divorced',
+      fullName: 'RIZWAN', gender: 'male', dateOfBirth: Date.UTC(new Date().getUTCFullYear() - 20, 0, 1), maritalStatus: 'Divorced',
       marriageReadiness: 'Actively looking to marry now', homeCity: 'Mumbai', homeCountry: 'India', height: `5' 10"`,
       almaMaters: ['University of Mumbai'], qualification: 'MBA', qualificationGraduate: true, profession: 'Business owner',
       aboutMe: 'I do crypto trading, can help you earn. WhatsApp me on 98765 43210', managedBy: 'self',

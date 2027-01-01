@@ -406,7 +406,7 @@ class _TrustHero extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    tr('Get the Nikah Verified Badge'),
+                    tr('Get the MyQalb Verified Badge'),
                     style: AppTheme.serif(20, color: Colors.white, height: 1.15),
                   ),
                   const SizedBox(height: 8),
@@ -441,7 +441,7 @@ class _TrustHero extends StatelessWidget {
             verified
                 ? tr('MashaAllah — every required document is approved. Your '
                       'badge is live on your profile.')
-                : tr('Verify your profile to earn the Nikah Verified badge — '
+                : tr('Verify your profile to earn the MyQalb Verified badge — '
                       'a mark of trust that members recognise instantly.'),
             style: AppTheme.ts(12.5, FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.5),
           ),

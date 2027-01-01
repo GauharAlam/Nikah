@@ -65,7 +65,7 @@ async function passwordLink(email) {
   const flags = await page.getByLabel('Things to check').innerText();
   check('scam profile flagged for phone number', flags.includes('phone number'));
   check('scam profile flagged for money talk', flags.includes('money'));
-  check('scam profile flagged as under 21', flags.includes('Young') || flags.includes('Under 18'), flags.split('\n')[0]);
+  check('scam profile flagged as under 21', flags.includes('A groom under 21'), flags.split('\n')[0]);
   await shot('02-review-rizwan');
   await page.getByRole('button', { name: 'Ask for changes' }).click();
   await page.getByRole('button', { name: 'Please remove phone numbers, links and social handles from your text.' }).click();

@@ -130,7 +130,7 @@ void main() {
     expect(backend.calls, isNot(contains('findMyAccount')));
     expect(at(), AppRoutes.expertWelcome);
     expect(find.text('Mufti Salman Qureshi'), findsOneWidget);
-    expect(find.text('The Nikah team has added you as a scholar.'), findsOneWidget);
+    expect(find.text('The MyQalb team has added you as a scholar.'), findsOneWidget);
 
     await tapOn(tester, 'desk_begin');
     expect(at(), AppRoutes.expertHome);

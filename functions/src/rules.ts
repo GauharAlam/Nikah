@@ -41,7 +41,7 @@ export interface Limits {
    * fit. For while there are few members. Off: both must fit in full.
    */
   relaxedMatching: boolean;
-  /** Conversations a member may have open at once, so Nikah never feels like a dating app. */
+  /** Conversations a member may have open at once, so MyQalb never feels like a dating app. */
   activeChatLimit: number;
   /** A conversation with no message for this long closes itself and frees its place. */
   chatIdleDays: number;
@@ -210,7 +210,7 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "Good news in your journey": ["आपके सफ़र में अच्छी ख़बर", "Aapke safar mein achchi khabar"],
   "New proposal": ["नया प्रस्ताव", "Naya proposal"],
   "Your profile of the day is ready": ["आज की प्रोफ़ाइल तैयार है", "Aaj ki profile taiyaar hai"],
-  "Open Nikah to see who we picked for you.": ["देखें हमने आपके लिए किसे चुना।", "Dekhein humne aapke liye kise chuna."],
+  "Open MyQalb to see who we picked for you.": ["देखें हमने आपके लिए किसे चुना।", "Dekhein humne aapke liye kise chuna."],
   "New members match your preferences": ["नए सदस्य आपकी पसंद से मिलते हैं", "Naye members aapki pasand se milte hain"],
   "See who joined this week.": ["देखें इस हफ़्ते कौन जुड़ा।", "Dekhein is hafte kaun juda."],
   "A proposal is waiting for your answer": ["एक प्रस्ताव आपके जवाब का इंतज़ार कर रहा है", "Ek proposal aapke jawab ka intezaar kar raha hai"],
@@ -285,7 +285,7 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   ],
   "A match could not start": ["एक मैच शुरू नहीं हो सका", "Ek match shuru nahi ho saka"],
   "There was no room for this chat in time.": ["समय पर इस बातचीत के लिए जगह नहीं बनी।", "Waqt par is chat ke liye jagah nahi bani."],
-  "The Nikah team replied": ["निकाह टीम ने जवाब दिया", "Nikah team ne jawab diya"],
+  "The MyQalb team replied": ["MyQalb टीम ने जवाब दिया", "MyQalb team ne jawab diya"],
   "Open the chat to read it.": ["पढ़ने के लिए चैट खोलें।", "Padhne ke liye chat kholein."],
   "A relationship advisor answered your question.": ["रिश्ते के सलाहकार ने आपके सवाल का जवाब दिया।", "Rishte ke salahkaar ne aapke sawal ka jawab diya."],
   "A legal expert answered your question.": ["एक क़ानूनी जानकार ने आपके सवाल का जवाब दिया।", "Ek legal expert ne aapke sawal ka jawab diya."],
@@ -2265,7 +2265,7 @@ export function qaMatches(text: string, query: string): boolean {
 }
 
 // ─── Chat with the team ──────────────────────────────────────────────────────
-// One conversation per member with the Nikah team. See functions/src/support.ts.
+// One conversation per member with the MyQalb team. See functions/src/support.ts.
 
 export const SUPPORT_TEXT_MAX = 2000;
 /** Messages a member may send the team in a day. */

@@ -167,7 +167,7 @@ abstract class AppStore extends ChangeNotifier {
   bool get isSignedIn;
   bool get isLoggedIn;
 
-  /// On the Nikah team, with the Team page in the app. An admin also answers
+  /// On the MyQalb team, with the Team page in the app. An admin also answers
   /// members' chats there.
   bool get isReviewer => false;
   bool get isAdmin => false;
@@ -668,7 +668,7 @@ abstract class AppStore extends ChangeNotifier {
   Future<void> rememberQaMadhab(String madhab) => prefs.setString(_qaMadhabKey, madhab);
 
   // ─── Chat with the team ───────────────────────────────────────────────────
-  /// Replies from the Nikah team the member has not read. Changes [StoreArea.inbox].
+  /// Replies from the MyQalb team the member has not read. Changes [StoreArea.inbox].
   int get supportUnread => 0;
 
   /// The chat with the team, while it is on screen.

@@ -1,4 +1,4 @@
-/// The work of the Nikah team: what waits for them, and one member as they
+/// The work of the MyQalb team: what waits for them, and one member as they
 /// check them. See `functions/src/team.ts`.
 library;
 

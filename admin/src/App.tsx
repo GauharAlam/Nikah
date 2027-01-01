@@ -119,7 +119,7 @@ function Frame({ name, note, home, menu, finder, user, title, children }: {
   return (
     <div className="shell">
       <nav className={`side ${open ? 'open' : ''}`} aria-label="Main">
-        <NavLink to="/" className="brand" aria-label="Nikah Admin home">
+        <NavLink to="/" className="brand" aria-label="MyQalb Admin home">
           <img src="/logo.png" alt="" /><span><b>{name}</b><small>{note}</small></span>
         </NavLink>
         {menu}
@@ -163,7 +163,7 @@ function Shell() {
   );
   return (
     <StatsContext.Provider value={stats}>
-      <Frame name="Nikah" note={usingEmulators ? 'Admin, local emulators' : 'Admin'} home="review" menu={menu} finder
+      <Frame name="MyQalb" note={usingEmulators ? 'Admin, local emulators' : 'Admin'} home="review" menu={menu} finder
         user={staff.user} title={staffTitle(staff.role, staff.owner)}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
@@ -207,14 +207,14 @@ function PageLink({ page, count }: { page: PageInfo; count?: number }) {
 /** Legal records and scholars belong to the owner named in ADMIN_EMAILS. */
 function OwnerOnly({ children }: { children: ReactNode }) {
   const staff = useStaff();
-  if (!staff.owner) return <div className="card card-pad"><b>Owner only.</b> <span className="muted">Only the owner of Nikah can open this.</span></div>;
+  if (!staff.owner) return <div className="card card-pad"><b>Owner only.</b> <span className="muted">Only the owner of MyQalb can open this.</span></div>;
   return <>{children}</>;
 }
 
 /** A scholar not on the team sees their own questions and nothing else. */
 function ScholarShell({ user }: { user: User }) {
   return (
-    <Frame name="Nikah" note="Community answers" home="review" user={user} title="Scholar"
+    <Frame name="MyQalb" note="Community answers" home="review" user={user} title="Scholar"
       menu={<PageLink page={{ path: '/', label: 'Questions for you', icon: 'desk', area: 'review' }} />}>
       <ScholarDesk />
     </Frame>

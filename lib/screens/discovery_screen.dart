@@ -1,5 +1,5 @@
 // Today tab: the day's introductions, one profile per screen, swiped up for
-// the next. Each card is a light biodata card with the photo in the Nikah arch,
+// the next. Each card is a light biodata card with the photo in the MyQalb arch,
 // what our team checked, and two choices: send a proposal, or not for me.
 // Asking for a number happens on the full profile.
 import 'dart:async';

@@ -75,7 +75,7 @@ export function Team() {
         </div>
         <p className="faint" style={{ margin: 0 }}>
           If the address is new to us, the role waits 14 days until they prove it is theirs: by signing in with Google, or with the link we email.
-          They can also work on the phone: they install the Nikah app and sign in with this email.
+          They can also work on the phone: they install the MyQalb app and sign in with this email.
         </p>
       </form>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}

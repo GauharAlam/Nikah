@@ -455,7 +455,7 @@ class _FamilyViewScreenState extends State<FamilyViewScreen> {
         Text(tr('Help your family with their nikah'), style: AppTheme.serif(26, color: AppTheme.night, height: 1.15)),
         const SizedBox(height: 6),
         Text(
-          tr('Your son, daughter or relative sends you a code from their Nikah app. It connects you to their profile, and you see only what they allow.'),
+          tr('Your son, daughter or relative sends you a code from their MyQalb app. It connects you to their profile, and you see only what they allow.'),
           style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
         ),
         const SizedBox(height: 18),

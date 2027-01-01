@@ -58,10 +58,10 @@ class AppConfig {
     defaultValue: 'https://nikah-prod.web.app',
   );
 
-  /// Where members and policies are sent. Set before release.
+  /// Where members write for help, and the policies. Set the policy links before release.
   static const String supportEmail = String.fromEnvironment(
     'SUPPORT_EMAIL',
-    defaultValue: 'support@example.com',
+    defaultValue: 'myqalbapp@gmail.com',
   );
   static const String termsUrl = String.fromEnvironment(
     'TERMS_URL',
@@ -76,5 +76,5 @@ class AppConfig {
 /// The product's name. Rename here, then update the platform labels.
 class AppBrand {
   AppBrand._();
-  static const String name = 'Nikah';
+  static const String name = 'MyQalb';
 }

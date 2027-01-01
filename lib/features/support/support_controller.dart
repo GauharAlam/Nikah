@@ -2,7 +2,7 @@ import '../../models/support.dart';
 import '../core/feature_controller.dart';
 import '../session/session_controller.dart';
 
-/// The member's chat with the Nikah team. Only the count of unread replies is
+/// The member's chat with the MyQalb team. Only the count of unread replies is
 /// followed all the time; the messages stream while the chat is open.
 class SupportController extends FeatureController {
   SupportController(super.backend, super.report, this._session);

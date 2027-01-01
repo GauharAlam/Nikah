@@ -100,7 +100,7 @@ export async function offerProfileOfDay(uid: string, me: Record<string, any>, no
   batch.set(accountRef(uid).collection('potd').doc(pick), { target: pick, day, at: Timestamp.fromMillis(t) });
   // A gift: it does not use one of the free views.
   batch.set(accountRef(uid).collection('viewed').doc(pick), { target: pick, at: Timestamp.fromMillis(t) });
-  notify(batch, uid, 'suggestion', 'Your profile of the day is ready', 'Open Nikah to see who we picked for you.', '/home/discovery');
+  notify(batch, uid, 'suggestion', 'Your profile of the day is ready', 'Open MyQalb to see who we picked for you.', '/home/discovery');
   await batch.commit();
   return pick;
 }

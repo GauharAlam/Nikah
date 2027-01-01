@@ -44,7 +44,7 @@ export function Announcements() {
       <div className="with-rail">
       <div className="card card-pad stack" style={{ gap: 16 }}>
         <label className="field"><span>Title (up to 60)</span>
-          <input className="input" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="Ramadan Mubarak from Nikah" />
+          <input className="input" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="Ramadan Mubarak from MyQalb" />
         </label>
         <label className="field"><span>Message (up to 300)</span>
           <textarea className="input" value={body} maxLength={300} onChange={(e) => setBody(e.target.value)} />
@@ -79,7 +79,7 @@ export function Announcements() {
           <Arcade />
           <div className="push">
             <img src="/logo.png" alt="" />
-            <small>Nikah, now</small>
+            <small>MyQalb, now</small>
             <b>{title.trim() || 'Your title'}</b>
             <span>{body.trim() || 'Your message shows here as you type.'}</span>
           </div>

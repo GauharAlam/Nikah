@@ -96,7 +96,7 @@ class _ChatLimitSheet extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 trArgs(
-                  'To keep Nikah serious, you can talk to {limit} people at a time. End one to make room for someone new.',
+                  'To keep MyQalb serious, you can talk to {limit} people at a time. End one to make room for someone new.',
                   <String, Object>{'limit': store.chatLimit},
                 ),
                 textAlign: TextAlign.center,

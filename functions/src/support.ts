@@ -5,7 +5,7 @@
 // clear only their own unread count. Anyone signed in may write, also before
 // their profile is live, as that is when many people need help.
 //
-// Only admins read it, one conversation at a time. The member sees "Nikah
+// Only admins read it, one conversation at a time. The member sees "MyQalb
 // team" and never which person answered: that stays in `auditLogs`.
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -103,7 +103,7 @@ export const adminSupportReply = onCall(async (req) => {
       waitingSince: FieldValue.delete(), unreadMember: FieldValue.increment(1),
     });
     tx.set(ref.collection('messages').doc(), { from: 'team', text, at: FieldValue.serverTimestamp() });
-    notify(tx, uid, 'support', 'The Nikah team replied', 'Open the chat to read it.', '/support');
+    notify(tx, uid, 'support', 'The MyQalb team replied', 'Open the chat to read it.', '/support');
     audit(tx, actor, 'support_reply', uid);
   });
   return { ok: true };

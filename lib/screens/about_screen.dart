@@ -153,12 +153,12 @@ class _BrandHero extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Nikah',
+            'MyQalb',
             style: AppTheme.ts(21, FontWeight.w800, color: Colors.white),
           ),
           const SizedBox(height: 4),
           Text(
-            'نكاح',
+            'قلبي',
             style: AppTheme.ts(15, FontWeight.w700,
                 color: AppTheme.gold.withValues(alpha: 0.9)),
           ),

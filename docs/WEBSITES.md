@@ -18,7 +18,7 @@ Which folder goes to which address is in `firebase.json` and `.firebaserc`.
 
 | Page | Address | Content |
 |---|---|---|
-| Home | `/` | What Nikah is. Two arches meet and make a door, with the app in it. See below |
+| Home | `/` | What MyQalb is. Two arches meet and make a door, with the app in it. See below |
 | Inside the app | `/app` | Four screens shown while you scroll |
 | How it works | `/how-it-works` | The steps from joining to nikah |
 | Family | `/family` | How family can help |
@@ -32,8 +32,8 @@ Which folder goes to which address is in `firebase.json` and `.firebaserc`.
 
 | Part | What it does |
 |---|---|
-| The door | The two arches of the logo slide together. A phone stands in the door with the real *Today* screen. The heart and the cross work |
-| The biodata | Why this is better than a forwarded PDF, and who Nikah is for |
+| The door | Two arches slide together. A phone stands in the door with the real *Today* screen. The heart and the cross work |
+| The biodata | Why this is better than a forwarded PDF, and who MyQalb is for |
 | The story | Sara meets Yusuf, in six real screens. On a computer the phone stays and the screens change as you scroll. On a phone each step has its own picture |
 | Both yes | The visitor plays both sides. One yes changes nothing for the other. Two close the arches and open the door |
 | Slow on purpose | Five free proposals a day, four conversations, and no paid places |
@@ -83,7 +83,7 @@ More: [landing/README.md](../landing/README.md).
 
 | Page | Address | What it does |
 |---|---|---|
-| `p.html` | `/p/<id>` | A shared profile. It shows **nothing** about the person, only *Open in Nikah* and a download button |
+| `p.html` | `/p/<id>` | A shared profile. It shows **nothing** about the person, only *Open in MyQalb* and a download button |
 | `ref.html` | `/ref/<code>` | An invite. Shows the code and how to get the app |
 | `index.html` | `/` | A short home page |
 | `privacy.html`, `terms.html`, `delete-account.html` | `/privacy` and so on | Old copies. The landing website has the real ones |

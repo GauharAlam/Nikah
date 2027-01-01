@@ -427,7 +427,7 @@ export const listVisitors = onCall(async (req) => {
 // ─── Explore before a profile ──────────────────────────────────────────────
 
 /**
- * A look at Nikah for someone signed in who has not made a profile yet: a few
+ * A look at MyQalb for someone signed in who has not made a profile yet: a few
  * profiles of the side they are looking for, with no photos, and nothing
  * recorded as a view or a visit. Sending, saving and photos need a profile.
  * Nobody too young to marry sees any.

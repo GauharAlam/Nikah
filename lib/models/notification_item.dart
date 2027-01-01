@@ -22,10 +22,10 @@ enum NotificationType {
   /// For someone who answers questions: a new one, or news about their answer.
   expert,
 
-  /// For the Nikah team itself: a report, profile, chat or question that waits.
+  /// For the MyQalb team itself: a report, profile, chat or question that waits.
   team,
 
-  /// From the Nikah team: announcements, reminders, and anything newer than this app.
+  /// From the MyQalb team: announcements, reminders, and anything newer than this app.
   system;
 
   /// The type the server wrote. See `NOTIFICATION_CATEGORIES` in `functions/src/rules.ts`.

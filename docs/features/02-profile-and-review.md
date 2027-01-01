@@ -201,7 +201,7 @@ verification (KYC), and the photo, date, time and location are recorded. The cam
 
 | Must be on | If it is off |
 |---|---|
-| Location, and Nikah allowed to see it | A button turns it on, asks, or opens the phone's settings |
+| Location, and MyQalb allowed to see it | A button turns it on, asks, or opens the phone's settings |
 | Automatic date and time | A button opens the phone's date settings |
 
 **Needed for a new profile.** In step 5 the big button says *Take a live photo* until it is sent, and the server refuses a
@@ -350,11 +350,24 @@ needs a new build. See [UNIVERSITY_LOGOS.md](../UNIVERSITY_LOGOS.md).
 
 ## Biodata PDF
 
-**What it is.** A one-page PDF a member can send to families on WhatsApp.
+**What it is.** A beautiful page a member can send to families on WhatsApp, made from their own profile.
+
+| Part | What is on it |
+|---|---|
+| Top, dark teal with a star pattern | The Bismillah in gold, the name, the work and the city |
+| Two columns | Personal, Religion, Education and work, Family, Lifestyle |
+| Below | About, Interests, and the phone number in a gold box |
+| Bottom of every page | The logo and the link of the app |
 
 - It never has a photo. The app asks before adding the phone number.
-- It prints brothers, sisters, interests, smoking and fitness when the member filled them in.
-- The PDF cannot print Hindi or Arabic letters, so a Hindi app makes an English biodata.
+- An empty answer is left out, and a group with no answers too. A hidden caste is not printed.
+- It is one page. A full profile moves a little closer together to fit. Only a long *About* or very long answers make a second page.
+- The PDF cannot print Hindi or Arabic letters, so a Hindi app makes an English biodata. An answer typed in Hindi is left
+  out. With a name typed in Hindi, the top says *Biodata* in place of the name.
+- The Bismillah is a drawing, [bismillah.svg](../../assets/brand/bismillah.svg), so it needs no Arabic font. **To take it off,**
+  delete the part with `art.bismillah` in the code.
+
+**To add an answer:** put it in `rows`, and its name in `groups`. A test fails when one of the two is forgotten.
 
 **Code.** [biodata_pdf.dart](../../lib/services/biodata_pdf.dart).
 

@@ -1,6 +1,6 @@
 # 9. Safety and privacy
 
-How Nikah protects people from scams, fake profiles and unwanted attention, and what a member can control.
+How MyQalb protects people from scams, fake profiles and unwanted attention, and what a member can control.
 
 ---
 

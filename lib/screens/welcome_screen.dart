@@ -9,7 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/picker_sheets.dart';
 import '../widgets/skyline.dart';
 
-/// Two pages a phone sees once, before the sign-in screen: what Nikah is for,
+/// Two pages a phone sees once, before the sign-in screen: what MyQalb is for,
 /// then why it is safe. [onDone] is called by the last button or by Skip.
 class WelcomePages extends StatefulWidget {
   const WelcomePages({super.key, required this.onDone});
@@ -112,7 +112,7 @@ class _WelcomePagesState extends State<WelcomePages> {
   }
 }
 
-/// Page one: a mosque at dusk, and what Nikah is for.
+/// Page one: a mosque at dusk, and what MyQalb is for.
 class _PurposePage extends StatelessWidget {
   const _PurposePage();
 
@@ -164,7 +164,7 @@ class _WhyPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
       children: <Widget>[
         Text(
-          tr('Why Nikah?'),
+          tr('Why MyQalb?'),
           key: const Key('welcome_why'),
           textAlign: TextAlign.center,
           style: AppTheme.serif(30, color: AppTheme.night),

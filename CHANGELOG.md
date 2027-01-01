@@ -8,11 +8,24 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+**Everywhere**
+- **The app is now MyQalb.** The name on the phone, every page, notification and message, the admin website, the landing and public
+  websites, the legal pages and the docs. In Hindi and Hinglish too. *Nikah* stays where it means marriage, as in *Nikah
+  Journey*.
+- **A new logo.** The Arabic word *qalb*, heart, written in the shape of a heart, in the teal and gold of the app. It is the app's icon, and on
+  the first page, the landing website and the admin website. Browser tabs and the phone's status bar show only the heart.
+- **A support email of its own:** `myqalbapp@gmail.com`, in place of a personal one. In the app, on both websites and in the legal
+  pages.
+- **The admin website is teal and gold,** like the app and the logo. It was green. The colours of the other jobs stay.
+
 **App**
 - **Date of birth when the account is made.** A bride must be 18 or over and a groom 21 or over. Someone younger is stopped there,
   sees no profiles, and nothing is saved. The date fills the profile by itself. Accounts without one are asked once.
 - The profile form refuses a groom under 21 too. Before, it was 18 for both.
+- **A beautiful Biodata PDF.** The Bismillah, the name on dark teal with a star pattern, and the answers in clear groups, in place
+  of one plain list. What is printed is the same: no photo, and the phone number only when the member says so.
 - **Fixed:** someone without a profile could not open *Delete Account* from Settings; it went back to Today.
+- **Fixed:** in the Biodata PDF, the lines of *About* ran into each other, and an answer typed in Hindi left an empty row.
 
 **Server, admin website and legal pages**
 - Nobody too young to marry sees profiles, can send one, or can be approved. This also stops an edit by a groom who is

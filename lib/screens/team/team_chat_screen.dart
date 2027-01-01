@@ -27,7 +27,7 @@ const List<(String, String)> _ready = <(String, String)>[
   ('Change my photo', 'Open Me, then Edit Biodata. Your photos are there, to add, remove or move.'),
 ];
 
-/// A member's chat with the team, for an admin. The member sees "Nikah team",
+/// A member's chat with the team, for an admin. The member sees "MyQalb team",
 /// never who wrote.
 class TeamChatScreen extends StatelessWidget {
   const TeamChatScreen({super.key, required this.uid});
@@ -199,7 +199,7 @@ class _ChatState extends State<_Chat> with TeamBusy<_Chat> {
                 itemBuilder: (_, int i) {
                   if (i == t.messages.length) {
                     return TeamNote(
-                      trArgs('{name} sees "Nikah team", never your name.', <String, Object>{'name': first}),
+                      trArgs('{name} sees "MyQalb team", never your name.', <String, Object>{'name': first}),
                       icon: Icons.visibility_off_outlined,
                     );
                   }

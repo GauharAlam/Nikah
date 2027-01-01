@@ -12,7 +12,7 @@ once, with no new app, and is written in the audit log.
 
 | Name in code | Default | Allowed | What it does |
 |---|---|---|---|
-| `maintenance` | off | on, off | On: everyone sees "Nikah will be back shortly" |
+| `maintenance` | off | on, off | On: everyone sees "MyQalb will be back shortly" |
 | `minAppBuild` | 0 | 0 to 1,000,000 | Older builds must update. 0 lets every build in |
 
 ## Features

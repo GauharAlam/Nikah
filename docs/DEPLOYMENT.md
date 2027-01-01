@@ -44,9 +44,10 @@ Use one Firebase project per environment, and never share data between them.
 | Firebase project `nikah-prod` on Blaze, Android app registered, `google-services.json` added (git ignores it) | Done | You |
 | Debug SHA-1 and SHA-256 added. The release key's fingerprints still need adding | Partly done | You |
 | Phone and Google sign-in on, SMS limited to India, Firestore and Storage in `asia-south1` | Done | You |
-| Final name and id. The app is `Nikah`, id `com.gauharalam.nikah`, which cannot change after first publish | Please confirm | You |
+| Final name: **MyQalb**, one word | Done in the code. See [Changing the name to MyQalb](#changing-the-name-to-myqalb) | You |
+| Final app id. It is `com.gauharalam.nikah`, and cannot change after the first publish | Please confirm | You |
 | Terms, privacy policy, retention periods reviewed by a lawyer | Not done | You |
-| Launcher icon and logo | Done: two interlaced arches, drawn by `tool/brand/render_brand.py`. Landing artwork is still yours | You |
+| Launcher icon and logo | Done: the word qalb as a heart, drawn by `tool/brand/render_brand.py`. Landing artwork is still yours | You |
 | Owner of the admin website (`ADMIN_EMAILS`) | Done: set in `functions/.env.nikah-prod` | You |
 | Reviewers named, and a real support address | Not done. Reviewers are added on the admin website's Team page | You |
 | Real institution list and quota decisions | Not done | You |
@@ -188,6 +189,31 @@ App Links: `AndroidManifest.xml` already has the intent filter for `https://nika
 `android:autoVerify="true"`. Only step 3 is missing, so for now a tap on a link opens the web page, and its
 button opens the app.
 
+### Our own domain
+
+`myqalbapp.com` was bought at Hostinger on 1 January 2027. Its DNS records are changed there, never the nameservers.
+
+| Address | Firebase Hosting site | Record at Hostinger | Status |
+|---|---|---|---|
+| `myqalbapp.com` | `nikah-landing` | A `@` → `199.36.158.100`, TXT `@` → `hosting-site=nikah-landing` | Records added, waiting for Firebase |
+| `admin.myqalbapp.com` | `nikah-prod-admin` | CNAME `admin` → `nikah-prod-admin.web.app` | Record added, waiting for Firebase |
+| `www.myqalbapp.com` | `nikah-landing`, as a redirect | Not added in Firebase yet | Not done |
+
+- Add each address in Firebase → Authentication → Settings → **Authorised domains**. Without it, Google sign-in and the
+  password email do not work there, nor does sign-in on *Delete your account*.
+- The `web.app` addresses keep working. The app's share links still use `nikah-prod.web.app`.
+- When `myqalbapp.com` opens the landing page, change `site` in [build.mjs](../landing/build.mjs) to it, and deploy the landing site.
+
+### Changing the name to MyQalb
+
+The app, websites, admin, notifications and docs say MyQalb in the code. These are changed by hand, in the consoles:
+
+1. Firebase → Project settings → General → **Public-facing name**: `MyQalb`. Sign-in emails use it.
+2. Firebase → Authentication → **Templates**: the sender name, and later the sender address on `myqalbapp.com`.
+3. Google Cloud → Google Auth Platform → **Branding**: the app name people see when they sign in with Google.
+4. **The app id,** before the first Play Store release. A new id needs a new Android app in Firebase, a new
+   `google-services.json`, and everyone who tests the app installs it again.
+
 ## Admin website
 
 The staff website is in `admin/`. Setup, roles and deployment are in `admin/README.md`. Owners are
@@ -246,7 +272,7 @@ example.com. Before sharing, check that `strings` on `libapp.so` from the APK sh
 flutter build apk --release --dart-define=BACKEND=firebase \
   --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
   --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
-  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com \
+  --dart-define=SUPPORT_EMAIL=myqalbapp@gmail.com \
   --dart-define=APP_LINK=https://nikah-landing.web.app
 ```
 
@@ -371,7 +397,7 @@ Testers install from Firebase App Distribution. Anyone who signs up through the 
 flutter build apk --release --dart-define=BACKEND=firebase \
   --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
   --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
-  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com --dart-define=APP_LINK=https://nikah-landing.web.app
+  --dart-define=SUPPORT_EMAIL=myqalbapp@gmail.com --dart-define=APP_LINK=https://nikah-landing.web.app
 functions/node_modules/.bin/firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
   --app 1:725810090240:android:5ecf3ce9997f6729d923e5 --groups early-users --release-notes "..." --project nikah-prod
 ```
@@ -385,7 +411,7 @@ copy it to `public/download/nikah.apk` (kept out of git) and run
 `firebase deploy --only hosting:public`.
 
 **Shared profile links.** Sharing a profile adds `https://nikah-prod.web.app/p/<id>`. That page
-(`public/p.html`, rewritten from `/p/**`) shows nothing about the member: its *Open in Nikah*
+(`public/p.html`, rewritten from `/p/**`) shows nothing about the member: its *Open in MyQalb*
 button opens the app when installed, and the download otherwise. Tapping the link itself opens the
 app directly only once `public/.well-known/assetlinks.json` holds the app's signing fingerprint.
 

@@ -2008,7 +2008,7 @@ class DemoAppStore extends AppStore {
       NotificationItem(
         id: _nextId('ntf'),
         type: NotificationType.system,
-        title: 'Welcome to Nikah',
+        title: 'Welcome to MyQalb',
         body: 'Your guardianship-supervised space for sincere intentions. '
             'May Allah grant you a blessed union.',
         createdAt: DateTime.now().subtract(const Duration(days: 2)),

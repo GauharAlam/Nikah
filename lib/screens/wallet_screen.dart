@@ -355,7 +355,7 @@ class _EntryRow extends StatelessWidget {
     final (IconData icon, String title) = switch (entry.kind) {
       WalletEntryKind.bought => (Icons.shopping_bag_outlined, tr('Credits bought')),
       WalletEntryKind.storeRefund => (Icons.undo_rounded, tr('Purchase refunded')),
-      WalletEntryKind.teamGift => (Icons.redeem_outlined, tr('Gift from the Nikah team')),
+      WalletEntryKind.teamGift => (Icons.redeem_outlined, tr('Gift from the MyQalb team')),
       WalletEntryKind.inviteReward => (Icons.card_giftcard_outlined, tr('A friend joined with your invite')),
       WalletEntryKind.inviteWelcome => (Icons.waving_hand_outlined, tr('Welcome credit from an invite')),
       WalletEntryKind.contactRequest =>

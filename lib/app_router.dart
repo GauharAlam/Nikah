@@ -130,7 +130,7 @@ class AppRoutes {
   static const String expertWelcome = '/expert/welcome';
   static String expertQuestion(String id) => '/expert/q/$id';
 
-  /// The member's chat with the Nikah team.
+  /// The member's chat with the MyQalb team.
   static const String support = '/support';
   static const String filters = '/filters';
   static const String search = '/search';
@@ -157,7 +157,7 @@ class AppRoutes {
   static const String contactDetails = '/profile/contact';
   static const String verifyPhone = '/profile/phone';
 
-  /// The Nikah team: what waits for them, and each piece of it.
+  /// The MyQalb team: what waits for them, and each piece of it.
   static const String team = '/team';
   static const String teamSettings = '/team/settings';
   static String teamProfile(String uid) => '/team/profile/$uid';
@@ -457,7 +457,7 @@ GoRouter buildRouter(AppStore store) {
       ),
       GoRoute(path: AppRoutes.plans, builder: (_, _) => const PlansScreen()),
       GoRoute(path: AppRoutes.personality, builder: (_, _) => const PersonalityQuizScreen()),
-      // ── The Nikah team ────────────────────────────────────────────────────
+      // ── The MyQalb team ────────────────────────────────────────────────────
       GoRoute(path: AppRoutes.team, builder: (_, _) => const TeamHomeScreen()),
       GoRoute(path: AppRoutes.teamSettings, builder: (_, _) => const TeamSettingsScreen()),
       GoRoute(

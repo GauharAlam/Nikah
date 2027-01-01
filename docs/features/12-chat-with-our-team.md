@@ -1,6 +1,6 @@
 # 12. Chat with our team
 
-A member writes to the Nikah team inside the app, and an admin answers on the admin website, or on the
+A member writes to the MyQalb team inside the app, and an admin answers on the admin website, or on the
 [Team page](13-for-our-team.md) of the app (build 19).
 
 > **Live since build 17** (20 December 2026).
@@ -38,7 +38,7 @@ it is seen from every tab. Build 17 has a card in Community instead of the heads
 Admins get a notification when someone starts to wait, not for every line they write.
 
 - The person who has waited longest comes first. The menu and the dashboard show how many wait.
-- The member sees *Nikah team*, never who answered.
+- The member sees *MyQalb team*, never who answered.
 - *No answer needed* takes someone off the list, for example after a "thank you".
 - The page looks for new messages once a minute while it is open.
 - Opening a conversation, answering, and *No answer needed* are written in the audit log. The words are not.

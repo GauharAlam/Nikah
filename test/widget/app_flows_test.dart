@@ -921,7 +921,7 @@ void main() {
   testWidgets('settings and about show the real version', (WidgetTester tester) async {
     final (AppStore _, GoRouter router) = await pumpApp(tester, prefs: activePrefs);
     for (final (String route, String text) in <(String, String)>[
-      (AppRoutes.settings, 'Nikah · v${AppConfig.version}'),
+      (AppRoutes.settings, 'MyQalb · v${AppConfig.version}'),
       (AppRoutes.about, 'v${AppConfig.version}'),
     ]) {
       router.go(route);

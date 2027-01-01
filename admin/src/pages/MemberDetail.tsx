@@ -348,7 +348,7 @@ function ChatsCard({ m, self, onDone }: { m: MemberFile; self: boolean; onDone: 
   const close = async (other: string, name: string) => {
     const reason = await ask({
       title: `Close the chat with ${name}`,
-      body: 'It ends for both at once. Both are told the team closed it to keep Nikah safe, never who asked. Nobody reads it.',
+      body: 'It ends for both at once. Both are told the team closed it to keep MyQalb safe, never who asked. Nobody reads it.',
       confirm: 'Close chat', tone: 'danger', templates: ['Asked for money', 'Harassment', 'Shared someone else\'s details', 'Reported by the other member'],
     });
     if (reason !== null && await run(other, () => api.closeChat(m.uid, other, reason), 'Chat closed.')) await onDone();

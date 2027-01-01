@@ -109,7 +109,7 @@ start in time, or our team closed it.
 **How it looks.**
 - At the top: their photo in a teal ring, their name, a gold crown if they are Premium, and a line
   under the name. That line says "Active now" (with a softly pulsing dot) or "Active today" only when
-  the server says so; otherwise "Your match on Nikah". We never make up an online status. Tapping
+  the server says so; otherwise "Your match on MyQalb". We never make up an online status. Tapping
   the name opens their profile.
 - Behind the messages: a soft teal wash with a faint pattern of eight-point stars.
 - Your messages are teal bubbles, theirs are white. Messages one after another from the same person,

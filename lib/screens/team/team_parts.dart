@@ -1,4 +1,4 @@
-/// Pieces the pages of the Nikah team share.
+/// Pieces the pages of the MyQalb team share.
 library;
 
 import 'dart:async';

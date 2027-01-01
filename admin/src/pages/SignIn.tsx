@@ -9,7 +9,7 @@ export function GateFrame({ children }: { children: ReactNode }) {
     <div className="gate">
       <section className="gate-art">
         <Arcade />
-        <div className="gate-brand"><img src="/logo.png" alt="" />Nikah Admin</div>
+        <div className="gate-brand"><img src="/logo.png" alt="" />MyQalb Admin</div>
         <div>
           <h2>Every match begins with trust.</h2>
           <p>You check the people and answer the reports. Your role decides what you can open, and everything you do here is recorded.</p>
@@ -63,7 +63,7 @@ function Enter({ email, onEmail, onForgot, error }: { email: string; onEmail: (v
   return (
     <>
       <h1>Sign in</h1>
-      <p className="muted">For the Nikah team and our scholars.</p>
+      <p className="muted">For the MyQalb team and our scholars.</p>
       {error && <div className="error" role="alert">{error}</div>}
       <Button className="wide" busy={busy === 'google'} disabled={busy !== null} onClick={() => void go('google', signIn)}>
         {busy !== 'google' && <GoogleMark />}Continue with Google

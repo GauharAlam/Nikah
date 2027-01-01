@@ -133,7 +133,7 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
         title: decision === 'changes' ? 'Ask for changes' : 'Reject this profile',
         body: decision === 'changes'
           ? 'The member sees this message and can fix their profile.'
-          : 'The member sees this message. Use it for profiles that should not be on Nikah.',
+          : 'The member sees this message. Use it for profiles that should not be on MyQalb.',
         templates: decision === 'changes' ? CHANGE_REASONS : REJECT_REASONS,
         label: 'Message to the member',
         confirm: decision === 'changes' ? 'Send back for changes' : 'Reject profile',

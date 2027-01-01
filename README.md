@@ -1,4 +1,4 @@
-# Nikah
+# MyQalb
 
 A private matrimony app for educated Muslims, made with Flutter and Firebase.
 

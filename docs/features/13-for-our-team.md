@@ -1,6 +1,6 @@
 # 13. The Team page
 
-The people who run Nikah check profiles, reports, questions and messages on their phone, in the same app members use.
+The people who run MyQalb check profiles, reports, questions and messages on their phone, in the same app members use.
 
 > **Live since build 19** (29 December 2026). The [admin website](../ADMIN_GUIDE.md) stays, and has everything else.
 

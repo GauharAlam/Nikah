@@ -501,7 +501,7 @@ class _MembershipCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      premium ? tr('Nikah Premium') : tr('Membership'),
+                      premium ? tr('MyQalb Premium') : tr('Membership'),
                       style: AppTheme.serif(20, color: Colors.white),
                     ),
                     const SizedBox(height: 2),

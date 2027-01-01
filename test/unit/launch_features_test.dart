@@ -25,6 +25,31 @@ const WardProfile member = WardProfile(
   aboutMe: 'A short introduction.',
 );
 
+/// Every answer the biodata prints is given.
+final WardProfile full = member.copyWith(
+  dateOfBirth: DateTime(1999, 3, 2),
+  children: 'Yes, not living with me',
+  marriageReadiness: 'Ready within 6 months',
+  homeState: 'Delhi',
+  country: 'India',
+  workSameAsHome: false,
+  workCity: 'Lucknow',
+  currentState: 'Uttar Pradesh',
+  currentCountry: 'India',
+  company: 'City Children\'s Hospital',
+  madhab: 'Hanafi',
+  brothers: '1',
+  sisters: '2',
+  interests: <String>[
+    'Reading books', 'Trekking', 'Travel', 'Cooking', 'Photography', 'Volunteering', 'Quran study', 'Islamic history',
+  ],
+  smoking: 'Never',
+  fitness: 'Sometimes',
+  aboutMe: 'I am a doctor and I work with children. I grew up in a close family, and I try to keep my prayers on '
+      'time. At home I like to cook, read and look after my plants. I am looking for a kind, practising person who '
+      'respects both families and wants to build a calm home together.',
+);
+
 void main() {
   tearDown(() => AppStrings.current = AppLanguage.english);
 
@@ -79,6 +104,45 @@ void main() {
       expect(BiodataPdf.localized('Name'), 'Name');
       // A typed value has no translation and is left as typed.
       expect(BiodataPdf.localized('Aligarh Muslim University'), 'Aligarh Muslim University');
+    });
+
+    test('every row has a place on the page, and every group a translation', () {
+      final Set<String> placed = <String>{
+        'Name', 'Interests', 'Contact',
+        for (final Map<String, List<String>> column in BiodataPdf.groups) ...column.values.expand((List<String> l) => l),
+      };
+      for (final (String label, _) in BiodataPdf.rows(full, includePhone: true)) {
+        expect(placed, contains(label));
+      }
+      expect(BiodataPdf.rows(full, includePhone: true), hasLength(placed.length));
+      for (final String group in BiodataPdf.groups.expand((Map<String, List<String>> c) => c.keys)) {
+        expect(AppStrings.table.containsKey(group), isTrue, reason: group);
+      }
+    });
+
+    test('a full profile stays on one page, and a very long one goes on to a second', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      Future<int> pages(WardProfile p) async => RegExp(r'/Type\s*/Page\b')
+          .allMatches(latin1.decode(
+              await BiodataPdf.build(p, appName: 'App', link: 'https://example.com', includePhone: true)))
+          .length;
+      expect(await pages(const WardProfile(displayName: 'Sara')), 1);
+      expect(await pages(full), 1);
+      // The longest text the server takes, in one piece and in many lines.
+      expect(await pages(full.copyWith(aboutMe: 'I like to read. ' * 93)), 2);
+      expect(await pages(full.copyWith(aboutMe: 'I read.\n' * 60)), greaterThan(1));
+    });
+
+    test('a name with no letter the font can print still makes a biodata', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      for (final String name in <String>['सारा ख़ान', 'Ġorġ Ĝamil', 'A' * 80]) {
+        final List<int> bytes = await BiodataPdf.build(
+          member.copyWith(displayName: name),
+          appName: 'App',
+          link: 'https://example.com',
+        );
+        expect(ascii.decode(bytes.sublist(0, 4)), '%PDF', reason: name);
+      }
     });
   });
 

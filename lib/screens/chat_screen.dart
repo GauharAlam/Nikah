@@ -293,7 +293,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ChatEnd.theirs => tr('This conversation was closed with respect. May Allah write what is best for you.'),
         ChatEnd.mine => tr('You ended this conversation.'),
         ChatEnd.idle => tr('This conversation closed after a long quiet, to make room.'),
-        ChatEnd.team => tr('Our team closed this conversation to keep Nikah safe.'),
+        ChatEnd.team => tr('Our team closed this conversation to keep MyQalb safe.'),
         ChatEnd.lapsed => tr('This match could not start in time.'),
         _ => tr('This conversation has ended.'),
       };

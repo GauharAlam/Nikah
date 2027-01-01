@@ -1255,7 +1255,7 @@ test('a legal topic goes with the legal desk and a fiqh topic with a madhab, and
   assert.equal(r.NOTIFICATION_CATEGORIES.support, 'account');
   assert.equal(r.wantsPush({ questions: false }, 'expert'), false, 'an expert may turn new questions off');
   for (const t of ['Open it to read it and answer.', 'Our team read it and sent it on.', 'Read the note from our team, then send it again.', 'Write to our team if you want to know more.']) assert.ok(r.PUSH_TEXT[t], t);
-  for (const t of ['The Nikah team replied', 'Open the chat to read it.', 'A legal expert answered your question.', 'A relationship advisor answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
+  for (const t of ['The MyQalb team replied', 'Open the chat to read it.', 'A legal expert answered your question.', 'A relationship advisor answered your question.']) assert.ok(r.PUSH_TEXT[t], t);
 });
 
 test('the team is told what to look at in a profile, and never sees an email or a number field', () => {

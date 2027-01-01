@@ -126,7 +126,7 @@ New questions, answers to read, and answers that members reported. The full flow
 ### Chat with members `/support`, `/support/:uid`
 
 **Admins only.** Members who wrote to the team from the app, the longest wait first. Open one, read it, and answer. The
-member sees *Nikah team*, never your name, and gets a notification. *No answer needed* takes it off the list. Never ask
+member sees *MyQalb team*, never your name, and gets a notification. *No answer needed* takes it off the list. Never ask
 for a password, an OTP or a UPI PIN. See [12-chat-with-our-team.md](features/12-chat-with-our-team.md).
 
 ### Questions for you `/desk`

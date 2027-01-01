@@ -1,4 +1,4 @@
-/// The member's chat with the Nikah team. See `functions/src/support.ts`.
+/// The member's chat with the MyQalb team. See `functions/src/support.ts`.
 library;
 
 const int supportTextMax = 2000;

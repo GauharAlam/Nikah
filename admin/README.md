@@ -1,4 +1,4 @@
-# Nikah Admin
+# MyQalb Admin
 
 The staff website: review profiles and documents, handle reports, look into fraud, find members,
 and, for admins, suspend, delete, give credits, manage the team and change limits.
@@ -81,5 +81,5 @@ Staff are signed out when the browser closes. The site sends `noindex` and refus
 ## Look
 
 Colours and styles are in `src/styles.css`, the menu and each page's colour in `src/nav.ts`. The
-rules are in [DESIGN.md](../docs/DESIGN.md#the-admin-website). `public/logo.png` is written by
-`python3 tool/brand/render_brand.py --sites`; do not edit it by hand.
+rules are in [DESIGN.md](../docs/DESIGN.md#the-admin-website). `public/logo.png` and
+`public/favicon.png` (the browser tab) are written by `python3 tool/brand/render_brand.py --sites`; do not edit them by hand.

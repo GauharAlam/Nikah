@@ -32,7 +32,7 @@ export const submitProfile = onCall({ memory: '512MiB' }, async (req) => {
   // A member removed by the team cannot come back with a new account.
   const typedEmail = (await db.doc(`drafts/${uid}`).get()).data()?.email;
   if (await isBanned([phone], [req.auth?.token.email as string | undefined, typedEmail])) {
-    throw new HttpsError('permission-denied', 'This number or email cannot be used to join Nikah.', { reason: 'banned' });
+    throw new HttpsError('permission-denied', 'This number or email cannot be used to join MyQalb.', { reason: 'banned' });
   }
   const sent = async (type: string) =>
     ['pending', 'under_review', 'approved'].includes((await db.doc(`accounts/${uid}/documents/${type}`).get()).data()?.status);

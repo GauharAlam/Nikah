@@ -11,7 +11,7 @@ const REFRESH_MS = 60000;
 
 /**
  * Members who wrote to the team, the longest wait first. Admins only. The
- * member sees "Nikah team", never who answered; the audit log keeps that, and
+ * member sees "MyQalb team", never who answered; the audit log keeps that, and
  * each time a conversation is opened.
  */
 export function Support() {
@@ -37,7 +37,7 @@ export function Support() {
     <div className="stack">
       <PageHead
         title="Chat with members"
-        intro={<>Members write here from the app. They see "Nikah team", never your name.{waiting > 0 && <> <b>{waiting} waiting.</b></>}</>}
+        intro={<>Members write here from the app. They see "MyQalb team", never your name.{waiting > 0 && <> <b>{waiting} waiting.</b></>}</>}
         actions={<Button small busy={list.loading && !!list.data} onClick={() => void after()}>Refresh</Button>}
       />
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
@@ -111,7 +111,7 @@ function Thread({ thread, onChange }: { thread: SupportThread; onChange: () => P
         {chat.data?.messages.map((m) => (
           <div key={m.id} className={`talk-msg ${m.from}`}>
             <p>{m.text}</p>
-            <small>{m.from === 'team' ? 'Nikah team · ' : ''}{fmtTime(m.at)}</small>
+            <small>{m.from === 'team' ? 'MyQalb team · ' : ''}{fmtTime(m.at)}</small>
           </div>
         ))}
         <div ref={end} />

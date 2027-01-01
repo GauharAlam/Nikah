@@ -93,7 +93,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 }
 
 /// How each kind of notification looks: its label, icon and colours. One from
-/// the team has no icon, and wears the Nikah logo.
+/// the team has no icon, and wears the MyQalb logo.
 ({String label, IconData? icon, Color bg, Color fg}) _look(NotificationType type) => switch (type) {
       NotificationType.match =>
         (label: 'Match', icon: Icons.people_alt_outlined, bg: AppTheme.brandSoft, fg: AppTheme.brand),
@@ -119,7 +119,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         (label: 'Question', icon: Icons.question_answer_rounded, bg: AppTheme.brandSoft, fg: AppTheme.brand),
       NotificationType.team =>
         (label: 'Team', icon: Icons.fact_check_outlined, bg: AppTheme.midnight, fg: AppTheme.moonlight),
-      NotificationType.system => (label: 'From Nikah', icon: null, bg: AppTheme.night, fg: AppTheme.brand),
+      NotificationType.system => (label: 'From MyQalb', icon: null, bg: AppTheme.night, fg: AppTheme.brand),
     };
 
 /// The logo, and how many are new.

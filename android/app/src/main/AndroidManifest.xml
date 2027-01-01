@@ -10,7 +10,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:label="Nikah"
+        android:label="MyQalb"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -35,7 +35,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- A shared profile link, https://nikah-prod.web.app/p/<id>. The page's
-                 "Open in Nikah" button always reaches the app; tapping the link
+                 "Open in MyQalb" button always reaches the app; tapping the link
                  itself opens the app directly once assetlinks.json holds the
                  app's signing fingerprint (see docs/DEPLOYMENT.md). -->
             <intent-filter android:autoVerify="true">
@@ -50,7 +50,7 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- How a push looks on the phone: the Nikah logo, the brand teal, and
+        <!-- How a push looks on the phone: the MyQalb logo, the brand teal, and
              the channel MainActivity makes. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

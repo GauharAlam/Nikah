@@ -1,6 +1,6 @@
 # Platforms
 
-Where Nikah runs today, and what is in each platform folder.
+Where MyQalb runs today, and what is in each platform folder.
 
 | Platform | State | Folder |
 |---|---|---|
@@ -24,7 +24,7 @@ two done halfway.
 | | |
 |---|---|
 | App ID | `com.gauharalam.nikah`. **It can never change after the first Play Store release** |
-| Name on the phone | Nikah |
+| Name on the phone | MyQalb |
 | Version | In `pubspec.yaml`, for example `1.0.0+12`. The number after `+` is the build |
 | Java | 17 |
 
@@ -104,7 +104,7 @@ These are passed with `--dart-define=NAME=value`:
 | `EMULATOR_HOST` | Where the local Firebase is | `10.0.2.2`, right for an Android emulator |
 | `APP_LINK` | Where "get the app" goes | A fake example link |
 | `SHARE_SITE` | The website for shared profiles | `https://nikah-prod.web.app` |
-| `SUPPORT_EMAIL` | The help email | A fake example address |
+| `SUPPORT_EMAIL` | The help email | `myqalbapp@gmail.com` |
 | `TERMS_URL`, `PRIVACY_URL` | The legal pages | A fake example link |
 | `BLOCK_SCREENSHOTS` | `true` blocks screenshots | Screenshots allowed |
 

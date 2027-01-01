@@ -970,7 +970,7 @@ void main() {
       await showRouted(tester, const SettingsScreen());
       final Finder last = find.byKey(const Key('export_data'));
       const List<String> gone = <String>[
-        'Partner preferences', 'Safety Centre', 'Edit Biodata', 'About Nikah', 'Mask my profile', 'Show my caste',
+        'Partner preferences', 'Safety Centre', 'Edit Biodata', 'About MyQalb', 'Mask my profile', 'Show my caste',
       ];
       for (int i = 0; i < 20 && last.evaluate().isEmpty; i++) {
         for (final String g in gone) {

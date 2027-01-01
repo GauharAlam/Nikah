@@ -6,7 +6,7 @@ import '../../models/team_work.dart';
 import '../core/feature_controller.dart';
 import '../session/session_controller.dart';
 
-/// What waits for the Nikah team. Loaded only for someone with a role, and
+/// What waits for the MyQalb team. Loaded only for someone with a role, and
 /// again when a notification says something came, or after a decision.
 class TeamController extends FeatureController {
   TeamController(super.backend, super.report, this._session);

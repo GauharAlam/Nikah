@@ -1,4 +1,4 @@
-// The member's chat with the Nikah team. Open to everyone signed in, also
+// The member's chat with the MyQalb team. Open to everyone signed in, also
 // before their profile is live.
 import 'dart:async';
 
@@ -101,7 +101,7 @@ class _SupportScreenState extends State<SupportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(tr('Nikah team'), style: AppTheme.ts(16, FontWeight.w800, color: AppTheme.slate900)),
+                  Text(tr('MyQalb team'), style: AppTheme.ts(16, FontWeight.w800, color: AppTheme.slate900)),
                   Text(
                     tr('We answer as soon as we can'),
                     maxLines: 1,

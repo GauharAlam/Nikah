@@ -204,7 +204,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       if (match.maritalStatus.isNotEmpty) match.maritalStatus,
       '',
       // Opens the profile in the app, or offers the download. The page itself shows nothing about them.
-      trArgs('See their profile on Nikah: {link}', <String, Object>{'link': '${AppConfig.shareSite}/p/${match.id}'}),
+      trArgs('See their profile on MyQalb: {link}', <String, Object>{'link': '${AppConfig.shareSite}/p/${match.id}'}),
     ].join('\n');
     unawaited(SharePlus.instance.share(ShareParams(text: summary)));
   }

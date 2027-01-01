@@ -1,4 +1,4 @@
-/* Nikah landing page. Every colour below is a token from lib/theme/app_theme.dart
+/* MyQalb landing page. Every colour below is a token from lib/theme/app_theme.dart
    (teal and gold), under the same name, so the site and the app stay one brand. */
 
 @font-face { font-family: 'DM Serif Display'; src: url('fonts/DMSerifDisplay-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
@@ -155,9 +155,9 @@ button { font: inherit; }
 .screen > img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ── Home: the hero ────────────────────────────────────────────────────
-   Two arches slide together and make a door, like the logo. The door is cut
+   Two arches slide together and make a door. The door is cut
    through to the light page below, and the app stands in it. --u is one unit
-   of the logo's own drawing. */
+   of the arches' own drawing. */
 .hero { position: relative; color: rgba(255, 255, 255, 0.8); background: linear-gradient(180deg, #042322 0%, var(--night) 45%, #0E4F4B 100%); overflow: clip; }
 .hero-in { --u: 2.55px; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 200); gap: 24px; align-items: end; padding-top: 104px; }
 .hero-text { position: relative; z-index: 2; align-self: center; padding: 20px 0 90px; }

@@ -1,4 +1,4 @@
-// Quick start: the few details needed to look around Nikah before making a
+// Quick start: the few details needed to look around MyQalb before making a
 // full profile. Name, email, a verified mobile number when that is switched on
 // (otherwise optional), who they are looking for, who the profile is for, and
 // that person's date of birth. Someone too young to marry goes no further. The
@@ -188,7 +188,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 child: IconTile(Icons.waving_hand_outlined, dark: true),
               ),
               const SizedBox(height: 14),
-              Text(tr('Welcome to Nikah'), style: AppTheme.serif(30, color: AppTheme.night, height: 1.15)),
+              Text(tr('Welcome to MyQalb'), style: AppTheme.serif(30, color: AppTheme.night, height: 1.15)),
               const SizedBox(height: 6),
               Text(
                 _returning
@@ -345,7 +345,7 @@ class _TooYoungCard extends StatelessWidget {
                       Text(rule, style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.danger, height: 1.4)),
                       const SizedBox(height: 4),
                       Text(
-                        tr('You cannot use Nikah yet. Our team also checks the date on the ID.'),
+                        tr('You cannot use MyQalb yet. Our team also checks the date on the ID.'),
                         style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate700, height: 1.4),
                       ),
                     ],

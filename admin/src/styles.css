@@ -5,85 +5,86 @@
 
 @font-face { font-family: 'Display'; src: url('/fonts/DMSerifDisplay-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 
-/* Nikah Admin.
-   Colour says which job you are doing, not just "this is Nikah":
-     review = green (the brand), safety = magenta, people = indigo,
+/* MyQalb Admin.
+   Colour says which job you are doing, not just "this is MyQalb":
+     review = teal (the brand), safety = magenta, people = indigo,
      business = orange, system = slate. Set by [data-area], see src/nav.ts.
    Red, amber and green badges are kept for states, and always carry words.
    The three chart colours (review, people, safety) were checked for colour
-   blindness on both surfaces. src/theme.ts sets data-theme. */
+   blindness on both surfaces. Teal, gold and the dark teal are the app's own
+   (lib/theme/app_theme.dart); gold is only for the banner and the sign-in page. src/theme.ts sets data-theme. */
 :root {
-  --bg: #f4f7f5;
+  --bg: #f5f9f8;
   --surface: #ffffff;
-  --surface-2: #f0f4f2;
-  --border: #e1e8e4;
-  --border-strong: #c9d4ce;
-  --text: #13201b;
-  --text-2: #46544e;
-  --text-3: #66746e;
+  --surface-2: #edf3f2;
+  --border: #dce6e4;
+  --border-strong: #c3d0ce;
+  --text: #0a1f1e;
+  --text-2: #415553;
+  --text-3: #5e706e;
 
-  --brand: #14794a;
-  --brand-hover: #0f6139;
-  --brand-soft: #e3f3ea;
+  --brand: #0b6b65;
+  --brand-hover: #095550;
+  --brand-soft: #e3f3f0;
   --on-brand: #ffffff;
 
-  --ok: #14794a;        --ok-soft: #e3f3ea;
+  --ok: #2b7549;        --ok-soft: #e4f3ea;
   --warn: #8f5a00;      --warn-soft: #fdf1d8;
   --danger: #b92c2c;    --danger-soft: #fdeaea;  --danger-solid: #c53434;
   --info: #3a4fb8;      --info-soft: #e9edfc;
 
-  --review: #14794a;    --review-soft: #e3f3ea;    --review-mark: #1d8a4e;
-  --safety: #8c3a85;    --safety-soft: #f8eaf6;    --safety-mark: #a3479b;
-  --people: #3a4fb8;    --people-soft: #e9edfc;    --people-mark: #4a63d8;
+  --review: #0b6b65;    --review-soft: #e3f3f0;    --review-mark: #0d968b;
+  --safety: #8c3a85;    --safety-soft: #f8eaf6;    --safety-mark: #8c2f84;
+  --people: #3a4fb8;    --people-soft: #e9edfc;    --people-mark: #3f57cc;
   --business: #9a5210;  --business-soft: #fcefe2;  --business-mark: #c26a12;
   --system: #4b5a61;    --system-soft: #eaeff1;    --system-mark: #6b7c84;
 
-  /* The deep green of the logo: the banner and the sign-in page, in both themes. */
-  --deep: #0c2c17;
-  --deep-2: #14532b;
-  --leaf: #c5eea0;
+  /* The dark teal and gold of the logo: the banner and the sign-in page, in both themes. */
+  --deep: #06302f;
+  --deep-2: #12625d;
+  --gold: #f7cb73;
 
-  --sk-base: #e6ece9;
-  --sk-shine: #f5f8f6;
-  --scrim: rgba(12, 28, 22, 0.45);
-  --shadow: 0 1px 2px rgba(19, 32, 27, 0.05);
-  --shadow-lift: 0 2px 4px rgba(19, 32, 27, 0.05), 0 12px 28px rgba(19, 32, 27, 0.1);
+  --sk-base: #e2ebe9;
+  --sk-shine: #f3f8f7;
+  --scrim: rgba(4, 35, 34, 0.45);
+  --shadow: 0 1px 2px rgba(10, 31, 30, 0.05);
+  --shadow-lift: 0 2px 4px rgba(10, 31, 30, 0.05), 0 12px 28px rgba(10, 31, 30, 0.1);
   --radius: 16px;
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg: #0f171a;
-  --surface: #172124;
-  --surface-2: #1f2b2f;
-  --border: #28363b;
-  --border-strong: #3b4c52;
-  --text: #e8f0ed;
-  --text-2: #b4c2be;
-  --text-3: #8b9b97;
+  --bg: #0c1918;
+  --surface: #142423;
+  --surface-2: #1c2f2d;
+  --border: #263c3a;
+  --border-strong: #395350;
+  --text: #e6f1ef;
+  --text-2: #b2c4c1;
+  --text-3: #8b9f9c;
 
-  --brand: #4cc38a;
-  --brand-hover: #6fd6a3;
-  --brand-soft: #173328;
-  --on-brand: #06210f;
+  --brand: #5cc4b9;
+  --brand-hover: #7fd3ca;
+  --brand-soft: #12332f;
+  --on-brand: #042322;
 
-  --ok: #6fd6a3;        --ok-soft: #173328;
+  --ok: #7ccf9c;        --ok-soft: #17331f;
   --warn: #e9b55a;      --warn-soft: #33280f;
   --danger: #f28b8b;    --danger-soft: #3a1d1f;
   --info: #a3b3f7;      --info-soft: #20294a;
 
-  --review: #6fd6a3;    --review-soft: #173328;    --review-mark: #35a869;
-  --safety: #dd92d5;    --safety-soft: #35203a;    --safety-mark: #c468bb;
+  --review: #7fd3ca;    --review-soft: #12332f;    --review-mark: #45c2b6;
+  --safety: #dd92d5;    --safety-soft: #35203a;    --safety-mark: #cf5fa6;
   --people: #a3b3f7;    --people-soft: #20294a;    --people-mark: #6f86ec;
   --business: #e5a163;  --business-soft: #36261a;  --business-mark: #cc7a2c;
   --system: #a9b9bf;    --system-soft: #253338;    --system-mark: #7f9199;
 
-  --deep: #0d2a18;
-  --deep-2: #164a2b;
+  --deep: #06302f;
+  --deep-2: #0f4f4b;
 
-  --sk-base: #202c30;
-  --sk-shine: #2b3a3f;
-  --scrim: rgba(4, 9, 11, 0.62);
+  --sk-base: #1d302e;
+  --sk-shine: #284240;
+  --scrim: rgba(2, 12, 12, 0.62);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-lift: 0 10px 28px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
@@ -226,14 +227,14 @@ input[type='checkbox'] { accent-color: var(--brand); width: 16px; height: 16px; 
   position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
   padding: 28px 30px; border-radius: 20px; color: #fff; background: linear-gradient(100deg, var(--deep) 30%, var(--deep-2));
 }
-.banner .arcade { position: absolute; right: 0; top: 14px; height: 100%; width: 62%; color: var(--leaf); opacity: 0.2; -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%); mask-image: linear-gradient(90deg, transparent, #000 55%); }
+.banner .arcade { position: absolute; right: 0; top: 14px; height: 100%; width: 62%; color: var(--gold); opacity: 0.2; -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%); mask-image: linear-gradient(90deg, transparent, #000 55%); }
 .banner > :not(.arcade) { position: relative; }
 .banner h1 { font-family: 'Display', Georgia, serif; font-weight: 400; font-size: 34px; letter-spacing: 0; }
-.banner p { margin: 6px 0 0; color: #d5e6d8; font-size: 14.5px; }
+.banner p { margin: 6px 0 0; color: #c9e2de; font-size: 14.5px; }
 .banner .btn { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
 .banner .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
-.banner .btn.leaf { background: var(--leaf); border-color: var(--leaf); color: var(--deep); }
-.banner .btn.leaf:hover:not(:disabled) { background: #d8f5bd; }
+.banner .btn.gold { background: var(--gold); border-color: var(--gold); color: var(--deep); }
+.banner .btn.gold:hover:not(:disabled) { background: #fce3ae; }
 
 .todo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1200px) { .todo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -444,10 +445,10 @@ button.photo:hover { box-shadow: 0 0 0 3px var(--border-strong); }
 
 /* ── How an announcement looks on a phone ───────────────────────────────── */
 .phone { padding: 20px 16px 26px; border-radius: 20px; background: linear-gradient(160deg, var(--deep), var(--deep-2)); position: relative; overflow: hidden; min-height: 230px; }
-.phone .arcade { position: absolute; inset: auto 0 0; height: 60%; width: 100%; color: var(--leaf); opacity: 0.14; }
-.push { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 12px; padding: 14px; border-radius: 18px; background: #fff; color: #13201b; }
+.phone .arcade { position: absolute; inset: auto 0 0; height: 60%; width: 100%; color: var(--gold); opacity: 0.14; }
+.push { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 12px; padding: 14px; border-radius: 18px; background: #fff; color: #0a1f1e; }
 .push img { grid-row: span 3; width: 34px; height: 34px; border-radius: 9px; }
-.push small { color: #66746e; }
+.push small { color: #5e706e; }
 .push span { overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* ── States ─────────────────────────────────────────────────────────────── */
@@ -500,12 +501,12 @@ dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
 /* ── Sign in ────────────────────────────────────────────────────────────── */
 .gate { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: var(--surface); }
 .gate-art { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: clamp(40px, 11vh, 120px); padding: 44px 52px; color: #fff; background: linear-gradient(165deg, var(--deep) 35%, var(--deep-2)); }
-.gate-art .arcade { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44%; color: var(--leaf); opacity: 0.3; }
+.gate-art .arcade { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44%; color: var(--gold); opacity: 0.3; }
 .gate-art > :not(.arcade) { position: relative; }
 .gate-brand { display: flex; align-items: center; gap: 13px; font-family: 'Display', Georgia, serif; font-size: 25px; }
-.gate-brand img { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 0 0 1px rgba(197, 238, 160, 0.3); }
+.gate-brand img { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 0 0 1px rgba(247, 203, 115, 0.35); }
 .gate-art h2 { font-family: 'Display', Georgia, serif; font-weight: 400; font-size: clamp(34px, 3.6vw, 52px); line-height: 1.1; max-width: 12ch; }
-.gate-art p { margin: 16px 0 0; max-width: 42ch; color: #d5e6d8; font-size: 15.5px; }
+.gate-art p { margin: 16px 0 0; max-width: 42ch; color: #c9e2de; font-size: 15.5px; }
 .gate-form { display: grid; place-items: center; padding: 40px 28px; overflow-y: auto; }
 .gate-box { width: min(390px, 100%); display: grid; gap: 18px; }
 .gate-box h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
