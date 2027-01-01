@@ -89,3 +89,11 @@ export function eventGroup(type: string): 'browsing' | 'proposals' | 'chats' | '
   if (['deck_shown', 'profile_opened', 'profile_passed', 'profile_saved', 'profile_unsaved'].includes(type)) return 'browsing';
   return 'account';
 }
+
+/** The colour of a staff action in the audit log: green lets someone in or back, red takes something away, amber pauses it. */
+export function actionTone(action: string): 'ok' | 'danger' | 'warn' | 'plain' {
+  if (/approve|accept|publish|promoted|release|unsuspend|lifted|hold_off|dismiss/.test(action)) return 'ok';
+  if (/reject|suspend|banned|removed?$|deleted?$|uphold|chat_closed|role_none/.test(action)) return 'danger';
+  if (/hold|changes$|resubmit|return|decline|cleared|withdrawn/.test(action)) return 'warn';
+  return 'plain';
+}

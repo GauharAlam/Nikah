@@ -185,12 +185,12 @@ function AgentList() {
                             : a.invited ? <Badge tone="warn">Invited, not signed in yet</Badge> : <Badge tone="ok">Active</Badge>}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="People">
                         {a.joined} said yes
                         <div className="muted">{a.waiting} waiting · {a.refused} said no</div>
                       </td>
-                      <td>{a.points}<div className="muted">{a.live} live for a week</div></td>
-                      <td className="nowrap">{fmtDate(a.addedAt)}</td>
+                      <td data-label="Points">{a.points}<div className="muted">{a.live} live for a week</div></td>
+                      <td className="nowrap" data-label="Since">{fmtDate(a.addedAt)}</td>
                       <td>
                         <div className="actions">
                           {a.joined > 0 && <Button small onClick={() => setOpen(open?.uid === a.uid ? null : a)}>{open?.uid === a.uid ? 'Hide people' : 'People'}</Button>}
@@ -230,8 +230,8 @@ function Brought({ agent }: { agent: Agent }) {
                 <tr key={p.uid}>
                   <td><Person name={p.name} to={`/members/${p.uid}`}><span className="faint">{p.city}</span></Person></td>
                   <td><Badge tone={STEP[p.step][0]}>{STEP[p.step][1]}</Badge></td>
-                  <td className="nowrap">{fmtDate(p.joinedAt)}</td>
-                  <td>{p.points}</td>
+                  <td className="nowrap" data-label="Said yes">{fmtDate(p.joinedAt)}</td>
+                  <td data-label="Points">{p.points}</td>
                 </tr>
               ))}
             </tbody>

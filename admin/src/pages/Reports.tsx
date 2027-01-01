@@ -84,7 +84,7 @@ export function Reports() {
                 <Badge tone={level.tone}>{level.label}{level.label === 'Check' ? '' : ' priority'}</Badge>
               </div>
             </div>
-            {r.details ? <p className="quote">{r.details}</p> : <p className="muted" style={{ margin: 0 }}>No details given.</p>}
+            {r.details ? <p className="quote said">{r.details}</p> : <p className="muted" style={{ margin: 0 }}>No details given.</p>}
             <div className="actions">
               <Button small variant="danger" busy={busy === `uphold-${r.id}`} disabled={!!busy} onClick={() => void resolve(r, 'uphold')}>Uphold</Button>
               <Button small busy={busy === `dismiss-${r.id}`} disabled={!!busy} onClick={() => void resolve(r, 'dismiss')}>Dismiss</Button>

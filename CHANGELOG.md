@@ -21,6 +21,16 @@ for build 20.
   pages.
 - **The admin website is teal and gold,** like the app and the logo. It was green. The colours of the other jobs stay.
 
+**Admin website** (ready, not live yet)
+- **A new look on every page.** A dark teal menu with a gold star pattern, a coloured top on each page with its icon in a star,
+  new titles, buttons, tags, forms and windows. In light and dark.
+- **The dashboard is new.** The plain bars are gone. The last 14 days are one large line with three tabs, members are
+  stars in the colour of their state, and how far members get is a river that gets narrower.
+- **Fraud & risk** shows everyone on the list as stars on a line from 0 to 100, and a member's page shows the score as a ring.
+- **Announcements** show the message on a phone's lock screen before it is sent.
+- **The audit log has colours:** green for a yes, red for a no, amber for a wait.
+- **On a phone** lists are cards with words beside the numbers. On a small laptop no button is cut off any more.
+
 **Landing website**
 - A refresh on Inside the app, How it works, Family, Safety or FAQ opens the home page.
 - The preview picture of a shared link comes from `myqalbapp.com`.

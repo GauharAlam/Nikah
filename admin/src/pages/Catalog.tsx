@@ -40,7 +40,7 @@ function Products() {
     <div className="card">
       <div className="card-head"><h2>Products</h2></div>
       <div className="table-wrap">
-        <table>
+        <table className="shelf">
           <thead><tr><th>Store id</th><th>Kind</th><th>Gives</th><th>Shown in the app</th><th /></tr></thead>
           <tbody>
             {rows.map(([id, p], i) => (
@@ -51,7 +51,7 @@ function Products() {
                     {KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
                 </td>
-                <td>
+                <td data-label="Gives">
                   {p.kind === 'credits' && <input className="input" type="number" min={1} max={500} value={p.credits ?? 1} onChange={(e) => set(i, { credits: Number(e.target.value) })} style={{ width: 80 }} aria-label="Credits" />}
                   {p.kind !== 'credits' && p.kind !== 'subscription' && (
                     <span className="actions">
@@ -61,7 +61,7 @@ function Products() {
                   )}
                   <div className="faint">{grants(p)}</div>
                 </td>
-                <td><input type="checkbox" aria-label={`Show ${id}`} checked={p.active !== false} onChange={(e) => set(i, { active: e.target.checked })} /></td>
+                <td data-label="Shown in the app"><input type="checkbox" aria-label={`Show ${id}`} checked={p.active !== false} onChange={(e) => set(i, { active: e.target.checked })} /></td>
                 <td><Button small variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button></td>
               </tr>
             ))}
@@ -104,17 +104,17 @@ function Universities() {
           Added here, a university appears in the app&rsquo;s pickers and gets a seal with its short form. A logo image still needs a new app.
         </p>
         {added.length > 0 && (
-          <table>
+          <div className="table-wrap"><table className="shelf">
             <thead><tr><th>Name</th><th>Short form</th><th>Group</th><th /></tr></thead>
             <tbody>
               {added.map((u, i) => (
                 <tr key={u.name}>
-                  <td>{u.name}</td><td className="mono">{u.code}</td><td>{u.group}</td>
+                  <td>{u.name}</td><td className="mono" data-label="Short form">{u.code}</td><td data-label="Group">{u.group}</td>
                   <td><Button small variant="ghost" onClick={() => setAdded(added.filter((_, j) => j !== i))}>Remove</Button></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         <div className="actions" style={{ flexWrap: 'wrap' }}>
           <input className="input" placeholder="Integral University" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-label="University name" style={{ flex: '2 1 220px' }} />

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 // Small line icons. Decorative: the text beside each one carries the meaning,
 // so they are hidden from screen readers.
 const PATHS: Record<string, string> = {
@@ -50,17 +52,25 @@ export function Icon({ name }: { name: keyof typeof PATHS | string }) {
   );
 }
 
-/**
- * The interlaced arches of the logo, side by side, as a row of arcades. The one
- * ornament of this site: the sign-in page and the dashboard's banner. [top]
- * keeps the points in view where the space is low and wide.
- */
-export function Arcade({ top = false }: { top?: boolean }) {
-  // Each arch is two bays wide and starts one bay after the last, so they cross as in the logo.
-  const arch = (x: number) => `M${x} 200V96C${x} 52 ${x + 26} 26 ${x + 50} 8C${x + 74} 26 ${x + 100} 52 ${x + 100} 96V200`;
+/** The star pattern of the logo's world, the one ornament of this site: gold on the dark teal, and in the page's own colour behind its title. */
+export function Lattice({ className = '' }: { className?: string }) {
+  const id = useId();
   return (
-    <svg className="arcade" viewBox="0 0 600 200" preserveAspectRatio={top ? 'xMidYMin slice' : 'xMidYMax slice'} fill="none" aria-hidden="true" focusable="false">
-      {Array.from({ length: 13 }, (_, i) => <path key={i} d={arch(i * 50 - 50)} stroke="currentColor" strokeWidth="5" />)}
+    <svg className={`lattice ${className}`} aria-hidden="true" focusable="false">
+      <pattern id={id} width="60" height="60" patternUnits="userSpaceOnUse">
+        <path fill="none" stroke="currentColor" d="M60 30L51.2 38.8V51.2H38.8L30 60L21.2 51.2H8.8V38.8L0 30L8.8 21.2V8.8H21.2L30 0L38.8 8.8H51.2V21.2ZM42.6 30L38.9 33.7V38.9H33.7L30 42.6L26.3 38.9H21.1V33.7L17.4 30L21.1 26.3V21.1H26.3L30 17.4L33.7 21.1H38.9V26.3Z" />
+      </pattern>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/** One star of the pattern, drawn inside another: where a list has nothing to show. */
+export function Star() {
+  const d = 'M60 30L51.2 38.8V51.2H38.8L30 60L21.2 51.2H8.8V38.8L0 30L8.8 21.2V8.8H21.2L30 0L38.8 8.8H51.2V21.2Z';
+  return (
+    <svg className="star" viewBox="-2 -2 64 64" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={d} /><path d={d} transform="translate(30 30) rotate(22.5) scale(.66) translate(-30 -30)" /><path d={d} transform="translate(30 30) scale(.3) translate(-30 -30)" fill="currentColor" />
     </svg>
   );
 }

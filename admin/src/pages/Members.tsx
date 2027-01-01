@@ -187,7 +187,7 @@ function MemberTable({ members, select }: { members: MemberSummary[]; select?: S
   const all = select && ids.length > 0 && ids.every((id) => select.selected.has(id));
   return (
     <div className="table-wrap">
-      <table>
+      <table className={select ? 'ticks' : undefined}>
         <thead>
           <tr>
             {select && (
@@ -222,7 +222,7 @@ function MemberTable({ members, select }: { members: MemberSummary[]; select?: S
                   {m.disabled && <Badge tone="danger">Sign-in disabled</Badge>}
                 </div>
               </td>
-              <td className="nowrap">{fmtDate(m.createdAt)}</td>
+              <td className="nowrap" data-label="Joined">{fmtDate(m.createdAt)}</td>
             </tr>
           ))}
         </tbody>

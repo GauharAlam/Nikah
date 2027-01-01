@@ -13,7 +13,7 @@ import {
 import { initial } from '../people';
 import { useStaff } from '../session';
 import { LegalCard } from './Legal';
-import { LEVEL_TONE, RiskMeter } from './Risk';
+import { LEVEL_TONE, RiskDial } from './Risk';
 
 const PROVIDER: Record<string, string> = { 'google.com': 'Google', phone: 'Phone', password: 'Email' };
 
@@ -116,7 +116,7 @@ function HistoryCard({ uid }: { uid: string }) {
       </div>
       {events && (shown.length === 0 ? <p className="muted card-pad" style={{ margin: 0 }}>Nothing here yet.</p> : (
         <div className="table-wrap">
-          <table>
+          <table className="timeline">
             <thead><tr><th>When</th><th>What</th></tr></thead>
             <tbody>
               {shown.map((e) => (
@@ -146,16 +146,15 @@ function RiskCard({ m }: { m: MemberFile }) {
   const s = m.risk.signals;
   return (
     <div className="card card-pad">
-      <div className="actions" style={{ justifyContent: 'space-between' }}>
-        <h2>Risk</h2>
-        <Badge tone={LEVEL_TONE[m.risk.level]}>{m.risk.level}</Badge>
+      <div className="risk-top">
+        <RiskDial score={m.risk.score} level={m.risk.level} />
+        <div>
+          <h2>Risk <Badge tone={LEVEL_TONE[m.risk.level]}>{m.risk.level}</Badge></h2>
+          {m.risk.reasons.length > 0
+            ? <div className="chips">{m.risk.reasons.map((r) => <Badge key={r}>{r}</Badge>)}</div>
+            : <p className="muted">Nothing stands out.</p>}
+        </div>
       </div>
-      <div className="actions" style={{ margin: '8px 0 12px' }}>
-        <span className="score">{m.risk.score}</span><RiskMeter score={m.risk.score} level={m.risk.level} number={false} />
-      </div>
-      {m.risk.reasons.length > 0
-        ? <div className="chips">{m.risk.reasons.map((r) => <Badge key={r}>{r}</Badge>)}</div>
-        : <p className="muted" style={{ margin: 0 }}>Nothing stands out.</p>}
       <dl className="facts" style={{ marginTop: 14 }}>
         <dt>Reports</dt><dd>{s.openReports} open, {s.upheldReports} upheld</dd>
         <dt>Blocked by</dt><dd>{s.blockedBy} member{s.blockedBy === 1 ? '' : 's'}</dd>
@@ -364,8 +363,8 @@ function ChatsCard({ m, self, onDone }: { m: MemberFile; self: boolean; onDone: 
               {chats.map((c) => (
                 <tr key={c.other}>
                   <td><Link to={`/members/${c.other}`}>{c.otherName ?? c.other.slice(0, 8)}</Link>{c.status === 'waiting' && <div className="faint">Waiting for room</div>}</td>
-                  <td className="nowrap">{c.openedAt ? fmtDate(c.openedAt) : ''}</td>
-                  <td className="nowrap">{c.lastMessageAt ? ago(c.lastMessageAt) : 'None yet'}</td>
+                  <td className="nowrap" data-label="Since">{c.openedAt ? fmtDate(c.openedAt) : ''}</td>
+                  <td className="nowrap" data-label="Last message">{c.lastMessageAt ? ago(c.lastMessageAt) : 'None yet'}</td>
                   <td>{!self && <Button small variant="danger" busy={busy === c.other} onClick={() => void close(c.other, c.otherName ?? 'this member')}>Close</Button>}</td>
                 </tr>
               ))}
@@ -491,7 +490,7 @@ function AuditCard({ m }: { m: MemberFile }) {
       <div className="card-head"><h2>Staff actions on this member</h2></div>
       {m.audit.length === 0 ? <p className="muted card-pad" style={{ margin: 0 }}>None yet.</p> : (
         <div className="table-wrap">
-          <table>
+          <table className="timeline">
             <thead><tr><th>When</th><th>What</th></tr></thead>
             <tbody>
               {m.audit.map((e) => (

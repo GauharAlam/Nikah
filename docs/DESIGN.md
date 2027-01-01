@@ -174,10 +174,15 @@ are doing**:
 - The menu, page icon and charts of a page all use its colour. It is set once, in [nav.ts](../admin/src/nav.ts).
 - **Red, amber and green tags are for states only** (rejected, waiting, approved), and always have words. Red
   buttons inside lists are pale. The window that asks "are you sure" has the strong red one.
-- **Gold** is only for the dashboard banner and the sign-in page, on dark teal.
-- **One ornament:** two crossing arches. Only on the sign-in page, the dashboard banner, the
-  announcement preview and empty lists.
-- **Letters:** Plus Jakarta Sans everywhere. DM Serif Display only for the name, the greeting and the sign-in page.
+- **Gold** is only used on dark teal: the menu, the dashboard banner and the sign-in page.
+- **One ornament:** the star with eight points. As a pattern it is behind the menu, the banner, the sign-in page and the top of
+  every page. Alone it holds the page icon, and it stands for a member in the charts. It is `Lattice` and `Star` in
+  [icons.tsx](../admin/src/components/icons.tsx), and `--star` in the styles. Do not add a second ornament.
+- **Letters:** DM Serif Display for titles: the page, the cards, the windows and empty lists. Plus Jakarta Sans for all the
+  rest. Numbers in lists are never in the serif.
+- **Charts** say their numbers in words too, and a screen reader gets a table or a list. Today is a dashed line, because the day is not over.
+- **Movement** is short, and plays once when a page opens. Someone who asked their computer for less movement gets none.
+- **On a phone** a row of a list becomes a card. A number alone needs a `data-label` on its cell, or nobody knows what it is.
 - **Light and dark** follow the computer. The button at the top right changes it, and the browser remembers.
 - Text has a contrast of at least 4.5 to 1 in both. The three chart colours were checked for colour blindness.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeEvent, eventGroup, type HistoryEvent } from './history';
+import { actionTone, describeEvent, eventGroup, type HistoryEvent } from './history';
 
 const ev = (type: string, extra: Partial<HistoryEvent> = {}): HistoryEvent => ({
   id: 'e', type, at: 0, other: 'abcdefghijkl', otherName: 'Sara', data: {}, ...extra,
@@ -31,5 +31,15 @@ describe('member history', () => {
     expect(eventGroup('proposal_expired')).toBe('proposals');
     expect(eventGroup('contact_shared')).toBe('chats');
     expect(eventGroup('purchase')).toBe('account');
+  });
+});
+
+describe('audit log', () => {
+  it('colours an action by what it does to someone', () => {
+    const of = (tone: string, ...actions: string[]) => actions.forEach((a) => expect([a, actionTone(a)]).toEqual([a, tone]));
+    of('ok', 'profile_approve', 'member_unsuspended', 'hold_released', 'ban_lifted', 'legal_hold_off', 'report_dismiss', 'qa_answer_published');
+    of('danger', 'profile_reject', 'member_suspended', 'member_banned', 'member_deleted', 'bulk_delete', 'photo_removed', 'report_uphold', 'role_none');
+    of('warn', 'hold_placed', 'legal_hold_on', 'profile_changes', 'document_resubmit', 'field_cleared', 'agent_invite_withdrawn', 'qa_return');
+    of('plain', 'limits_changed', 'products_changed', 'support_read', 'document_viewed', 'role_admin', 'deletion_resumed', 'scholar_add');
   });
 });

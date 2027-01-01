@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { api, type LimitRule, type LimitValue } from '../api';
+import { Icon } from '../components/icons';
 import { Badge, Button, ErrorBox, PageHead, useAction, useLoad, SkPage, SkPanel, SkTable } from '../components/ui';
 
 /** Every limit in functions/src/rules.ts, grouped and explained. */
-const GROUPS: { title: string; keys: [string, string, string][] }[] = [
+const GROUPS: { title: string; icon: string; keys: [string, string, string][] }[] = [
   {
-    title: 'Updates and maintenance',
+    title: 'Updates and maintenance', icon: 'settings',
     keys: [
       ['maintenance', 'Maintenance mode', 'On: everyone using the app sees a "back shortly" screen until you turn it off. Nothing is lost.'],
       ['minAppBuild', 'Oldest app build allowed', 'Older builds must update before they can be used. The build is the number after + in the app version, for example 9 in 1.0.0+9. 0 lets every build in.'],
     ],
   },
   {
-    title: 'Features',
+    title: 'Features', icon: 'live',
     keys: [
       ['featureNearby', 'Nearby', 'Finding people from the same home city. Off: hidden in the app, and refused.'],
       ['featureInvites', 'Refer and earn', 'Off: hidden in the app, and no invite credits are given.'],
@@ -21,7 +22,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
-    title: 'Who can join',
+    title: 'Who can join', icon: 'review',
     keys: [
       ['minAge', 'Minimum age', 'A bride is never below 18 and a groom never below 21. A higher number here counts for both.'],
       ['graduatesOnly', 'Graduates only', 'Members must have a degree or be studying for one.'],
@@ -36,7 +37,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
-    title: 'Daily limits',
+    title: 'Daily limits', icon: 'proposals',
     keys: [
       ['proposalsPerDay', 'Proposals per day', 'Free members. Boosts add to this.'],
       ['decisionsPerDay', '"Don\'t show" per day', ''],
@@ -46,7 +47,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
-    title: 'Conversations',
+    title: 'Conversations', icon: 'chat',
     keys: [
       ['activeChatLimit', 'Conversations at once', 'Per member, premium too. At the limit, they end one before proposing or accepting.'],
       ['chatIdleDays', 'Close a quiet chat after (days)', 'No message for this long. Pairs who shared numbers are left alone.'],
@@ -55,14 +56,14 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
-    title: 'Free plan',
+    title: 'Free plan', icon: 'eye',
     keys: [
       ['freeProfileLimit', 'Free profiles to view', ''],
       ['freeProfileWindow', 'Counted per', 'day, month, or total for the account.'],
     ],
   },
   {
-    title: 'Timing',
+    title: 'Timing', icon: 'audit',
     keys: [
       ['proposalExpiryDays', 'Proposals expire after (days)', ''],
       ['contactExpiryDays', 'Contact requests expire after (days)', ''],
@@ -71,21 +72,21 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
-    title: 'Safety',
+    title: 'Safety', icon: 'risk',
     keys: [
       ['reportHoldThreshold', 'Open reports before an automatic hold', 'From different members.'],
       ['suspiciousMessagesPerDay', 'Messages per day before a system flag', 'A flag only asks a reviewer to look.'],
     ],
   },
   {
-    title: 'Agents',
+    title: 'Agents', icon: 'agents',
     keys: [
       ['agentPoints', 'Points for a profile', 'Given to the agent once the profile has been live for 7 days and our team checked it. 0 gives none.'],
       ['agentWaitingMax', 'People waiting for a yes at one time', 'For one agent. There is no limit on how many profiles they bring in all.'],
     ],
   },
   {
-    title: 'Invites',
+    title: 'Invites', icon: 'mail',
     keys: [
       ['inviteRewardCredits', 'Credits per approved invite', ''],
       ['inviteRewardCap', 'Most invite credits per member', ''],
@@ -128,7 +129,7 @@ export function Settings() {
       <div className="packed">
         {GROUPS.map((g) => (
           <section key={g.title} className="card card-pad stack settings-list" style={{ gap: 15 }}>
-            <h2>{g.title}</h2>
+            <h2 className="with-icon"><span className="soft-icon"><Icon name={g.icon} /></span>{g.title}</h2>
             {g.keys.map(([key, label, help]) => (
               <Setting
                 key={key} name={key} label={label} help={help} rule={c.rules[key]} value={draft[key]}

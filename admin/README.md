@@ -81,5 +81,6 @@ Staff are signed out when the browser closes. The site sends `noindex` and refus
 ## Look
 
 Colours and styles are in `src/styles.css`, the menu and each page's colour in `src/nav.ts`. The
-rules are in [DESIGN.md](../docs/DESIGN.md#the-admin-website). `public/logo.png` and
-`public/favicon.png` (the browser tab) are written by `python3 tool/brand/render_brand.py --sites`; do not edit them by hand.
+rules are in [DESIGN.md](../docs/DESIGN.md#the-admin-website). `public/logo.png`,
+`public/favicon.png` (the browser tab) and `public/mark.svg` (the banner and the sign-in page) are written by
+`python3 tool/brand/render_brand.py --sites`; do not edit them by hand.

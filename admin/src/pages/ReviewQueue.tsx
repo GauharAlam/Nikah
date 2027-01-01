@@ -162,10 +162,10 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
 
   return (
     <div className="card">
-      <div className="card-head">
+      <div className="card-head who">
         <div className="person">
           <span className="avatar big" aria-hidden="true">{initial(String(d.fullName ?? ''))}</span>
-          <span><h2 style={{ fontSize: 19 }}>{String(d.fullName ?? 'No name')}</h2><span className="faint mono">{item.uid}</span></span>
+          <span><h2>{String(d.fullName ?? 'No name')}</h2><span className="faint mono">{item.uid}</span></span>
         </div>
         <Link to={`/members/${item.uid}`} className="btn small">Member file</Link>
       </div>

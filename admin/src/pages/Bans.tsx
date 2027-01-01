@@ -34,7 +34,7 @@ export function Bans() {
                     <tr key={b.id}>
                       <td><Badge>{b.kind === 'phone' ? 'Phone' : 'Email'}</Badge> <span className="mono">{b.hint}</span></td>
                       <td>{b.reason}</td>
-                      <td className="nowrap">{b.at ? fmtTime(b.at) : ''}</td>
+                      <td className="nowrap faint">{b.at ? fmtTime(b.at) : ''}</td>
                       <td><Button small busy={busy === b.id} onClick={() => void lift(b.id, b.hint)}>Lift</Button></td>
                     </tr>
                   ))}

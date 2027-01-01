@@ -44,6 +44,8 @@ To run or deploy it, see [admin/README.md](../admin/README.md). To handle a repo
 - *Forgot password?* on the sign-in page emails a link. It also works for someone who only used Google before.
 - *Your account* (top right) → **Set a password** or **Change password**. At least 10 characters.
 
+**On a phone** every list becomes cards, one under the other. Nothing needs a sideways scroll.
+
 **At the top of every page:** find a member by name, email or phone; change between light and dark; and your account,
 with your role and *Sign out*.
 
@@ -61,15 +63,16 @@ The first page. It shows:
 - **The banner**: how many things wait, and a button to the first one. Reports come before routine work.
 - **Needs a decision**: how many profiles, documents and reports wait. Tap one to open it.
   Red words mean something has waited more than a day.
-- **Last 14 days**: sign-ups, approved profiles and reports, and how this week compares with last week. Put the
-  mouse on a bar to see its day.
-- **Members**: everyone who signed up, split by where their profile is: approved, waiting, asked to change, rejected,
-  or not submitted yet.
+- **Last 14 days**: three tabs, sign-ups, approved profiles and reports. Each says this week's number and how it compares
+  with last week. Tap one to see it large. Put the mouse on the line to see a day, or use the arrow keys. The
+  dashed end is today, which is not over yet.
+- **Members**: everyone who signed up, as stars. The colour says where the profile is: approved, waiting, asked to
+  change, rejected, or not submitted yet. One star is one member. With more than 100 members, one star is 1%.
 - **Right now**: live in discovery, open matches, proposals waiting, purchases in the last 30 days, suspended, and
   deletions that are still running.
 - **How far members get**: of everyone who signed up in 7, 30 or 90 days, how many sent a profile, went
-  live, looked at others, proposed, matched and shared numbers. Use it to see where people stop. It counts from December 2026, when
-  the history started.
+  live, looked at others, proposed, matched and shared numbers. It is drawn as a river that gets narrower, and it
+  names the biggest drop. Use it to see where people stop. It counts from December 2026, when the history started.
 
 ### Profile reviews `/review`
 
@@ -115,8 +118,9 @@ notification for each new report.
 
 ### Fraud & risk `/risk`
 
-Members with the most warning signs, highest first. *How the score is made* explains the points. It only says
-where to look. It never does anything to a member.
+Members with the most warning signs, highest first. *How the score is made* explains the points, and shows every
+member on the list as a star on a line from 0 to 100: low, medium or high. It only says where to look. It never does
+anything to a member.
 
 ### Community questions `/questions`
 
@@ -183,7 +187,7 @@ account.
 | Announcements `/announcements` | Write to everyone, or to women or men, one city, or Premium. **Count first, then send.** Title up to 60 letters, message up to 300, at most 2 a day. Members who turned off suggestions get no push, but still see it in the app |
 | Products and universities `/catalog` | What each product gives, show or hide it, add one. A hidden product that someone already paid for is still given. Add or hide a university. A new one shows its short form until a new build brings its logo |
 | Settings `/settings` | Every limit and switch, see [SETTINGS.md](SETTINGS.md) |
-| Audit log `/audit` | Every staff action: who, what, when |
+| Audit log `/audit` | Every staff action: who, what, when. Green is a yes, such as approve. Red is a no, such as suspend or reject. Amber is a wait, such as a hold |
 
 ### Agents `/agents`
 

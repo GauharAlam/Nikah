@@ -54,7 +54,8 @@ export function Team() {
       <div className="roles">
         {ROLES.map((r) => (
           <div key={r.title} className="card role">
-            <div className="role-top"><Icon name={r.icon} />{r.title}</div>
+            <span className="page-icon"><Icon name={r.icon} /></span>
+            <b>{r.title}</b>
             <p>{r.can}</p>
           </div>
         ))}
@@ -124,7 +125,7 @@ export function Team() {
                     <tr key={m.uid}>
                       <td><Person name={m.email ?? m.uid}>{self && <span className="faint">You</span>}</Person></td>
                       <td><Badge tone={m.owner ? 'ok' : m.role === 'admin' ? 'gold' : 'plain'}>{staffTitle(m.role as Given, m.owner)}</Badge></td>
-                      <td className="nowrap">{ago(m.updatedAt)}</td>
+                      <td className="nowrap" data-label="Changed">{ago(m.updatedAt)}</td>
                       <td>
                         {!self && !m.owner && (
                           <div className="actions" style={{ justifyContent: 'flex-end' }}>

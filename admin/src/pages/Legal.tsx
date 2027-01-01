@@ -30,9 +30,9 @@ export function LegalRecords() {
                     <tr key={r.id}>
                       <td><Link to={`/legal/${r.id}`}><b>{r.caseRef}</b></Link></td>
                       <td>{r.names.map((n, i) => n ?? r.users[i]?.slice(0, 8)).join(' and ')}</td>
-                      <td>{r.messages}</td>
+                      <td data-label="Messages">{r.messages}</td>
                       <td>{r.reason}</td>
-                      <td className="nowrap">{fmtTime(r.at)}{r.by === 'legal_hold' && <div className="faint">By the legal hold</div>}</td>
+                      <td className="nowrap" data-label="Made">{fmtTime(r.at)}{r.by === 'legal_hold' && <div className="faint">By the legal hold</div>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -216,8 +216,8 @@ export function LegalCard({ uid }: { uid: string }) {
               {info.data.chats.map((c) => (
                 <tr key={c.id}>
                   <td>{c.otherName ?? c.other.slice(0, 8)}{c.status && c.status !== 'active' && <div className="faint">{c.status}</div>}</td>
-                  <td>{c.messages}</td>
-                  <td className="nowrap">{c.lastMessageAt ? fmtDate(c.lastMessageAt) : '—'}</td>
+                  <td data-label="Messages">{c.messages}</td>
+                  <td className="nowrap" data-label="Last message">{c.lastMessageAt ? fmtDate(c.lastMessageAt) : '—'}</td>
                   <td><Button small disabled={!ready} busy={busy === c.id} onClick={() => void record(c.id)}>Make legal record</Button></td>
                 </tr>
               ))}

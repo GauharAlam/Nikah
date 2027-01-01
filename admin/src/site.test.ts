@@ -3,7 +3,7 @@ import { authText, passwordProblem } from './authText';
 import { GROUPS, HOME, menuFor, pageAt } from './nav';
 import { firstName, initial, staffTitle } from './people';
 import { nextTheme, readChoice, resolveTheme } from './theme';
-import { scaleTop, weekText, weeks } from './trend';
+import { dots, narrowest, riverPart, softLine, stars, ticks, weeks, weekText } from './trend';
 
 describe('menu', () => {
   const labels = (w: Parameters<typeof menuFor>[0]) => menuFor(w).flatMap((g) => g.pages.map((p) => p.label));
@@ -70,10 +70,30 @@ describe('theme and charts', () => {
   it('compares this week with the last', () => {
     const v = [1, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 3];
     expect(weeks(v)).toEqual({ now: 5, before: 2 });
-    expect(weekText(v)).toBe('5 this week, up from 2');
+    expect(weekText(v)).toBe('up from 2 last week');
     expect(weekText([0, 0])).toMatch(/same/);
   });
-  it('tops the scale with a number that halves cleanly', () => {
-    expect([0, 1, 3, 7, 11, 45].map(scaleTop)).toEqual([2, 2, 4, 10, 20, 100]);
+  it('ends the scale just above the highest day, in whole steps', () => {
+    expect([0, 1, 3, 7, 21, 45, 320].map((n) => ticks(n).at(-1))).toEqual([2, 2, 3, 8, 25, 50, 400]);
+    expect(ticks(21)).toEqual([0, 5, 10, 15, 20, 25]);
+  });
+  it('draws a line that never leaves the range of the days beside it', () => {
+    const p = dots([0, 2, 0, 0, 1], 2);
+    const ys = [...softLine(p).matchAll(/[\d.]+ ([\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+    expect(softLine([])).toBe('');
+  });
+  it('gives each member a star, and above a hundred each hundredth', () => {
+    expect(stars([9, 1, 2, 0, 11])).toEqual([9, 1, 2, 0, 11]);
+    const many = stars([812, 18, 37, 21, 396]);
+    expect(many.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(stars([100000, 1, 1, 1, 1])).toEqual([96, 1, 1, 1, 1]);
+  });
+  it('names the biggest drop only when enough people were there', () => {
+    const rows = [{ members: 40, ofPrevious: null }, { members: 30, ofPrevious: 75 }, { members: 6, ofPrevious: 20 }, { members: 0, ofPrevious: 0 }];
+    expect(narrowest(rows)).toBe(2);
+    expect(narrowest([{ members: 8, ofPrevious: null }, { members: 1, ofPrevious: 13 }])).toBeNull();
+    expect(riverPart([100, 50], 0)).toMatch(/^M0\.0 0\.0L.*Z$/);
   });
 });

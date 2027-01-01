@@ -129,9 +129,9 @@ export function Scholars() {
         intro="Who answers members' questions. Add them here with their email. They download the app, sign in with that email, and their own page opens. They see only their own questions, never who asked or any member."
       />
       <form ref={top} className="card card-pad stack" style={{ gap: 12, scrollMarginTop: 90 }} onSubmit={(e) => void save(e)}>
-        <div className="chips" style={{ gap: 18 }} role="group" aria-label="Who to add">
+        <div className="segments picks" role="group" aria-label="Who to add">
           {KINDS.map((k) => (
-            <label key={k.desk} className="check">
+            <label key={k.desk}>
               <input type="radio" name="kind" checked={k === kind} onChange={() => setKind(k.desk)} /><span>{k.label}</span>
             </label>
           ))}
@@ -168,7 +168,7 @@ export function Scholars() {
             <p className="muted">Check the number on the bar council's own list first. Advocates may not advertise (Bar Council of India, Rule 36), so their page has no ranking, fees or contact. Do not write praise, results or an office address in About.</p>
           </>
         )}
-        <fieldset className="field" style={{ border: 0, margin: 0, padding: 0 }}><legend><span>What they studied, the highest first</span></legend>
+        <fieldset className="field"><legend><span>What they studied, the highest first</span></legend>
           <datalist id="courses">{coursesOf(form.madhab).map((c) => <option key={c} value={c} />)}</datalist>
           <div className="stack" style={{ gap: 8 }}>
             {studies.map((r, i) => (
@@ -188,7 +188,7 @@ export function Scholars() {
         {studyProblem && <p className="form-problem">{studyProblem}</p>}
         {!legal && (
           <>
-            <fieldset className="field" style={{ border: 0, margin: 0, padding: 0 }}><legend><span>Where they work or worked, the newest first</span></legend>
+            <fieldset className="field"><legend><span>Where they work or worked, the newest first</span></legend>
               <div className="stack" style={{ gap: 8 }}>
                 {work.map((r, i) => (
                   <div key={i} className="actions">
@@ -220,12 +220,12 @@ export function Scholars() {
           <label className="field"><span>City (members see it)</span>
             <input className="input" maxLength={60} value={form.city} onChange={(e) => set({ city: e.target.value })} />
           </label>
-          <fieldset className="field" style={{ border: 0, margin: 0, padding: 0, flex: '1 1 300px' }}><legend><span>Languages, up to {LANGUAGES_MAX}</span></legend>
-            <div className="chips" style={{ gap: '6px 16px' }}>
+          <fieldset className="field" style={{ flex: '1 1 300px' }}><legend><span>Languages, up to {LANGUAGES_MAX}</span></legend>
+            <div className="chips">
               {[...new Set([...LANGUAGES, ...form.languages])].map((l) => {
                 const on = form.languages.includes(l);
                 return (
-                  <label key={l} className="check">
+                  <label key={l} className="choice">
                     <input type="checkbox" checked={on} disabled={!on && form.languages.length >= LANGUAGES_MAX} onChange={() => toggleLanguage(l)} /><span>{l}</span>
                   </label>
                 );
@@ -278,9 +278,9 @@ export function Scholars() {
                           <Badge>{s.paid ? 'Paid' : 'Volunteer'}</Badge>
                         </div>
                       </td>
-                      <td>{DESK_LABEL[s.madhab]}</td>
-                      <td>{s.answered}</td>
-                      <td className="nowrap">{fmtDate(s.addedAt)}</td>
+                      <td data-label="Answers as">{DESK_LABEL[s.madhab]}</td>
+                      <td data-label="Answers">{s.answered}</td>
+                      <td className="nowrap" data-label="Since">{fmtDate(s.addedAt)}</td>
                       <td>
                         <div className="actions">
                           <Button small onClick={() => edit(s)}>Change</Button>

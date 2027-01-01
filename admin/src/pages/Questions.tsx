@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, type Desk, type QaCategory, type TeamQuestion } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkCards, ago, useAction, useAskReason, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SectionTitle, SkCards, ago, useAction, useAskReason, useLoad } from '../components/ui';
 import { CATEGORY_LABEL, DECLINE_TEMPLATES, DESKS, DESK_LABEL, categoriesOf } from '../qa';
 import { useStaff } from '../session';
 import { AnswerView } from './ScholarDesk';
@@ -51,17 +51,17 @@ export function Questions() {
       {!q && !queue.error && <Loading><SkCards count={3} /></Loading>}
       {q && (
         <>
-          <div className="card card-pad actions">
-            <b style={{ marginRight: 6 }}>Being answered now</b>
-            {DESKS.map((m) => <Badge key={m} tone={(q.openByMadhab[m] ?? 0) > 0 ? 'info' : 'plain'}>{DESK_LABEL[m]} {q.openByMadhab[m] ?? 0}</Badge>)}
-          </div>
+          <section className="card desks" aria-label="Being answered now">
+            {DESKS.map((m) => <div key={m} className={(q.openByMadhab[m] ?? 0) > 0 ? 'some' : undefined}><span>{DESK_LABEL[m]}</span> <b>{q.openByMadhab[m] ?? 0}</b></div>)}
+            <p className="faint">Being answered now, by who answers</p>
+          </section>
 
-          <h2 className="section-title">New questions ({q.review.length})</h2>
+          <SectionTitle title="New questions" count={q.review.length} />
           {q.review.length === 0 ? <div className="card"><Empty quiet title="Nothing to check" /></div> : q.review.map((item) => (
             <NewQuestion key={item.id} item={item} busy={busy === item.id} onAccept={(c) => void accept(item, c)} onDecline={() => void decline(item)} />
           ))}
 
-          <h2 className="section-title">Answers to read ({q.answered.length})</h2>
+          <SectionTitle title="Answers to read" count={q.answered.length} />
           <p className="muted">A new scholar's answers wait here. When you trust a scholar, tick Trusted on the Scholars page and their answers go out at once.</p>
           {q.answered.length === 0 ? <div className="card"><Empty quiet title="No answers waiting" /></div> : q.answered.map((item) => (
             <div key={item.id} className="card card-pad stack" style={{ gap: 10 }}>
@@ -76,7 +76,7 @@ export function Questions() {
             </div>
           ))}
 
-          <h2 className="section-title">Reported answers ({q.reported.length})</h2>
+          <SectionTitle title="Reported answers" count={q.reported.length} />
           {q.reported.length === 0 ? <div className="card"><Empty quiet title="No reports" /></div> : q.reported.map((item) => (
             <div key={item.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionHead item={item} extra={<Badge tone="danger">{item.reports} report{item.reports === 1 ? '' : 's'}</Badge>} />
@@ -103,7 +103,7 @@ function QuestionHead({ item, extra }: { item: TeamQuestion; extra?: ReactNode }
         {extra}
         <span className="muted">{ago(item.askedAt)}</span>
       </div>
-      <div style={{ whiteSpace: 'pre-wrap' }}>{item.text}</div>
+      <div className="asked">{item.text}</div>
     </div>
   );
 }
@@ -141,10 +141,10 @@ function NewQuestion({ item, busy, onAccept, onDecline }: {
       <QuestionHead item={item} />
       <div className="actions" style={{ alignItems: 'flex-end' }}>
         <DeskAndTopic desk={desk} category={category} onChange={(d, c) => { setDesk(d); setCategory(c); }} />
-        <Button variant="primary" small busy={busy} onClick={() => onAccept({
+        <Button variant="primary" busy={busy} onClick={() => onAccept({
           ...(category !== item.category ? { category } : {}), ...(desk !== item.madhab ? { madhab: desk } : {}),
         })}>Send to be answered</Button>
-        <Button variant="danger" small onClick={onDecline}>Decline</Button>
+        <Button variant="ghost" onClick={onDecline}>Decline</Button>
       </div>
     </div>
   );

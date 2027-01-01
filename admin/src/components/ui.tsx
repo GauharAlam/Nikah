@@ -1,12 +1,12 @@
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
-  type ButtonHTMLAttributes, type CSSProperties, type ReactNode,
+  type ButtonHTMLAttributes, type CSSProperties, type PointerEvent, type ReactNode,
 } from 'react';
 import { Link, useLocation } from 'react-router';
 import { messageOf } from '../firebase';
 import { pageAt } from '../nav';
 import { initial } from '../people';
-import { Icon } from './icons';
+import { Icon, Lattice, Star } from './icons';
 
 // ─── Small pieces ─────────────────────────────────────────────────────────────
 
@@ -28,11 +28,19 @@ export function Badge({ tone = 'plain', children }: { tone?: Tone; children: Rea
   return <span className={`badge ${tone === 'plain' ? '' : tone}`}>{children}</span>;
 }
 
+/** The light in a pattern of stars follows the mouse. */
+export function starLight(e: PointerEvent<HTMLElement>) {
+  const box = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--x', `${e.clientX - box.left}px`);
+  e.currentTarget.style.setProperty('--y', `${e.clientY - box.top}px`);
+}
+
 /** The page's icon, in the colour of its area of work, then its title. [lead] takes the icon's place. */
 export function PageHead({ title, intro, actions, lead }: { title: string; intro?: ReactNode; actions?: ReactNode; lead?: ReactNode }) {
   const page = pageAt(useLocation().pathname);
   return (
     <header className="page-head">
+      <Lattice />
       <div className="page-title">
         {lead ?? <span className="page-icon"><Icon name={page.icon} /></span>}
         <div>
@@ -43,6 +51,11 @@ export function PageHead({ title, intro, actions, lead }: { title: string; intro
       {actions && <div className="actions">{actions}</div>}
     </header>
   );
+}
+
+/** The title of one part of a page, and how many things are in it. */
+export function SectionTitle({ title, count }: { title: string; count?: number }) {
+  return <h2 className="section-title">{title}{count !== undefined && <> <span className={`count ${count > 0 ? 'some' : ''}`}>{count}</span></>}</h2>;
 }
 
 /** A name beside its letter, with a quieter line under it. */
@@ -98,37 +111,6 @@ export function SkTable({ cols = 4, rows = 6 }: { cols?: number; rows?: number }
         <div key={r} className="sk-tr" style={grid}>
           <div className="sk-stack"><Sk w={W[r % W.length]} h={13} /><Sk w={120} h={9} /></div>
           {Array.from({ length: cols - 1 }, (_, c) => <Sk key={c} w={W[(r + c + 3) % W.length]} h={11} />)}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Number tiles, as on the dashboard. */
-export function SkTiles({ count = 4, icon = false, min = 168 }: { count?: number; icon?: boolean; min?: number }) {
-  return (
-    <div className="tiles" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` }}>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="card card-pad sk-stack">
-          {icon && <Sk w={36} h={36} r={10} />}
-          <Sk w={W[i % W.length]} h={11} />
-          <Sk w={64} h={26} r={7} />
-          <Sk w={W[(i + 4) % W.length]} h={9} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** The dashboard's charts: one wide, two beside it. */
-export function SkCharts() {
-  const heights = [35, 60, 45, 80, 30, 55, 70, 40, 90, 50, 65, 38, 75, 58];
-  return (
-    <div className="charts">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="card chart-card" style={{ minHeight: i === 0 ? 330 : 170 }}>
-          <div className="sk-row" style={{ justifyContent: 'space-between' }}><Sk w={110} h={12} /><Sk w={44} h={22} /></div>
-          <div className="sk-bars">{heights.map((_, j) => <Sk key={j} h={`${heights[(j + i * 3) % heights.length]}%`} />)}</div>
         </div>
       ))}
     </div>
@@ -202,18 +184,9 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
   );
 }
 
-/** The logo's arch, standing open. */
-function EmptyArch() {
-  return (
-    <svg viewBox="0 0 64 60" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-      <path d="M8 58V30C8 17 15 9 24 3c9 6 16 14 16 27v28" /><path d="M24 58V30C24 17 31 9 40 3c9 6 16 14 16 27v28" /><path d="M2 58h60" />
-    </svg>
-  );
-}
-
 /** Nothing to show. [quiet] is one line, for a page with several such lists. */
 export function Empty({ title, quiet, children }: { title: string; quiet?: boolean; children?: ReactNode }) {
-  return <div className={`empty ${quiet ? 'quiet' : ''}`}>{!quiet && <EmptyArch />}<b>{title}</b>{children}</div>;
+  return <div className={`empty ${quiet ? 'quiet' : ''}`}>{!quiet && <Star />}<b>{title}</b>{children}</div>;
 }
 
 // ─── Loading data ─────────────────────────────────────────────────────────────

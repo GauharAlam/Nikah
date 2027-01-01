@@ -1,16 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Arcade, GoogleMark } from '../components/icons';
-import { Button } from '../components/ui';
+import { GoogleMark, Lattice } from '../components/icons';
+import { Button, starLight } from '../components/ui';
 import { sendPasswordLink, useSession } from '../session';
 
 /** The two halves of the page before someone is let in: what this is, and [children]. */
 export function GateFrame({ children }: { children: ReactNode }) {
   return (
     <div className="gate">
-      <section className="gate-art">
-        <Arcade />
+      <section className="gate-art" onPointerMove={starLight}>
+        <Lattice /><Lattice className="lit" />
         <div className="gate-brand"><img src="/logo.png" alt="" />MyQalb Admin</div>
-        <div>
+        <img className="gate-mark" src="/mark.svg" alt="" />
+        <div className="gate-words">
           <h2>Every match begins with trust.</h2>
           <p>You check the people and answer the reports. Your role decides what you can open, and everything you do here is recorded.</p>
         </div>

@@ -189,6 +189,7 @@ def main():
     if sites:
         # The websites carry their own copies; the names are the ones they link.
         svgs['landing/img/nikah-mark-gold.svg'] = fitted(512, ON_DARK, 0.80)
+        svgs['admin/public/mark.svg'] = fitted(512, ON_DARK, 0.80)
         svgs['landing/img/nikah-icon.svg'] = legacy_icon(512)
         svgs['landing/img/favicon.svg'] = tab_icon(64)
     for path, text in svgs.items():

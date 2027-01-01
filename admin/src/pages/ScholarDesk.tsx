@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api, type QaAnswer, type QaReference, type ReferenceType, type ScholarQuestion } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SkCards, ago, useAction, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, SectionTitle, SkCards, ago, useAction, useLoad } from '../components/ui';
 import {
   ANSWER_MAX, CATEGORY_LABEL, DESK_LABEL, REFERENCE_HINT, REFERENCE_LABEL, STATUS_LABEL,
   answerProblem, cleanReferences, isScholarDesk, referenceTypesOf,
@@ -55,7 +55,7 @@ export function ScholarDesk() {
               : "For someone's own talaq or khula case, ask them to meet a local mufti or Darul Qaza."}
           </div>
 
-          <h2 className="section-title">Open ({d.open.length})</h2>
+          <SectionTitle title="Open" count={d.open.length} />
           {d.open.length === 0 ? <div className="card"><Empty quiet title="No open questions">New ones appear here after the team checks them.</Empty></div> : d.open.map((q) => (
             <div key={q.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionText q={q} />
@@ -76,7 +76,7 @@ export function ScholarDesk() {
             </div>
           ))}
 
-          <h2 className="section-title">Your answers ({d.answered.length})</h2>
+          <SectionTitle title="Your answers" count={d.answered.length} />
           {d.answered.length === 0 ? <div className="card"><Empty quiet title="No answers yet" /></div> : d.answered.map((q) => (
             <div key={q.id} className="card card-pad stack" style={{ gap: 10 }}>
               <QuestionText q={q} extra={<Badge tone={q.status === 'published' ? 'ok' : 'plain'}>{STATUS_LABEL[q.status]}</Badge>} />
@@ -100,7 +100,7 @@ function QuestionText({ q, extra }: { q: ScholarQuestion; extra?: ReactNode }) {
         {extra}
         <span className="muted">{ago(q.askedAt)}</span>
       </div>
-      <div style={{ whiteSpace: 'pre-wrap', fontWeight: 600 }}>{q.text}</div>
+      <div className="asked">{q.text}</div>
     </div>
   );
 }

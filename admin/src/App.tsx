@@ -3,7 +3,7 @@ import { createContext, Fragment, useContext, useEffect, useState, type FormEven
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { api, type Stats } from './api';
 import { AccountMenu } from './components/Account';
-import { Icon } from './components/icons';
+import { Icon, Lattice } from './components/icons';
 import { DialogProvider, ToastProvider, useLoad, type Loaded, Sk } from './components/ui';
 import { configured, usingEmulators } from './firebase';
 import { HOME, menuFor, pageAt, type Area, type PageInfo } from './nav';
@@ -124,6 +124,7 @@ function Frame({ name, note, home, menu, finder, user, title, children }: {
           <img src="/logo.png" alt="" /><span><b>{name}</b><small>{note}</small></span>
         </NavLink>
         {menu}
+        <Lattice />
       </nav>
       {open && <button type="button" className="side-shade" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <div className="page" data-area={finder ? pageAt(location.pathname).area : home}>

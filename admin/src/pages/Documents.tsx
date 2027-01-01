@@ -70,9 +70,9 @@ export function Documents() {
                         <td><Person name={d.name ?? d.uid} to={`/members/${d.uid}`} /></td>
                         <td className="nowrap">{DOC_LABEL[d.type] ?? d.type}<div className="faint">{d.count} file{d.count === 1 ? '' : 's'}</div><CaptureFacts capture={d.capture} /></td>
                         <td><Badge tone={DOC_STATUS_TONE[d.status] ?? 'plain'}>{d.status.replace('_', ' ')}</Badge></td>
-                        <td className="nowrap">{ago(d.submittedAt)}</td>
+                        <td className="nowrap" data-label="Uploaded">{ago(d.submittedAt)}</td>
                         <td>
-                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          <div className="actions four" style={{ justifyContent: 'flex-end' }}>
                             <Button small busy={busy === `view-${key}`} onClick={() => void view(d)}>View</Button>
                             <Button small variant="primary" busy={busy === `approve-${key}`} disabled={!!busy} onClick={() => void decide(d, 'approve')}>Approve</Button>
                             <Button small variant="warn" busy={busy === `resubmit-${key}`} disabled={!!busy} onClick={() => void decide(d, 'resubmit')}>New upload</Button>

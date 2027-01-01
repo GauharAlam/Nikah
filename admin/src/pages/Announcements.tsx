@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { api, type Audience } from '../api';
-import { Arcade } from '../components/icons';
-import { Badge, Button, Empty, ErrorBox, PageHead, SkTable, fmtTime, useAction, useLoad } from '../components/ui';
+import { Lattice } from '../components/icons';
+import { Badge, Button, Empty, ErrorBox, PageHead, SectionTitle, SkTable, fmtTime, useAction, useLoad } from '../components/ui';
 
 const LINKS: [string, string][] = [
   ['/notifications', 'Their notifications'], ['/home/discovery', 'Today’s profiles'], ['/home/proposals', 'Proposals'],
   ['/home/matches', 'Matches'], ['/home/premium', 'Premium'], ['/invite', 'Refer and earn'], ['/profile/edit', 'Edit profile'],
 ];
+
+const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: false });
+const day = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** Who an audience is, in words. */
 export function audienceText(a: Audience): string {
@@ -58,7 +61,7 @@ export function Announcements() {
           <label className="field"><span>Home city (optional)</span>
             <input className="input" value={audience.city ?? ''} onChange={(e) => change({ ...audience, city: e.target.value || undefined })} placeholder="Lucknow" />
           </label>
-          <label className="check" style={{ paddingBottom: 10 }}>
+          <label className="check in-row">
             <input type="checkbox" checked={audience.premium === true} onChange={(e) => change({ ...audience, premium: e.target.checked || undefined })} />
             <span>Premium only</span>
           </label>
@@ -76,7 +79,8 @@ export function Announcements() {
       </div>
       <div className="stack" style={{ gap: 10 }}>
         <div className="phone" aria-label="How it looks on a phone">
-          <Arcade />
+          <Lattice />
+          <div className="phone-clock" aria-hidden="true">{clock.format(new Date())}<small>{day.format(new Date())}</small></div>
           <div className="push">
             <img src="/logo.png" alt="" />
             <small>MyQalb, now</small>
@@ -88,7 +92,7 @@ export function Announcements() {
       </div>
       </div>
 
-      <h2 className="section-title">Sent</h2>
+      <SectionTitle title="Sent" count={past.data?.announcements.length} />
       {past.error && <ErrorBox error={past.error} onRetry={() => void past.reload()} />}
       {!past.data && !past.error && <SkTable cols={3} rows={3} />}
       {past.data && (
@@ -100,7 +104,7 @@ export function Announcements() {
                 <tbody>
                   {past.data.announcements.map((a) => (
                     <tr key={a.id}>
-                      <td className="nowrap">{a.at ? fmtTime(a.at) : ''}</td>
+                      <td className="nowrap faint">{a.at ? fmtTime(a.at) : ''}</td>
                       <td><b>{a.title}</b><div className="faint">{a.body}</div></td>
                       <td>{audienceText(a.audience)}<div><Badge>{a.sent} sent</Badge></div></td>
                     </tr>
