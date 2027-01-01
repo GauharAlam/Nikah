@@ -433,6 +433,7 @@ class FirebaseBackend implements Backend {
           requirePhone: l['requirePhone'] as bool? ?? false,
           requirePassword: l['requirePassword'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
+          minAge: l['minAge'] as int? ?? 18,
           activeChatLimit: l['activeChatLimit'] as int? ?? 4,
           chatIdleDays: l['chatIdleDays'] as int? ?? 30,
           chatWaitDays: l['chatWaitDays'] as int? ?? 7,

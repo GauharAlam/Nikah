@@ -430,17 +430,21 @@ export const listVisitors = onCall(async (req) => {
  * A look at Nikah for someone signed in who has not made a profile yet: a few
  * profiles of the side they are looking for, with no photos, and nothing
  * recorded as a view or a visit. Sending, saving and photos need a profile.
+ * Nobody too young to marry sees any.
  */
 export const previewIntroductions = onCall(async (req) => {
   const uid = uidOf(req);
   await rateLimit(uid, 'preview', 30, 3600000);
-  const [draft, blocksOut, blocksIn] = await Promise.all([
+  const [draft, blocksOut, blocksIn, lim] = await Promise.all([
     db.doc(`drafts/${uid}`).get(),
     accountRef(uid).collection('blocks').get(),
     db.collectionGroup('blocks').where('target', '==', uid).get(),
+    limits(),
   ]);
   const seeking = R.lookingFor(draft.data()?.gender);
   if (!seeking) throw new HttpsError('failed-precondition', 'Tell us who you are looking for first.');
+  const young = R.lookAroundProblem(draft.data() ?? {}, lim, new Date());
+  if (young) throw new HttpsError('failed-precondition', young);
   const blocked = new Set([...blocksOut.docs.map((d) => d.id), ...blocksIn.docs.map((d) => d.ref.parent.parent!.id)]);
   const now = new Date();
   const snap = await db.collection('profiles').where('gender', '==', seeking).where('live', '==', true)

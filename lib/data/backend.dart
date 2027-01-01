@@ -178,6 +178,7 @@ class AppLimits {
     this.requirePhone = false,
     this.requirePassword = false,
     this.graduatesOnly = true,
+    this.minAge = 18,
     this.activeChatLimit = 4,
     this.chatIdleDays = 30,
     this.chatWaitDays = 7,
@@ -219,6 +220,9 @@ class AppLimits {
   /// Everyone sets an email and a password once, however they joined.
   final bool requirePassword;
   final bool graduatesOnly;
+
+  /// The youngest age for anyone. A groom is never younger than 21, see `minAgeFor`.
+  final int minAge;
 
   /// Conversations open at once. See `activeChatLimit` in `functions/src/rules.ts`.
   final int activeChatLimit;

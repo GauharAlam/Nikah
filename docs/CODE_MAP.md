@@ -144,7 +144,7 @@ A screen **never** talks to Firebase directly.
 ### `lib/models/`: the shape of the data
 
 `chat_message` · `expert_desk` (the questions of an expert, the checks on an answer, and the draft kept on the phone) · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
-`notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
+`marriage_age` (the youngest a bride and a groom may be) · `notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
 people) · `profile_report` · `proposal` · `qa` (questions, answers and the three kinds of experts) · `support` (the chat with our team) · `team_work` (what waits for our team, and one member as the team checks them) · `verification_doc` · `wallet` (credit balances and
 history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 

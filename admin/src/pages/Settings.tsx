@@ -23,7 +23,7 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
   {
     title: 'Who can join',
     keys: [
-      ['minAge', 'Minimum age', 'Never below 18.'],
+      ['minAge', 'Minimum age', 'A bride is never below 18 and a groom never below 21. A higher number here counts for both.'],
       ['graduatesOnly', 'Graduates only', 'Members must have a degree or be studying for one.'],
       ['firstMarriageOnly', 'First marriages only', 'Turn on to refuse divorced and widowed members.'],
       ['minPhotos', 'Photos required', 'At submission.'],

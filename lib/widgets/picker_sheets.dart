@@ -50,6 +50,23 @@ Future<void> pickLanguage(BuildContext context) async {
   );
 }
 
+/// Asks for a date of birth, the year first. Dates that are too recent are not
+/// hidden, as that would only tell someone too young which year to choose.
+Future<DateTime?> pickBirthDate(BuildContext context, DateTime? current) {
+  final DateTime now = DateTime.now();
+  return showDatePicker(
+    context: context,
+    helpText: tr('Date of birth'),
+    initialDate: current ?? DateTime(now.year - 25),
+    firstDate: DateTime(now.year - 80),
+    lastDate: now,
+    initialDatePickerMode: DatePickerMode.year,
+  );
+}
+
+/// A date of birth as it is shown to its owner, or empty.
+String birthDateText(DateTime? d) => d == null ? '' : '${d.day}/${d.month}/${d.year}';
+
 /// A tappable row that shows a picked value, or [hint] while empty.
 class PickerField extends StatelessWidget {
   const PickerField({

@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
 import '../models/expert_desk.dart';
 import '../models/filters.dart';
+import '../models/marriage_age.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../models/nikah_journey.dart';
@@ -243,6 +244,22 @@ abstract class AppStore extends ChangeNotifier {
   /// Whether a verified mobile number is needed before submitting a profile.
   bool get requirePhone;
   bool get graduatesOnly;
+
+  /// The admin setting *Minimum age*.
+  int get minAge;
+
+  /// Whether the person [p] is for is old enough to marry. False while the
+  /// date of birth is not known.
+  bool oldEnough(WardProfile? p) {
+    final int? age = p?.age;
+    return age != null && age >= minAgeFor(p!.gender, floor: minAge);
+  }
+
+  /// Says how old a bride and a groom must be.
+  String get ageRule => trArgs('For nikah, a bride must be at least {bride} years old and a groom at least {groom}.', <String, Object>{
+        'bride': minAgeFor(Gender.female, floor: minAge),
+        'groom': minAgeFor(Gender.male, floor: minAge),
+      });
   bool get isPremium;
   DateTime? get premiumUntil;
   int get proposalsSentToday;

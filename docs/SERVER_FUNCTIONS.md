@@ -37,7 +37,7 @@ limits, credits, Premium, who can see whom, and every staff action.
 
 | Function | Who | What it does |
 |---|---|---|
-| `previewIntroductions` | Signed in | Up to 15 profiles without photos, for someone looking around |
+| `previewIntroductions` | Signed in | Up to 15 profiles without photos, for someone looking around. Nobody, when they are too young to marry |
 | `fetchIntroductions` | Member | The list on Today and in Search |
 | `countIntroductions` | Member | For the Filters page: how many people Today would show, and how many nearly fit. Same rules as Today (`deckFit`), no views spent, 300 an hour |
 | `getProfiles` | Member | Full cards for given profiles. Counts free views |

@@ -182,7 +182,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (d.displayName.length < 2) return tr('Enter your full name.');
         if (!d.hasGender) return tr('Select your gender.');
         if (d.dateOfBirth == null) return tr('Select your date of birth.');
-        if ((d.age ?? 0) < 18) return tr('You must be at least 18.');
+        if (!store.oldEnough(d)) return store.ageRule;
         if (d.height.isEmpty) return tr('Select your height.');
         if (d.maritalStatus.isEmpty) return tr('Select your marital status.');
         if (d.maritalStatus != OptionLists.maritalStatus.first && d.children.isEmpty) {
@@ -325,15 +325,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _pickDob() async {
-    final DateTime now = DateTime.now();
-    final DateTime latest = DateTime(now.year - 18, now.month, now.day);
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _d.dateOfBirth ?? DateTime(now.year - 25),
-      firstDate: DateTime(now.year - 80),
-      lastDate: latest,
-    );
-    if (picked != null) _set(_d.copyWith(dateOfBirth: picked));
+    final DateTime? picked = await pickBirthDate(context, _d.dateOfBirth);
+    if (picked != null && mounted) _setIfOldEnough(_d.copyWith(dateOfBirth: picked));
+  }
+
+  /// Keeps a new date of birth or gender only if they are then old enough to
+  /// marry. Typed answers save themselves, and a saved one that is too young
+  /// would close the form.
+  void _setIfOldEnough(WardProfile next) {
+    final AppStore store = context.read<AppStore>();
+    if (next.dateOfBirth == null || store.oldEnough(next)) {
+      _set(next);
+      return;
+    }
+    setState(() {
+      _error = store.ageRule;
+      _errors++;
+    });
   }
 
   Future<void> _uploadAll(List<XFile> files) async {
@@ -448,7 +456,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Step 1: who the profile is for, and the basics.
   Widget _basicsStep() {
-    final DateTime? dob = _d.dateOfBirth;
     final bool family = _d.managedBy == 'family';
     return StaggerIn(
       children: <Widget>[
@@ -522,14 +529,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 'Female': genderLabel(Gender.female),
               },
               onChanged: (String v) =>
-                  _set(_d.copyWith(hasGender: true, gender: v == 'Male' ? Gender.male : Gender.female)),
+                  _setIfOldEnough(_d.copyWith(hasGender: true, gender: v == 'Male' ? Gender.male : Gender.female)),
             ),
             GenderNote(gender: _d.hasGender ? _d.gender : null),
             FieldLabel(tr('Date of birth'), required: true),
             PickerField(
               key: const Key('pick_dob'),
               icon: Icons.cake_outlined,
-              value: dob == null ? '' : '${dob.day}/${dob.month}/${dob.year}',
+              value: birthDateText(_d.dateOfBirth),
               hint: tr('Select your date of birth'),
               onTap: _pickDob,
             ),

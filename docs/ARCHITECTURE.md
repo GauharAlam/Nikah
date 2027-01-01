@@ -100,8 +100,9 @@ with `intro: false`; `test/widget/app_intro_test.dart` covers the intro itself.
 1. **Sign in** with a phone OTP (India only), Google, or an email and a password. With the admin setting
    `requirePassword` on, everyone sets an email and a password once before anything else opens (`AppStore.loginStep`).
 2. **Quick start** (`/quick-start`): name, email (required), a mobile number (optional, unless the
-   admin setting `requirePhone` is on), who they are looking for, and who the profile is for. Saved to
-   the draft with `quickStart: true`, so the full profile form starts pre-filled.
+   admin setting `requirePhone` is on), who they are looking for, who the profile is for, and the date
+   of birth. Saved to the draft with `quickStart: true`, so the full profile form starts pre-filled. A bride under 18 or a
+   groom under 21 goes no further (`AppStore.oldEnough`).
 3. **Looking around** (`AppStore.isExplorer`): the tabs open. Today calls
    `previewIntroductions`: up to 15 profiles of the side they look for, **never with photos**,
    nothing recorded as a view or visit. Any real action (proposal, photos, full profile,

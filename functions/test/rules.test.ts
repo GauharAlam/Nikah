@@ -53,7 +53,7 @@ test('a complete draft has no problems', () => {
 
 test('under-18, non-graduate, photo-less and missing fields are refused', () => {
   const p = (d: Partial<r.Draft>) => r.draftProblems({ ...good, ...d }, r.DEFAULT_LIMITS, now);
-  assert.ok(p({ dateOfBirth: Date.UTC(2010, 0, 1) }).some((x) => x.includes('18')));
+  assert.ok(p({ gender: 'female', dateOfBirth: Date.UTC(2010, 0, 1) }).some((x) => x.includes('18')));
   assert.ok(p({ qualificationGraduate: false }).some((x) => x.includes('graduates')));
   assert.ok(p({ photos: [] }).some((x) => x.includes('photo')));
   assert.ok(p({ almaMaters: [] }).some((x) => x.includes('Alma')));
@@ -450,6 +450,28 @@ test('stages and document states allow only the right moves', () => {
   assert.ok(r.documentAwaitsReview('pending') && r.documentAwaitsReview('under_review'));
   assert.ok(!r.documentAwaitsReview('approved') && !r.documentAwaitsReview(undefined));
   assert.ok(!r.canUploadDocument('approved') && r.canUploadDocument('resubmission_required'));
+});
+
+test('a bride from 18 and a groom from 21, and the setting only raises it', () => {
+  const born = (age: number) => Date.UTC(now.getUTCFullYear() - age, now.getUTCMonth(), now.getUTCDate());
+  const check = (gender: string, age: number, minAge = 18) =>
+    r.ageProblem({ gender, dateOfBirth: born(age) }, { ...r.DEFAULT_LIMITS, minAge }, now);
+  assert.equal(check('female', 17), 'A bride must be at least 18');
+  assert.equal(check('female', 18), null);
+  assert.equal(check('male', 20), 'A groom must be at least 21');
+  assert.equal(check('male', 21), null, 'on the birthday itself');
+  assert.equal(check('male', 20, 16), 'A groom must be at least 21');
+  assert.equal(check('female', 22, 23), 'A bride must be at least 23');
+  assert.equal(check('male', 22, 23), 'A groom must be at least 23');
+});
+
+test('looking around: too young never, no date only while old apps may still open', () => {
+  const lim = (minAppBuild: number) => ({ ...r.DEFAULT_LIMITS, minAppBuild });
+  const young = { gender: 'male', dateOfBirth: Date.UTC(now.getUTCFullYear() - 19, 0, 1) };
+  assert.match(r.lookAroundProblem(young, lim(0), now)!, /at least 21/);
+  assert.equal(r.lookAroundProblem({ gender: 'male' }, lim(r.DOB_FIRST_BUILD - 1), now), null);
+  assert.equal(r.lookAroundProblem({ gender: 'male' }, lim(r.DOB_FIRST_BUILD), now), 'Date of birth is required');
+  assert.match(r.lookAroundProblem({ gender: 'male', dateOfBirth: NaN }, lim(0), now)!, /required/);
 });
 
 test('eligibility is configurable but never below 18', () => {
@@ -1246,6 +1268,11 @@ test('the team is told what to look at in a profile, and never sees an email or 
   assert.match(r.thingsToCheck(born(17), docs, false, now)[0], /^Under 18/);
   assert.match(r.thingsToCheck(born(20), docs, false, now)[0], /^Very young/);
   assert.deepEqual(r.thingsToCheck(born(21), docs, false, now), []);
+  const groom = (years: number) => r.thingsToCheck({ ...born(years), gender: 'male' }, docs, false, now);
+  assert.match(groom(17)[0], /^Under 18/);
+  assert.deepEqual(groom(20), ['A groom under 21. This profile must be rejected.']);
+  assert.match(groom(21)[0], /^Very young/);
+  assert.deepEqual(groom(24), []);
   assert.deepEqual(r.teamFacts(draft), { aboutMe: 'Simple family.' });
   for (const field of ['email', 'phone', 'waliPhone', 'photos', 'photoPaths', 'referredBy']) assert.ok(!r.TEAM_PROFILE_FIELDS.includes(field), field);
 });

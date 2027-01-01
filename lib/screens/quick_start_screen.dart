@@ -1,6 +1,8 @@
 // Quick start: the few details needed to look around Nikah before making a
 // full profile. Name, email, a verified mobile number when that is switched on
-// (otherwise optional), who they are looking for, and who the profile is for. The full profile form starts from these.
+// (otherwise optional), who they are looking for, who the profile is for, and
+// that person's date of birth. Someone too young to marry goes no further. The
+// full profile form starts from these.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,6 +20,7 @@ import '../widgets/profile_form.dart';
 import '../widgets/app_inputs.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/frames.dart';
+import '../widgets/picker_sheets.dart';
 
 class QuickStartScreen extends StatefulWidget {
   const QuickStartScreen({super.key});
@@ -34,6 +37,13 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
   String _forWhom = 'self';
   bool _saving = false;
   bool _tried = false;
+  DateTime? _born;
+
+  /// They asked to go on, and the person is too young to marry.
+  bool _tooYoung = false;
+
+  /// Started before the date of birth was asked here, so only that is missing.
+  bool _returning = false;
 
   @override
   void initState() {
@@ -44,6 +54,21 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
     // A profile for a man looks for a bride.
     if (p.hasGender) _seeking = p.gender == Gender.male ? Gender.female : Gender.male;
     _forWhom = p.managedBy == 'family' ? 'family' : 'self';
+    _born = p.dateOfBirth;
+    _returning = p.quickStart;
+    _tooYoung = p.quickStart && _born != null && !context.read<AppStore>().oldEnough(p);
+  }
+
+  /// A changed answer is looked at again only when they ask to go on.
+  void _answer(VoidCallback change) => setState(() {
+        change();
+        _tooYoung = false;
+      });
+
+  Future<void> _pickBorn() async {
+    FocusScope.of(context).unfocus();
+    final DateTime? picked = await pickBirthDate(context, _born);
+    if (picked != null && mounted) _answer(() => _born = picked);
   }
 
   @override
@@ -56,24 +81,30 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
   Future<void> _continue(AppStore store) async {
     setState(() => _tried = true);
     final bool phoneOk = !store.requirePhone || store.verifiedPhone.isNotEmpty;
-    if (!(_form.currentState?.validate() ?? false) || _seeking == null || !phoneOk) {
+    if (!(_form.currentState?.validate() ?? false) || _seeking == null || _born == null || !phoneOk) {
       if (!phoneOk) showAppSnack(context, tr('Verify your mobile number to continue.'));
       return;
     }
+    final WardProfile next = (store.profile ?? const WardProfile()).copyWith(
+      displayName: _name.text.trim(),
+      // Kept in small letters, so a later Google sign-in with it can find this account.
+      email: _email.text.trim().toLowerCase(),
+      // Looking for a bride means the profile is a groom's.
+      gender: _seeking == Gender.female ? Gender.male : Gender.female,
+      hasGender: true,
+      managedBy: _forWhom,
+      dateOfBirth: _born,
+      quickStart: true,
+    );
+    // Nothing about someone too young is saved.
+    if (!store.oldEnough(next)) {
+      setState(() => _tooYoung = true);
+      return;
+    }
     setState(() => _saving = true);
-    final WardProfile current = store.profile ?? const WardProfile();
     try {
-      await store.saveDraft(current.copyWith(
-        displayName: _name.text.trim(),
-        // Kept in small letters, so a later Google sign-in with it can find this account.
-        email: _email.text.trim().toLowerCase(),
-        // Looking for a bride means the profile is a groom's.
-        gender: _seeking == Gender.female ? Gender.male : Gender.female,
-        hasGender: true,
-        managedBy: _forWhom,
-        quickStart: true,
-      ));
-      if (mounted) context.go(AppRoutes.registered);
+      await store.saveDraft(next);
+      if (mounted) context.go(_returning ? AppRoutes.homeDiscovery : AppRoutes.registered);
     } on Object {
       if (mounted) showAppSnack(context, tr('Could not save. Check your connection and try again.'));
     } finally {
@@ -160,7 +191,9 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
               Text(tr('Welcome to Nikah'), style: AppTheme.serif(30, color: AppTheme.night, height: 1.15)),
               const SizedBox(height: 6),
               Text(
-                tr('A few details and you can look around. You make your full profile when you are ready.'),
+                _returning
+                    ? tr('We now ask everyone for a date of birth. Add it below to go on.')
+                    : tr('A few details and you can look around. You make your full profile when you are ready.'),
                 style: AppTheme.ts(13.5, FontWeight.w500, color: AppTheme.slate500, height: 1.45),
               ),
               if (store.existingAccount != null) ...<Widget>[
@@ -197,10 +230,10 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
               Row(
                 children: <Widget>[
                   choice('quick_bride', tr('A bride'), Icons.face_3_outlined, _seeking == Gender.female,
-                      () => setState(() => _seeking = Gender.female), sub: tr('Ladki · a woman')),
+                      () => _answer(() => _seeking = Gender.female), sub: tr('Ladki · a woman')),
                   const SizedBox(width: 12),
                   choice('quick_groom', tr('A groom'), Icons.face_6_outlined, _seeking == Gender.male,
-                      () => setState(() => _seeking = Gender.male), sub: tr('Ladka · a man')),
+                      () => _answer(() => _seeking = Gender.male), sub: tr('Ladka · a man')),
                 ],
               ),
               // Says it the other way round too: whose profile this is.
@@ -220,6 +253,29 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                   choice('quick_family', tr('A family member'), Icons.family_restroom_rounded, _forWhom == 'family', () => setState(() => _forWhom = 'family')),
                 ],
               ),
+              const SizedBox(height: 20),
+              Text(
+                _forWhom == 'family' ? tr('Date of birth of the person getting married') : tr('Your date of birth'),
+                style: AppTheme.ts(13, FontWeight.w700, color: AppTheme.slate700),
+              ),
+              const SizedBox(height: 8),
+              PickerField(
+                key: const Key('quick_dob'),
+                icon: Icons.cake_outlined,
+                value: birthDateText(_born),
+                hint: tr('Select the date of birth'),
+                onTap: () => unawaited(_pickBorn()),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: _tried && _born == null
+                    ? Text(tr('Choose the date of birth.'), style: AppTheme.ts(12, FontWeight.w600, color: AppTheme.danger))
+                    : Text(tr('Members see the age, never the date.'), style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500)),
+              ),
+              if (_tooYoung) ...<Widget>[
+                const SizedBox(height: 16),
+                _TooYoungCard(rule: store.ageRule, onLogOut: store.signOut),
+              ],
               const SizedBox(height: 28),
               FilledButton(
                 key: const Key('quick_continue'),
@@ -253,6 +309,62 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
             ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown in place of going on when the person is too young to marry, with the
+/// two ways to leave.
+class _TooYoungCard extends StatelessWidget {
+  const _TooYoungCard({required this.rule, required this.onLogOut});
+  final String rule;
+  final VoidCallback onLogOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('quick_too_young'),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        decoration: BoxDecoration(color: AppTheme.dangerBg, borderRadius: BorderRadius.circular(16)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Icon(Icons.info_outline_rounded, size: 20, color: AppTheme.danger),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(rule, style: AppTheme.ts(13.5, FontWeight.w700, color: AppTheme.danger, height: 1.4)),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr('You cannot use Nikah yet. Our team also checks the date on the ID.'),
+                        style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate700, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: <Widget>[
+                TextButton(key: const Key('quick_log_out'), onPressed: onLogOut, child: Text(tr('Log out'))),
+                TextButton(
+                  key: const Key('quick_delete'),
+                  onPressed: () => context.push(AppRoutes.deleteAccount),
+                  child: Text(tr('Delete Account')),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

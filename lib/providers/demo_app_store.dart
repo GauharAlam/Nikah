@@ -289,6 +289,8 @@ class DemoAppStore extends AppStore {
   @override
   bool get graduatesOnly => true;
   @override
+  int get minAge => 18;
+  @override
   DateTime? get premiumUntil => null;
 
   /// Grants nothing locally: entitlements come from the server only.

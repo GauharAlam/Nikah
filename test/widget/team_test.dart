@@ -222,7 +222,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const Map<String, dynamic> member = <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Salman'};
+  const Map<String, dynamic> member = <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'gender': 'male', 'fullName': 'Salman'};
 
   group('getting in', () {
     testWidgets('someone added by email signs in and lands on the team page, never on the steps of a member', (WidgetTester tester) async {
@@ -666,7 +666,7 @@ void main() {
     final String rules = File('functions/src/rules.ts').readAsStringSync();
     for (final String t in <String>[
       'A phone number in their text', 'Links, emails or social handles in their text', 'Money, loans or investing in their text', 'No name',
-      'Under 18. This profile must be rejected.', 'Very young. Look at the date of birth on the ID.', 'No government ID yet', 'No live photo yet',
+      'Under 18. This profile must be rejected.', 'A groom under 21. This profile must be rejected.', 'Very young. Look at the date of birth on the ID.', 'No government ID yet', 'No live photo yet',
       'Profile held for your check', 'New profile to check', 'A new member is live. Open it to check them.', 'It stays hidden until you check it.',
       'Changes to check', 'A document to check', 'New report', 'New report, high priority', 'A member wrote to the team', 'New community question',
     ]) {

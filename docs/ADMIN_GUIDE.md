@@ -77,7 +77,8 @@ New profiles and edits that wait.
 
 1. Pick one from the list. A tag says what it is, for example *Live · not checked*.
 2. Read the profile. Automatic **checks** mark things to look at, such as a phone number in the text, or an
-   age that does not fit. They only advise.
+   age that does not fit. They only advise. **A bride under 18 or a groom under 21 cannot be approved.** When someone is
+   only just old enough, compare the date of birth with the ID.
 3. Look at the photos. Mark any photo that must be changed.
 4. Decide:
    - **Approve**: live and checked.

@@ -291,7 +291,7 @@ void main() {
   testWidgets('a member who also answers starts at the desk and can go between the two', (WidgetTester tester) async {
     await open(tester,
         stage: ReviewStage.approved,
-        draft: <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Salman'},
+        draft: <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'gender': 'male', 'fullName': 'Salman'},
         desk: ExpertDesk(me: mufti, open: <ExpertQuestion>[question('a')]));
     expect(backend.calls.where((String c) => c == 'takeUpInvites'), hasLength(1), reason: 'asked once, since they may be on the team too');
     expect(at(), AppRoutes.expertHome);

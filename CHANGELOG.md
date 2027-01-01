@@ -8,7 +8,17 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
-Nothing.
+**App**
+- **Date of birth when the account is made.** A bride must be 18 or over and a groom 21 or over. Someone younger is stopped there,
+  sees no profiles, and nothing is saved. The date fills the profile by itself. Accounts without one are asked once.
+- The profile form refuses a groom under 21 too. Before, it was 18 for both.
+- **Fixed:** someone without a profile could not open *Delete Account* from Settings; it went back to Today.
+
+**Server, admin website and legal pages**
+- Nobody too young to marry sees profiles, can send one, or can be approved. This also stops an edit by a groom who is
+  live and under 21; he stays live until the team decides.
+- The team page and the admin website mark a groom under 21, and anyone only just old enough.
+- The terms and the privacy page say the two ages.
 
 ---
 

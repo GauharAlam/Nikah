@@ -164,9 +164,31 @@ signs in with Google. That would make a second, empty account.
 - a mobile number (optional, unless the admin setting `requirePhone` is on)
 - who they are looking for: a bride or a groom
 - who the profile is for: myself or a family member
+- the date of birth of the person getting married
 
 Looking for a bride means the profile is for a man, and the other way round. The answers are saved in
 `drafts/{uid}` with `quickStart: true`, and the full form starts already filled with them.
+
+### Old enough to marry
+
+**A bride must be 18 or over, and a groom 21 or over**, the ages for marriage in India. We never ask "are you 18?", as anyone
+can say yes. The app works the age out from the date of birth.
+
+- Someone younger sees a red message with the two ages, *Log out* and *Delete Account*. They see no profiles, and nothing
+  they typed is saved. They can correct a wrong date.
+- The calendar shows recent years too. Hiding them would tell a person which year to choose.
+- An account from before this question gives the date once, the next time the app opens, and then goes on to Today.
+  Members who are already live are not asked.
+- The server checks too: `previewIntroductions` shows nobody to someone too young, and a profile with such a date cannot be
+  sent or approved. A date that is missing is only refused once *Oldest app build allowed* is 20 or more, because older apps
+  do not ask for it.
+- A person can still type a false date. Only the team can see that, on the ID. The team page and the admin website mark a
+  bride of 18 to 20 and a groom of 21 to 23 as *very young*.
+- The setting `minAge` can raise both ages, never lower them.
+
+**Code.** [marriage_age.dart](../../lib/models/marriage_age.dart), `oldEnough` in
+[app_store.dart](../../lib/providers/app_store.dart), `_draftRoute` in [app_router.dart](../../lib/app_router.dart), and
+`minAgeFor`, `ageProblem` and `lookAroundProblem` in [rules.ts](../../functions/src/rules.ts).
 
 **For a wali.** At the bottom, *I have a family code* opens the family page, so a father who came only to help does not
 have to fill this in. See [07-family.md](07-family.md#family-circle).
@@ -186,6 +208,7 @@ Shown once after quick start, with confetti. Two buttons: *Yes, create now* (the
 **What it is.** A person without a profile can open the tabs and see real people, with limits.
 
 **Rules**
+- Only for someone [old enough to marry](#old-enough-to-marry).
 - Up to 15 profiles of the side they are looking for.
 - **No photos, ever.** The server does not send them.
 - Nothing is recorded. It does not count as a view or a visit.

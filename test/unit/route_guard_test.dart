@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nikah_app/app_router.dart';
 import 'package:nikah_app/data/backend.dart';
+import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/providers/app_store.dart';
 
 import '../helpers/fake_backend.dart';
@@ -77,7 +78,7 @@ void main() {
   });
 
   test('after quick start they look around, and member-only pages stay closed', () async {
-    backend.draft = <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'};
+    backend.draft = <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'};
     await member(ReviewStage.draft);
     expect(store.isExplorer, isTrue);
     for (final String tab in <String>[AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.journeyActivity, AppRoutes.homeMatches, AppRoutes.homeProfile]) {
@@ -88,6 +89,31 @@ void main() {
     for (final String closed in <String>[AppRoutes.chat('a'), AppRoutes.matchDetail('a'), AppRoutes.filters, AppRoutes.search, AppRoutes.plans, AppRoutes.savedProfiles]) {
       expect(guardRoute(store, closed), AppRoutes.homeDiscovery, reason: closed);
     }
+  });
+
+  test('no profiles without a date of birth, or for someone too young to marry', () async {
+    await member(ReviewStage.draft);
+    final int year = DateTime.now().year;
+    for (final (Gender gender, int? age, bool allowed) in <(Gender, int?, bool)>[
+      (Gender.female, null, false), (Gender.female, 17, false), (Gender.female, 18, true),
+      (Gender.male, null, false), (Gender.male, 20, false), (Gender.male, 21, true),
+    ]) {
+      final String who = '${gender.name} $age';
+      await store.saveDraft(WardProfile(
+        quickStart: true, gender: gender, hasGender: true, dateOfBirth: age == null ? null : DateTime(year - age),
+      ));
+      for (final String page in <String>[AppRoutes.homeDiscovery, AppRoutes.onboarding, AppRoutes.startProfile, AppRoutes.settings]) {
+        expect(guardRoute(store, page), allowed ? isNull : AppRoutes.quickStart, reason: '$who $page');
+      }
+      expect(guardRoute(store, AppRoutes.deleteAccount), isNull, reason: '$who may always leave');
+      expect(guardRoute(store, AppRoutes.support), isNull, reason: who);
+    }
+  });
+
+  test('a live member is not stopped by a date of birth', () async {
+    await member(ReviewStage.approved);
+    expect(store.profile?.dateOfBirth, isNull);
+    expect(guardRoute(store, AppRoutes.homeDiscovery), isNull);
   });
 
   test('submitted members wait, rejected members can edit', () async {
@@ -124,7 +150,7 @@ void main() {
   });
 
   test('someone who looks for themselves and also helps a relative keeps their own app', () async {
-    backend.draft = <String, dynamic>{'quickStart': true, 'fullName': 'Aisha', 'gender': 'female', 'email': 'a@x.com'};
+    backend.draft = <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'fullName': 'Aisha', 'gender': 'female', 'email': 'a@x.com'};
     backend.auth.add(const AuthUser(uid: 'me'));
     await settle();
     backend.account.add(const AccountState(familyOf: 'member1'));

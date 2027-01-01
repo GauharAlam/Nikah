@@ -413,6 +413,8 @@ class RemoteAppStore extends AppStore {
   @override
   bool get graduatesOnly => session.limits.graduatesOnly;
   @override
+  int get minAge => session.limits.minAge;
+  @override
   bool get isPremium => session.isPremium;
   @override
   DateTime? get premiumUntil => session.account.premiumUntil;

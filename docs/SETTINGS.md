@@ -30,7 +30,7 @@ Off hides it in the app, and the server refuses it too.
 
 | Name in code | Default | Allowed | What it does |
 |---|---|---|---|
-| `minAge` | 18 | 18 to 40 | The youngest age. Never below 18 |
+| `minAge` | 18 | 18 to 40 | The youngest age. A bride is never below 18 and a groom never below 21, so a number up to 21 only changes brides |
 | `graduatesOnly` | on | on, off | Needs a degree, or studying for one |
 | `firstMarriageOnly` | off | on, off | On refuses divorced and widowed people |
 | `minPhotos` | 1 | 0 to 6 | Photos needed to send a profile |

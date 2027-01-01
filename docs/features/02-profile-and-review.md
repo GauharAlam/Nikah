@@ -77,7 +77,7 @@ Each part has its own colour circle at the top, so it is always clear whose deta
 - For the city, the member can tap *use my current location*. The phone finds the town once, and only the
   town is saved, never the exact place.
 - The server checks everything again on submit (`draftProblems` in
-  [rules.ts](../../functions/src/rules.ts)): age 18 to 100, a photo, the needed fields, both
+  [rules.ts](../../functions/src/rules.ts)): age (a bride 18, a groom 21, at most 100), a photo, the needed fields, both
   promises, and that every field is the right kind and not too long.
 - Only graduates and degree students can join, while `graduatesOnly` is on.
 - A member can submit at most 10 times a day.

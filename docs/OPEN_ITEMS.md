@@ -9,6 +9,13 @@ Last checked: 29 December 2026.
 
 ## 1. Built, but not live yet
 
+**Date of birth when the account is made** (bride 18, groom 21). Functions, admin, landing and public websites, then the app
+as build 20. Before it goes live:
+- Look on the admin website for grooms under 21 who are live already. They stay live but cannot change their profile. Decide
+  with the lawyer whether to hide them.
+- The lawyer should check the two ages and the new lines in the terms and the privacy page.
+- Later, set *Oldest app build allowed* to 20. Only then does the server refuse an account with no date of birth.
+
 **Build 19 was released on 29 December 2026:** indexes, rules, all functions, the admin, landing and public websites, and the app to the
 *Early users* testers and the public download link. The five old jobs are deleted. It was opened on an Android emulator up to the
 first page. **Nothing of it was tried on a real phone with the live server yet.** Try these first:

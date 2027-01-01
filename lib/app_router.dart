@@ -330,6 +330,8 @@ String? guardRoute(AppStore store, String location) {
       at(AppRoutes.practice) ||
       at(AppRoutes.safety) ||
       at(AppRoutes.support) ||
+      // Anyone may delete their account, with a profile or without.
+      at(AppRoutes.deleteAccount) ||
       at(AppRoutes.familyView) ||
       location.startsWith('/family/view/chat/')) {
     return null;
@@ -360,10 +362,12 @@ bool _expertMayOpen(String location) =>
     location.startsWith('/family/view/chat/');
 
 /// No profile yet: quick start first, then they may look around the tabs and
-/// begin the full profile. Anything else waits until they have one.
+/// begin the full profile. Anything else waits until they have one. Quick start
+/// also asks for a date of birth, so an account from before it did, or someone
+/// too young to marry, stays there and sees no profiles.
 String? _draftRoute(AppStore store, String location) {
   bool at(String path) => location == path;
-  if (!(store.profile?.quickStart ?? false)) {
+  if (!(store.profile?.quickStart ?? false) || !store.oldEnough(store.profile)) {
     return at(AppRoutes.quickStart) ? null : AppRoutes.quickStart;
   }
   final bool allowed = location.startsWith('/home/') ||

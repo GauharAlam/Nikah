@@ -211,6 +211,13 @@ test('before a profile: a few profiles of the right side, no photos, no trace', 
 
   // Member-only lists stay closed.
   assert.equal(await code(u('fetchIntroductions')), 'functions/permission-denied');
+
+  // Too young to marry: nobody is shown, and a profile cannot be sent.
+  const born = (age: number) => Date.UTC(new Date().getUTCFullYear() - age, 0, 1);
+  await db.doc('drafts/pv-me').set({ dateOfBirth: born(20) }, { merge: true });
+  assert.equal(await code(u('previewIntroductions')), 'functions/failed-precondition', 'a groom of 20');
+  await db.doc('drafts/pv-me').set({ dateOfBirth: born(21) }, { merge: true });
+  assert.ok((await u('previewIntroductions')).profiles.length > 0, 'a groom of 21');
 });
 
 test('the personality quiz result shows on the profile; the answers stay private', async () => {

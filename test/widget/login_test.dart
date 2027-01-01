@@ -42,7 +42,7 @@ void main() {
 
   /// Signed in, with [requirePassword] switched on and the profile live.
   Future<void> live(WidgetTester tester, AuthUser user, {bool requirePassword = true}) async {
-    backend.draft = <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Ali', 'email': 'typed@x.com'};
+    backend.draft = <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'gender': 'male', 'fullName': 'Ali', 'email': 'typed@x.com'};
     backend.auth.add(user);
     await tester.pumpAndSettle();
     backend.account.add(const AccountState(stage: ReviewStage.approved));

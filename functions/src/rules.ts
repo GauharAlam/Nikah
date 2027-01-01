@@ -914,6 +914,38 @@ export function ageOn(dobMillis: number, now: Date): number {
   return age;
 }
 
+/** The youngest a bride and a groom may be: the ages for marriage in India. The app has the same in `lib/models/marriage_age.dart`. */
+export const BRIDE_MIN_AGE = 18;
+export const GROOM_MIN_AGE = 21;
+
+/** The youngest age for [gender]. The *Minimum age* setting can only raise it. */
+export function minAgeFor(gender: unknown, limits: Limits): number {
+  return Math.max(gender === 'male' ? GROOM_MIN_AGE : BRIDE_MIN_AGE, limits.minAge);
+}
+
+/** The first app that asks for a date of birth when the account is made. */
+export const DOB_FIRST_BUILD = 20;
+
+/**
+ * Why someone without a profile may not look around, or null. An app from
+ * before [DOB_FIRST_BUILD] never asked, so a missing date only counts once the
+ * *Oldest app allowed* setting has closed those.
+ */
+export function lookAroundProblem(d: { gender?: unknown; dateOfBirth?: unknown }, limits: Limits, now: Date): string | null {
+  if (typeof d.dateOfBirth !== 'number' && limits.minAppBuild < DOB_FIRST_BUILD) return null;
+  return ageProblem(d, limits, now);
+}
+
+/** What is wrong with the age in a draft that has a date of birth, or null. */
+export function ageProblem(d: { gender?: unknown; dateOfBirth?: unknown }, limits: Limits, now: Date): string | null {
+  // A date that is not a real one has no age, and would pass a plain "younger than" check.
+  const age = typeof d.dateOfBirth === 'number' ? ageOn(d.dateOfBirth, now) : NaN;
+  if (Number.isNaN(age)) return 'Date of birth is required';
+  const min = minAgeFor(d.gender, limits);
+  if (age < min) return `${d.gender === 'male' ? 'A groom' : d.gender === 'female' ? 'A bride' : 'You'} must be at least ${min}`;
+  return age > MAX_AGE ? 'Check your date of birth' : null;
+}
+
 export interface Draft {
   email?: string;
   fullName?: string; gender?: string; maritalStatus?: string; marriageReadiness?: string;
@@ -1033,11 +1065,8 @@ export function draftProblems(d: Draft, limits: Limits, now: Date): string[] {
   need(d.qualification, 'Education');
   need(d.profession, 'Profession');
   if (!d.almaMaters || d.almaMaters.length === 0) out.push('Alma mater is required');
-  // A date that is not a real one has no age, and would pass a plain "younger than" check.
-  const age = typeof d.dateOfBirth === 'number' ? ageOn(d.dateOfBirth, now) : NaN;
-  if (Number.isNaN(age)) out.push('Date of birth is required');
-  else if (age < Math.max(18, limits.minAge)) out.push(`You must be at least ${Math.max(18, limits.minAge)}`);
-  else if (age > MAX_AGE) out.push('Check your date of birth');
+  const young = ageProblem(d, limits, now);
+  if (young) out.push(young);
   if (limits.firstMarriageOnly && d.maritalStatus !== undefined && d.maritalStatus !== 'Never married') {
     out.push('This community is for first-time marriages');
   }
@@ -1880,10 +1909,13 @@ export function holdReasons(draft: Record<string, unknown>): string[] {
 /** What the team should look at twice in [draft]. Prompts, never verdicts: a person decides. */
 export function thingsToCheck(draft: Record<string, any>, docTypes: string[], isEdit: boolean, now: Date): string[] {
   const age = typeof draft.dateOfBirth === 'number' ? ageOn(draft.dateOfBirth, now) : null;
+  const least = draft.gender === 'male' ? GROOM_MIN_AGE : BRIDE_MIN_AGE;
   return [
     ...holdReasons(draft),
     ...(age !== null && age < 18 ? ['Under 18. This profile must be rejected.'] : []),
-    ...(age !== null && age >= 18 && age < 21 ? ['Very young. Look at the date of birth on the ID.'] : []),
+    ...(age !== null && age >= 18 && age < least ? ['A groom under 21. This profile must be rejected.'] : []),
+    // Just old enough is where a false date of birth is most likely.
+    ...(age !== null && age >= least && age < least + 3 ? ['Very young. Look at the date of birth on the ID.'] : []),
     ...(docTypes.includes('name-proof') ? [] : ['No government ID yet']),
     ...(isEdit || docTypes.includes(LIVE_PHOTO) ? [] : ['No live photo yet']),
   ];

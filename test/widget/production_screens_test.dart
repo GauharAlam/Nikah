@@ -806,7 +806,7 @@ void main() {
         tester,
         approved: false,
         account: const AccountState(stage: ReviewStage.draft),
-        draft: <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'},
+        draft: <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'},
       );
       backend.preview = <MatchProfile>[
         MatchProfile.fromCard(<String, dynamic>{'id': 'sara', 'name': 'Sara', 'age': 27, 'photosHidden': true, 'preview': true}),
@@ -1158,6 +1158,8 @@ void main() {
           GoRoute(path: AppRoutes.registered, builder: (_, _) => const Scaffold(body: Text('registered'))),
           GoRoute(path: AppRoutes.verifyPhone, builder: (_, _) => const Scaffold(body: Text('verify phone'))),
           GoRoute(path: AppRoutes.familyView, builder: (_, _) => const Scaffold(body: Text('family view'))),
+          GoRoute(path: AppRoutes.homeDiscovery, builder: (_, _) => const Scaffold(body: Text('today'))),
+          GoRoute(path: AppRoutes.deleteAccount, builder: (_, _) => const Scaffold(body: Text('delete page'))),
         ],
       );
       await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
@@ -1171,6 +1173,75 @@ void main() {
       await tester.pump();
     }
 
+    Future<void> press(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    /// Picks the first of January, [age] years ago.
+    Future<void> born(WidgetTester tester, int age) async {
+      await press(tester, 'quick_dob');
+      await tester.tap(find.text('${DateTime.now().year - age}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('needs a date of birth, and it fills the profile', (WidgetTester tester) async {
+      await open(tester);
+      expect(find.text('Your date of birth'), findsOneWidget);
+      await press(tester, 'quick_continue');
+      expect(find.text('Choose the date of birth.'), findsOneWidget);
+      expect(backend.savedDraft, isNull);
+
+      await born(tester, 24);
+      expect(find.text('1/1/${DateTime.now().year - 24}'), findsOneWidget);
+      await press(tester, 'quick_continue');
+      expect(find.text('registered'), findsOneWidget);
+      expect(backend.savedDraft?['dateOfBirth'], DateTime(DateTime.now().year - 24).millisecondsSinceEpoch);
+    });
+
+    testWidgets('a groom of 20 is stopped and nothing is saved, a bride of 20 goes on', (WidgetTester tester) async {
+      await open(tester);
+      await press(tester, 'quick_bride');
+      await born(tester, 20);
+      expect(find.byKey(const Key('quick_too_young')), findsNothing, reason: 'said only when they ask to go on');
+      await press(tester, 'quick_continue');
+      expect(find.byKey(const Key('quick_too_young')), findsOneWidget);
+      expect(find.text('For nikah, a bride must be at least 18 years old and a groom at least 21.'), findsOneWidget);
+      expect(find.text('registered'), findsNothing);
+      expect(backend.savedDraft, isNull);
+
+      await press(tester, 'quick_groom');
+      expect(find.byKey(const Key('quick_too_young')), findsNothing);
+      await press(tester, 'quick_continue');
+      expect(find.text('registered'), findsOneWidget);
+    });
+
+    testWidgets('a bride of 17 is stopped, and can delete the account from there', (WidgetTester tester) async {
+      await open(tester);
+      await press(tester, 'quick_family');
+      expect(find.text('Date of birth of the person getting married'), findsOneWidget);
+      await born(tester, 17);
+      await press(tester, 'quick_continue');
+      await press(tester, 'quick_delete');
+      expect(find.text('delete page'), findsOneWidget);
+      expect(backend.savedDraft, isNull);
+    });
+
+    testWidgets('the Minimum age setting raises it', (WidgetTester tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        backend.limits.add(const AppLimits(minAge: 23));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await born(tester, 22);
+      await press(tester, 'quick_continue');
+      expect(find.text('For nikah, a bride must be at least 23 years old and a groom at least 23.'), findsOneWidget);
+    });
+
     testWidgets('says bride and groom in plain words, and whose profile it makes', (WidgetTester tester) async {
       await open(tester);
       expect(find.text('Ladki · a woman'), findsOneWidget);
@@ -1182,6 +1253,7 @@ void main() {
       await tester.tap(find.byKey(const Key('quick_bride')));
       await tester.pumpAndSettle();
       expect(find.text('This profile is for a groom (ladka). You will see brides (ladkiyan).'), findsOneWidget);
+      await born(tester, 25);
       await tester.ensureVisible(find.byKey(const Key('quick_continue')));
       await tester.tap(find.byKey(const Key('quick_continue')));
       await tester.pumpAndSettle();
@@ -1191,6 +1263,7 @@ void main() {
     testWidgets('is optional, and the member goes on', (WidgetTester tester) async {
       await open(tester);
       expect(find.text('Mobile number (optional)'), findsOneWidget);
+      await born(tester, 25);
       await tester.ensureVisible(find.byKey(const Key('quick_continue')));
       await tester.tap(find.byKey(const Key('quick_continue')));
       await tester.pumpAndSettle();

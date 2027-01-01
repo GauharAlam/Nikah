@@ -29,6 +29,9 @@ describe('profile checks', () => {
   it('flag ages that need a careful look', () => {
     expect(texts({ ...clean, dateOfBirth: born(17) }).join()).toMatch(/Under 18/);
     expect(texts({ ...clean, dateOfBirth: born(19) }).join()).toMatch(/Young/);
+    expect(texts({ ...clean, gender: 'male', dateOfBirth: born(20) }).join()).toMatch(/A groom under 21 \(20\)/);
+    expect(texts({ ...clean, gender: 'male', dateOfBirth: born(21) }).join()).toMatch(/Young/);
+    expect(texts({ ...clean, gender: 'female', dateOfBirth: born(21) })).toEqual([]);
     expect(ageOf(born(30), now)).toBe(30);
   });
 

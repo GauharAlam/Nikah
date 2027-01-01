@@ -25,7 +25,7 @@ class _FakePicker extends ImagePickerPlatform {
 Map<String, Object> _at(int step, {String name = 'Sara Khan'}) => <String, Object>{
       'bk_stage': 'onboarding',
       'bk_profile': WardProfile.encode(
-        WardProfile(onboardingStep: step, displayName: name, height: '5\'4"', quickStart: true),
+        WardProfile(onboardingStep: step, displayName: name, height: '5\'4"', quickStart: true, dateOfBirth: DateTime(1998)),
       ),
     };
 

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
+import 'package:nikah_app/widgets/picker_sheets.dart';
 import 'package:nikah_app/widgets/profile_form.dart';
 import 'package:nikah_app/config/app_config.dart';
 import 'package:nikah_app/app_router.dart';
@@ -94,6 +95,11 @@ void main() {
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('quick_email')), 'sara@example.com');
     await tap(tester, find.byKey(const Key('quick_continue')));
+    expect(find.text('Choose the date of birth.'), findsOneWidget);
+    expect(store.isExplorer, isFalse);
+    await tap(tester, find.byKey(const Key('quick_dob')));
+    await tap(tester, find.text('OK'));
+    await tap(tester, find.byKey(const Key('quick_continue')));
     expect(store.isExplorer, isTrue);
     expect(store.profile?.email, 'sara@example.com');
     // A congratulations, then a look around before the full profile.
@@ -117,8 +123,18 @@ void main() {
     expect(find.text('Female · Ladki (bride)'), findsOneWidget);
     expect(find.text('This profile is for a bride (ladki). You will see grooms (ladke).'), findsOneWidget);
     await tap(tester, find.byKey(const Key('who_self')));
+    // So does the date of birth. One too recent is refused, and the old one stays.
+    final DateTime born = store.profile!.dateOfBirth!;
+    expect(find.text(birthDateText(born)), findsOneWidget);
     await tap(tester, find.byKey(const Key('pick_dob')));
+    await tap(tester, find.text('${DateTime.now().year - 17}'));
     await tap(tester, find.text('OK'));
+    expect(tester.widget<Text>(find.byKey(const Key('onboarding_error'))).data, store.ageRule);
+    expect(find.text(birthDateText(born)), findsOneWidget);
+    await tap(tester, find.byKey(const Key('pick_dob')));
+    await tap(tester, find.text('${born.year + 1}'));
+    await tap(tester, find.text('OK'));
+    expect(find.byKey(const Key('onboarding_error')), findsNothing);
     await tap(tester, find.byKey(const Key('pick_height')));
     await sheetTap(tester, find.text('5\'4"'));
     await tap(tester, find.byKey(const Key('marital_Never married')));
@@ -291,7 +307,7 @@ void main() {
       tester,
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
-        'bk_profile': WardProfile.encode(const WardProfile(displayName: 'Sara', quickStart: true)),
+        'bk_profile': WardProfile.encode(WardProfile(displayName: 'Sara', quickStart: true, dateOfBirth: DateTime(1998))),
       },
     );
     router.go('/p/zayd-1');
@@ -310,7 +326,7 @@ void main() {
       prefs: <String, Object>{
         'bk_stage': 'onboarding',
         'bk_profile': WardProfile.encode(
-          const WardProfile(onboardingStep: 5, displayName: 'Sara', quickStart: true),
+          WardProfile(onboardingStep: 5, displayName: 'Sara', quickStart: true, dateOfBirth: DateTime(1998)),
         ),
       },
     );
@@ -892,7 +908,7 @@ void main() {
   testWidgets('a member can hide when they are online', (WidgetTester tester) async {
     final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: <String, Object>{
       ...activePrefs,
-      'bk_profile': WardProfile.encode(const WardProfile(displayName: 'Sara', quickStart: true)),
+      'bk_profile': WardProfile.encode(WardProfile(displayName: 'Sara', quickStart: true, dateOfBirth: DateTime(1998))),
     });
     router.go(AppRoutes.settings);
     await tester.pumpAndSettle();

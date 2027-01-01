@@ -108,7 +108,7 @@ void main() {
     final (AppStore store, GoRouter router) = await pumpApp(tester, prefs: <String, Object>{
       'bk_stage': 'onboarding',
       'bk_profile': WardProfile.encode(WardProfile(
-        onboardingStep: step, displayName: 'Sara Khan', height: '5\'4"', quickStart: true, managedBy: managedBy,
+        onboardingStep: step, displayName: 'Sara Khan', height: '5\'4"', quickStart: true, dateOfBirth: DateTime(1998), managedBy: managedBy,
         photos: const <String>['/none/a.jpg'],
       )),
     });
