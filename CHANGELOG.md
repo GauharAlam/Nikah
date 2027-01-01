@@ -8,8 +8,8 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
-*Live already, since 2 January 2027:* the admin and landing websites, and the two functions of the *Agents* page. The rest waits
-for build 20.
+*Live already, since 2 January 2027:* the server, the database index and all three websites. What is under **App** waits for
+build 20. Until then the app on the phone is still called Nikah, but its notifications say MyQalb.
 
 **Everywhere**
 - **The app is now MyQalb.** The name on the phone, every page, notification and message, the admin website, the landing and public
@@ -21,7 +21,7 @@ for build 20.
   pages.
 - **The admin website is teal and gold,** like the app and the logo. It was green. The colours of the other jobs stay.
 
-**Admin website** (ready, not live yet)
+**Admin website**
 - **A new look on every page.** A dark teal menu with a gold star pattern, a coloured top on each page with its icon in a star,
   new titles, buttons, tags, forms and windows. In light and dark.
 - **The dashboard is new.** The plain bars are gone. The last 14 days are one large line with three tabs, members are
@@ -32,7 +32,7 @@ for build 20.
 - **On a phone** lists are cards with words beside the numbers. On a small laptop no button is cut off any more.
 
 **Landing website**
-- **A home page that moves.** *(Not live yet.)* The logo is written by hand at the top, and the phone rises below it. A biodata
+- **A home page that moves.** The logo is written by hand at the top, and the phone rises below it. A biodata
   is copied from phone to phone, then goes back safely into the app. The phone turns as the story of Sara and Yusuf goes on.
   Each yes draws half of a heart, and two make the logo. The arches of the old logo are gone. People who ask their phone for
   less motion see the same page, still.

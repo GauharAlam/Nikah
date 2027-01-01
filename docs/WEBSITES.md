@@ -94,7 +94,8 @@ More: [landing/README.md](../landing/README.md).
 it works now.
 
 **To publish:** `npx --prefix functions firebase deploy --only hosting:public`. To share a new APK, copy it to
-`public/download/nikah.apk` first.
+`public/download/nikah.apk` first. **Look that the file is there before every publish.** Git does not
+keep it, so from a fresh copy of the project the download would disappear.
 
 ## Admin website
 

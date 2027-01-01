@@ -17,7 +17,7 @@ it.
 | Email and password for everyone | Set once, also by old members, when the setting is on | ✅ |
 | Finding an old account | No second account by mistake | ✅ |
 | Quick start | Name, email, looking for, date of birth. One minute | ✅ |
-| Old enough to marry | A bride from 18, a groom from 21, from the date of birth. Someone younger sees no profiles | ✅ not live yet |
+| Old enough to marry | A bride from 18, a groom from 21, from the date of birth. Someone younger sees no profiles | 🟡 The server checks it. The question waits for build 20 |
 | Look around first | 15 profiles without photos, before making a profile | ✅ |
 | Shared profile link | A link that opens a profile in the app | ✅ |
 | Update and maintenance screens | The team can stop old versions, or pause the app | ✅ |
@@ -168,7 +168,7 @@ it.
 
 | Feature | In one line | State |
 |---|---|---|
-| Agents on the admin website | Add one by mobile number, switch off, delete, see whom they brought | 🟡 Built, not live yet |
+| Agents on the admin website | Add one by mobile number, switch off, delete, see whom they brought | ✅ But add nobody before build 20 |
 | The agent's page | Add a person, send the link, see how far each one is, and the points | 🟡 Waits for build 20 |
 | Yes or no | The person decides, and chooses what the agent sees | 🟡 Waits for build 20 |
 

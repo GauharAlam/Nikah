@@ -3,7 +3,7 @@
 People who already arrange marriages (a khala, a bua, a matchmaker) bring others to MyQalb. An agent writes a few details about
 someone and sends them a link. That person signs in, says yes, and does the rest alone.
 
-> **Built, not live yet.** It waits for build 20 of the app. **Do not add an agent before that build is out:** on an older app they would
+> **The server and the admin page are live. The app is not:** it waits for build 20. **Do not add an agent before that build is out:** on an older app they would
 > start as a member, and their number could not become an agent any more.
 
 ```mermaid

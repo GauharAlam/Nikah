@@ -9,15 +9,18 @@ Last checked: 2 January 2027.
 
 ## 1. Built, but not live yet
 
-**Date of birth when the account is made** (bride 18, groom 21). Functions and the public website, then the app as build 20.
-The landing website went live on 2 January 2027, so its terms and privacy page already say it. Before the rest goes live:
+**Everything except the app went live on 2 January 2027:** the index, all functions, and the admin, landing and public websites.
+Only the app waits, as build 20. People still have build 19.
+
+**Date of birth when the account is made** (bride 18, groom 21). The server and the websites have the rule now. Build 19 does not
+ask for the date at the start, but a groom under 21 cannot send a profile any more. To do:
 - Look on the admin website for grooms under 21 who are live already. They stay live but cannot change their profile. Decide
   with the lawyer whether to hide them.
 - The lawyer should check the two ages and the new lines in the terms and the privacy page.
 - Later, set *Oldest app build allowed* to 20. Only then does the server refuse an account with no date of birth.
 
-**The name MyQalb.** Live on the admin and landing websites since 2 January 2027. The app, the notifications and the public
-website still say Nikah until the same deploy. Then:
+**The name MyQalb.** Live on all websites and in the notifications since 2 January 2027. Only the app on the phone still says
+Nikah, until build 20. Then:
 - Change the name in the Firebase and Google consoles, and finish the domain: [steps](DEPLOYMENT.md#our-own-domain).
 - Decide the app id before the first Play Store release. It is still `com.gauharalam.nikah`.
 - Check that nobody else has registered the name as a trademark, or uses a logo like ours.
@@ -26,8 +29,7 @@ website still say Nikah until the same deploy. Then:
 [steps](ADMIN_GUIDE.md#agents-agents). The lawyer should see the form with
 the privacy page, because it asks for a second person's name and number.
 
-**Agents** ([14](features/14-agents.md)): the server, the admin page and the app are built. Order: indexes (wait until `agentReferrals` is
-ready) → functions → admin website → app build 20. Before the first agent is added:
+**Agents** ([14](features/14-agents.md)): the server and the admin page are live, the app is built. Before the first agent is added:
 - Build 20 must be out. An agent or an added person on an older app starts as a normal member.
 - The lawyer checks the privacy policy. It needs a line about agents: a second person writes someone's name, age, city and number, and
   it is deleted after 14 days without a yes.
