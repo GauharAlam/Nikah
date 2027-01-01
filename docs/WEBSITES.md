@@ -4,7 +4,7 @@ We have **three** websites. All are on Firebase Hosting, and each has its own fo
 
 | Website | Address | Folder | For |
 |---|---|---|---|
-| **Landing** | https://nikah-landing.web.app | [landing/](../landing/) | Everyone. Explains the app, and has the legal pages |
+| **Landing** | https://myqalbapp.com | [landing/](../landing/) | Everyone. Explains the app, and has the legal pages |
 | **Public** | https://nikah-prod.web.app | [public/](../public/) | Links shared from the app, and the APK download |
 | **Admin** | https://nikah-prod-admin.web.app | [admin/](../admin/) | Our team only. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md) |
 

@@ -1,7 +1,7 @@
 // Checks every landing page in headless Chrome, at desktop and phone size: one h1, the header
 // marks the current page, the download section is there, and there are no errors, failed
 // requests or sideways scrolling. Also drives the phone at the top of the home page, the story,
-// the "both yes" doors, the scroll story on /app and the phone menu.
+// the "both yes" doors, the scroll story on /app, the phone menu, and where a refresh goes.
 //
 // Usage: node landing/check.cjs [base URL, default the hosting emulator] [screenshot folder]
 // Needs Google Chrome (or CHROME_PATH) and playwright-core, which admin/ already installs.
@@ -65,6 +65,18 @@ const pages = ['/', '/app', '/how-it-works', '/family', '/safety', '/faq', '/pri
       }
       await p.close();
     }
+    // A refresh on a menu page opens the home page. The home page and the legal pages stay, and so does a normal visit.
+    const r = await ctx.newPage();
+    const wrong = [];
+    for (const path of pages) {
+      await r.goto(BASE + path, { waitUntil: 'load' }); await r.waitForTimeout(150);
+      if (new URL(r.url()).pathname !== path) wrong.push(`${path} did not open`);
+      await r.reload({ waitUntil: 'load' }).catch(() => {}); await r.waitForTimeout(400);
+      const want = ['/app', '/how-it-works', '/family', '/safety', '/faq'].includes(path) ? '/' : path;
+      if (new URL(r.url()).pathname !== want) wrong.push(`${path} went to ${new URL(r.url()).pathname}`);
+    }
+    out.push(`${label} refresh failed=${wrong.length} ${wrong.join(', ')}`);
+    await r.close();
     await ctx.close();
   }
   console.log(out.join('\n'));

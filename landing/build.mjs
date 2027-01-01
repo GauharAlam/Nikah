@@ -20,7 +20,7 @@ for (const entry of readdirSync(join(root, 'img'), { recursive: true, withFileTy
   versions[`/${file}`] = `/${file}?v=${fingerprint(file)}`;
 }
 // WhatsApp and others need the whole address of the preview picture, not a path.
-const site = 'https://nikah-landing.web.app';
+const site = 'https://myqalbapp.com';
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 rmSync(dist, { recursive: true, force: true });

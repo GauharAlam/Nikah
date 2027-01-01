@@ -23,6 +23,7 @@ for build 20.
 
 **Landing website**
 - A refresh on Inside the app, How it works, Family, Safety or FAQ opens the home page.
+- The preview picture of a shared link comes from `myqalbapp.com`.
 
 **App**
 - **Date of birth when the account is made.** A bride must be 18 or over and a groom 21 or over. Someone younger is stopped there,

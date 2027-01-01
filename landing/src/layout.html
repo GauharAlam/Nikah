@@ -15,7 +15,15 @@
   <meta property="og:image" content="/img/share.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/styles.css">
-  <script>document.documentElement.classList.add('js');</script>
+  <script>
+    document.documentElement.classList.add('js');
+    // A refresh on a menu page goes to the home page. Here and not in script.js, so the old page does not flash first.
+    (function () {
+      var visit = window.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      var menuPage = /^\/(app|how-it-works|family|safety|faq)\/?$/.test(location.pathname);
+      if (menuPage && visit && visit.type === 'reload') location.replace('/');
+    })();
+  </script>
   <script src="/script.js" defer></script>
 </head>
 <body class="page-{{page}}">

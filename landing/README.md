@@ -20,6 +20,10 @@ Pages, and the address each has: Home `/`, Inside the app `/app`, How it works `
 Family `/family`, Safety `/safety`, FAQ `/faq`. Legal pages: Privacy Policy `/privacy`, Terms `/terms`, and
 Delete your account `/delete-account`.
 
+**A refresh on a menu page** (Inside the app, How it works, Family, Safety, FAQ) opens the home page. A link or a typed address still
+opens the page itself. The legal pages stay where they are on a refresh. It is the small script in the head of `src/layout.html`; a
+new menu page is added to the list there.
+
 The legal pages are copies of `public/privacy.html` and `public/terms.html`, updated for partner
 preferences, the staff website and the Mumbai region, and published **as drafts**: each shows a
 draft notice, and every gap still to fill is marked "To be confirmed" (the operator's legal name and
@@ -65,7 +69,7 @@ the way Firebase does, and only serves local files.
 
 ## Live
 
-https://nikah-landing.web.app, since 2026-11-15. The contact address is in `src/layout.html` and in
+https://myqalbapp.com, and https://nikah-landing.web.app since 2026-11-15. The contact address is in `src/layout.html` and in
 the home and FAQ pages. The deploy refuses to run if `support@example.com` ever comes back.
 
 **Early access is by email on purpose, not an APK link.** The test APK is signed with a development
