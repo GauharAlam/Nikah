@@ -102,8 +102,7 @@ python3 tool/brand/render_brand.py --sites   # also the landing and admin websit
 
 It needs Google Chrome. The drawings (SVG) go to `tool/brand/out/`, for a designer.
 
-In the app, use `NikahLogo`, `NikahLogoMark` or `NikahWordmark` from [app_brand.dart](../lib/widgets/app_brand.dart). The two
-arches of the old logo are still on the landing page, as a door. No photo, icon or card is cut to an arch.
+In the app, use `NikahLogo`, `NikahLogoMark` or `NikahWordmark` from [app_brand.dart](../lib/widgets/app_brand.dart). No photo, icon or card is cut to an arch.
 
 ## Shapes
 

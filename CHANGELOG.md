@@ -32,6 +32,10 @@ for build 20.
 - **On a phone** lists are cards with words beside the numbers. On a small laptop no button is cut off any more.
 
 **Landing website**
+- **A home page that moves.** *(Not live yet.)* The logo is written by hand at the top, and the phone rises below it. A biodata
+  is copied from phone to phone, then goes back safely into the app. The phone turns as the story of Sara and Yusuf goes on.
+  Each yes draws half of a heart, and two make the logo. The arches of the old logo are gone. People who ask their phone for
+  less motion see the same page, still.
 - A refresh on Inside the app, How it works, Family, Safety or FAQ opens the home page.
 - The preview picture of a shared link comes from `myqalbapp.com`.
 
