@@ -22,6 +22,9 @@ export interface Stats {
   support?: number;
 }
 
+/** The Google Form for people who want to be agents, and where its answers are. */
+export interface AgentForm { formUrl: string; answersUrl: string }
+
 export interface QueueItem {
   uid: string; version: number; isEdit: boolean;
   /** Already visible to members, waiting only for the team's check. */
@@ -267,6 +270,8 @@ export const api = {
   updateProducts: (products: Record<string, Product>) => call<{ ok: true }>('adminUpdateProducts', { products }),
   universities: () => call<UniversityChanges>('adminGetUniversities'),
   updateUniversities: (c: UniversityChanges) => call<{ ok: true }>('adminUpdateUniversities', { ...c }),
+  agentForm: () => call<AgentForm>('adminAgentForm'),
+  saveAgentForm: (f: AgentForm) => call<{ ok: true }>('adminSaveAgentForm', { ...f }),
   setSuspended: (uid: string, suspended: boolean, reason: string, ban = false) =>
     call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason, ban }),
   grant: (uid: string, credits: number, premiumDays: number, reason: string) =>

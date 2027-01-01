@@ -154,6 +154,7 @@ it.
 | Announcements, funnel, audit log | Talk to members, see numbers, see who did what | ✅ |
 | Legal records | Only the owner, only for a real case | ✅ |
 | Scholars and questions | Who may answer | ✅ |
+| Form for agents | Sends a Google Form on WhatsApp to people who arrange marriages. Agents in the app are not built yet | ✅ |
 
 ## The team, in the app · [read more](features/13-for-our-team.md)
 

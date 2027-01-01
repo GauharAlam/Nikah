@@ -36,6 +36,7 @@ export const GROUPS: { title: string; pages: PageInfo[] }[] = [
     pages: [
       { path: '/members', label: 'Members', icon: 'members', area: 'people' },
       { path: '/team', label: 'Team', icon: 'team', area: 'people', who: 'admin' },
+      { path: '/agents', label: 'Agents', icon: 'agents', area: 'people', who: 'admin' },
       { path: '/scholars', label: 'Scholars & experts', icon: 'scholars', area: 'people', who: 'owner' },
     ],
   },

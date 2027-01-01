@@ -47,6 +47,7 @@ erDiagram
 | `config/status` | `minAppBuild`, `maintenance`: copied from `config/app` when an admin changes them, so the app can read them before sign-in | anyone | server | n/a |
 | `config/upkeep` | How far the cleaning of old photos is: `photosPage`, `photosClean`. Not needed once `photosClean` is true | server | server | n/a |
 | `config/universities` | `added` (`name`, `code`, `group`) and `hidden` names: the team's changes to the app's university list | anyone | admins through functions | n/a |
+| `teamSettings/agentForm` | `formUrl` and `answersUrl`: the Google Form for agents and the sheet of its answers. Not in `config`, which every member may read | admins through functions | admins through functions | n/a |
 | `announcements/{id}` | One sent announcement: `title`, `body`, `audience`, `deepLink`, `by`, `day`, `sent`, `at` | admins through functions | server | per policy |
 | `legalHolds/{uid}` | A legal hold on a member: `caseRef`, `reason`, `by`, `at`. Apart from the account, so the member cannot see it | owner through functions | server, through `adminLegalHold` | when lifted, or with the account |
 | `legalRecords/{id}` | A legal record: `kind` ('chat'), `chatId`, `users`, `names`, `messages` (count), `reason`, `caseRef`, `by` (owner uid, or 'legal_hold'), `at`, `path` (the copy in Storage under `legal/`, canonical JSON), `fingerprint` (SHA-256 of that file) | owner through functions | server | until the owner deletes it; outlives the accounts |

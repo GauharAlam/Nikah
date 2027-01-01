@@ -1104,6 +1104,19 @@ test('products from the admin website: store ids, known kinds and sane amounts, 
   assert.equal(typeof r.parseProducts({}), 'string');
 });
 
+test('the links of the form for agents', () => {
+  const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQL-x_y/viewform?usp=sharing';
+  const answersUrl = 'https://docs.google.com/spreadsheets/d/abc123/edit#gid=0';
+  assert.deepEqual(r.parseAgentForm({ formUrl: ` ${formUrl} `, answersUrl }), { formUrl, answersUrl });
+  assert.deepEqual(r.parseAgentForm({ formUrl: 'https://forms.gle/AbC12' }), { formUrl: 'https://forms.gle/AbC12', answersUrl: '' });
+  assert.deepEqual(r.parseAgentForm({}), { formUrl: '', answersUrl: '' }, 'both can be taken out');
+  assert.match(r.parseAgentForm({ formUrl: 'https://docs.google.com/forms/d/abc/edit' }) as string, /changing the form/);
+  for (const bad of ['http://forms.gle/a', 'https://forms.gle.evil.com/a', 'https://evil.com/?https://forms.gle/a', 'javascript:alert(1)']) {
+    assert.equal(typeof r.parseAgentForm({ formUrl: bad }), 'string', bad);
+    assert.equal(typeof r.parseAgentForm({ answersUrl: bad }), 'string', bad);
+  }
+});
+
 test('universities from the admin website', () => {
   const ok = r.parseUniversities({ added: [{ name: 'Integral University', code: 'IUL' }], hidden: [' Tezpur University '] });
   assert.deepEqual(ok, { added: [{ name: 'Integral University', code: 'IUL', group: 'More universities' }], hidden: ['Tezpur University'] });

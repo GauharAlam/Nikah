@@ -28,6 +28,8 @@ What changed in each build, newest first. The build is the number after `+` in t
 - **Fixed:** in the Biodata PDF, the lines of *About* ran into each other, and an answer typed in Hindi left an empty row.
 
 **Server, admin website and legal pages**
+- **A page for agents.** *Agents* on the admin website sends a Google Form on WhatsApp to people who arrange marriages, and opens the
+  sheet with their answers. A script makes the form.
 - Nobody too young to marry sees profiles, can send one, or can be approved. This also stops an edit by a groom who is
   live and under 21; he stays live until the team decides.
 - The team page and the admin website mark a groom under 21, and anyone only just old enough.

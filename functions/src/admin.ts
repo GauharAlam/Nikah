@@ -934,3 +934,26 @@ export const adminUpdateUniversities = onCall(async (req) => {
   await batch.commit();
   return { ok: true };
 });
+
+// ─── Agents ────────────────────────────────────────────────────────────────
+
+/** Not in `config`, which every signed-in member may read: the answers hold people's numbers. */
+const agentFormRef = () => db.doc('teamSettings/agentForm');
+
+export const adminAgentForm = onCall(async (req) => {
+  adminUid(req);
+  const d = (await agentFormRef().get()).data() ?? {};
+  return { formUrl: d.formUrl ?? '', answersUrl: d.answersUrl ?? '' };
+});
+
+/** Keeps the links of the Google Form for agents. What people answer stays at Google, never here. */
+export const adminSaveAgentForm = onCall(async (req) => {
+  const actor = adminUid(req);
+  const form = R.parseAgentForm(req.data);
+  if (typeof form === 'string') throw new HttpsError('invalid-argument', form);
+  const batch = db.batch();
+  batch.set(agentFormRef(), { ...form, updatedAt: FieldValue.serverTimestamp() });
+  audit(batch, actor, 'agent_form_changed', 'teamSettings/agentForm', form.formUrl);
+  await batch.commit();
+  return { ok: true };
+});

@@ -59,6 +59,7 @@ test('the update and maintenance switches are readable before sign-in, and by no
   await assertSucceeds(getDoc(doc(anon, 'config/status')));
   await assertSucceeds(getDoc(doc(anon, 'config/universities')));
   await assertFails(setDoc(doc(anon, 'config/universities'), { added: [] }));
+  await assertFails(getDoc(doc(anon, 'teamSettings/agentForm')));
   await assertFails(setDoc(doc(anon, 'config/status'), { maintenance: false }));
   await assertFails(setDoc(doc(env.authenticatedContext('a').firestore(), 'config/status'), { minAppBuild: 0 }));
   await assertFails(getDoc(doc(env.authenticatedContext('a').firestore(), 'bans/x')));

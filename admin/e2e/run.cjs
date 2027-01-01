@@ -189,6 +189,27 @@ async function passwordLink(email) {
   await settle();
   await shot('11a-support');
 
+  // The form for agents: a wrong link is refused, a right one can be sent.
+  await menu.getByRole('link', { name: 'Agents' }).click();
+  await page.getByLabel(/^Form link/).fill('https://docs.google.com/forms/d/abc/edit');
+  await page.getByRole('button', { name: 'Save links' }).click();
+  await page.getByText(/That link is for changing the form/).first().waitFor();
+  check('the editing link of the form is refused', (await page.getByRole('link', { name: 'Send on WhatsApp' }).count()) === 0);
+  await page.getByLabel(/^Form link/).fill('https://forms.gle/AbC12');
+  await page.getByLabel(/^Answers link/).fill('https://docs.google.com/spreadsheets/d/abc/edit');
+  await page.getByRole('button', { name: 'Save links' }).click();
+  await page.getByText('The links are saved.').waitFor();
+  const send = page.getByRole('link', { name: 'Send on WhatsApp' });
+  await send.waitFor();
+  check('the form can be sent on WhatsApp', decodeURIComponent(await send.getAttribute('href')).includes('https://forms.gle/AbC12'));
+  await page.getByLabel(/^WhatsApp number/).fill('98765');
+  check('a wrong number cannot be sent to', await page.getByRole('button', { name: 'Send on WhatsApp' }).isDisabled());
+  await page.getByLabel(/^WhatsApp number/).fill('98765 43210');
+  check('the message goes to the number', (await send.getAttribute('href')).startsWith('https://wa.me/919876543210?'));
+  check('the answers open from the page', (await page.getByRole('link', { name: 'Read the answers' }).getAttribute('href')).includes('/spreadsheets/'));
+  await settle();
+  await shot('11a-agents');
+
   // A legal expert, added by the owner, then a question sent on.
   await menu.getByRole('link', { name: /Scholars/ }).click();
   await page.getByLabel('Legal expert (advocate)').check();

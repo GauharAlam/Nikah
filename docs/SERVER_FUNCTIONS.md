@@ -189,6 +189,7 @@ The decisions are the functions of the admin website: `reviewProfile`, `reviewDo
 | `adminListTeam`, `adminSetRole` | Admin | The team and the open invitations. A role for an email nobody has proved waits as an invitation |
 | `adminGetConfig`, `adminUpdateLimits` | Admin | Settings |
 | `adminUpdateProducts`, `adminUpdateUniversities` | Admin | Products and universities |
+| `adminAgentForm`, `adminSaveAgentForm` | Admin | The links of the Google Form for agents and of its answers. The answers stay at Google |
 | `adminAnnounce`, `adminAnnouncements` | Admin | Announcements |
 | `adminAuditLog` | Admin | Who did what |
 

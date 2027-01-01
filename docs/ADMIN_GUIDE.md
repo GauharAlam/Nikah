@@ -185,6 +185,32 @@ account.
 | Settings `/settings` | Every limit and switch, see [SETTINGS.md](SETTINGS.md) |
 | Audit log `/audit` | Every staff action: who, what, when |
 
+### Agents `/agents`
+
+For people who arrange marriages and want to work with us. Today this page only sends them a form. Adding an agent, and a
+page for them in the app, are not built yet.
+
+**To send the form:** write their WhatsApp number, or leave it empty and WhatsApp asks whom to send it to. Press *Send on
+WhatsApp*. You can change the message first. The number is not saved.
+
+**To read the answers:** press *Read the answers*. They are in a Google Sheet, not on our server. Only Google accounts you share
+the sheet with can open it, so share it with nobody who does not need it. Call the person before you agree to anything. See
+their ID on a video call and do not ask for a copy of it in the form.
+
+**To make the form, once:**
+
+1. Open [script.google.com](https://script.google.com) with the Google account of MyQalb, not a personal one. Choose *New project*.
+2. Delete what is there, paste all of [agent_form.gs](../tool/agents/agent_form.gs), and save.
+3. Press *Run*. Google asks for permission, because the script makes a form and a sheet. It may say the app is not verified: it
+   is your own script, so choose *Advanced* and go on.
+4. The *Execution log* shows three links. Paste the first two on the *Agents* page and press *Save links*. Running it again
+   makes no second form. It shows the same links.
+5. **Open the form link in a private window.** It must open without signing in. If it asks for an account, open the third link, go
+   to the sharing settings of the form, and let *anyone with the link* answer.
+6. Send one answer yourself, see it in the sheet, and delete it.
+
+To change a question later, use the third link. The link people open stays the same.
+
 **To stop the app for repairs:** Settings → Maintenance mode. Everyone sees "back shortly" until you turn it
 off. Nothing is lost.
 

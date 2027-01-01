@@ -13,7 +13,7 @@ const pairId = (a: string, b: string) => [a, b].sort().join('_');
 const notes = async (uid: string) => (await db.collection(`accounts/${uid}/notifications`).get()).docs.map((d) => d.data());
 
 before(() => ({ db, bucket } = admin()));
-after(async () => { await db.doc('config/app').delete(); await db.doc('config/universities').delete(); });
+after(async () => { await db.doc('config/app').delete(); await db.doc('config/universities').delete(); await db.doc('teamSettings/agentForm').delete(); });
 
 async function member(uid: string, gender: string, extra: object = {}) {
   await db.doc(`profiles/${uid}`).set(profile(uid, gender, extra));
@@ -109,4 +109,16 @@ test('products and universities change without a new app', async () => {
   assert.deepEqual(u.added, [{ name: 'Noorbagh University', code: 'NBU', group: 'More universities' }]);
   assert.deepEqual(u.hidden, ['Tezpur University']);
   assert.equal(await code((await reviewer())('adminUpdateUniversities', { added: [], hidden: [] })), 'functions/permission-denied');
+});
+
+test('the form for agents is kept for admins alone', async () => {
+  const a = await boss();
+  assert.deepEqual(await a('adminAgentForm'), { formUrl: '', answersUrl: '' });
+  const form = { formUrl: 'https://forms.gle/AbC12', answersUrl: 'https://docs.google.com/spreadsheets/d/abc/edit' };
+  await a('adminSaveAgentForm', form);
+  assert.deepEqual(await a('adminAgentForm'), form);
+  assert.equal(await code(a('adminSaveAgentForm', { formUrl: 'https://example.com' })), 'functions/invalid-argument');
+  const rev = await reviewer();
+  assert.equal(await code(rev('adminAgentForm')), 'functions/permission-denied');
+  assert.equal(await code(rev('adminSaveAgentForm', form)), 'functions/permission-denied');
 });

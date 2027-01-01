@@ -21,6 +21,10 @@ as build 20. Before it goes live:
 - Decide the app id before the first Play Store release. It is still `com.gauharalam.nikah`.
 - Check that nobody else has registered the name as a trademark, or uses a logo like ours.
 
+**The form for agents.** The *Agents* page of the admin website needs its two functions and the website deployed. Make the Google
+Form first: [steps](ADMIN_GUIDE.md#agents-agents). It can be sent by hand before the deploy. The lawyer should see the form with
+the privacy page, because it asks for a second person's name and number.
+
 **Build 19 was released on 29 December 2026:** indexes, rules, all functions, the admin, landing and public websites, and the app to the
 *Early users* testers and the public download link. The five old jobs are deleted. It was opened on an Android emulator up to the
 first page. **Nothing of it was tried on a real phone with the live server yet.** Try these first:

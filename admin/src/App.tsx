@@ -7,6 +7,7 @@ import { Icon } from './components/icons';
 import { DialogProvider, ToastProvider, useLoad, type Loaded, Sk } from './components/ui';
 import { configured, usingEmulators } from './firebase';
 import { HOME, menuFor, pageAt, type Area, type PageInfo } from './nav';
+import { Agents } from './pages/Agents';
 import { AuditLog } from './pages/AuditLog';
 import { Announcements } from './pages/Announcements';
 import { Bans } from './pages/Bans';
@@ -173,6 +174,7 @@ function Shell() {
             {staff.scholar && <Route path="/desk" element={<ScholarDesk />} />}
             <Route path="/support" element={<AdminOnly><Support /></AdminOnly>} />
             <Route path="/support/:uid" element={<AdminOnly><Support /></AdminOnly>} />
+            <Route path="/agents" element={<AdminOnly><Agents /></AdminOnly>} />
             <Route path="/scholars" element={<OwnerOnly><Scholars /></OwnerOnly>} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/risk" element={<Risk />} />

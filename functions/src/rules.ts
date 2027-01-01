@@ -2075,6 +2075,32 @@ export function parseUniversities(raw: unknown): UniversityChanges | string {
   return out;
 }
 
+// ─── Agents ────────────────────────────────────────────────────────────────
+
+/** The Google Form for people who want to be agents, and the sheet its answers go to. */
+export interface AgentForm { formUrl: string; answersUrl: string }
+
+/** The two links as sent, or why they are refused. Both may be empty. */
+export function parseAgentForm(raw: unknown): AgentForm | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const link = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const formUrl = link(d.formUrl);
+  const answersUrl = link(d.answersUrl);
+  if (formUrl.length > 500 || answersUrl.length > 500) return 'The link is too long.';
+  // The editing link, sent to people by mistake, would ask them for access and never open.
+  if (/^https:\/\/docs\.google\.com\/forms\/\S*\/edit/.test(formUrl)) {
+    return 'That link is for changing the form. In Google Forms, copy the link for people who fill it in.';
+  }
+  if (formUrl !== '' && !/^https:\/\/(forms\.gle\/[\w-]+|docs\.google\.com\/forms\/d\/(e\/)?[\w-]+\/viewform)([?#]\S*)?$/.test(formUrl)) {
+    return 'The form link must be from Google Forms.';
+  }
+  if (answersUrl !== '' && !/^https:\/\/docs\.google\.com\/(spreadsheets|forms)\/d\/\S+$/.test(answersUrl)) {
+    return 'The answers link must be from Google Sheets or Google Forms.';
+  }
+  if (answersUrl !== '' && answersUrl === formUrl) return 'The two links are the same.';
+  return { formUrl, answersUrl };
+}
+
 // ─── Funnel ────────────────────────────────────────────────────────────────
 
 /** The steps from joining to sharing numbers, each counted from the history. */
