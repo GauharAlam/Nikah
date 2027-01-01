@@ -1,9 +1,11 @@
 <!-- page: index | title: MyQalb: a matrimony app for educated Muslims | description: A person checks every profile, nobody can write to you until you both agree, and your family can be part of it. Coming soon to Android. -->
-<!-- ── Hero: two arches meet and make a door ─────────────────────── -->
-<section class="hero" aria-labelledby="hero-title">
+<!-- ── Hero: the word is written, and the phone rises below it ───── -->
+<section class="hero" aria-labelledby="hero-title" data-opening>
+  <canvas class="sky" data-sky aria-hidden="true"></canvas>
   <div class="wrap hero-in">
+    <div class="hero-mark">{{mark:hero}}</div>
     <div class="hero-text">
-      <h1 id="hero-title">Meet the person you’ll say <span class="qubool">qubool hai</span> to.</h1>
+      <h1 id="hero-title"><span class="ln"><i style="--i:0">Meet</i> <i style="--i:1">the</i> <i style="--i:2">person</i></span> <span class="ln"><i style="--i:3">you’ll</i> <i style="--i:4">say</i></span> <span class="ln"><i style="--i:5"><em class="qubool">qubool hai</em></i> <i style="--i:6">to.</i></span></h1>
       <p class="lead">MyQalb is a matrimony app for educated Muslims. A person on our team checks every profile, and nobody can write to you until you both agree.</p>
       <div class="cta-row">
         <a class="btn btn-moon" href="mailto:myqalbapp@gmail.com?subject=Early%20access%20to%20MyQalb">Ask for early access</a>
@@ -15,12 +17,7 @@
       <p class="hero-note">Free to join. For Android first.</p>
     </div>
 
-    <div class="door">
-      <svg class="arches" viewBox="-150 -170 300 420" aria-hidden="true">
-        <path class="arch arch-l" d="M-140 250V11.6A200 200 0 0 1-40-161.6A200 200 0 0 1 60 11.6V250"/>
-        <path class="arch arch-r" d="M-60 250V11.6A200 200 0 0 1 40-161.6A200 200 0 0 1 140 11.6V250"/>
-        <path class="door-light" d="M-60 250V11.6A200 200 0 0 1 0-131.2A200 200 0 0 1 60 11.6V250Z"/>
-      </svg>
+    <div class="hero-phone"><div class="tilt" data-tilt>
       <div class="phone" data-demo role="group" aria-label="Try it: the Today screen of the app with example profiles">
         <div class="screen">
           <img src="/img/app/today.webp" width="780" height="1688" alt="The Today screen. Yusuf, 29, software engineer, Aligarh Muslim University, 87 percent profile fit. His photo is blurred." fetchpriority="high">
@@ -42,22 +39,22 @@
           </div>
         </div>
       </div>
-    </div>
+    </div></div>
   </div>
 </section>
 <p class="door-note wrap"><span class="door-note-live">Tap the heart, it works.</span> Everyone you see on this page is an example, not a member.</p>
 
 <!-- ── The biodata ────────────────────────────────────────────────── -->
 <section class="section biodata" aria-labelledby="biodata-title">
-  <div class="wrap split">
-    <div class="reveal">
+  <div class="leak" data-leak>
+  <div class="wrap split leak-in">
+    <div class="leak-text">
       <h2 id="biodata-title">Your biodata deserves better than a forwarded PDF</h2>
       <p class="body">Today it goes from phone to phone with your photo and your number on it, and you never learn where it ends up.</p>
       <p class="body">On MyQalb it stays in the app. You choose who meets you, you can blur your photo, and your number moves only when you say so. We never ask for your complexion.</p>
     </div>
-    <div class="sheets reveal" aria-hidden="true">
-      <div class="sheet sheet-3"></div>
-      <div class="sheet sheet-2"></div>
+    <div class="sheets" aria-hidden="true">
+      <div class="copy" style="--x:-0.98;--y:-0.74;--r:-14deg;--n:0"><span>Forwarded</span><b>Biodata</b><i></i><i></i><i></i></div><div class="copy" style="--x:0.96;--y:-0.82;--r:11deg;--n:1"><span>Forwarded</span><b>Biodata</b><i></i><i></i><i></i></div><div class="copy" style="--x:-1.16;--y:0.1;--r:-7deg;--n:2"><span>Forwarded</span><b>Biodata</b><i></i><i></i><i></i></div><div class="copy" style="--x:1.16;--y:0.02;--r:8deg;--n:3"><span>Forwarded</span><b>Biodata</b><i></i><i></i><i></i></div><div class="copy" style="--x:-0.86;--y:0.9;--r:10deg;--n:4"><span>Forwarded</span><b>Biodata</b><i></i><i></i><i></i></div><div class="copy" style="--x:0.9;--y:0.86;--r:-12deg;--n:5"><span>Forwarded</span><b>Biodata</b><i></i><i></i><i></i></div>
       <div class="sheet sheet-1">
         <span class="forwarded">Forwarded many times</span>
         <b class="sheet-title">Biodata</b>
@@ -69,10 +66,12 @@
           <div class="struck"><dt>Mobile</dt><dd>98••• •••••</dd></div>
         </dl>
       </div>
+      <div class="safe"><div class="phone"><div class="screen"><img src="/img/app/today.webp" width="780" height="1688" alt="" loading="lazy" decoding="async"></div></div></div>
     </div>
   </div>
+  </div>
   <div class="wrap campus reveal">
-    <p class="campus-names">Aligarh Muslim University, Jamia Millia Islamia, Delhi University, Jamia Hamdard, Osmania University, AIIMS, IIT Delhi, JNU, BITS Pilani, MANUU.</p>
+    <p class="campus-names"><span style="--i:0">Aligarh Muslim University,</span> <span style="--i:1">Jamia Millia Islamia,</span> <span style="--i:2">Delhi University,</span> <span style="--i:3">Jamia Hamdard,</span> <span style="--i:4">Osmania University,</span> <span style="--i:5">AIIMS,</span> <span style="--i:6">IIT Delhi,</span> <span style="--i:7">JNU,</span> <span style="--i:8">BITS Pilani,</span> <span style="--i:9">MANUU.</span></p>
     <p class="body">MyQalb is for Muslims who have a degree or are studying for one, and are serious about marriage. You can filter by university with Premium. <span class="faint">These names are filters in the app, not partners of MyQalb.</span></p>
   </div>
 </section>
@@ -89,43 +88,43 @@
         <li data-tale-step="0">
           <h3>One person at a time</h3>
           <p>Yusuf is first in Sara’s Today. The 87% is how well the two profiles fit, for her and for him. Looks, skin and income are never counted.</p>
-          <figure class="shot shot-today"><img src="/img/app/today.webp" width="780" height="1688" alt="Today screen with Yusuf’s profile card" loading="lazy"></figure>
+          <figure class="reveal shot shot-today"><img src="/img/app/today.webp" width="780" height="1688" alt="Today screen with Yusuf’s profile card" loading="lazy" decoding="async"></figure>
         </li>
         <li data-tale-step="1">
           <h3>He asks. She decides.</h3>
           <p>She can read his whole profile before she answers. If she says no, that is final, and we don’t tell him why.</p>
-          <figure class="shot shot-proposals"><img src="/img/app/proposals.webp" width="780" height="1688" alt="Proposals screen with Not now and Accept buttons" loading="lazy"></figure>
+          <figure class="reveal shot shot-proposals"><img src="/img/app/proposals.webp" width="780" height="1688" alt="Proposals screen with Not now and Accept buttons" loading="lazy" decoding="async"></figure>
         </li>
         <li data-tale-step="2">
           <h3>They talk, and Abu is there too</h3>
           <p>Chat opens only after her yes. Sara lets her father read and write, and the app tells Yusuf that he can.</p>
-          <figure class="shot shot-chat"><img src="/img/app/chat.webp" width="780" height="1688" alt="Chat between Sara and Yusuf, with a message from Sara’s father" loading="lazy"></figure>
+          <figure class="reveal shot shot-chat"><img src="/img/app/chat.webp" width="780" height="1688" alt="Chat between Sara and Yusuf, with a message from Sara’s father" loading="lazy" decoding="async"></figure>
         </li>
         <li data-tale-step="3">
           <h3>Twelve questions, before it gets serious</h3>
           <p>Faith, anger, debts, mahr, children, where to live. Each sees the other’s answers only after giving their own.</p>
-          <figure class="shot shot-questions"><img src="/img/app/questions.webp" width="780" height="1688" alt="Important Questions screen with answers from both" loading="lazy"></figure>
+          <figure class="reveal shot shot-questions"><img src="/img/app/questions.webp" width="780" height="1688" alt="Important Questions screen with answers from both" loading="lazy" decoding="async"></figure>
         </li>
         <li data-tale-step="4">
           <h3>Families meet. She prays on it.</h3>
           <p>Five steps show where they are, from getting to know each other to istikhara. Whether she has prayed is hers alone to see.</p>
-          <figure class="shot shot-journey"><img src="/img/app/journey.webp" width="780" height="1688" alt="Nikah Journey with Istikhara as the open step" loading="lazy"></figure>
+          <figure class="reveal shot shot-journey"><img src="/img/app/journey.webp" width="780" height="1688" alt="Nikah Journey with Istikhara as the open step" loading="lazy" decoding="async"></figure>
         </li>
         <li data-tale-step="5">
           <h3>Then one private answer each</h3>
           <p>Do you want to go ahead with this nikah? If only one of them says yes, the other is never told.</p>
-          <figure class="shot shot-decision"><img src="/img/app/decision.webp" width="780" height="1688" alt="Decision screen: do you want to go ahead with this nikah? Yes or no" loading="lazy"></figure>
+          <figure class="reveal shot shot-decision"><img src="/img/app/decision.webp" width="780" height="1688" alt="Decision screen: do you want to go ahead with this nikah? Yes or no" loading="lazy" decoding="async"></figure>
         </li>
       </ol>
       <div class="story-phone-col" aria-hidden="true">
         <div class="phone">
           <div class="screen" data-tale-screens>
-            <img class="on" src="/img/app/today.webp" width="780" height="1688" alt="" loading="lazy">
-            <img src="/img/app/proposals.webp" width="780" height="1688" alt="" loading="lazy">
-            <img src="/img/app/chat.webp" width="780" height="1688" alt="" loading="lazy">
-            <img src="/img/app/questions.webp" width="780" height="1688" alt="" loading="lazy">
-            <img src="/img/app/journey.webp" width="780" height="1688" alt="" loading="lazy">
-            <img src="/img/app/decision.webp" width="780" height="1688" alt="" loading="lazy">
+            <img class="on" src="/img/app/today.webp" width="780" height="1688" alt="" loading="lazy" decoding="async">
+            <img src="/img/app/proposals.webp" width="780" height="1688" alt="" loading="lazy" decoding="async">
+            <img src="/img/app/chat.webp" width="780" height="1688" alt="" loading="lazy" decoding="async">
+            <img src="/img/app/questions.webp" width="780" height="1688" alt="" loading="lazy" decoding="async">
+            <img src="/img/app/journey.webp" width="780" height="1688" alt="" loading="lazy" decoding="async">
+            <img src="/img/app/decision.webp" width="780" height="1688" alt="" loading="lazy" decoding="async">
           </div>
         </div>
       </div>
@@ -133,21 +132,25 @@
   </div>
 </section>
 
-<!-- ── Both yes: the logo as a promise ───────────────────────────── -->
+<!-- ── Both yes: each answer is half of the heart ─────────────────── -->
 <section class="yes" aria-labelledby="yes-title" data-yes>
+  <canvas class="sky" data-sky aria-hidden="true"></canvas>
   <div class="wrap">
     <h2 id="yes-title">Your yes stays secret until there are two</h2>
     <p class="body">Play both sides and see what the app tells each of them.</p>
     <div class="yes-stage">
-      <svg class="yes-arches" viewBox="-262 -172 524 334" aria-hidden="true">
-        <g class="yes-l"><path d="M-140 161.6V11.6A200 200 0 0 1-40-161.6A200 200 0 0 1 60 11.6V161.6Z"/></g>
-        <g class="yes-r"><path d="M-60 161.6V11.6A200 200 0 0 1 40-161.6A200 200 0 0 1 140 11.6V161.6Z"/></g>
-        <path class="yes-door" d="M-60 161.6V11.6A200 200 0 0 1 0-131.2A200 200 0 0 1 60 11.6V161.6Z"/>
-      </svg>
       <div class="yes-side yes-side-l">
         <b>Sara</b>
         <p data-yes-text="sara">Do you want to go ahead?</p>
         <button type="button" class="btn btn-moon btn-sm" data-yes-by="sara" aria-pressed="false">Say yes</button>
+      </div>
+      <div class="yes-heart" aria-hidden="true">
+        <span class="thread thread-l"></span><span class="thread thread-r"></span>
+        <svg class="halves" viewBox="0 0 100 96">
+          <g class="half half-l"><path class="ghost" d="M50 27C44 11 11 13 11 42C11 59 27 71 50 87"/><path class="live" pathLength="1" d="M50 27C44 11 11 13 11 42C11 59 27 71 50 87"/></g>
+          <g class="half half-r"><path class="ghost" d="M50 27C56 11 89 13 89 42C89 59 73 71 50 87"/><path class="live" pathLength="1" d="M50 27C56 11 89 13 89 42C89 59 73 71 50 87"/></g>
+        </svg>
+        {{mark:yes}}
       </div>
       <div class="yes-side yes-side-r">
         <b>Yusuf</b>
@@ -179,7 +182,7 @@
         <p>For everyone. Premium doesn’t change it.</p>
       </li>
       <li class="reveal">
-        <span class="marks marks-zero" aria-hidden="true"><i>₹0</i></span>
+        <span class="marks marks-zero" aria-hidden="true"><i data-zero>₹0</i></span>
         <h3>No paid places</h3>
         <p>Nobody can pay to be shown more. Not even Premium members.</p>
       </li>
@@ -203,7 +206,7 @@
       <p class="perms-never"><b>Never, for anyone in the family:</b> documents, phone numbers and photos.</p>
       <a class="more" href="/family">How family access works</a>
     </div>
-    <div class="phone-peek reveal"><div class="phone"><div class="screen"><img src="/img/app/family.webp" width="780" height="1688" alt="Family Circle screen. Abu, father, can see shared profiles and read and write in chats. Apa, sister, can see shared profiles." loading="lazy"></div></div></div>
+    <div class="phone-peek reveal"><div class="phone"><div class="screen"><img src="/img/app/family.webp" width="780" height="1688" alt="Family Circle screen. Abu, father, can see shared profiles and read and write in chats. Apa, sister, can see shared profiles." loading="lazy" decoding="async"></div></div></div>
   </div>
 </section>
 
@@ -234,12 +237,12 @@
       <h2>If someone asks for money, we say so right there</h2>
       <p>The chat warns you about money, crypto and codes. You can report anyone, and they never learn it was you. In India, fraud can also be reported on 1930.</p>
       <a class="more" href="/safety">How we keep you safe</a>
-      <div class="window window-warning"><img src="/img/app/warning.webp" width="780" height="1688" alt="Chat where an example profile asks for 20,000 rupees, with the warning: Be careful. Never send money or share codes with someone you have not met with your family." loading="lazy"></div>
+      <div class="window window-warning"><img src="/img/app/warning.webp" width="780" height="1688" alt="Chat where an example profile asks for 20,000 rupees, with the warning: Be careful. Never send money or share codes with someone you have not met with your family." loading="lazy" decoding="async"></div>
     </article>
     <article class="panel panel-ask reveal">
       <h2>Ask a scholar, without your name</h2>
       <p>Mahr, istikhara, married life. Ask in your own words and choose your madhab. The answer comes with its references.</p>
-      <div class="window window-answer"><img src="/img/app/answer.webp" width="780" height="1688" alt="An example question about mahr, with a scholar’s answer and a reference to Surah An-Nisa 4:4" loading="lazy"></div>
+      <div class="window window-answer"><img src="/img/app/answer.webp" width="780" height="1688" alt="An example question about mahr, with a scholar’s answer and a reference to Surah An-Nisa 4:4" loading="lazy" decoding="async"></div>
     </article>
   </div>
 </section>

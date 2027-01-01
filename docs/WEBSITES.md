@@ -18,7 +18,7 @@ Which folder goes to which address is in `firebase.json` and `.firebaserc`.
 
 | Page | Address | Content |
 |---|---|---|
-| Home | `/` | What MyQalb is. Two arches meet and make a door, with the app in it. See below |
+| Home | `/` | What MyQalb is. The logo is written by hand, and the app rises below it. See below |
 | Inside the app | `/app` | Four screens shown while you scroll |
 | How it works | `/how-it-works` | The steps from joining to nikah |
 | Family | `/family` | How family can help |
@@ -32,10 +32,10 @@ Which folder goes to which address is in `firebase.json` and `.firebaserc`.
 
 | Part | What it does |
 |---|---|
-| The door | Two arches slide together. A phone stands in the door with the real *Today* screen. The heart and the cross work |
-| The biodata | Why this is better than a forwarded PDF, and who MyQalb is for |
+| The opening | The word قلب is written and a gold stroke closes it into a heart. A phone rises below it with the real *Today* screen. The heart and the cross work |
+| The biodata | It is copied from phone to phone as you scroll, then every copy goes back into the app. Then who MyQalb is for |
 | The story | Sara meets Yusuf, in six real screens. On a computer the phone stays and the screens change as you scroll. On a phone each step has its own picture |
-| Both yes | The visitor plays both sides. One yes changes nothing for the other. Two close the arches and open the door |
+| Both yes | The visitor plays both sides. One yes changes nothing for the other. Each yes is half of a heart. Two close it, and it turns into the logo |
 | Slow on purpose | Five free proposals a day, four conversations, and no paid places |
 | Family, what others see, safety, scholars, questions | One short part each, with a link to its page |
 

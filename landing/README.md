@@ -50,8 +50,9 @@ The phones show the app's own screens. `python3 tool/landing/make_screens.py` dr
 blurred. Run it again when a screen that the site shows changes. If Today moves, change the crop in that script together
 with `.demo-deck`, `.demo-left` and `.hit` in `styles.css`, which sit on top of the picture.
 
-The door is two arches that overlap. They were the logo up to January 2027. The same paths are in `index.html` and
-`layout.html`, in the units of that drawing. `--u` in `styles.css` is one of those units.
+The large logo on the page is written stroke by stroke. `{{mark:name}}` in a page becomes that drawing: `build.mjs` cuts
+the letters, the dots and the gold stroke out of `img/nikah-mark-gold.svg`. The two `data-pen` lines there follow the
+middle of the strokes. If the logo changes, draw those two lines again.
 
 `img/nikah-icon.svg`, `img/favicon.svg` (the browser tab), `img/nikah-mark-gold.svg` and `img/share.png` are written by
 `python3 tool/brand/render_brand.py --sites`, along with the app icons and the two icons in `admin/public/`, so
@@ -81,12 +82,16 @@ The footer links to this site's own `/privacy`, `/terms` and `/delete-account`.
 
 ## How the page moves
 
-- At the top, the two arches slide together once and the phone appears in the door.
+- At the top, the word قلب is written from right to left and the gold stroke closes it into a heart. Then it moves up and
+  the phone rises below it. This plays once in a visit, and again on a refresh.
 - That phone is a small demo. It goes through the three examples once by itself, then waits. The heart and the cross are
   real buttons over the picture; a swipe up shows the next one. *4 left today* counts down like the app.
-- The story keeps the phone on screen and shows the step in the middle of the window. Under 900 px there is no fixed
+- The biodata is copied from phone to phone as the page scrolls, then every copy folds back into the app.
+- The story keeps the phone on screen, turns it a little at each step, and shows the step in the middle of the window. Under 900 px there is no fixed
   phone: each step has its own part of the picture (`.shot-*`).
-- *Both yes* has two buttons. Only when both are pressed do the arches meet.
+- *Both yes* has two buttons. Each one draws half of a heart. Only when both are pressed do the halves close and turn into
+  the logo.
+- The gold stars behind the dark parts are drawn on a canvas, and only while they are on the screen.
 - "Inside the app" (`/app`) keeps the phone on screen while the page scrolls through four screens.
 - Everything is CSS and `script.js`; no libraries. With reduced motion turned on nothing moves by itself, and without
   JavaScript every part can still be read.

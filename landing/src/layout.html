@@ -55,6 +55,7 @@
 
   <!-- ── Download the app: on every page ───────────────────────────── -->
   <section class="band" id="download" aria-labelledby="download-title">
+    <canvas class="sky" data-sky aria-hidden="true"></canvas>
     <div class="wrap band-grid">
       <div>
         <h2 id="download-title">Be one of the first on MyQalb</h2>
@@ -68,13 +69,9 @@
         </div>
         <p class="band-note">Android only for now. No iPhone app yet.</p>
       </div>
-      <div class="band-door" aria-hidden="true">
-        <svg class="arches" viewBox="-150 -170 300 420">
-          <path class="arch" d="M-140 250V11.6A200 200 0 0 1-40-161.6A200 200 0 0 1 60 11.6V250"/>
-          <path class="arch" d="M-60 250V11.6A200 200 0 0 1 40-161.6A200 200 0 0 1 140 11.6V250"/>
-          <path class="door-light" d="M-60 250V11.6A200 200 0 0 1 0-131.2A200 200 0 0 1 60 11.6V250Z"/>
-        </svg>
-        <div class="phone"><div class="screen"><img src="/img/app/agreed.webp" width="780" height="1688" alt="" loading="lazy"></div></div>
+      <div class="band-end" aria-hidden="true">
+        <div class="band-mark">{{mark:band}}</div>
+        <div class="phone"><div class="screen"><img src="/img/app/agreed.webp" width="780" height="1688" alt="" loading="lazy" decoding="async"></div></div>
       </div>
     </div>
   </section>
