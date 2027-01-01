@@ -1,13 +1,17 @@
 // Agree a time for a family meeting with a matched member. The server owns
 // every proposal and answer; this screen shows them and sends requests.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
 import '../providers/app_store.dart';
+import '../services/chat_text.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
@@ -106,13 +110,18 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
     final DateTime? date = _date;
     final TimeOfDay? time = _time;
     if (date == null || time == null) return;
+    final String notes = _notesController.text.trim();
+    final String? problem = meetingNoteProblem(notes, video: _format == MeetingFormat.video);
+    if (problem != null) {
+      showAppSnack(context, tr(problem), icon: Icons.warning_amber_rounded);
+      return;
+    }
     final DateTime at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (!at.isAfter(DateTime.now())) {
       showAppSnack(context, tr('Choose a time in the future.'), icon: Icons.warning_amber_rounded);
       return;
     }
     final AppStore store = context.read<AppStore>();
-    final String notes = _notesController.text.trim();
     final MeetingSlot? replacing = _replacing;
     final bool sent = await _run(
       () => replacing == null
@@ -145,7 +154,6 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
     final MeetingSlot? replacing = _replacing;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Plan a family meeting'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -236,9 +244,12 @@ class _ScheduleMeetingScreenState extends State<ScheduleMeetingScreen> {
           ),
           const SizedBox(height: 16),
           _PickerField(
+            key: const Key('meeting_notes'),
             label: tr('Notes (optional)'),
             controller: _notesController,
-            hint: tr('Who will join, or anything they should know'),
+            hint: _format == MeetingFormat.video
+                ? tr('Who will join, and a Google Meet link if you have one')
+                : tr('Who will join, or anything they should know'),
             icon: Icons.notes_rounded,
             maxLength: 300,
             maxLines: 4,
@@ -284,6 +295,7 @@ class _SlotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool agreed = slot.status == MeetingSlotStatus.accepted;
+    final Uri? call = agreed && slot.format == MeetingFormat.video ? meetLinkIn(slot.notes) : null;
     final String state = agreed
         ? tr('Agreed')
         : slot.proposedByMe
@@ -311,6 +323,13 @@ class _SlotCard extends StatelessWidget {
           Wrap(
             spacing: 4,
             children: <Widget>[
+              if (call != null)
+                TextButton.icon(
+                  key: const Key('meeting_join'),
+                  onPressed: () => unawaited(launchUrl(call, mode: LaunchMode.externalApplication)),
+                  icon: const Icon(Icons.videocam_outlined, size: 18),
+                  label: Text(tr('Open Google Meet')),
+                ),
               // Only the person asked may answer; the server enforces the same.
               if (!agreed && !slot.proposedByMe) ...<Widget>[
                 TextButton(

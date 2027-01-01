@@ -1,7 +1,6 @@
 // Shared by the device tests. Everything talks to the local emulators.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -61,11 +60,14 @@ Future<void> signInAs(String uid) async {
 
 Future<String> phoneNumber() async => '+9195${run.hashCode.abs().toString().padLeft(6, '0').substring(0, 6)}${(_phone++).toString().padLeft(2, '0')}';
 
-/// A file with real JPEG bytes, so the server's byte check runs.
+/// A real photo, eight pixels wide: the server opens every photo and makes its own copy.
+const String _photo =
+    '/9j/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCeAGpH/9k=';
+
 Future<String> jpegFile(String name) async {
   final Directory dir = await getTemporaryDirectory();
   final File file = File('${dir.path}/$name.jpg');
-  await file.writeAsBytes(Uint8List.fromList(<int>[0xff, 0xd8, 0xff, 0xe0, ...List<int>.filled(64, 7)]));
+  await file.writeAsBytes(base64Decode(_photo));
   return file.path;
 }
 
@@ -100,8 +102,7 @@ Future<void> approvedMember(FirebaseBackend b, String uid, String name, Gender g
   await b.submitDocument(uid, 'name-proof', <String>[await jpegFile('$uid-d')]);
   await b.submitProfile();
   await signInAs(reviewer);
-  final Map<String, dynamic> item = (await b.listReviewQueue()).firstWhere((Map<String, dynamic> i) => i['uid'] == uid);
-  await b.reviewProfile(uid, decision: 'approve', version: (item['version'] as num).toInt());
+  await b.reviewProfile(uid, decision: 'approve', version: (await b.getTeamProfile(uid)).version!);
   await signInAs(uid);
 }
 

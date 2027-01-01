@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const List<String> pages = <String>['index', 'privacy', 'terms', 'delete-account'];
+  const List<String> pages = <String>['index', 'privacy', 'terms', 'delete-account', 'ref'];
   String page(String name) => File('public/$name.html').readAsStringSync();
 
   test('hosting serves the public folder, with clean urls', () {
@@ -36,6 +36,12 @@ void main() {
         if (link == '/$name') continue;
         expect(html, contains('href="$link"'), reason: '$name links $link');
       }
+    }
+  });
+
+  test('no page shows a placeholder address', () {
+    for (final String name in <String>[...pages, 'p']) {
+      expect(page(name), isNot(contains('@example.com')), reason: name);
     }
   });
 

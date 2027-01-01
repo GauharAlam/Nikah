@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type QueueItem } from '../api';
 import { useStats } from '../App';
 import { profileFlags } from '../checks';
+import { CaptureFacts, EarlierUploads } from '../components/EarlierUploads';
 import { ProfileFacts } from '../components/Fields';
+import { Icon } from '../components/icons';
 import {
-  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ageFrom, useAction, useAskReason, useLoad,
+  Badge, Button, DOC_LABEL, DOC_STATUS_TONE, Empty, ErrorBox, Loading, PageHead, ageFrom, useAction, useAskReason, useLoad, Person, Sk, SkSplit,
 } from '../components/ui';
+import { initial } from '../people';
 
 const CHANGE_REASONS = [
   'Please add a clear photo of your face.',
@@ -57,7 +60,7 @@ export function ReviewQueue() {
         actions={<Button small busy={queue.loading} onClick={() => void queue.reload()}>Refresh</Button>}
       />
       {queue.error && <ErrorBox error={queue.error} onRetry={() => void queue.reload()} />}
-      {!queue.data && !queue.error && <Loading />}
+      {!queue.data && !queue.error && <Loading><SkSplit /></Loading>}
       {queue.data && items.length === 0 && (
         <div className="card"><Empty title="The queue is empty">New submissions will appear here.</Empty></div>
       )}
@@ -76,7 +79,7 @@ export function ReviewQueue() {
                   onClick={() => setSelected(item.uid)}
                 >
                   <span className="list-row">
-                    <span className="initial" aria-hidden="true">{String(d.fullName ?? '?').trim().charAt(0).toUpperCase() || '?'}</span>
+                    <span className="avatar" aria-hidden="true">{initial(String(d.fullName ?? ''))}</span>
                     <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
                       <b>{String(d.fullName ?? 'No name')}{age !== null ? `, ${age}` : ''}</b>
                       <span className="faint">{[d.homeCity, d.profession].filter(Boolean).join(' · ') || '—'}</span>
@@ -117,10 +120,11 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
   });
 
   // Shown beside the profile, so a name and face can be compared with the ID.
-  const openDocument = (type: string) => run(`doc-${type}`, async () => {
-    const { urls } = await api.documentUrls(item.uid, type);
+  const showUpload = async (type: string, upload?: string | null) => {
+    const { urls } = await api.documentUrls(item.uid, type, upload);
     setPreview({ type, urls });
-  });
+  };
+  const openDocument = (type: string) => run(`doc-${type}`, () => showUpload(type));
 
   const decide = async (decision: 'approve' | 'changes' | 'reject') => {
     let reason: string | undefined;
@@ -129,7 +133,7 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
         title: decision === 'changes' ? 'Ask for changes' : 'Reject this profile',
         body: decision === 'changes'
           ? 'The member sees this message and can fix their profile.'
-          : 'The member sees this message. Use it for profiles that should not be on Nikah.',
+          : 'The member sees this message. Use it for profiles that should not be on MyQalb.',
         templates: decision === 'changes' ? CHANGE_REASONS : REJECT_REASONS,
         label: 'Message to the member',
         confirm: decision === 'changes' ? 'Send back for changes' : 'Reject profile',
@@ -159,9 +163,9 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
   return (
     <div className="card">
       <div className="card-head">
-        <div>
-          <h2>{String(d.fullName ?? 'No name')}</h2>
-          <span className="faint mono">{item.uid}</span>
+        <div className="person">
+          <span className="avatar big" aria-hidden="true">{initial(String(d.fullName ?? ''))}</span>
+          <span><h2 style={{ fontSize: 19 }}>{String(d.fullName ?? 'No name')}</h2><span className="faint mono">{item.uid}</span></span>
         </div>
         <Link to={`/members/${item.uid}`} className="btn small">Member file</Link>
       </div>
@@ -169,26 +173,26 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
       <div className="stack">
         {item.live && (
           <div className="flag ok" role="note">
-            <span aria-hidden="true">i</span>This profile is already live. Approve marks it checked; Ask for changes or Reject takes it down at once.
+            <Icon name="info" /><span>This profile is already live. Approve marks it checked; Ask for changes or Reject takes it down at once.</span>
           </div>
         )}
         {!item.live && (item.holdReasons?.length ?? 0) > 0 && (
           <div className="flag danger" role="note">
-            <span aria-hidden="true">!</span>Held back and hidden from members: {item.holdReasons!.join('; ')}. Approve puts it live.
+            <Icon name="alert" /><span>Held back and hidden from members: {item.holdReasons!.join('; ')}. Approve puts it live.</span>
           </div>
         )}
         {flags.length > 0 && (
           <div className="stack" style={{ gap: 8 }} aria-label="Things to check">
             {flags.map((f) => (
               <div key={f.text} className={`flag ${f.level === 'danger' ? 'danger' : f.level === 'info' ? 'ok' : ''}`}>
-                <span aria-hidden="true">{f.level === 'danger' ? '⚠' : f.level === 'warn' ? '!' : 'i'}</span>{f.text}
+                <Icon name={f.level === 'info' ? 'info' : 'alert'} /><span>{f.text}</span>
               </div>
             ))}
           </div>
         )}
 
         <section>
-          <h3 className="section-title">Photos ({item.photos.length}) · click a photo to reject it</h3>
+          <h3 className="section-title">Photos ({item.photos.length}) <span className="faint" style={{ fontWeight: 400 }}>Click one to reject it</span></h3>
           {item.photos.length === 0 ? <p className="muted">No photos.</p> : (
             <div className="photos">
               {item.photos.map((p, i) => (
@@ -214,13 +218,19 @@ function Review({ item, onDone }: { item: QueueItem; onDone: () => Promise<void>
           {item.documents.length === 0 ? <p className="muted" style={{ margin: 0 }}>None uploaded.</p> : (
             <div className="stack" style={{ gap: 8 }}>
               {item.documents.map((doc) => (
-                <span key={doc.type} className="chips" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Fragment key={doc.type}>
+                <span className="chips" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
                   <Badge tone={DOC_STATUS_TONE[doc.status] ?? 'plain'}>{DOC_LABEL[doc.type] ?? doc.type}: {doc.status.replace('_', ' ')}</Badge>
                   {doc.count > 0 && <Button small busy={busy === `doc-${doc.type}`} onClick={() => void openDocument(doc.type)}>View</Button>}
                 </span>
+                <CaptureFacts capture={doc.capture} />
+                <EarlierUploads uid={item.uid} type={doc.type} previous={doc.previous} approved={doc.status === 'approved'}
+                  onView={(upload) => showUpload(doc.type, upload)} />
+                </Fragment>
               ))}
             </div>
           )}
+          {!preview && busy?.startsWith('doc-') && <Sk h={340} r={10} />}
           {preview && preview.urls.map((u, i) => (
             <iframe key={u} src={u} title={`${DOC_LABEL[preview.type] ?? preview.type}, page ${i + 1}`} />
           ))}
@@ -259,13 +269,13 @@ function HeldList({ held, onDone }: { held: { uid: string; name: string; reports
           <tbody>
             {held.map((h) => (
               <tr key={h.uid}>
-                <td><Link to={`/members/${h.uid}`}>{h.name || h.uid}</Link></td>
+                <td><Person name={h.name || h.uid} to={`/members/${h.uid}`} /></td>
                 <td>{h.reports}</td>
-                <td className="actions" style={{ justifyContent: 'flex-end' }}>
+                <td><div className="actions" style={{ justifyContent: 'flex-end' }}>
                   <Button small busy={busy === h.uid} onClick={async () => {
                     if (await run(h.uid, () => api.releaseHold(h.uid), 'Released. The profile is live again.')) await onDone();
                   }}>Release hold</Button>
-                </td>
+                </div></td>
               </tr>
             ))}
           </tbody>

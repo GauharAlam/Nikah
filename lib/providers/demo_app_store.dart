@@ -12,11 +12,15 @@ import '../models/nikah_journey.dart';
 import '../models/match_profile.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/profile_report.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
+import '../models/support.dart';
 import '../models/verification_doc.dart';
 import '../models/ward_profile.dart';
 import '../models/wali.dart';
+import '../services/live_capture.dart';
 import 'app_store.dart';
 
 /// A local simulation of the whole app, for previews without Firebase and for
@@ -57,8 +61,6 @@ class DemoAppStore extends AppStore {
   @override
   bool get isSignedIn => _stage != AuthStage.guest;
   @override
-  bool get isReviewer => false;
-  @override
   ReviewStage get reviewStage =>
       _onboarded ? ReviewStage.approved : ReviewStage.draft;
   @override
@@ -85,6 +87,10 @@ class DemoAppStore extends AppStore {
 
   @override
   Future<void> signInWithGoogle() async => _startDemoSession();
+  @override
+  Future<void> signInWithEmail(String email, String password) async => _startDemoSession();
+  @override
+  Future<void> joinWithEmail(String email, String password) async => _startDemoSession();
 
   void _startDemoSession() {
     if (_onboarded) {
@@ -140,7 +146,8 @@ class DemoAppStore extends AppStore {
 
   /// Demo builds have no server, so this code earns nothing.
   @override
-  Future<InviteInfo> inviteInfo() async => const InviteInfo('DEMO24', 0, 0);
+  Future<InviteInfo> inviteInfo() async =>
+      const InviteInfo('DEMO24', 1, 2, link: 'https://nikah-prod.web.app/ref/DEMO24', waiting: 1);
 
   /// Publishes profile edits. Demo builds have no review step.
   @override
@@ -275,7 +282,14 @@ class DemoAppStore extends AppStore {
   @override
   bool get requireIdProof => true;
   @override
+  bool get requireLivePhoto => true;
+
+  @override
+  bool get requirePhone => false;
+  @override
   bool get graduatesOnly => true;
+  @override
+  int get minAge => 18;
   @override
   DateTime? get premiumUntil => null;
 
@@ -287,6 +301,23 @@ class DemoAppStore extends AppStore {
     required String token,
   }) async {}
 
+  // ─── Personality quiz ─────────────────────────────────────────────────────
+  static const String _kPersonality = 'bk_personality';
+
+  @override
+  Personality? get personality {
+    final String? raw = prefs.getString(_kPersonality);
+    return raw == null ? null : Personality.fromMap(jsonDecode(raw));
+  }
+
+  @override
+  Future<Personality> savePersonality(List<int> answers) async {
+    final Personality result = Personality.score(answers);
+    await prefs.setString(_kPersonality, jsonEncode(result.toMap()));
+    notifyListeners();
+    return result;
+  }
+
   // ─── Privacy ──────────────────────────────────────────────────────────────
   @override
   void updatePrivacy({
@@ -295,6 +326,7 @@ class DemoAppStore extends AppStore {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
   }) {
     updateProfile((WardProfile p) => p.copyWith(
           photoPrivacy: photoPrivacy,
@@ -302,6 +334,7 @@ class DemoAppStore extends AppStore {
           allowFamilyShare: allowFamilyShare,
           nearbyOptIn: nearbyOptIn,
           allowContactRequests: allowContactRequests,
+          showOnline: showOnline,
         ));
   }
 
@@ -311,19 +344,38 @@ class DemoAppStore extends AppStore {
 
   // ─── Nikah Journey ────────────────────────────────────────────────────────
   @override
-  JourneyStep journeyStep(String matchId) =>
-      JourneyStep.values.asNameMap()[_prefs.getString('bk_journey_$matchId')] ??
-      JourneyStep.talking;
+  NikahJourney journey(String matchId) {
+    final Set<MessageSender> wrote = messages(matchId).map((ChatMessage m) => m.sender).toSet();
+    final List<String> done = _prefs.getStringList('bk_journey_done_$matchId') ?? const <String>[];
+    return NikahJourney(
+      talked: wrote.containsAll(<MessageSender>[MessageSender.user, MessageSender.match]),
+      answered: _prefs.containsKey('bk_answers_$matchId'),
+      familiesSpoke: done.contains('families'),
+      note: JourneyNote(
+        istikhara: done.contains('istikhara'),
+        decision: JourneyDecision.values.where((JourneyDecision d) => done.contains(d.name)).firstOrNull,
+      ),
+    );
+  }
 
-  /// The other person's step, once they have set one.
-  @override
-  JourneyStep? theirJourneyStep(String matchId) => null;
-
-  @override
-  void setJourneyStep(String matchId, JourneyStep step) {
-    unawaited(_prefs.setString('bk_journey_$matchId', step.name));
+  Future<void> _saveStep(String matchId, List<String> off, String? on) async {
+    final List<String> done = _prefs.getStringList('bk_journey_done_$matchId') ?? const <String>[];
+    await _prefs.setStringList(
+        'bk_journey_done_$matchId', <String>[...done.where((String s) => !off.contains(s)), ?on]);
     notifyListeners();
   }
+
+  @override
+  Future<void> markFamiliesSpoke(String matchId, {bool spoke = true}) =>
+      _saveStep(matchId, const <String>['families'], spoke ? 'families' : null);
+  @override
+  Future<void> saveIstikhara(String matchId, {bool done = true}) =>
+      _saveStep(matchId, const <String>['istikhara'], done ? 'istikhara' : null);
+
+  /// Demo builds have nobody to say yes back.
+  @override
+  Future<void> saveDecision(String matchId, JourneyDecision? decision) =>
+      _saveStep(matchId, const <String>['yes', 'no'], decision?.name);
 
   @override
   Future<Map<String, String>> myAnswers(String matchId) async {
@@ -339,6 +391,7 @@ class DemoAppStore extends AppStore {
   @override
   Future<void> saveAnswers(String matchId, Map<String, String> answers) async {
     await _prefs.setString('bk_answers_$matchId', jsonEncode(answers));
+    notifyListeners();
   }
 
   final SharedPreferences _prefs;
@@ -735,6 +788,17 @@ class DemoAppStore extends AppStore {
     unawaited(_prefs.setString(_kDocs, VerificationDoc.encodeList(_docs)));
   }
 
+  /// Open chats, with or without shared numbers. See `chatSlotsUsed` on the server.
+  @override
+  List<MatchProfile> get chatRoomHolders => directory
+      .where((MatchProfile p) => _approved.contains(p.id))
+      .where((MatchProfile p) => !_unmatched.contains(p.id))
+      .where((MatchProfile p) => !_blocked.contains(p.id))
+      .toList();
+
+  @override
+  ChatEnd? chatEnd(String matchId) => _unmatched.contains(matchId) ? ChatEnd.mine : null;
+
   /// Remove a match from the matches decks («Unmatch»).
   @override
   void unmatch(String matchId) {
@@ -802,7 +866,7 @@ class DemoAppStore extends AppStore {
   @override
   bool sendProposal(String matchId) {
     if (hasProposed(matchId)) return true;
-    if (proposalsLeft == 0) return false;
+    if (proposalsLeft == 0 || chatLimitReached) return false;
     if (_proposalDay != _todayKey) {
       _proposalDay = _todayKey;
       _proposalCount = 0;
@@ -910,6 +974,7 @@ class DemoAppStore extends AppStore {
   /// Returns `false` when there is no pending incoming proposal to accept.
   @override
   bool acceptProposal(String matchId) {
+    if (chatLimitReached) return false;
     final Proposal? updated = _transition(
       matchId,
       ProposalDirection.incoming,
@@ -979,9 +1044,13 @@ class DemoAppStore extends AppStore {
   @override
   Future<void> uploadVerificationDoc(
     String docId,
-    List<String> localPaths,
-  ) async =>
-      submitVerificationDoc(docId);
+    List<String> localPaths, {
+    LiveCapture? capture,
+    void Function(double)? onProgress,
+  }) async {
+    submitVerificationDoc(docId);
+    onProgress?.call(1);
+  }
 
   /// Demo upload — moves a document from missing to under review.
   void submitVerificationDoc(String docId) {
@@ -1032,6 +1101,12 @@ class DemoAppStore extends AppStore {
   }
 
   @override
+  bool? lastMessageSeen(String matchId) {
+    final ChatMessage? last = _chats[matchId]?.lastOrNull;
+    return last?.sender == MessageSender.user ? isSeen(matchId, last!) : null;
+  }
+
+  @override
   int unreadCount(String matchId) {
     final DateTime? read = _readAt[matchId];
     final List<ChatMessage> thread = _chats[matchId] ?? const <ChatMessage>[];
@@ -1042,8 +1117,7 @@ class DemoAppStore extends AppStore {
   }
 
   @override
-  int get totalUnread => _chats.keys.fold(
-      0, (int sum, String id) => sum + unreadCount(id));
+  int get totalUnread => chatThreadIds.fold(0, (int sum, String id) => sum + unreadCount(id));
 
   void seedThreadIfEmpty(String matchId) {
     if (_chats.containsKey(matchId)) return;
@@ -1208,6 +1282,156 @@ class DemoAppStore extends AppStore {
   @override
   bool privacy(String key) => _privacyKeys.contains(key);
 
+  // ─── Ask a scholar (seeded) ───────────────────────────────────────────────
+  // Two sample answers so the screens can be tried. Real answers come only
+  // from scholars the team verified.
+  late final List<QaItem> _qa = <QaItem>[
+    QaItem(
+      id: 'demo-qa-1',
+      category: 'nikah',
+      madhab: 'hanafi',
+      text: 'Is mahr to be given at the time of nikah, or can part of it be given later?',
+      status: QaStatus.published,
+      publishedAt: DateTime.now().subtract(const Duration(days: 2)),
+      answer: const QaAnswer(
+        body: 'Sample answer for the demo app. In the app, verified scholars write each answer with its references.',
+        references: <QaReference>[QaReference(type: 'quran', source: 'An-Nisa', detail: '4:4')],
+        title: 'Mufti',
+        name: 'Sample',
+        madhab: 'hanafi',
+        expert: 'demo-mufti',
+      ),
+      helpful: 12,
+    ),
+    QaItem(
+      id: 'demo-qa-2',
+      category: 'before_nikah',
+      madhab: 'shafii',
+      text: 'How should istikhara be prayed before saying yes to a proposal?',
+      status: QaStatus.published,
+      publishedAt: DateTime.now().subtract(const Duration(days: 5)),
+      answer: const QaAnswer(
+        body: 'Sample answer for the demo app. In the app, verified scholars write each answer with its references.',
+        references: <QaReference>[QaReference(type: 'hadith', source: 'Sahih Bukhari', detail: '1162')],
+        title: 'Shaikh',
+        name: 'Sample',
+        madhab: 'shafii',
+        expert: 'demo-shaikh',
+      ),
+      helpful: 4,
+    ),
+  ];
+  final List<QaItem> _qaAsked = <QaItem>[];
+
+  @override
+  Future<List<QaItem>> qaList({String? madhab, String? category, String query = ''}) async => _qa
+      .where((QaItem q) =>
+          (madhab == null || q.madhab == madhab) &&
+          (category == null || q.category == category) &&
+          query.toLowerCase().split(RegExp(r'\s+')).where((String w) => w.isNotEmpty).every(
+              (String w) => '${q.text} ${q.answer?.body ?? ''}'.toLowerCase().contains(w)))
+      .toList();
+
+  @override
+  Future<QaItem> qaGet(String id) async => <QaItem>[..._qa, ..._qaAsked].firstWhere((QaItem q) => q.id == id,
+      orElse: () => throw const BackendException('This question is not available.', code: 'not-found'));
+
+  @override
+  Future<List<QaItem>> qaMine() async => List<QaItem>.of(_qaAsked.reversed);
+
+  @override
+  Future<String> qaAsk({
+    required String category,
+    required String madhab,
+    required String text,
+    required bool public,
+  }) async {
+    final String? problem = qaQuestionProblem(text);
+    if (problem != null) throw BackendException(problem, code: 'invalid-argument');
+    final String id = 'demo-ask-${_qaAsked.length + 1}';
+    _qaAsked.add(QaItem(
+      id: id,
+      category: category,
+      madhab: madhab,
+      text: text.trim(),
+      status: QaStatus.review,
+      public: public,
+      askedAt: DateTime.now(),
+      mine: true,
+    ));
+    return id;
+  }
+
+  @override
+  Future<int> qaHelpful(String id, {required bool on}) async {
+    final int i = _qa.indexWhere((QaItem q) => q.id == id);
+    if (i < 0) return 0;
+    final QaItem q = _qa[i];
+    final int count = q.helpful + (on == q.helpfulByMe ? 0 : (on ? 1 : -1));
+    _qa[i] = q.copyWith(helpful: count, helpfulByMe: on);
+    return count;
+  }
+
+  static const List<QaExpert> _demoExperts = <QaExpert>[
+    QaExpert(
+      id: 'demo-mufti', name: 'Sample', title: 'Mufti', madhab: 'hanafi', answered: 12,
+      languages: <String>['Hindi', 'Urdu'], about: 'A sample page for the demo app. In the app, the team verifies every scholar.',
+      studies: <ExpertStudy>[
+        ExpertStudy(course: 'Ifta (Mufti course)', place: 'Sample Darul Uloom', year: 2015),
+        ExpertStudy(course: 'Alim (Dars-e-Nizami)', place: 'Sample Madrasa', year: 2013),
+      ],
+      work: <ExpertWork>[
+        ExpertWork(role: 'Imam', place: 'Sample Masjid', from: 2018),
+        ExpertWork(role: 'Teacher of fiqh', place: 'Sample Madrasa', from: 2015, to: 2018),
+      ],
+    ),
+    QaExpert(
+      id: 'demo-shaikh', name: 'Sample', title: 'Shaikh', madhab: 'shafii', answered: 4,
+      languages: <String>['English', 'Malayalam'], about: 'A sample page for the demo app.',
+    ),
+    QaExpert(
+      id: 'demo-legal', name: 'Sample', title: 'Advocate', madhab: qaLegal, city: 'Delhi',
+      languages: <String>['Hindi', 'English'], about: 'A sample page for the demo app.',
+      enrolment: 'D/0000/2010', barCouncil: 'Bar Council of Delhi',
+    ),
+    QaExpert(
+      id: 'demo-advisor', name: 'Sample', title: 'Counsellor', madhab: qaAdvisor, city: 'Pune',
+      languages: <String>['Hindi', 'English'], about: 'A sample page for the demo app.',
+      studies: <ExpertStudy>[ExpertStudy(course: 'MA Psychology', place: 'Sample University', year: 2014)],
+      work: <ExpertWork>[ExpertWork(role: 'Family counsellor', place: 'Sample Counselling Centre', from: 2016)],
+    ),
+  ];
+
+  @override
+  Future<List<QaExpert>> qaExperts() async => _demoExperts;
+
+  @override
+  Future<QaExpert> qaExpert(String id) async {
+    final QaExpert e = _demoExperts.firstWhere((QaExpert e) => e.id == id,
+        orElse: () => throw const BackendException('This page is not available any more.', code: 'not-found'));
+    return QaExpert(
+      id: e.id, name: e.name, title: e.title, madhab: e.madhab, answered: e.answered, languages: e.languages,
+      about: e.about, city: e.city, studies: e.studies, work: e.work, enrolment: e.enrolment, barCouncil: e.barCouncil,
+      answers: _qa.where((QaItem q) => q.answer?.expert == id).toList(),
+    );
+  }
+
+  // ─── Chat with the team (kept on screen only) ─────────────────────────────
+  final List<SupportMessage> _support = <SupportMessage>[];
+  final StreamController<List<SupportMessage>> _supportOut = StreamController<List<SupportMessage>>.broadcast();
+
+  @override
+  Stream<List<SupportMessage>> supportMessages() async* {
+    yield List<SupportMessage>.of(_support);
+    yield* _supportOut.stream;
+  }
+
+  @override
+  Future<void> supportSend(String text) async {
+    _support.add(SupportMessage(id: 'demo-${_support.length}', fromTeam: false, text: text.trim(), at: DateTime.now()));
+    _supportOut.add(List<SupportMessage>.of(_support));
+  }
+
   // ─── Profile visitors (seeded) ────────────────────────────────────────────
   bool _browsePrivately = false;
   DateTime _visitorsSeenAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -1351,8 +1575,11 @@ class DemoAppStore extends AppStore {
   // ─── Notifications ────────────────────────────────────────────────────────
   List<NotificationItem> _notifications = <NotificationItem>[];
   @override
-  List<NotificationItem> get notifications =>
-      List<NotificationItem>.unmodifiable(_notifications.reversed);
+  List<NotificationItem> get notifications {
+    final DateTime now = DateTime.now();
+    return List<NotificationItem>.unmodifiable(
+        _notifications.reversed.where((n) => !n.goneBy(now)));
+  }
   @override
   int get unreadNotificationCount =>
       _notifications.where((n) => !n.isRead).length;
@@ -1781,7 +2008,7 @@ class DemoAppStore extends AppStore {
       NotificationItem(
         id: _nextId('ntf'),
         type: NotificationType.system,
-        title: 'Welcome to Nikah',
+        title: 'Welcome to MyQalb',
         body: 'Your guardianship-supervised space for sincere intentions. '
             'May Allah grant you a blessed union.',
         createdAt: DateTime.now().subtract(const Duration(days: 2)),

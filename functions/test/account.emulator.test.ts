@@ -2,7 +2,7 @@
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Timestamp } from 'firebase-admin/firestore';
-import { admin, code, profile, user } from './helpers';
+import { admin, code, followResetLink, profile, proveEmail, user, withPassword } from './helpers';
 
 let db: FirebaseFirestore.Firestore;
 let bucket: ReturnType<typeof admin>['bucket'];
@@ -149,12 +149,113 @@ test('blocks can be listed and lifted without reopening anything', async () => {
   assert.deepEqual((await a('listBlocks')).blocks, [{ id: 'bl2', name: 'Sara' }]);
   await a('unblockProfile', { target: 'bl2' });
   assert.equal((await a('listBlocks')).blocks.length, 0);
-  assert.equal((await db.doc('matches/bl1_bl2').get()).data()?.status, 'blocked');
+  assert.equal((await db.doc('matches/bl1_bl2').get()).data()?.status, 'closed');
 });
 
 test('a member can turn off contact requests', async () => {
   await db.doc('profiles/nc1').set(profile('nc1', 'male'));
   await db.doc('profiles/nc2').set(profile('nc2', 'female', { allowContactRequests: false }));
+  // Matched, so the setting is the only thing in the way.
+  await db.doc('matches/nc1_nc2').set({ users: ['nc1', 'nc2'], status: 'active' });
   const a = await user('nc1', { approved: true });
-  assert.equal(await code(a('requestContact', { to: 'nc2' })), 'functions/failed-precondition');
+  const err = await a('requestContact', { to: 'nc2' }).then(() => null, (e: any) => e);
+  assert.equal(err?.code, 'functions/failed-precondition');
+  assert.match(err?.message ?? '', /not accepting contact requests/);
+});
+
+test('signing in with Google by mistake finds the account made with the mobile number', async () => {
+  const phoneAccount = 'acctPhone1';
+  await auth.createUser({ uid: phoneAccount, phoneNumber: '+919811122233' });
+  await db.doc(`drafts/${phoneAccount}`).set({ quickStart: true, email: 'Sara.moved@gmail.com', fullName: 'Sara' });
+
+  // The same person, back through Google: a new, empty account.
+  await auth.createUser({ uid: 'acctGoogle1', email: 'sara.moved@gmail.com', emailVerified: true });
+  await db.doc('accounts/acctGoogle1/devices/t').set({ platform: 'android' });
+  const google = await user('acctGoogle1', {});
+  assert.deepEqual(await google('findMyAccount'), { found: true, method: 'phone', hint: '+91•••••••233' });
+
+  assert.equal(await code(google('leaveEmptyAccount')), 'ok');
+  await assert.rejects(auth.getUser('acctGoogle1'));
+  assert.equal((await db.doc('accounts/acctGoogle1/devices/t').get()).exists, false);
+  assert.equal((await db.doc(`drafts/${phoneAccount}`).get()).data()?.fullName, 'Sara', 'the real account is untouched');
+  assert.ok(await auth.getUser(phoneAccount));
+});
+
+test('an account with its own profile, or an unverified email, is never matched or removed', async () => {
+  await auth.createUser({ uid: 'acctPhone2', phoneNumber: '+919811122244' });
+  await db.doc('drafts/acctPhone2').set({ quickStart: true, email: 'twin@gmail.com' });
+
+  await auth.createUser({ uid: 'acctBusy', email: 'twin@gmail.com', emailVerified: true });
+  await db.doc('drafts/acctBusy').set({ quickStart: true });
+  const busy = await user('acctBusy', {});
+  assert.deepEqual(await busy('findMyAccount'), { found: false });
+  assert.equal(await code(busy('leaveEmptyAccount')), 'functions/failed-precondition');
+  assert.ok(await auth.getUser('acctBusy'));
+
+  await auth.createUser({ uid: 'acctUnverified', email: 'twin@gmail.com'.replace('twin', 'twin2'), emailVerified: false });
+  await db.doc('drafts/acctPhone3').set({ quickStart: true, email: 'twin2@gmail.com' });
+  const unverified = await user('acctUnverified', {});
+  assert.deepEqual(await unverified('findMyAccount'), { found: false });
+  assert.equal(await code(unverified('leaveEmptyAccount')), 'functions/not-found');
+  assert.ok(await auth.getUser('acctUnverified'));
+});
+
+const password = 'a-long-password';
+const exists = (uid: string) => auth.getUser(uid).then(() => true, () => false);
+
+test('someone who joined by phone adds an email and a password, once the link is opened', async () => {
+  const email = 'login.phone@nikah.test';
+  const me = await user('loginPhone', {}, '+919811133301');
+  await db.doc('drafts/loginPhone').set({ quickStart: true });
+  const start = await me('startLoginEmail', { email: ` ${email.toUpperCase()} ` });
+  assert.equal(start.proved, false);
+  const link = await proveEmail(email, start.key);
+  assert.equal(await code(me('setLoginPassword', { password, proof: await link.token() })), 'functions/failed-precondition', 'nothing before the link');
+  assert.equal(await code(me('setLoginPassword', { password })), 'functions/invalid-argument');
+  assert.equal((await auth.getUser('loginPhone')).email, undefined, 'a typed address is never on the account');
+
+  const helper = (await auth.getUserByEmail(email)).uid;
+  await link.open();
+  const proof = await link.token();
+  const other = await user('loginThief', {});
+  assert.equal(await code(other('setLoginPassword', { password, proof })), 'functions/failed-precondition', 'a proof is for one account');
+  assert.deepEqual(await me('setLoginPassword', { password, proof }), { email });
+  assert.equal(await exists(helper), false);
+
+  const back = await withPassword(email, password);
+  assert.deepEqual(await back('startLoginEmail', { email }), { proved: true }, 'the same account, by password');
+  assert.equal((await auth.getUserByEmail(email)).uid, 'loginPhone');
+  assert.equal((await auth.getUser('loginPhone')).phoneNumber, '+919811133301', 'the number still works');
+});
+
+test('starting again replaces the first try, and the owner of an address wins over a typing mistake', async () => {
+  const email = 'login.owner@nikah.test';
+  const a = await user('loginTypo', {}, '+919811133302');
+  const first = await a('startLoginEmail', { email });
+  const second = await a('startLoginEmail', { email });
+  assert.notEqual(first.key, second.key);
+  const link = await proveEmail(email, second.key);
+  const before = await link.token();
+  // The real owner chooses a password from "Forgot password", and the address counts as proved.
+  const owner = (await auth.getUserByEmail(email)).uid;
+  await new Promise((r) => setTimeout(r, 1100));
+  await followResetLink(email, 'the-owners-password');
+  assert.equal(await code(a('setLoginPassword', { password, proof: before })), 'functions/failed-precondition');
+  await db.doc(`drafts/${owner}`).set({ quickStart: true });
+  assert.equal(await code(a('startLoginEmail', { email })), 'functions/already-exists', 'theirs now');
+  assert.equal(await exists(owner), true);
+});
+
+test('a Google member needs no link, a short password is refused, and so is an email someone has', async () => {
+  await auth.createUser({ uid: 'loginTaken', email: 'taken@nikah.test', emailVerified: false });
+  await auth.createUser({ uid: 'loginGoogle', email: 'login.google@nikah.test', emailVerified: true });
+  const phone = await user('loginPhone4', {}, '+919811133304');
+  assert.equal(await code(phone('startLoginEmail', { email: 'taken@nikah.test' })), 'functions/already-exists', 'also when it is not proved, such as an invitation');
+  assert.equal(await exists('loginTaken'), true);
+  assert.equal(await code(phone('startLoginEmail', { email: 'not an email' })), 'functions/invalid-argument');
+  const google = await user('loginGoogle', {});
+  assert.equal(await code(google('startLoginEmail', { email: 'else@nikah.test' })), 'functions/failed-precondition');
+  assert.equal(await code(google('setLoginPassword', { password: 'short' })), 'functions/invalid-argument');
+  assert.deepEqual(await google('setLoginPassword', { password }), { email: 'login.google@nikah.test' });
+  assert.equal(await code(withPassword('login.google@nikah.test', password)), 'ok');
 });

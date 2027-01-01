@@ -80,10 +80,14 @@ void main() {
       expect(backend.calls, contains('familyAnswer:owner:x:true'));
     });
 
-    test('no permission label reaches chats, documents or contact details', () {
+    test('no permission label reaches documents or contact details, and only one reaches chats', () {
       for (final String label in familyPermissionLabels.values) {
-        expect(label.toLowerCase(), isNot(matches(RegExp('chat|message|document|number|contact'))));
+        expect(label.toLowerCase(), isNot(matches(RegExp('document|number|contact|phone|email'))));
       }
+      final Iterable<String> chats = familyPermissionLabels.entries
+          .where((MapEntry<String, String> e) => RegExp('chat|message').hasMatch(e.value.toLowerCase()))
+          .map((MapEntry<String, String> e) => e.key);
+      expect(chats, <String>['read_chats']);
     });
   });
 

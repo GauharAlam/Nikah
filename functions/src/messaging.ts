@@ -3,7 +3,8 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as R from './rules';
-import { accountRef, db, limits, stringArg, uidOf } from './shared';
+import { tellOfReport } from './safety';
+import { accountRef, db, limits, logEvent, stringArg, uidOf } from './shared';
 
 export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}', async (event) => {
   const message = event.data?.data();
@@ -11,12 +12,35 @@ export const onMessageCreated = onDocumentCreated('matches/{pair}/messages/{id}'
   const ref = db.doc(`matches/${event.params.pair}`);
   const match = (await ref.get()).data();
   if (!match) return;
+  // A line about family access: both people already see it, and the other was told.
+  if (message.system) return;
+  if (message.waliOf) {
+    // A guardian wrote for the member: both people get it as unread, and a push.
+    const users = match.users as string[];
+    await ref.update({
+      lastMessage: String(message.text).slice(0, 80), lastMessageAt: message.sentAt, lastSender: message.sender,
+      ...Object.fromEntries(users.map((u) => [`unread.${u}`, FieldValue.increment(1)])),
+    });
+    await logEvent(null, message.waliOf, 'wali_message_sent', users.find((u) => u !== message.waliOf), {
+      length: String(message.text ?? '').length,
+    });
+    await Promise.all(users.map((u) => sendPush(u, 'message', 'New message', 'You have a new message.',
+      `/chat/${users.find((x) => x !== u)}`)));
+    await watchVolume(message.sender);
+    return;
+  }
   const other = (match.users as string[]).find((u) => u !== message.sender);
   if (!other) return;
+  // The first step of the journey is done once both have written. Looked up only until then.
+  const both = !match.talkedAt
+    && !(await ref.collection('messages').where('sender', '==', other).limit(1).get()).empty;
   await ref.update({
     lastMessage: String(message.text).slice(0, 80), lastMessageAt: message.sentAt, lastSender: message.sender,
+    ...(both ? { talkedAt: message.sentAt } : {}),
     [`unread.${other}`]: FieldValue.increment(1),
   });
+  // That a message was sent and how long it was. Never its words.
+  await logEvent(null, message.sender, 'message_sent', other, { length: String(message.text ?? '').length });
   await sendPush(other, 'message', 'New message', 'You have a new message.', `/chat/${message.sender}`);
   await watchVolume(message.sender);
 });
@@ -33,10 +57,12 @@ async function watchVolume(uid: string): Promise<void> {
     return next;
   });
   if (count === lim.suspiciousMessagesPerDay + 1) {
-    await db.doc(`reports/system_${uid}`).set({
+    const report = db.doc(`reports/system_${uid}`);
+    await report.set({
       reporter: 'system', target: uid, reason: 'High message volume', details: '', context: 'conversation',
       status: 'open', createdAt: FieldValue.serverTimestamp(),
     }, { merge: true });
+    await tellOfReport(report, 'High message volume');
   }
 }
 
@@ -50,6 +76,9 @@ export const registerDevice = onCall(async (req) => {
   await accountRef(uid).collection('devices').doc(token).set({
     token, platform: stringArg(req.data?.platform, 'platform', 16), updatedAt: FieldValue.serverTimestamp(),
   });
+  // Old phones are forgotten, so the list never grows without end.
+  const mine = await accountRef(uid).collection('devices').orderBy('updatedAt', 'desc').get();
+  await Promise.all(mine.docs.slice(R.DEVICES_MAX).map((d) => d.ref.delete()));
   return { ok: true };
 });
 

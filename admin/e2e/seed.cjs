@@ -45,6 +45,17 @@ async function main() {
   await db.doc('staff/rev1').set({ email: 'reviewer@nikah.test', role: 'reviewer', updatedAt: Timestamp.now() });
 
   await live('ayesha', 'female', { name: 'Ayesha Rahman' });
+  // An agent, and the one person they brought.
+  await user('agent1', { phoneNumber: '+919800022222' }, { agent: true });
+  await db.doc('accounts/agent1').set({ stage: 'draft', agent: true });
+  await db.doc('agents/agent1').set({
+    phone: '+919800022222', name: 'Rehana Begum', city: 'Patna', gender: 'female', note: '', active: true, points: 50, live: 1,
+    addedAt: Timestamp.fromMillis(now - 30 * DAY), addedBy: 'owner',
+  });
+  await db.doc('agentReferrals/seed1').set({
+    agent: 'agent1', status: 'joined', uid: 'ayesha', name: 'Kulsum Fatima', city: 'Patna', share: 'status', done: true, points: 50,
+    createdAt: Timestamp.fromMillis(now - 28 * DAY), joinedAt: Timestamp.fromMillis(now - 27 * DAY),
+  });
   await live('imran', 'male', { name: 'Imran Qureshi', profession: 'Engineer' }, { purchasedCredits: 3, premiumUntil: Timestamp.fromMillis(now + 20 * DAY), plan: 'nikah_monthly' });
   await live('zoya', 'female', { name: 'Zoya Ansari', held: true, live: false, reportCount: 3 }, { held: true });
   await live('farhan', 'male', { name: 'Farhan Malik', reportCount: 2 });
@@ -61,7 +72,7 @@ async function main() {
       intentConfirmed: true, dataConsent: true,
     }],
     ['newrizwan', {
-      fullName: 'RIZWAN', gender: 'male', dateOfBirth: Date.UTC(2006, 6, 1), maritalStatus: 'Divorced',
+      fullName: 'RIZWAN', gender: 'male', dateOfBirth: Date.UTC(new Date().getUTCFullYear() - 20, 0, 1), maritalStatus: 'Divorced',
       marriageReadiness: 'Actively looking to marry now', homeCity: 'Mumbai', homeCountry: 'India', height: `5' 10"`,
       almaMaters: ['University of Mumbai'], qualification: 'MBA', qualificationGraduate: true, profession: 'Business owner',
       aboutMe: 'I do crypto trading, can help you earn. WhatsApp me on 98765 43210', managedBy: 'self',
@@ -77,7 +88,9 @@ async function main() {
   }
   const doc = 'verification/newsara/name-proof/id.jpg';
   await bucket.file(doc).save(img, { contentType: 'image/png' });
-  await db.doc('accounts/newsara/documents/name-proof').set({ status: 'pending', paths: [doc], submittedAt: Timestamp.fromMillis(now - 3000000) });
+  await bucket.file('verification/newsara/name-proof/old.jpg').save(img, { contentType: 'image/png' });
+  await db.doc('accounts/newsara/documents/name-proof').set({ status: 'pending', paths: [doc], submittedAt: Timestamp.fromMillis(now - 3000000),
+    previous: [{ paths: ['verification/newsara/name-proof/old.jpg'], status: 'resubmission_required', reason: 'This document type is not accepted. Please upload a government ID.', submittedAt: Timestamp.fromMillis(now - 90000000), reviewedAt: null }] });
   await db.doc('accounts/ayesha/documents/education-proof').set({ status: 'pending', paths: [doc], submittedAt: Timestamp.fromMillis(now - 7200000) });
 
   // Reports: Zoya is held after three, Farhan has two, plus a system flag.
@@ -96,6 +109,19 @@ async function main() {
   await db.doc('proposals/farhan_ayesha').set({ from: 'farhan', to: 'ayesha', status: 'pending', createdAt: Timestamp.now() });
   await db.doc('purchases/p1').set({ uid: 'imran', platform: 'android', productId: 'nikah_monthly', kind: 'subscription', state: 'active', expiresAt: now + 20 * DAY, createdAt: Timestamp.fromMillis(now - 10 * DAY) });
   await db.doc('purchases/p2').set({ uid: 'imran', platform: 'android', productId: 'nikah_credits_small', kind: 'credits', state: 'refunded', expiresAt: null, createdAt: Timestamp.fromMillis(now - 3 * DAY) });
+
+  // A member who wrote to the team, a question to check, and someone to add as a legal expert.
+  await db.doc('support/ayesha').set({
+    lastText: 'How do I add my father to my chats?', lastFrom: 'member', lastAt: Timestamp.fromMillis(now - 2 * 3600000),
+    waiting: true, waitingSince: Timestamp.fromMillis(now - 2 * 3600000), createdAt: Timestamp.fromMillis(now - 2 * 3600000), unreadMember: 0,
+  });
+  await db.doc('support/ayesha/messages/m1').set({ from: 'member', text: 'How do I add my father to my chats?', at: Timestamp.fromMillis(now - 2 * 3600000) });
+  await db.doc('qa/q1').set({
+    category: 'nikah', madhab: 'hanafi', text: 'Can the mahr be paid in parts after the nikah?', public: true, status: 'review',
+    askedAt: Timestamp.fromMillis(now - 3600000), helpful: 0, reports: 0, listed: false,
+  });
+  await user('lawyer', { email: 'lawyer@nikah.test', emailVerified: true, password: 'test-pass-123' });
+  await user('advisor', { email: 'advisor@nikah.test', emailVerified: true, password: 'test-pass-123' });
   console.log('seeded');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -29,6 +29,16 @@ class DiscoveryController extends FeatureController {
   static const Duration _cardLife = Duration(minutes: 50);
   final Map<String, DateTime> _fetchedAt = <String, DateTime>{};
   final Set<String> _fetching = <String>{};
+
+  /// Profiles the server did not return (deleted, paused, blocked or held),
+  /// and when. They are not asked for again until [_absentLife] has passed:
+  /// asking on every rebuild made every screen redraw without end.
+  final Map<String, DateTime> _absentAt = <String, DateTime>{};
+  static const Duration _absentLife = Duration(minutes: 10);
+
+  /// Counts deck loads. A load that finishes after a newer one started (new
+  /// filters, say) is thrown away.
+  int _generation = 0;
   Set<String> _blocked = <String>{};
   List<String> _bookmarks = <String>[];
   List<MatchProfile> _introductions = <MatchProfile>[];
@@ -86,16 +96,21 @@ class DiscoveryController extends FeatureController {
   /// Fetches any profiles not cached yet. Only approved members can read them.
   Future<void> ensure(Iterable<String> ids) async {
     if (!_session.hasApprovedClaim) return;
-    final List<String> missing = ids
-        .where((String id) => (!_cache.containsKey(id) || _isStale(id)) && !_fetching.contains(id))
-        .toList();
+    final List<String> missing = ids.where((String id) => _wanted(id) && !_fetching.contains(id)).toList();
     if (missing.isEmpty) return;
     _fetching.addAll(missing);
     try {
       for (int i = 0; i < missing.length; i += _pageSize) {
         final int end = i + _pageSize < missing.length ? i + _pageSize : missing.length;
-        for (final MatchProfile p in await backend.getProfiles(missing.sublist(i, end))) {
+        final List<String> asked = missing.sublist(i, end);
+        final Set<String> got = <String>{};
+        for (final MatchProfile p in await backend.getProfiles(asked)) {
           _remember(p);
+          got.add(p.id);
+        }
+        final DateTime now = DateTime.now();
+        for (final String id in asked) {
+          if (!got.contains(id)) _absentAt[id] = now;
         }
       }
     } on Object catch (e) {
@@ -106,6 +121,14 @@ class DiscoveryController extends FeatureController {
     }
   }
 
+  /// Whether [id] should be fetched: never seen, gone stale, or reported
+  /// absent long enough ago to ask again.
+  bool _wanted(String id) {
+    if (_cache.containsKey(id)) return _isStale(id);
+    final DateTime? absent = _absentAt[id];
+    return absent == null || DateTime.now().difference(absent) > _absentLife;
+  }
+
   bool _isStale(String id) {
     final DateTime? at = _fetchedAt[id];
     return at == null || DateTime.now().difference(at) > _cardLife;
@@ -114,11 +137,12 @@ class DiscoveryController extends FeatureController {
   void _remember(MatchProfile p) {
     _cache[p.id] = p;
     _fetchedAt[p.id] = DateTime.now();
+    _absentAt.remove(p.id);
   }
 
   MatchProfile profileById(String id) {
     final MatchProfile? known = _cache[id];
-    if (known == null || _isStale(id)) unawaited(ensure(<String>[id]));
+    if (_wanted(id)) unawaited(ensure(<String>[id]));
     return known ?? MatchProfile.unknown(id);
   }
 
@@ -142,6 +166,10 @@ class DiscoveryController extends FeatureController {
     if (!keepDeck) _introductions = <MatchProfile>[];
     _cursor = null;
     _exhausted = false;
+    // A load still running was for the old deck: let this one start, and
+    // drop what that one brings back.
+    _generation++;
+    _loading = false;
     await _load(replace: keepDeck);
   }
 
@@ -172,10 +200,12 @@ class DiscoveryController extends FeatureController {
     _preview = false;
     _loading = true;
     _error = null;
+    final int generation = _generation;
     // A screen starts this from initState, where notifying would throw.
     scheduleMicrotask(notifyListeners);
     try {
       final IntroductionPage page = await backend.fetchIntroductions(_filters, _cursor);
+      if (generation != _generation) return;
       final Set<String> seen =
           replace ? <String>{} : _introductions.map((MatchProfile p) => p.id).toSet();
       final List<MatchProfile> fresh =
@@ -188,10 +218,15 @@ class DiscoveryController extends FeatureController {
       _freeLimit = page.freeLimit;
       _limitReached = page.limitReached;
     } on Object catch (e) {
-      _error = e is BackendException ? e.message : 'Could not load introductions.';
+      if (generation == _generation) {
+        _error = e is BackendException ? e.message : 'Could not load introductions.';
+      }
     } finally {
-      _loading = false;
-      notifyListeners();
+      // A newer load owns the flags now.
+      if (generation == _generation) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -202,6 +237,8 @@ class DiscoveryController extends FeatureController {
   }
 
   void setFilters(MatchFilters next) {
+    // The same filters again: nothing to reload.
+    if (next.sameAs(_filters)) return;
     _filters = next;
     unawaited(_prefs.setString(_filtersKey, jsonEncode(next.toJson())));
     notifyListeners();
@@ -255,6 +292,8 @@ class DiscoveryController extends FeatureController {
     await super.stop();
     _cache.clear();
     _fetchedAt.clear();
+    _absentAt.clear();
+    _generation++;
     _blocked = <String>{};
     _bookmarks = <String>[];
     _introductions = <MatchProfile>[];

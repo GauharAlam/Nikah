@@ -19,7 +19,6 @@ class ReviewStatusScreen extends StatelessWidget {
     final bool changes = store.reviewStage == ReviewStage.changesRequested;
     final bool rejected = changes || store.reviewStage == ReviewStage.rejected;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -92,6 +91,23 @@ class ReviewStatusScreen extends StatelessWidget {
                   onPressed: () => context.push(AppRoutes.verifyProfile),
                   child: Text(tr('Add verification documents')),
                 ),
+                TextButton(
+                  key: const Key('open_support'),
+                  onPressed: () => context.push(AppRoutes.support),
+                  child: Text(tr('Chat with our team')),
+                ),
+                if (store.isReviewer)
+                  TextButton(
+                    key: const Key('open_team'),
+                    onPressed: () => context.push(AppRoutes.team),
+                    child: Text(tr('Open the team page')),
+                  ),
+                if (store.isExpert)
+                  TextButton(
+                    key: const Key('open_expert_desk'),
+                    onPressed: () => context.go(AppRoutes.expertHome),
+                    child: Text(tr('Answer questions')),
+                  ),
                 TextButton(
                   onPressed: store.signOut,
                   child: Text(tr('Log out')),

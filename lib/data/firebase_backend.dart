@@ -4,25 +4,36 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 
 import '../models/chat_message.dart';
+import '../models/agent_desk.dart';
+import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
+import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
+import '../models/support.dart';
+import '../models/team_work.dart';
 import '../models/verification_doc.dart';
+import '../models/wallet.dart';
+import '../services/live_capture.dart';
+import '../widgets/status_gate.dart';
 import 'backend.dart';
 
 /// [Backend] on Firebase. Reads Firestore directly where rules allow it; every
 /// decision with consequences goes through a Cloud Function.
 class FirebaseBackend implements Backend {
-  FirebaseBackend({this.pushAvailable = true})
+  FirebaseBackend({this.pushAvailable = true, this._emulatorHost})
       : _auth = FirebaseAuth.instance,
         _db = FirebaseFirestore.instance,
         _storage = FirebaseStorage.instance,
@@ -39,10 +50,11 @@ class FirebaseBackend implements Backend {
     FirebaseFunctions.instanceFor(region: 'asia-south1').useFunctionsEmulator(host, 5001);
     FirebaseStorage.instance.useStorageEmulator(host, 9199);
     unawaited(FirebaseAuth.instance.useAuthEmulator(host, 9099));
-    return FirebaseBackend(pushAvailable: false);
+    return FirebaseBackend(pushAvailable: false, emulatorHost: host);
   }
 
   final bool pushAvailable;
+  final String? _emulatorHost;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
@@ -89,6 +101,16 @@ class FirebaseBackend implements Backend {
         'credential-already-in-use' || 'account-exists-with-different-credential' =>
           'This number already has an account. Sign in with it instead.',
         'requires-recent-login' => 'Please verify it is you, then try again.',
+        // One answer for a wrong email and a wrong password, so nobody can
+        // find out who is a member.
+        'invalid-credential' || 'wrong-password' || 'user-not-found' || 'invalid-login-credentials' =>
+          'That email and password do not match.',
+        'email-already-in-use' => 'This email already has an account. Sign in instead.',
+        'invalid-email' => 'Enter a valid email address.',
+        'weak-password' || 'password-does-not-meet-requirements' => 'Choose a stronger password.',
+        'operation-not-allowed' => 'Email sign-in is not available yet. Use Google or your phone number.',
+        'user-disabled' => 'This account has been switched off. Please write to our team.',
+        'user-token-expired' => 'Please sign in again.',
         _ => _generic,
       };
 
@@ -111,7 +133,14 @@ class FirebaseBackend implements Backend {
           phone: user.phoneNumber ?? '',
           email: user.email ?? '',
           isApproved: token.claims?['approved'] == true,
-          isReviewer: token.claims?['reviewer'] == true,
+          isReviewer: token.claims?['reviewer'] == true || token.claims?['admin'] == true,
+          isAdmin: token.claims?['admin'] == true,
+          isExpert: token.claims?['scholar'] == true,
+          isAgent: token.claims?['agent'] == true,
+          // From the token, not the user: it is what the server goes by.
+          emailProved: token.claims?['email_verified'] == true,
+          byPassword: token.signInProvider == 'password',
+          hasPassword: user.providerData.any((UserInfo p) => p.providerId == 'password'),
         );
       });
 
@@ -121,6 +150,7 @@ class FirebaseBackend implements Backend {
     final User? current = _auth.currentUser;
     if (current == null) {
       await _auth.signInWithCredential(credential);
+      await _linkPendingGoogle();
     } else if ((current.phoneNumber ?? '').isNotEmpty) {
       // Proves it is them again, before something like account deletion.
       await current.reauthenticateWithCredential(credential);
@@ -183,9 +213,129 @@ class FirebaseBackend implements Backend {
         }
         final GoogleSignInAccount account =
             await GoogleSignIn.instance.authenticate();
-        await _auth.signInWithCredential(GoogleAuthProvider.credential(
+        final OAuthCredential credential = GoogleAuthProvider.credential(
           idToken: account.authentication.idToken,
-        ));
+        );
+        _lastGoogle = credential;
+        await _auth.signInWithCredential(credential);
+      });
+
+  @override
+  Future<void> signInWithEmail(String email, String password) => _guard(
+        () => _auth.signInWithEmailAndPassword(email: email, password: password),
+      );
+
+  @override
+  Future<void> joinWithEmail(String email, String password) => _guard(
+        () => _auth.createUserWithEmailAndPassword(email: email, password: password),
+      );
+
+  @override
+  Future<void> sendPasswordLink(String email) => _guard(() async {
+        try {
+          await _auth.sendPasswordResetEmail(email: email);
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'user-not-found') rethrow;
+        }
+      });
+
+  @override
+  Future<void> sendEmailProof() => _guard(() async => _auth.currentUser?.sendEmailVerification());
+
+  @override
+  Future<bool> checkEmailProof() => _guard(() async {
+        await _auth.currentUser?.reload();
+        if (!(_auth.currentUser?.emailVerified ?? false)) return false;
+        // The server goes by the token, which still says "not proved".
+        await _auth.currentUser?.getIdToken(true);
+        return true;
+      });
+
+  @override
+  Future<bool> sendLoginEmailLink(String email) => _guard(() async {
+        final Map<String, dynamic> res = await _call('startLoginEmail', <String, dynamic>{'email': email});
+        if (res['proved'] == true) return false;
+        // Signed in beside the real account, which stays as it is.
+        final FirebaseAuth proof = _proof ??= await _proofAuth();
+        final UserCredential c = await proof.signInWithEmailAndPassword(email: email, password: res['key'] as String);
+        await c.user?.sendEmailVerification();
+        return true;
+      });
+
+  /// A second Firebase sign-in, only to prove an email. See `startLoginEmail`
+  /// in functions/src/account.ts.
+  FirebaseAuth? _proof;
+
+  Future<FirebaseAuth> _proofAuth() async {
+    const String name = 'email-proof';
+    final FirebaseApp app = Firebase.apps.where((FirebaseApp a) => a.name == name).firstOrNull ??
+        await Firebase.initializeApp(name: name, options: Firebase.app().options);
+    final FirebaseAuth auth = FirebaseAuth.instanceFor(app: app);
+    final String? emulator = _emulatorHost;
+    if (emulator != null) await auth.useAuthEmulator(emulator, 9099);
+    return auth;
+  }
+
+  @override
+  Future<bool> setLoginPassword(String password) => _guard(() async {
+        final User? proof = _proof?.currentUser;
+        await proof?.reload();
+        if (proof != null && !(_proof?.currentUser?.emailVerified ?? false)) return false;
+        final Map<String, dynamic> res = await _call('setLoginPassword', <String, dynamic>{
+          'password': password,
+          'proof': ?await proof?.getIdToken(true),
+        });
+        // The proof account is gone on the server.
+        await _proof?.signOut();
+        // A new password ends every session, this one too.
+        await _auth.signInWithEmailAndPassword(email: res['email'] as String, password: password);
+        return true;
+      });
+
+  /// The Google sign-in that made a second, empty account by mistake. Added
+  /// to the real account once they sign in to it with their number.
+  OAuthCredential? _lastGoogle;
+  OAuthCredential? _pendingGoogle;
+
+  Future<void> _linkPendingGoogle() async {
+    final OAuthCredential? google = _pendingGoogle;
+    final User? user = _auth.currentUser;
+    _pendingGoogle = null;
+    if (google == null || user == null) return;
+    try {
+      await user.linkWithCredential(google);
+    } on FirebaseAuthException {
+      // Only a convenience: they can still sign in with their number.
+    }
+  }
+
+  Future<void> _forgetGoogle() async {
+    if (!_googleReady) return;
+    try {
+      await GoogleSignIn.instance.signOut();
+    } on Object {
+      // Signing out of the app must never fail on this.
+    }
+  }
+
+  @override
+  Future<ExistingAccount?> findMyAccount() => _guard(() async {
+        final Map<String, dynamic> res = await _call('findMyAccount');
+        if (res['found'] != true) return null;
+        return ExistingAccount(
+          method: res['method'] as String? ?? 'phone',
+          hint: res['hint'] as String? ?? '',
+        );
+      });
+
+  @override
+  Future<void> leaveForExistingAccount(ExistingAccount found) => _guard(() async {
+        final OAuthCredential? google = _lastGoogle;
+        await _call('leaveEmptyAccount');
+        await _tokenSub?.cancel();
+        if (found.byPhone) _pendingGoogle = google;
+        await _forgetGoogle();
+        await _auth.signOut();
       });
 
   @override
@@ -201,9 +351,17 @@ class FirebaseBackend implements Backend {
       // ignore: deprecated_member_use
       final String? token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
-        await _db.doc('accounts/$uid/devices/$token').delete();
+        try {
+          await _db.doc('accounts/$uid/devices/$token').delete();
+        } on FirebaseException catch (e) {
+          // An account whose email is not proved may write nothing, and has no
+          // record of this phone. It must still be able to leave.
+          if (e.code != 'permission-denied') rethrow;
+        }
       }
     }
+    // The next Google sign-in asks which account, rather than reusing this one.
+    await _forgetGoogle();
     await _auth.signOut();
   }
 
@@ -244,8 +402,23 @@ class FirebaseBackend implements Backend {
           subjectConfirmed: d['subjectConfirmed'] as bool? ?? false,
           paused: d['paused'] as bool? ?? false,
           browsePrivately: d['browsePrivately'] as bool? ?? false,
+          personality: Personality.fromMap(d['personality']),
+          expert: d['expert'] as bool?,
+          staff: d['staff'] as String?,
+          agent: d['agent'] as bool?,
+          agentLink: AgentLink.fromMap(d['agentLink']),
         );
       });
+
+  /// Universities the team added or hid. Readable before sign-in.
+  Stream<Map<String, dynamic>?> watchUniversityChanges() =>
+      _db.doc('config/universities').snapshots().map((DocumentSnapshot<Map<String, dynamic>> s) => s.data());
+
+  /// The update and maintenance switches. Readable before sign-in.
+  Stream<AppStatus> watchStatus() => _db
+      .doc('config/status')
+      .snapshots()
+      .map((DocumentSnapshot<Map<String, dynamic>> s) => AppStatus.fromMap(s.data()));
 
   @override
   Stream<AppLimits> watchLimits() =>
@@ -256,9 +429,20 @@ class FirebaseBackend implements Backend {
           proposalsPerDay: l['proposalsPerDay'] as int? ?? 5,
           decisionsPerDay: l['decisionsPerDay'] as int? ?? 10,
           pendingLimit: l['pendingLimit'] as int? ?? 15,
+          freeProfileWindow: l['freeProfileWindow'] as String? ?? 'total',
           monthlyContactCredits: l['monthlyContactCredits'] as int? ?? 30,
+          premiumMonthlyContactCredits: l['premiumMonthlyContactCredits'] as int? ?? 60,
           requireIdProof: l['requireIdProof'] as bool? ?? true,
+          requireLivePhoto: l['requireLivePhoto'] as bool? ?? true,
+          requirePhone: l['requirePhone'] as bool? ?? false,
+          requirePassword: l['requirePassword'] as bool? ?? false,
           graduatesOnly: l['graduatesOnly'] as bool? ?? true,
+          minAge: l['minAge'] as int? ?? 18,
+          activeChatLimit: l['activeChatLimit'] as int? ?? 4,
+          chatIdleDays: l['chatIdleDays'] as int? ?? 30,
+          chatWaitDays: l['chatWaitDays'] as int? ?? 7,
+          nearbyEnabled: l['featureNearby'] as bool? ?? true,
+          invitesEnabled: l['featureInvites'] as bool? ?? true,
           subscriptionIds: _productIds(s.data()?['products'], 'subscription') ?? const AppLimits().subscriptionIds,
           creditIds: _productIds(s.data()?['products'], 'credits') ?? const AppLimits().creditIds,
           boostKinds: _boostKinds(s.data()?['products']) ?? const AppLimits().boostKinds,
@@ -269,7 +453,7 @@ class FirebaseBackend implements Backend {
     if (products is! Map) return null;
     return <String, String>{
       for (final MapEntry<dynamic, dynamic> e in products.entries)
-        if (((e.value as Map?)?['kind'] as String? ?? '').endsWith('_boost'))
+        if (((e.value as Map?)?['kind'] as String? ?? '').endsWith('_boost') && (e.value as Map)['active'] != false)
           e.key as String: (e.value as Map)['kind'] as String,
     };
   }
@@ -278,7 +462,7 @@ class FirebaseBackend implements Backend {
     if (products is! Map) return null;
     return <String>{
       for (final MapEntry<dynamic, dynamic> e in products.entries)
-        if ((e.value as Map?)?['kind'] == kind) e.key as String,
+        if ((e.value as Map?)?['kind'] == kind && (e.value as Map)['active'] != false) e.key as String,
     };
   }
 
@@ -335,7 +519,19 @@ class FirebaseBackend implements Backend {
   Future<IntroductionPage> fetchIntroductions(MatchFilters f, String? cursor, {bool nearby = false}) async {
     final Map<String, dynamic> res = await _call('fetchIntroductions', <String, dynamic>{
       if (nearby) 'mode': 'nearby',
-      'filters': <String, dynamic>{
+      'filters': _filterMap(f),
+      'cursor': cursor,
+    });
+    return IntroductionPage(
+      _cards(res['profiles']),
+      res['cursor']?.toString(),
+      freeLeft: (res['freeLeft'] as num?)?.toInt(),
+      freeLimit: (res['freeLimit'] as num?)?.toInt() ?? 15,
+      limitReached: res['limitReached'] as bool? ?? false,
+    );
+  }
+
+  static Map<String, dynamic> _filterMap(MatchFilters f) => <String, dynamic>{
         // The slider's full range means any age.
         if (f.minAge > MatchFilters.ageFloor) 'minAge': f.minAge,
         if (f.maxAge < MatchFilters.ageCeiling) 'maxAge': f.maxAge,
@@ -348,15 +544,15 @@ class FirebaseBackend implements Backend {
         'country': f.location,
         'sect': f.sect,
         'query': f.query,
-      },
-      'cursor': cursor,
-    });
-    return IntroductionPage(
-      _cards(res['profiles']),
-      res['cursor']?.toString(),
-      freeLeft: (res['freeLeft'] as num?)?.toInt(),
-      freeLimit: (res['freeLimit'] as num?)?.toInt() ?? 15,
-      limitReached: res['limitReached'] as bool? ?? false,
+        'smoking': f.smoking,
+      };
+
+  @override
+  Future<IntroductionCount> countIntroductions(MatchFilters f) async {
+    final Map<String, dynamic> res = await _call('countIntroductions', <String, dynamic>{'filters': _filterMap(f)});
+    return IntroductionCount(
+      (res['count'] as num?)?.toInt() ?? 0,
+      nearFit: (res['nearFit'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -481,7 +677,9 @@ class FirebaseBackend implements Backend {
         final Map<String, String> out = <String, String>{};
         for (final QueryDocumentSnapshot<Map<String, dynamic>> s in q.docs) {
           final String other = (s.data()['users'] as List).cast<String>().firstWhere((String u) => u != uid);
-          out[other] = ((s.data()['phones'] as Map?)?[other] as String?) ?? '';
+          final String phone = ((s.data()['phones'] as Map?)?[other] as String?) ?? '';
+          // Members who joined without a number share their email instead.
+          out[other] = phone.isNotEmpty ? phone : ((s.data()['emails'] as Map?)?[other] as String?) ?? '';
         }
         return out;
       });
@@ -510,13 +708,40 @@ class FirebaseBackend implements Backend {
               otherId: other,
               theirReadAt: ((d['readAt'] as Map?)?[other] as Timestamp?)?.toDate(),
               isOpen: d['status'] == 'active',
+              end: _chatEnd(d, uid),
+              waitingForMe: d['status'] == 'waiting' && d['waitingFor'] == uid,
+              waitUntil: (d['waitUntil'] as Timestamp?)?.toDate(),
               lastMessage: d['lastMessage'] as String? ?? '',
               lastMessageAt: (d['lastMessageAt'] as Timestamp?)?.toDate(),
+              lastFromMe: d['lastSender'] == uid,
               unread: ((d['unread'] as Map?)?[uid] as int?) ?? 0,
               myStep: (d['journey'] as Map?)?[uid] as String?,
-              theirStep: (d['journey'] as Map?)?[other] as String?,
+              talked: d['talkedAt'] != null,
+              answered: (d['answered'] as Map?)?[uid] == true,
+              theyAnswered: (d['answered'] as Map?)?[other] == true,
+              meetingAt: (d['meetingAt'] as Timestamp?)?.toDate(),
+              agreed: d['agreedAt'] != null,
+              waliWait: d['waliIn'] != false
+                  ? null
+                  : d['waliFor'] == uid
+                      ? WaliWait.mine
+                      : WaliWait.theirs,
             );
           }).toList());
+
+  static ChatEnd? _chatEnd(Map<String, dynamic> d, String uid) => switch (d['status']) {
+        'active' => null,
+        'waiting' => ChatEnd.waiting,
+        'lapsed' => ChatEnd.lapsed,
+        'blocked' => ChatEnd.blocked,
+        _ => d['closedReason'] == 'idle'
+            ? ChatEnd.idle
+            : d['closedReason'] == 'team'
+                ? ChatEnd.team
+            : d['endedBy'] == uid
+                ? ChatEnd.mine
+                : ChatEnd.theirs,
+      };
 
   static ChatMessage _message(QueryDocumentSnapshot<Map<String, dynamic>> s, String uid) {
     final Map<String, dynamic> d = s.data();
@@ -526,7 +751,18 @@ class FirebaseBackend implements Backend {
       text: d['text'] as String? ?? '',
       time: DateFormat.jm().format(at),
       createdAt: at,
-      sender: d['sender'] == uid ? MessageSender.user : MessageSender.match,
+      // A line about family access, or a guardian writing for one of you.
+      sender: d['system'] != null
+          ? MessageSender.system
+          : d['waliOf'] != null
+              ? MessageSender.chaperone
+              : d['sender'] == uid
+                  ? MessageSender.user
+                  : MessageSender.match,
+      senderName: d['senderName'] as String?,
+      relationship: d['relationship'] as String?,
+      ownFamily: d['waliOf'] == uid,
+      note: d['system'] as String?,
     );
   }
 
@@ -600,6 +836,7 @@ class FirebaseBackend implements Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
     bool? browsePrivately,
   }) =>
       _call('updatePrivacy', <String, dynamic>{
@@ -609,6 +846,7 @@ class FirebaseBackend implements Backend {
         'showCaste': ?showCaste,
         'allowFamilyShare': ?allowFamilyShare,
         'nearbyOptIn': ?nearbyOptIn,
+        'showOnline': ?showOnline,
       });
 
   @override
@@ -635,6 +873,133 @@ class FirebaseBackend implements Backend {
         );
       });
 
+  // ─── Ask a scholar ─────────────────────────────────────────────────────────
+
+  List<QaItem> _qaItems(Map<String, dynamic> r) => <QaItem>[
+        for (final dynamic i in r['items'] as List? ?? const <dynamic>[]) QaItem.fromJson(i as Map<dynamic, dynamic>),
+      ];
+
+  @override
+  Future<List<QaItem>> listQa({String? madhab, String? category, String query = ''}) async => _qaItems(
+        await _call('qaList', <String, dynamic>{
+          'madhab': ?madhab,
+          'category': ?category,
+          'query': query,
+          // This app knows these. An older one never gets them.
+          'legal': true,
+          'advisor': true,
+        }),
+      );
+
+  @override
+  Future<QaItem> getQa(String id) async => QaItem.fromJson(await _call('qaGet', <String, dynamic>{'id': id}));
+
+  @override
+  Future<List<QaItem>> myQa() async => _qaItems(await _call('qaMine'));
+
+  @override
+  Future<String> askQa({required String category, required String madhab, required String text, required bool public}) async =>
+      (await _call('qaAsk', <String, dynamic>{
+        'category': category,
+        'madhab': madhab,
+        'text': text,
+        'public': public,
+      }))['id'] as String;
+
+  @override
+  Future<int> markQaHelpful(String id, {required bool on}) async =>
+      ((await _call('qaHelpful', <String, dynamic>{'id': id, 'on': on}))['helpful'] as num?)?.toInt() ?? 0;
+
+  @override
+  Future<void> reportQa(String id, String reason) => _call('qaReport', <String, dynamic>{'id': id, 'reason': reason});
+
+  @override
+  Future<List<QaExpert>> listExperts() async => <QaExpert>[
+        for (final dynamic i in (await _call('qaExperts', <String, dynamic>{'advisor': true}))['items'] as List? ?? const <dynamic>[])
+          QaExpert.fromJson(i as Map<dynamic, dynamic>),
+      ];
+
+  @override
+  Future<QaExpert> getExpert(String id) async =>
+      QaExpert.fromJson(await _call('qaExpert', <String, dynamic>{'id': id}));
+
+  @override
+  Future<TakenInvites> takeUpInvites() async {
+    final Map<String, dynamic> res = await _call('expertJoin');
+    // A server older than this app answers only the first one or two.
+    return (
+      expert: res['expert'] == true,
+      team: res['team'] as String? ?? 'none',
+      agent: res['agent'] == true,
+      offer: AgentOffer.fromJson(res['addedBy']),
+    );
+  }
+
+  @override
+  Future<AgentDesk> getAgentDesk() async => AgentDesk.fromJson(await _call('agentHome'));
+
+  @override
+  Future<void> addAgentPerson(NewAgentPerson person) => _call('agentAdd', person.toJson());
+
+  @override
+  Future<void> removeAgentPerson(String id) => _call('agentRemove', <String, dynamic>{'id': id});
+
+  @override
+  Future<AgentCounts?> getAgentCounts(String id) async =>
+      AgentCounts.fromJson((await _call('agentPerson', <String, dynamic>{'id': id}))['counts']);
+
+  @override
+  Future<void> answerAgentOffer({required bool agree, bool counts = false}) =>
+      _call('answerAgentOffer', <String, dynamic>{'agree': agree, 'counts': counts});
+
+  @override
+  Future<void> setAgentShare(AgentShare share) => _call('setAgentShare', <String, dynamic>{'share': share.name});
+
+  @override
+  Future<ExpertDesk> getExpertDesk() async => ExpertDesk.fromJson(await _call('scholarQueue'));
+
+  @override
+  Future<void> claimQuestion(String id, {bool release = false}) =>
+      _call('scholarClaim', <String, dynamic>{'id': id, 'release': release});
+
+  @override
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references) async =>
+      (await _call('scholarAnswer', <String, dynamic>{
+        'id': id,
+        'body': body,
+        'references': <Map<String, String>>[for (final QaReference r in references) r.toJson()],
+      }))['published'] ==
+      true;
+
+  // ─── Chat with the team ────────────────────────────────────────────────────
+
+  @override
+  Stream<int> watchSupportUnread(String uid) => _db.doc('support/$uid').snapshots().map(
+      (DocumentSnapshot<Map<String, dynamic>> s) => (s.data()?['unreadMember'] as num?)?.toInt() ?? 0);
+
+  @override
+  Stream<List<SupportMessage>> watchSupport(String uid) => _db
+      .collection('support/$uid/messages')
+      .orderBy('at', descending: true)
+      .limit(100)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => <SupportMessage>[
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> s in q.docs.reversed)
+              SupportMessage(
+                id: s.id,
+                fromTeam: s.data()['from'] == 'team',
+                text: s.data()['text'] as String? ?? '',
+                at: (s.data()['at'] as Timestamp?)?.toDate() ?? DateTime.now(),
+              ),
+          ]);
+
+  @override
+  Future<void> sendSupport(String text) => _call('supportSend', <String, dynamic>{'text': text});
+
+  @override
+  Future<void> markSupportRead(String uid) =>
+      _guard(() => _db.doc('support/$uid').update(<String, dynamic>{'unreadMember': 0}));
+
   @override
   Future<void> updatePartnerPrefs(PartnerPrefs prefs) => _call(
         'updatePartnerPrefs',
@@ -649,10 +1014,16 @@ class FirebaseBackend implements Backend {
   @override
   Future<InviteInfo> getInviteCode() async {
     final Map<String, dynamic> res = await _call('getInviteCode');
+    int number(String key, int fallback) => (res[key] as num?)?.toInt() ?? fallback;
     return InviteInfo(
       res['code'] as String,
-      (res['invited'] as num?)?.toInt() ?? 0,
-      (res['earned'] as num?)?.toInt() ?? 0,
+      number('invited', 0),
+      number('earned', 0),
+      link: res['link'] as String? ?? '',
+      waiting: number('waiting', 0),
+      perInvite: number('perInvite', 2),
+      friendGets: number('friendGets', 2),
+      cap: number('cap', 10),
     );
   }
 
@@ -728,6 +1099,7 @@ class FirebaseBackend implements Backend {
                   relationship: s.data()['relationship'] as String? ?? '',
                   status: s.data()['status'] as String? ?? 'pending',
                   expiresAt: (s.data()['expiresAt'] as Timestamp?)?.toDate(),
+                  permissions: (s.data()['permissions'] as List?)?.cast<String>() ?? const <String>[],
                 )).toList();
             emit();
           }, onError: out.addError),
@@ -820,6 +1192,57 @@ class FirebaseBackend implements Backend {
       });
 
   @override
+  Future<List<FamilyChat>> familyChats(String member) async {
+    final Map<String, dynamic> res = await _call('familyChats', <String, dynamic>{'member': member});
+    return ((res['chats'] as List?) ?? const <dynamic>[]).map((dynamic raw) {
+      final Map<dynamic, dynamic> m = raw as Map<dynamic, dynamic>;
+      final num? at = m['lastMessageAt'] as num?;
+      return FamilyChat(
+        other: m['other'] as String,
+        firstName: m['firstName'] as String? ?? '',
+        lastMessage: m['lastMessage'] as String? ?? '',
+        lastMessageAt: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at.toInt()),
+      );
+    }).toList();
+  }
+
+  @override
+  Future<List<FamilyChatMessage>> familyMessages(String member, String other, {DateTime? before}) async {
+    final Map<String, dynamic> res = await _call('familyMessages', <String, dynamic>{
+      'member': member,
+      'other': other,
+      if (before != null) 'before': before.millisecondsSinceEpoch,
+    });
+    return ((res['messages'] as List?) ?? const <dynamic>[]).map((dynamic raw) {
+      final Map<dynamic, dynamic> m = raw as Map<dynamic, dynamic>;
+      return FamilyChatMessage(
+        id: m['id'] as String,
+        text: m['text'] as String? ?? '',
+        at: DateTime.fromMillisecondsSinceEpoch((m['at'] as num).toInt()),
+        from: FamilyChatFrom.values.asNameMap()[m['from']] ?? FamilyChatFrom.other,
+        senderName: m['senderName'] as String?,
+        relationship: m['relationship'] as String?,
+        note: m['system'] as String?,
+        noteAboutMember: m['waliOf'] == null || m['waliOf'] == member,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> familySendMessage(String member, String other, String text) =>
+      _call('familySendMessage', <String, dynamic>{'member': member, 'other': other, 'text': text});
+
+  @override
+  Future<ChatReaders> chatFamily(String other) async {
+    final Map<String, dynamic> res = await _call('chatFamily', <String, dynamic>{'other': other});
+    List<ChatReader> list(Object? raw) => ((raw as List?) ?? const <dynamic>[]).map((dynamic r) {
+          final Map<dynamic, dynamic> m = r as Map<dynamic, dynamic>;
+          return ChatReader(name: m['name'] as String? ?? '', relationship: m['relationship'] as String? ?? 'other');
+        }).toList();
+    return ChatReaders(mine: list(res['mine']), theirs: list(res['theirs']));
+  }
+
+  @override
   Future<void> confirmSubject(String code, {required bool agree}) =>
       _call('confirmSubject', <String, dynamic>{'code': code, 'agree': agree});
 
@@ -863,6 +1286,27 @@ class FirebaseBackend implements Backend {
       });
 
   @override
+  Stream<Map<String, JourneyNote>> watchJourneyNotes(String uid) => _db
+      .collection('accounts/$uid/journeys')
+      .limit(200)
+      .snapshots()
+      .map((QuerySnapshot<Map<String, dynamic>> q) => <String, JourneyNote>{
+            for (final QueryDocumentSnapshot<Map<String, dynamic>> s in q.docs)
+              s.id: JourneyNote(
+                istikhara: s.data()['istikhara'] == true,
+                decision: JourneyDecision.values.asNameMap()[s.data()['decision']],
+              ),
+          });
+
+  @override
+  Future<void> saveJourney(String other, {bool? istikhara, bool decide = false, JourneyDecision? decision}) =>
+      _call('saveJourney', <String, dynamic>{
+        'other': other,
+        'istikhara': ?istikhara,
+        if (decide) 'decision': decision?.name,
+      });
+
+  @override
   Future<void> saveAnswers(String pairId, String uid, Map<String, String> answers) =>
       _guard(() async {
         await _db.doc('matches/$pairId/answers/$uid').set(<String, dynamic>{
@@ -896,23 +1340,26 @@ class FirebaseBackend implements Backend {
             final Map<String, dynamic> d = s.data();
             return NotificationItem(
               id: s.id,
-              type: switch (d['type']) {
-                'match' || 'suggestion' || 'visit' => NotificationType.match,
-                'proposal' || 'contact' => NotificationType.intro,
-                'message' => NotificationType.chat,
-                _ => NotificationType.system,
-              },
+              type: NotificationType.fromServer(d['type']),
               title: d['title'] as String? ?? '',
               body: d['body'] as String? ?? '',
               createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
               isRead: d['read'] as bool? ?? false,
               deepLink: d['deepLink'] as String?,
+              // Just marked seen, before the server has set the time: it is now.
+              readAt: (d['readAt'] as Timestamp?)?.toDate() ??
+                  (d['read'] == true && s.metadata.hasPendingWrites ? DateTime.now() : null),
             );
           }).toList());
 
   @override
   Future<void> markNotificationRead(String uid, String id) => _guard(() async {
-        await _db.doc('accounts/$uid/notifications/$id').update(<String, dynamic>{'read': true});
+        // expireAt drives the TTL policy that deletes it a day after it was seen.
+        await _db.doc('accounts/$uid/notifications/$id').update(<String, dynamic>{
+          'read': true,
+          'readAt': FieldValue.serverTimestamp(),
+          'expireAt': Timestamp.fromDate(DateTime.now().add(NotificationItem.keepAfterSeen)),
+        });
       });
 
   @override
@@ -1029,10 +1476,12 @@ class FirebaseBackend implements Backend {
       });
 
   @override
-  Future<void> submitDocument(String uid, String type, List<String> localPaths) async {
+  Future<void> submitDocument(String uid, String type, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress}) async {
     final List<String> paths = await _guard(() async {
       final List<String> uploaded = <String>[];
-      for (final String local in localPaths) {
+      for (int i = 0; i < localPaths.length; i++) {
+        final String local = localPaths[i];
         final String lower = local.toLowerCase();
         final (String ext, String type_) = lower.endsWith('.pdf')
             ? ('pdf', 'application/pdf')
@@ -1042,12 +1491,27 @@ class FirebaseBackend implements Backend {
                     ? ('webp', 'image/webp')
                     : ('jpg', 'image/jpeg');
         final String path = 'verification/$uid/$type/${DateTime.now().microsecondsSinceEpoch}.$ext';
-        await _storage.ref(path).putFile(File(local), SettableMetadata(contentType: type_));
+        final UploadTask task = _storage.ref(path).putFile(File(local), SettableMetadata(contentType: type_));
+        final StreamSubscription<TaskSnapshot> progress = task.snapshotEvents.listen(
+          (TaskSnapshot s) {
+            if (s.totalBytes > 0) onProgress?.call((i + s.bytesTransferred / s.totalBytes) / localPaths.length);
+          },
+          onError: (Object _) {},
+        );
+        try {
+          await task;
+        } finally {
+          await progress.cancel();
+        }
         uploaded.add(path);
       }
       return uploaded;
     });
-    await _call('submitDocument', <String, dynamic>{'type': type, 'paths': paths});
+    await _call('submitDocument', <String, dynamic>{
+      'type': type,
+      'paths': paths,
+      if (capture != null) 'capture': capture.toMap(),
+    });
   }
 
   // ─── Purchases ─────────────────────────────────────────────────────────────
@@ -1083,33 +1547,25 @@ class FirebaseBackend implements Backend {
             );
           }).toList());
 
-  // ─── Review tools ──────────────────────────────────────────────────────────
+  @override
+  Future<WalletSummary> walletHistory() async => WalletSummary.fromMap(await _call('walletHistory'));
 
   @override
-  Future<List<Map<String, dynamic>>> listReviewQueue() async {
-    final Map<String, dynamic> res = await _call('listReviewQueue');
-    return (res['items'] as List? ?? const <dynamic>[])
-        .map((dynamic i) => Map<String, dynamic>.from(i as Map))
-        .toList();
+  Future<Personality> savePersonality(List<int> answers) async {
+    final Personality? result =
+        Personality.fromMap(await _call('savePersonality', <String, dynamic>{'answers': answers}));
+    if (result == null) throw StateError('The quiz result could not be read.');
+    return result;
   }
 
+  // ─── The Team page ─────────────────────────────────────────────────────────
+
   @override
-  Future<List<ReportItem>> listReports() async {
-    final Map<String, dynamic> res = await _call('listReports');
-    return (res['reports'] as List? ?? const <dynamic>[]).map((dynamic raw) {
-      final Map<dynamic, dynamic> r = raw as Map<dynamic, dynamic>;
-      return ReportItem(
-        id: r['id'] as String,
-        target: r['target'] as String,
-        name: r['name'] as String? ?? '',
-        reason: r['reason'] as String? ?? '',
-        details: r['details'] as String? ?? '',
-        context: r['context'] as String? ?? 'profile',
-        held: r['held'] as bool? ?? false,
-        count: (r['count'] as num?)?.toInt() ?? 0,
-      );
-    }).toList();
-  }
+  Future<TeamInbox> getTeamInbox() async => TeamInbox.fromJson(await _call('teamInbox'));
+
+  @override
+  Future<TeamProfile> getTeamProfile(String uid) async =>
+      TeamProfile.fromJson(await _call('teamProfile', <String, dynamic>{'uid': uid}));
 
   @override
   Future<void> resolveReport(String id, {required String decision, String note = ''}) =>
@@ -1120,14 +1576,39 @@ class FirebaseBackend implements Backend {
       });
 
   @override
+  Future<void> holdProfile(String uid, String reason) =>
+      _call('adminHoldProfile', <String, dynamic>{'uid': uid, 'reason': reason});
+
+  @override
   Future<void> releaseHold(String uid) => _call('releaseHold', <String, dynamic>{'uid': uid});
 
   @override
-  Future<List<String>> documentUrls(String uid, String type) async {
+  Future<List<String>> documentUrls(String uid, String type, {String? upload}) async {
     final Map<String, dynamic> res =
-        await _call('getDocumentUrl', <String, dynamic>{'uid': uid, 'type': type});
+        await _call('getDocumentUrl', <String, dynamic>{'uid': uid, 'type': type, 'upload': ?upload});
     return (res['urls'] as List? ?? const <dynamic>[]).cast<String>();
   }
+
+  @override
+  Future<TeamThread> getTeamThread(String uid) async =>
+      TeamThread.fromJson(await _call('adminSupportThread', <String, dynamic>{'uid': uid}));
+
+  @override
+  Future<void> replyAsTeam(String uid, String text) =>
+      _call('adminSupportReply', <String, dynamic>{'uid': uid, 'text': text});
+
+  @override
+  Future<void> closeTeamThread(String uid) => _call('adminSupportDone', <String, dynamic>{'uid': uid});
+
+  @override
+  Future<void> decideQuestion(String id, {required String action, String reason = '', String? category, String? madhab}) =>
+      _call('adminQaDecide', <String, dynamic>{
+        'id': id,
+        'action': action,
+        if (reason.isNotEmpty) 'reason': reason,
+        'category': ?category,
+        'madhab': ?madhab,
+      });
 
   @override
   Future<void> reviewProfile(
@@ -1151,11 +1632,13 @@ class FirebaseBackend implements Backend {
     String type, {
     required String decision,
     String reason = '',
+    String? upload,
   }) =>
       _call('reviewDocument', <String, dynamic>{
         'uid': uid,
         'type': type,
         'decision': decision,
         'reason': reason,
+        'upload': ?upload,
       });
 }

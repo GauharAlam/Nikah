@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { tryBlurCopies } from './photos';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, audit, blockRef, closeMatch, db, idArg, limits, notify, rateLimit, refundCredit, reviewerUid, stringArg, uidOf,
+  accountRef, approvedUid, audit, blockRef, closeMatch, countAttention, db, idArg, limits, logEvent, notify, rateLimit, refundCredit,
+  reviewerUid, stringArg, tellTeam, uidOf,
 } from './shared';
 
-export const updatePrivacy = onCall(async (req) => {
+export const updatePrivacy = onCall({ memory: '512MiB' }, async (req) => {
   const uid = approvedUid(req);
   const update: Record<string, unknown> = {};
   if (typeof req.data?.nearbyOptIn === 'boolean') update.nearbyOptIn = req.data.nearbyOptIn;
@@ -15,12 +17,20 @@ export const updatePrivacy = onCall(async (req) => {
   if (req.data?.photoPrivacy === 'everyone' || req.data?.photoPrivacy === 'matches') update.photoPrivacy = req.data.photoPrivacy;
   if (typeof req.data?.showCaste === 'boolean') update.showCaste = req.data.showCaste;
   if (typeof req.data?.allowFamilyShare === 'boolean') update.allowFamilyShare = req.data.allowFamilyShare;
+  if (typeof req.data?.showOnline === 'boolean') update.showOnline = req.data.showOnline;
   // Browsing privately belongs to the account: it is never part of the public card.
   const browse = typeof req.data?.browsePrivately === 'boolean' ? req.data.browsePrivately as boolean : undefined;
   if (Object.keys(update).length === 0 && browse === undefined) throw new HttpsError('invalid-argument', 'Nothing to change.');
+  // Masking shows blurred copies to anyone not matched, so they are made now. Without them the photos stay hidden.
+  const profileUpdate: Record<string, unknown> = { ...update };
+  if (update.photoPrivacy === 'matches') {
+    const paths: string[] = (await db.doc(`profiles/${uid}`).get()).data()?.photoPaths ?? [];
+    const blur = await tryBlurCopies(uid, paths);
+    profileUpdate.blurPaths = blur.length > 0 ? blur : FieldValue.delete();
+  }
   await Promise.all([
     ...(Object.keys(update).length > 0
-      ? [db.doc(`profiles/${uid}`).update(update), db.doc(`drafts/${uid}`).set(update, { merge: true })]
+      ? [db.doc(`profiles/${uid}`).update(profileUpdate), db.doc(`drafts/${uid}`).set(update, { merge: true })]
       : []),
     ...(browse === undefined ? [] : [accountRef(uid).set({ browsePrivately: browse }, { merge: true })]),
   ]);
@@ -45,26 +55,60 @@ export const updatePartnerPrefs = onCall(async (req) => {
   return { ok: true };
 });
 
-/** Called when the app opens. Stale profiles leave discovery. */
+/**
+ * Called when the app opens and every two minutes while it is in use. Stale
+ * profiles leave discovery, and a recent one shows as live.
+ */
 export const touchActive = onCall(async (req) => {
   const uid = approvedUid(req);
   const profile = db.doc(`profiles/${uid}`);
-  if ((await profile.get()).exists) await profile.update({ lastActiveAt: FieldValue.serverTimestamp() });
+  const snap = await profile.get();
+  if (snap.exists) await profile.update({ lastActiveAt: FieldValue.serverTimestamp() });
+  // An app visit at most once an hour, so the history stays readable.
+  const last = (snap.data()?.lastActiveAt as FirebaseFirestore.Timestamp | undefined)?.toMillis() ?? 0;
+  if (Date.now() - last > 3600000) await logEvent(null, uid, 'app_opened');
   return { ok: true };
 });
 
 export const unmatch = onCall(async (req) => {
   const uid = approvedUid(req);
-  await closeMatch(uid, idArg(req.data?.other, 'other'), 'closed');
+  const other = idArg(req.data?.other, 'other');
+  const before = await closeMatch(uid, other, 'closed', uid);
+  if (before === 'active' || before === 'waiting') {
+    // A kind word, never a reason, and never that someone else took the place.
+    const batch = db.batch();
+    notify(batch, other, 'match', 'A conversation has ended',
+      'It was closed with respect. May Allah write what is best for you.', `/chat/${uid}`);
+    await batch.commit();
+  }
   return { ok: true };
 });
+
+/** Whether these two have a match, a proposal or a contact request, in either direction. */
+async function connected(uid: string, other: string): Promise<boolean> {
+  const there = R.proposalId(uid, other);
+  const back = R.proposalId(other, uid);
+  const links = await db.getAll(...[
+    `matches/${R.pairId(uid, other)}`, `proposals/${there}`, `proposals/${back}`, `contactRequests/${there}`, `contactRequests/${back}`,
+  ].map((p) => db.doc(p)));
+  return links.some((l) => l.exists);
+}
 
 export const blockProfile = onCall(async (req) => {
   const uid = uidOf(req);
   const target = idArg(req.data?.target, 'target');
   if (target === uid) throw new HttpsError('invalid-argument', 'You cannot block yourself.');
+  await rateLimit(uid, 'block', 100, 86400000);
+  // Someone without an approved profile may block only people they already have a connection with, such as a
+  // member on hold ending a chat. Otherwise the blocked list would tell anyone a member's first name.
+  if (req.auth?.token.approved !== true && !(await connected(uid, target))) {
+    throw new HttpsError('not-found', 'This profile is unavailable.');
+  }
   await blockRef(uid, target).set({ target, createdAt: FieldValue.serverTimestamp() });
-  await closeMatch(uid, target, 'blocked');
+  // Only in the history of the one who blocked.
+  await logEvent(null, uid, 'blocked', target);
+  // The other one can read their match, so it only says the conversation was ended, as when somebody unmatches.
+  await closeMatch(uid, target, 'closed', uid);
   await Promise.all([
     accountRef(uid).collection('bookmarks').doc(target).delete(),
     accountRef(target).collection('bookmarks').doc(uid).delete(),
@@ -81,7 +125,11 @@ export const blockProfile = onCall(async (req) => {
   const pending = [R.proposalId(uid, target), R.proposalId(target, uid)];
   await Promise.all(pending.map((id) => db.runTransaction(async (tx) => {
     const ref = db.doc(`proposals/${id}`);
-    if ((await tx.get(ref)).data()?.status === 'pending') tx.update(ref, { status: 'declined' });
+    const p = (await tx.get(ref)).data();
+    if (p?.status !== 'pending') return;
+    const recipient = await tx.get(db.doc(`profiles/${p.to}`));
+    tx.update(ref, { status: 'declined' });
+    countAttention(tx, recipient, { pendingIn: -1 });
   })));
   return { ok: true };
 });
@@ -98,7 +146,9 @@ export const listBlocks = onCall(async (req) => {
 /** Lifts the block only. A closed match or declined proposal stays closed. */
 export const unblockProfile = onCall(async (req) => {
   const uid = uidOf(req);
-  await blockRef(uid, idArg(req.data?.target, 'target')).delete();
+  const target = idArg(req.data?.target, 'target');
+  await blockRef(uid, target).delete();
+  await logEvent(null, uid, 'unblocked', target);
   return { ok: true };
 });
 
@@ -122,9 +172,19 @@ export const reportProfile = onCall(async (req) => {
     });
     return true;
   });
+  // Only in the reporter's history: the reported member never learns who.
+  if (created) await logEvent(null, uid, 'reported', target, { reason, context });
   if (created) await applyReportCount(target);
+  if (created) await tellOfReport(ref, reason);
   return { ok: true };
 });
+
+/** Tells the team about a new report. Its link never says who made it, and the reported person is never told. */
+export async function tellOfReport(ref: FirebaseFirestore.DocumentReference, reason: string): Promise<void> {
+  const doc = await ref.get();
+  await tellTeam('report', R.REPORT_REASONS_HIGH.includes(reason) ? 'New report, high priority' : 'New report',
+    'Open it to see what happened.', `/team/report/${await publicReportId(doc)}`, doc.data()?.target);
+}
 
 /** Holds a profile once enough different members have reported it. */
 async function applyReportCount(target: string): Promise<void> {
@@ -218,16 +278,20 @@ export const releaseHold = onCall(async (req) => {
   const reviewer = reviewerUid(req);
   const uid = idArg(req.data?.uid, 'uid');
   if (uid === reviewer) throw new HttpsError('permission-denied', 'You cannot release your own hold.');
+  const account = (await accountRef(uid).get()).data() ?? {};
   // A suspended member stays hidden. Lifting the suspension restores them.
-  if ((await accountRef(uid).get()).data()?.suspended === true) {
+  if (account.suspended === true) {
     throw new HttpsError('failed-precondition', 'This member is suspended. An admin must lift the suspension.');
   }
+  // Only the hold goes. A profile the team rejected, or its owner paused, stays hidden.
+  const released: R.Standing = { ...account, held: false };
+  const live = R.showsProfile(released);
   const batch = db.batch();
-  batch.update(db.doc(`profiles/${uid}`), { live: true, held: FieldValue.delete(), reportCount: 0 });
+  batch.update(db.doc(`profiles/${uid}`), { live, held: FieldValue.delete(), reportCount: 0 });
   batch.set(accountRef(uid), { held: FieldValue.delete() }, { merge: true });
   audit(batch, reviewer, 'hold_released', uid);
-  notify(batch, uid, 'review', 'Your profile is live again', 'Our review is finished.', '/home/discovery');
+  if (live) notify(batch, uid, 'review', 'Your profile is live again', 'Our review is finished.', '/home/discovery');
   await batch.commit();
-  await setApproved(uid, true);
+  await setApproved(uid, R.inGoodStanding(released));
   return { ok: true };
 });

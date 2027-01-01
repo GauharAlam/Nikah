@@ -1,8 +1,9 @@
-# Nikah landing page
+# MyQalb landing page
 
-The marketing site for the app: six pages in plain HTML, CSS and a little JavaScript, with no
-framework. It is separate from `public/`, which holds the privacy policy, terms and account
-deletion page.
+The marketing site for the app: nine pages in plain HTML, CSS and a little JavaScript, with no
+framework. Six explain the app and three are legal pages. It is separate from `public/`, which serves
+shared links and the APK. The simple overview of all our websites is in
+[docs/WEBSITES.md](../docs/WEBSITES.md).
 
 ## Structure
 
@@ -11,12 +12,17 @@ deletion page.
 | `src/layout.html` | The shared head, header, **Download the app** section and footer, written once |
 | `src/pages/*.html` | One file per page. The first line names it: `<!-- page: x \| title: y \| description: z -->` |
 | `styles.css`, `script.js`, `fonts/`, `img/` | Shared by every page |
+| `img/app/*.webp` | Real screens of the app, made by `tool/landing/make_screens.py`. Do not edit them by hand |
 | `build.mjs` | Puts each page inside the layout and writes `dist/`. No dependencies |
 | `dist/` | The built site. Git ignores it; the deploy rebuilds it |
 
 Pages, and the address each has: Home `/`, Inside the app `/app`, How it works `/how-it-works`,
 Family `/family`, Safety `/safety`, FAQ `/faq`. Legal pages: Privacy Policy `/privacy`, Terms `/terms`, and
 Delete your account `/delete-account`.
+
+**A refresh on a menu page** (Inside the app, How it works, Family, Safety, FAQ) opens the home page. A link or a typed address still
+opens the page itself. The legal pages stay where they are on a refresh. It is the small script in the head of `src/layout.html`; a
+new menu page is added to the list there.
 
 The legal pages are copies of `public/privacy.html` and `public/terms.html`, updated for partner
 preferences, the staff website and the Mumbai region, and published **as drafts**: each shows a
@@ -32,25 +38,30 @@ link in the header and footer of `src/layout.html`.
 
 ## Brand
 
-Midnight & Gold, the same identity as the app. Every colour in `styles.css` is a token from
-`lib/theme/app_theme.dart`, under the same name (`--brand` is `AppTheme.brand`, `--rose` is
+Teal and gold, the same as the app. Every colour in `styles.css` is a token, with the name it has in
+`lib/theme/app_theme.dart` (`--brand` is `AppTheme.brand`, `--rose` is
 `AppTheme.rose`, and so on). The hero uses `AppTheme.brandWash`. Text is Plus Jakarta Sans and
 headings are DM Serif Display, the same files the app bundles (`fonts/OFL.txt` and
 `fonts/OFL-DMSerifDisplay.txt` are their licences). If the app's theme changes, change the tokens
 at the top of `styles.css` to match.
 
-The phone mock-ups show the app's Today screen: a light card with the photo in the arch of the logo,
-"Not for me" and "Send proposal". Keep them in step with `lib/screens/discovery_screen.dart`.
+The phones show the app's own screens. `python3 tool/landing/make_screens.py` draws them with Flutter
+(`tool/landing/app_screens.dart`) and writes `img/app/*.webp`. The people are examples; their photos are soft shapes,
+blurred. Run it again when a screen that the site shows changes. If Today moves, change the crop in that script together
+with `.demo-deck`, `.demo-left` and `.hit` in `styles.css`, which sit on top of the picture.
 
-`img/nikah-icon.svg`, `img/nikah-mark-gold.svg` and `img/share.png` are written by
-`python3 tool/brand/render_brand.py`, along with the app icons and `admin/public/logo.png`, so
+The door is two arches that overlap. They were the logo up to January 2027. The same paths are in `index.html` and
+`layout.html`, in the units of that drawing. `--u` in `styles.css` is one of those units.
+
+`img/nikah-icon.svg`, `img/favicon.svg` (the browser tab), `img/nikah-mark-gold.svg` and `img/share.png` are written by
+`python3 tool/brand/render_brand.py --sites`, along with the app icons and the two icons in `admin/public/`, so
 the logo is the same everywhere. Do not edit them by hand.
 
 ## Preview
 
 ```sh
 node landing/build.mjs
-npx firebase emulators:start --only hosting:landing --project nikah-prod
+npx --prefix functions firebase emulators:start --only hosting:landing --project nikah-prod
 ```
 
 Then open http://127.0.0.1:5002. The hosting emulator serves the clean addresses (`/app`, `/faq`)
@@ -58,7 +69,7 @@ the way Firebase does, and only serves local files.
 
 ## Live
 
-https://nikah-landing.web.app, since 2026-11-15. The contact address is in `src/layout.html` and in
+https://myqalbapp.com, and https://nikah-landing.web.app since 2026-11-15. The contact address is in `src/layout.html` and in
 the home and FAQ pages. The deploy refuses to run if `support@example.com` ever comes back.
 
 **Early access is by email on purpose, not an APK link.** The test APK is signed with a development
@@ -70,19 +81,22 @@ The footer links to this site's own `/privacy`, `/terms` and `/delete-account`.
 
 ## How the page moves
 
-- The hero phone "opens" once on load (rises, splash, then Discover), then tilts with the pointer.
-- Its deck is a small working demo: example profiles slide up like reels, and visitors can swipe,
-  use the arrow keys, or tap the three buttons. Autoplay stops when they interact or scroll away.
-- "Inside the app" keeps the phone on screen while the page scrolls through four screens.
-- Everything is CSS 3D and `script.js`; no libraries. With reduced motion turned on, nothing moves
-  and every part is still visible.
+- At the top, the two arches slide together once and the phone appears in the door.
+- That phone is a small demo. It goes through the three examples once by itself, then waits. The heart and the cross are
+  real buttons over the picture; a swipe up shows the next one. *4 left today* counts down like the app.
+- The story keeps the phone on screen and shows the step in the middle of the window. Under 900 px there is no fixed
+  phone: each step has its own part of the picture (`.shot-*`).
+- *Both yes* has two buttons. Only when both are pressed do the arches meet.
+- "Inside the app" (`/app`) keeps the phone on screen while the page scrolls through four screens.
+- Everything is CSS and `script.js`; no libraries. With reduced motion turned on nothing moves by itself, and without
+  JavaScript every part can still be read.
 
 ## Deploy
 
 The site `nikah-landing` already exists. To publish a change:
 
 ```sh
-npx firebase deploy --only hosting:landing
+npx --prefix functions firebase deploy --only hosting:landing
 ```
 
 It goes to https://nikah-landing.web.app. A custom domain is added in the Firebase console under
@@ -92,5 +106,5 @@ Hosting.
 
 The same rule as the app (`test/unit/truthful_copy_test.dart`): only what the app really does.
 No member counts, testimonials, ratings, review times, "ranks higher" or "supervised" claims, and
-nothing that suggests it is on Google Play before it is. The mockup is labelled as an example
-profile and shows no real person.
+nothing that suggests it is on Google Play before it is. The people in the pictures are examples, the page says so,
+and none of them is real. Leave out what is not released yet.

@@ -1,10 +1,11 @@
+import 'dart:convert';
+
 import 'match_profile.dart';
 
 /// Discovery / search filters persisted by [AppStore].
 ///
 /// The filter sheet: age slider + single-select rows for
-/// marriage status, caste, alma mater, education, profession and location,
-/// plus the contact-sharing mode.
+/// marriage status, caste, alma mater, education, profession and location.
 class MatchFilters {
   final int minAge;
   final int maxAge;
@@ -16,7 +17,10 @@ class MatchFilters {
   final String location;
   final String sect;
   final String query;
-  final String contactSharing;
+
+  /// [nonSmokers] shows only people who said they never smoke.
+  final String smoking;
+  static const String nonSmokers = 'Never';
 
   /// Legacy fields kept while older screens migrate.
   final List<String> cities;
@@ -30,7 +34,6 @@ class MatchFilters {
   /// preferences alone decide.
   static const int ageFloor = 18;
   static const int ageCeiling = 70;
-  static const String manualApproval = 'Manual approval';
 
   const MatchFilters({
     this.minAge = ageFloor,
@@ -43,12 +46,16 @@ class MatchFilters {
     this.location = anyValue,
     this.sect = anyValue,
     this.query = '',
-    this.contactSharing = manualApproval,
+    this.smoking = anyValue,
     this.cities = const <String>[],
     this.waliVerifiedOnly = false,
     this.practiceTags = const <String>[],
     this.nikahTimeline = 'Any timeline',
   });
+
+  /// Whether [other] asks for exactly the same profiles.
+  bool sameAs(MatchFilters other) =>
+      query == other.query && jsonEncode(toJson()) == jsonEncode(other.toJson());
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'minAge': minAge,
@@ -60,7 +67,7 @@ class MatchFilters {
         'profession': profession,
         'location': location,
         'sect': sect,
-        'contactSharing': contactSharing,
+        'smoking': smoking,
         'cities': cities,
         'waliVerifiedOnly': waliVerifiedOnly,
         'practiceTags': practiceTags,
@@ -77,7 +84,7 @@ class MatchFilters {
         profession: json['profession'] as String? ?? anyValue,
         location: json['location'] as String? ?? anyValue,
         sect: json['sect'] as String? ?? anyValue,
-        contactSharing: json['contactSharing'] as String? ?? manualApproval,
+        smoking: json['smoking'] as String? ?? anyValue,
         cities: (json['cities'] as List?)?.cast<String>() ?? const <String>[],
         waliVerifiedOnly: json['waliVerifiedOnly'] as bool? ?? false,
         practiceTags: (json['practiceTags'] as List?)?.cast<String>() ?? const <String>[],
@@ -95,7 +102,7 @@ class MatchFilters {
       profession == anyValue &&
       location == anyValue &&
       sect == anyValue &&
-      contactSharing == manualApproval &&
+      smoking == anyValue &&
       cities.isEmpty &&
       !waliVerifiedOnly &&
       practiceTags.isEmpty &&
@@ -111,7 +118,7 @@ class MatchFilters {
     if (profession != anyValue) n++;
     if (location != anyValue) n++;
     if (sect != anyValue) n++;
-    if (contactSharing != manualApproval) n++;
+    if (smoking != anyValue) n++;
     if (cities.isNotEmpty) n++;
     if (waliVerifiedOnly) n++;
     if (practiceTags.isNotEmpty) n++;
@@ -130,7 +137,7 @@ class MatchFilters {
     String? location,
     String? sect,
     String? query,
-    String? contactSharing,
+    String? smoking,
     List<String>? cities,
     bool? waliVerifiedOnly,
     List<String>? practiceTags,
@@ -147,7 +154,7 @@ class MatchFilters {
       location: location ?? this.location,
       sect: sect ?? this.sect,
       query: query ?? this.query,
-      contactSharing: contactSharing ?? this.contactSharing,
+      smoking: smoking ?? this.smoking,
       cities: cities ?? this.cities,
       waliVerifiedOnly: waliVerifiedOnly ?? this.waliVerifiedOnly,
       practiceTags: practiceTags ?? this.practiceTags,
@@ -185,6 +192,7 @@ class MatchFilters {
       return false;
     }
     if (sect != anyValue && p.sect != sect) return false;
+    if (smoking != anyValue && p.smoking != smoking) return false;
     // Legacy fields still respected when set.
     if (cities.isNotEmpty &&
         !cities.any((c) => p.location.toLowerCase().contains(c.toLowerCase()))) {

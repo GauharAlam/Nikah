@@ -1,4 +1,24 @@
-# Setup and release
+# Setup
+
+How to get the project running for the first time.
+
+## What you need
+
+| Program | For |
+|---|---|
+| Flutter (stable, Dart 3.13 or newer) | The app |
+| Android Studio | Android tools, a virtual phone, and Java |
+| Node 22 | The server, the admin website and the landing website |
+| Google Chrome | Browser tests and drawing the logo |
+
+```sh
+flutter pub get
+(cd functions && npm ci)
+(cd admin && npm ci)
+flutter run          # opens the demo, no Firebase needed
+```
+
+## Three ways to run
 
 The backend is chosen at build time. Release builds always use Firebase, whatever is passed.
 
@@ -13,8 +33,8 @@ A Firebase build without its config files opens a "missing configuration" screen
 ## 1. Firebase project
 
 Use a new project for this app. Do not share one with another product. Production is
-`nikah-prod`, set as the default in `.firebaserc`, which also maps the two hosting sites: `public`
-to `nikah-prod` and `admin` to `nikah-prod-admin`.
+`nikah-prod`, set as the default in `.firebaserc`, which also maps the three hosting sites: `public`
+to `nikah-prod`, `admin` to `nikah-prod-admin` and `landing` to `nikah-landing`.
 
 1. Create the project in the Firebase console, on the Blaze plan (Cloud Functions need it).
 2. Turn on **Authentication**: Phone and Google.

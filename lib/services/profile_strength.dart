@@ -22,7 +22,7 @@ ProfileStrength profileStrength(WardProfile p, List<VerificationDoc> docs) {
     (submitted('education-proof'), 15, 'Upload your education proof'),
     (p.aboutMe.trim().length >= 30, 15, 'Write a few lines about yourself'),
     (p.photos.length >= 3, 10, 'Add at least 3 photos'),
-    (p.extraPractices.isNotEmpty || p.halalLifestyle.isNotEmpty, 5, 'Add your deen and values'),
+    (p.prayerFrequency != null || p.extraPractices.isNotEmpty || p.halalLifestyle.isNotEmpty, 5, 'Add your deen and values'),
     (p.sect.isNotEmpty, 5, 'Add your sect'),
   ];
   int percent = 0;

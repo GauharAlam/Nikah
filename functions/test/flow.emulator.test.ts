@@ -100,7 +100,7 @@ test('blocking stops proposals both ways and closes the match', async () => {
   await f('blockProfile', { target: 'm' });
   assert.equal(await code(m('sendProposal', { to: 'f' })), 'functions/not-found');
   const pair = ['f', 'm'].sort().join('_');
-  assert.equal((await db.doc(`matches/${pair}`).get()).data()?.status, 'blocked');
+  assert.equal((await db.doc(`matches/${pair}`).get()).data()?.status, 'closed');
   const ids = (await m('getProfiles', { ids: ['f'] })).profiles;
   assert.equal(ids.length, 0);
 });
@@ -110,6 +110,7 @@ test('contact needs the recipient, and a repeat request is not charged twice', a
   const h = await user('h', { approved: true });
   await db.doc('accounts/h').set({ phone: '+911111111111' });
   await db.doc('accounts/k').set({ phone: '+912222222222' });
+  await db.doc('matches/h_k').set({ users: ['h', 'k'], status: 'active' });
   await k('requestContact', { to: 'h' });
   await k('requestContact', { to: 'h' });
   assert.equal((await db.doc('accounts/k').get()).data()?.creditsSpent, 1);
@@ -131,6 +132,7 @@ test('a declined contact request gives the credit back', async () => {
   const g = await user('g', { approved: true });
   const month = new Date().toISOString().slice(0, 7);
   await db.doc('accounts/k').set({ creditMonth: month, creditsSpent: 4 }, { merge: true });
+  await db.doc('matches/g_k').set({ users: ['g', 'k'], status: 'active' });
   await k('requestContact', { to: 'g' });
   assert.equal((await db.doc('accounts/k').get()).data()?.creditsSpent, 5);
   await g('respondContact', { from: 'k', accept: false });
@@ -163,12 +165,16 @@ test('three different reporters hold a profile; one reporter repeating does not'
   assert.equal(held?.held, true);
 });
 
-test('submission needs an ID document', async () => {
+test('submission needs an ID document and a live photo', async () => {
   await db.doc('config/app').set({ limits: { reviewBeforeLive: true } });
   const u = await user('sub', {}, '+919876500002');
   await db.doc('drafts/sub').set(validDraft());
   assert.equal(await code(u('submitProfile')), 'functions/failed-precondition');
   await db.doc('accounts/sub/documents/name-proof').set({ status: 'pending' });
+  await assert.rejects(u('submitProfile'), /Take a live photo .* update the app/);
+  await db.doc('accounts/sub/documents/live-photo').set({ status: 'resubmission_required' });
+  await assert.rejects(u('submitProfile'), /Take a live photo/, 'one that was turned down does not count');
+  await db.doc('accounts/sub/documents/live-photo').set({ status: 'pending' });
   assert.equal((await u('submitProfile')).stage, 'submitted');
 });
 
@@ -204,7 +210,7 @@ test('an invite earns credits once, only after approval, and not for yourself', 
   const a = await user('inviter', { approved: true });
   const code_value = (await a('getInviteCode')).code;
   assert.equal((await a('getInviteCode')).code, code_value);
-  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false } });
+  await db.doc('config/app').set({ limits: { minPhotos: 0, requireIdProof: false, requireLivePhoto: false } });
   await db.doc('drafts/inv1').set(validDraft({ gender: 'male', photos: [], inviteCode: code_value }));
   const invitee = await user('inv1', {}, '+919876500003');
   const { version } = await invitee('submitProfile');
@@ -234,3 +240,28 @@ test('approved edits wait for review, then publish', async () => {
 });
 
 test.after(async () => { /* client apps close with the process */ void deleteApp; });
+
+test('the Filters count follows the same rules as Today, and never counts someone already proposed to', async () => {
+  await Promise.all(['cq1', 'cq2', 'cq3'].map((id) => db.doc(`profiles/${id}`).set(profile(id, 'female', { caste: 'Qureshi-count' }))));
+  await db.doc('profiles/cqm').set(profile('cqm', 'male'));
+  const m = await user('cqm', { approved: true });
+  const only = { caste: 'Qureshi-count' };
+  assert.equal((await m('countIntroductions', { filters: only })).count, 3);
+  assert.equal((await m('countIntroductions', { filters: { caste: 'Nobody-has-this' } })).count, 0);
+
+  // Today shows the same three.
+  const { profiles } = await m('fetchIntroductions', { filters: only });
+  assert.deepEqual(profiles.map((p: { id: string }) => p.id).sort(), ['cq1', 'cq2', 'cq3']);
+
+  // A proposal takes her out of both.
+  await m('sendProposal', { to: 'cq1' });
+  assert.equal((await m('countIntroductions', { filters: only })).count, 2);
+  // Counting shows nobody and spends no views.
+  assert.equal((await db.doc('accounts/cqm/viewed/cq2').get()).exists, true, 'seen on Today above');
+  await db.doc('profiles/cq4').set(profile('cq4', 'female', { caste: 'Qureshi-count' }));
+  assert.equal((await m('countIntroductions', { filters: only })).count, 3);
+  assert.equal((await db.doc('accounts/cqm/viewed/cq4').get()).exists, false);
+
+  const draft = await user('cqdraft', {});
+  assert.equal(await code(draft('countIntroductions', { filters: only })), 'functions/permission-denied');
+});

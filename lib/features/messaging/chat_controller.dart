@@ -19,6 +19,8 @@ class ChatController extends FeatureController {
 
   Map<String, MatchThread> _threads = <String, MatchThread>{};
   Set<String> _open = <String>{};
+  Map<String, JourneyNote> _notes = <String, JourneyNote>{};
+  final Set<String> _answered = <String>{};
 
   String? _activeId;
   StreamSubscription<List<ChatMessage>>? _activeSub;
@@ -35,11 +37,45 @@ class ChatController extends FeatureController {
   bool get reachedStart => _reachedStart;
   bool get isLoadingOlder => _loadingOlder;
 
-  /// Ended relationships, for the history view.
-  List<String> get closedIds =>
-      _threads.values.where((MatchThread t) => !t.isOpen).map((MatchThread t) => t.otherId).toList();
+  /// Ended relationships, for the history view. A match waiting for room is not ended.
+  List<String> get closedIds => _threads.values
+      .where((MatchThread t) => !t.isOpen && t.end != ChatEnd.waiting)
+      .map((MatchThread t) => t.otherId)
+      .toList();
 
-  void start(String uid) => follow(backend.watchMatches(uid), _onMatches);
+  // ─── The chat limit ──────────────────────────────────────────────────────
+
+  /// Places in use, counted as the server counts them (`chatSlotsUsed`).
+  int get roomUsed => _threads.values.where((MatchThread t) => t.takesRoom).length;
+
+  /// Who holds a place: open chats, and matches waiting for the other side.
+  List<String> get roomHolders =>
+      _threads.values.where((MatchThread t) => t.takesRoom).map((MatchThread t) => t.otherId).toList();
+
+  /// Accepted matches waiting for this member to make room, soonest to lapse first.
+  List<String> get waitingForMe {
+    final List<MatchThread> list = _threads.values.where((MatchThread t) => t.waitingForMe).toList()
+      ..sort((MatchThread a, MatchThread b) =>
+          (a.waitUntil ?? DateTime(9999)).compareTo(b.waitUntil ?? DateTime(9999)));
+    return list.map((MatchThread t) => t.otherId).toList();
+  }
+
+  bool isWaitingForThem(String id) {
+    final MatchThread? t = _threads[id];
+    return t != null && t.end == ChatEnd.waiting && !t.waitingForMe;
+  }
+
+  DateTime? waitUntil(String id) => _threads[id]?.waitUntil;
+  ChatEnd? endOf(String id) => _threads[id]?.end;
+  WaliWait? waliWait(String id) => _threads[id]?.waliWait;
+
+  void start(String uid) {
+    follow(backend.watchMatches(uid), _onMatches);
+    follow(backend.watchJourneyNotes(uid), (Map<String, JourneyNote> notes) {
+      _notes = notes;
+      notifyListeners();
+    }, silent: true);
+  }
 
   void _onMatches(List<MatchThread> threads) {
     _threads = <String, MatchThread>{for (final MatchThread t in threads) t.otherId: t};
@@ -122,8 +158,9 @@ class ChatController extends FeatureController {
 
   int unreadCount(String id) => _threads[id]?.unread ?? 0;
 
-  int get totalUnread =>
-      _threads.values.fold(0, (int sum, MatchThread t) => sum + t.unread);
+  /// Unread in the conversations they can still open. One in a closed chat, or
+  /// from someone blocked, could never be read, so its number would never go.
+  int get totalUnread => threadIds.fold(0, (int sum, String id) => sum + unreadCount(id));
 
   /// True once the other member has actually read [message].
   bool isSeen(String id, ChatMessage message) {
@@ -132,6 +169,16 @@ class ChatController extends FeatureController {
         message.sender == MessageSender.user &&
         message.state == MessageState.sent &&
         !message.createdAt.isAfter(read);
+  }
+
+  DateTime? lastAt(String id) => _threads[id]?.lastMessageAt;
+
+  /// Whether the last message was read, when this member wrote it.
+  bool? lastSeen(String id) {
+    final MatchThread? t = _threads[id];
+    if (t == null || !t.lastFromMe || t.lastMessageAt == null) return null;
+    final DateTime? read = t.theirReadAt;
+    return read != null && !t.lastMessageAt!.isAfter(read);
   }
 
   void markRead(String id) {
@@ -188,23 +235,39 @@ class ChatController extends FeatureController {
 
   // ─── Nikah Journey ───────────────────────────────────────────────────────
 
-  JourneyStep journeyStep(String id) =>
-      JourneyStep.values.asNameMap()[_threads[id]?.myStep] ?? JourneyStep.talking;
-
-  JourneyStep? theirJourneyStep(String id) =>
-      JourneyStep.values.asNameMap()[_threads[id]?.theirStep];
-
-  void setJourneyStep(String id, JourneyStep step) {
-    final MatchThread? thread = _threads[id];
-    if (thread != null && _session.user != null) {
-      send(() => backend.setJourneyStep(thread.pairId, _session.uid, step.name));
-    }
+  NikahJourney journey(String id) {
+    final MatchThread? t = _threads[id];
+    if (t == null) return const NikahJourney();
+    return NikahJourney(
+      talked: t.talked,
+      answered: t.answered || _answered.contains(id),
+      theyAnswered: t.theyAnswered,
+      meetingAt: t.meetingAt,
+      // Builds before 18 let a member tap any step, so a later one counts too.
+      familiesSpoke: (JourneyStep.values.asNameMap()[t.myStep]?.index ?? 0) >= JourneyStep.families.index,
+      note: _notes[id] ?? const JourneyNote(),
+      agreed: t.agreed,
+    );
   }
+
+  Future<void> markFamiliesSpoke(String id, {required bool spoke}) async {
+    final MatchThread? thread = _threads[id];
+    if (thread == null || _session.user == null) return;
+    await backend.setJourneyStep(
+        thread.pairId, _session.uid, (spoke ? JourneyStep.families : JourneyStep.talking).name);
+  }
+
+  Future<void> saveIstikhara(String id, {required bool done}) => backend.saveJourney(id, istikhara: done);
+
+  Future<void> saveDecision(String id, JourneyDecision? decision) =>
+      backend.saveJourney(id, decide: true, decision: decision);
 
   Future<Map<String, String>> myAnswers(String id) async {
     final MatchThread? thread = _threads[id];
     if (thread == null || _session.user == null) return <String, String>{};
-    return await backend.loadAnswers(thread.pairId, _session.uid) ?? <String, String>{};
+    final Map<String, String> mine = await backend.loadAnswers(thread.pairId, _session.uid) ?? <String, String>{};
+    if (mine.isNotEmpty) _markAnswered(id);
+    return mine;
   }
 
   Future<Map<String, String>?> theirAnswers(String id) async {
@@ -216,7 +279,13 @@ class ChatController extends FeatureController {
     final MatchThread? thread = _threads[id];
     if (thread != null && _session.user != null) {
       await backend.saveAnswers(thread.pairId, _session.uid, answers);
+      _markAnswered(id);
     }
+  }
+
+  /// Shown at once. The server marks it on the match a moment later.
+  void _markAnswered(String id) {
+    if (_answered.add(id)) notifyListeners();
   }
 
   @override
@@ -225,5 +294,7 @@ class ChatController extends FeatureController {
     closeThread();
     _threads = <String, MatchThread>{};
     _open = <String>{};
+    _notes = <String, JourneyNote>{};
+    _answered.clear();
   }
 }

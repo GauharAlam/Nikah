@@ -7,7 +7,8 @@ import '../app_router.dart';
 import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
+import '../widgets/tab_bar_inset.dart';
 
 /// The membership page.
 class PremiumScreen extends StatelessWidget {
@@ -22,10 +23,9 @@ class PremiumScreen extends StatelessWidget {
     final int? views = store.freeProfilesLeft;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Membership'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 28 + tabBarInset(context)),
         children: <Widget>[
           _MembershipHero(premium: premium, until: store.premiumUntil),
           const SizedBox(height: 22),
@@ -111,23 +111,13 @@ class _MembershipHero extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              ArchFrame(
-                point: 0.3,
-                borderColor: AppTheme.goldAccent,
-                child: Container(
-                  width: 48,
-                  height: 60,
-                  color: AppTheme.midnight,
-                  alignment: const Alignment(0, 0.4),
-                  child: const Icon(Icons.workspace_premium_rounded, color: AppTheme.goldAccent, size: 24),
-                ),
-              ),
+              const IconTile(Icons.workspace_premium_rounded, size: 52),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(tr('Nikah Premium'), style: AppTheme.serif(26, color: Colors.white)),
+                    Text(tr('MyQalb Premium'), style: AppTheme.serif(26, color: Colors.white)),
                     const SizedBox(height: 2),
                     Text(
                       premium && until != null
@@ -241,11 +231,23 @@ class _CreditsCard extends StatelessWidget {
             style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate600, height: 1.45),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const Key('membership_buy_credits'),
-            onPressed: () => context.push(AppRoutes.plans),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(tr('Buy more')),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: <Widget>[
+              FilledButton.tonalIcon(
+                key: const Key('membership_wallet'),
+                onPressed: () => context.push(AppRoutes.wallet),
+                icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                label: Text(tr('Open wallet')),
+              ),
+              OutlinedButton.icon(
+                key: const Key('membership_buy_credits'),
+                onPressed: () => context.push(AppRoutes.plans),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(tr('Buy more')),
+              ),
+            ],
           ),
         ],
       ),

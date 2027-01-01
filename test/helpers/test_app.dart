@@ -89,7 +89,8 @@ Future<(AppStore, GoRouter)> pumpApp(
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
 
-  SharedPreferences.setMockInitialValues(prefs);
+  // The welcome pages have their own tests; every other flow starts at sign-in.
+  SharedPreferences.setMockInitialValues(<String, Object>{AppStore.kWelcomeSeen: true, ...prefs});
   final SharedPreferences sp = await SharedPreferences.getInstance();
   final AppStore store = DemoAppStore(sp);
   addTearDown(store.dispose);

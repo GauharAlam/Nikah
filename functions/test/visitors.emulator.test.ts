@@ -88,3 +88,20 @@ test('deleting an account removes the visits it made', async () => {
   assert.equal((await him('requestAccountDeletion')).status, 'done');
   assert.equal((await db.doc('accounts/vf7/visitors/vm7').get()).exists, false);
 });
+
+test('made-up visits are not written down, and a blocked or hidden visitor is not listed', async () => {
+  await db.doc('profiles/vf5').set(profile('vf5', 'female'));
+  for (const id of ['vm5', 'vm6', 'vm7', 'vm8']) await db.doc(`profiles/${id}`).set(profile(id, 'male', { live: id !== 'vm8' }));
+  const her = await user('vf5', { approved: true });
+  const him = await user('vm5', { approved: true });
+  for (const target of ['nobody', 'vm6']) assert.equal((await him('recordVisit', { target })).recorded, false);
+  assert.equal((await db.collection('events').where('uid', '==', 'vm5').get()).size, 0, 'nothing for a profile he cannot open');
+
+  await him('recordVisit', { target: 'vf5' });
+  assert.equal((await db.collection('events').where('uid', '==', 'vm5').where('type', '==', 'profile_opened').get()).size, 1);
+  for (const id of ['vm6', 'vm7', 'vm8']) await db.doc(`accounts/vf5/visitors/${id}`).set({ viewer: id, at: Timestamp.now(), count: 1 });
+  await db.doc('accounts/vf5/blocks/vm6').set({ target: 'vm6' });
+  await db.doc('accounts/vm7/blocks/vf5').set({ target: 'vf5' });
+  await premium('vf5');
+  assert.deepEqual((await her('listVisitors', {})).visitors.map((v: any) => v.profile.id), ['vm5']);
+});

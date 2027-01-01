@@ -1,22 +1,81 @@
-/// Shared steps after a match. Each member sets their own progress.
+/// The five steps after a match.
 enum JourneyStep { talking, questions, families, istikhara, decision }
 
 extension JourneyStepX on JourneyStep {
   String get title => switch (this) {
         JourneyStep.talking => 'Getting to know each other',
         JourneyStep.questions => 'Important Questions',
-        JourneyStep.families => 'Families have spoken',
+        JourneyStep.families => 'Families talk',
         JourneyStep.istikhara => 'Istikhara',
         JourneyStep.decision => 'Decision',
       };
 
-  String get detail => switch (this) {
-        JourneyStep.talking => 'Talk respectfully and keep early chats on the app.',
-        JourneyStep.questions => 'Answer the questions below, then compare.',
-        JourneyStep.families => 'Bring your families into the conversation.',
+  /// What to do in this step, in one line.
+  String get next => switch (this) {
+        JourneyStep.talking => 'Say salam, and get to know each other in the chat.',
+        JourneyStep.questions => 'Answer the questions that matter before a nikah.',
+        JourneyStep.families => 'Let your families meet or talk.',
         JourneyStep.istikhara => 'Take the time you need. Ask a scholar you trust if unsure.',
-        JourneyStep.decision => 'Decide together, with your families.',
+        JourneyStep.decision => 'Decide with your family. Your answer stays private.',
       };
+}
+
+enum JourneyDecision { yes, no }
+
+/// What a member keeps to themselves about one match. The other person never sees it.
+class JourneyNote {
+  const JourneyNote({this.istikhara = false, this.decision});
+
+  final bool istikhara;
+  final JourneyDecision? decision;
+}
+
+/// How far one match has come, as this member may see it.
+class NikahJourney {
+  const NikahJourney({
+    this.talked = false,
+    this.answered = false,
+    this.theyAnswered = false,
+    this.meetingAt,
+    this.familiesSpoke = false,
+    this.note = const JourneyNote(),
+    this.agreed = false,
+  });
+
+  /// Both have written to each other.
+  final bool talked;
+
+  /// This member, and the other one, answered the Important Questions.
+  final bool answered;
+  final bool theyAnswered;
+
+  /// The first meeting time both agreed to, if any.
+  final DateTime? meetingAt;
+
+  /// This member says the families have already spoken.
+  final bool familiesSpoke;
+  final JourneyNote note;
+
+  /// Both said yes.
+  final bool agreed;
+
+  /// An agreed meeting that is still ahead.
+  bool get meetingAhead => meetingAt?.isAfter(DateTime.now()) ?? false;
+
+  bool isDone(JourneyStep step) =>
+      agreed ||
+      switch (step) {
+        JourneyStep.talking => talked,
+        JourneyStep.questions => answered,
+        JourneyStep.families => familiesSpoke || (meetingAt != null && !meetingAhead),
+        JourneyStep.istikhara => note.istikhara,
+        // A yes or a no is only an answer until both have said yes.
+        JourneyStep.decision => false,
+      };
+
+  /// The first step not done yet.
+  JourneyStep get current =>
+      JourneyStep.values.firstWhere((JourneyStep s) => !isDone(s), orElse: () => JourneyStep.decision);
 }
 
 class JourneyQuestion {

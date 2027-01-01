@@ -4,12 +4,12 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { moveProposal } from './proposals';
 import * as R from './rules';
 import {
-  accountRef, approvedUid, audit, blockedEitherWay, db, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
+  accountRef, activeUid, approvedUid, audit, blockedEitherWay, db, hasChatWali, idArg, isPremium, newUniqueCode, notify, rateLimit, stringArg, uidOf,
 } from './shared';
 
 // A family member sees only what the owner grants, one permission at a time.
-// See docs/FAMILY_ACCESS_MODEL.md. Nothing here reaches chats, documents, contact
-// details or the account itself.
+// See docs/FAMILY_ACCESS_MODEL.md. Chats only with read_chats, and both people in
+// the chat are told. Nothing here reaches documents, contact details or the account.
 
 const familyRef = (member: string) => db.doc(`family/${member}`);
 const membershipRef = (member: string, guardian: string) => familyRef(member).collection('memberships').doc(guardian);
@@ -71,7 +71,7 @@ export const createFamilyInvite = onCall(async (req) => {
 async function openInvite(tx: FirebaseFirestore.Transaction, code: string, phone: string) {
   const index = inviteIndex(code);
   const entry = (await tx.get(index)).data();
-  const unavailable = new HttpsError('not-found', 'That code is not valid or has expired.');
+  const unavailable = new HttpsError('not-found', 'That code did not work. Check it, and that you use the phone number it was sent to.');
   if (!entry) throw unavailable;
   const ref = familyRef(entry.member).collection('invitations').doc(entry.invitation);
   const invite = (await tx.get(ref)).data();
@@ -87,7 +87,7 @@ export const joinFamily = onCall(async (req) => {
   const code = R.normalizeCode(req.data?.code);
   if (!code) throw new HttpsError('invalid-argument', 'That code is not valid.');
   await rateLimit(uid, 'family_join', 5, 3600000);
-  const member = await db.runTransaction(async (tx) => {
+  const joined = await db.runTransaction(async (tx) => {
     const { index, ref, invite, member } = await openInvite(tx, code, phone);
     if (member === uid) throw new HttpsError('invalid-argument', 'You cannot join your own family circle.');
     tx.delete(index); // Single use, so a forwarded code cannot admit anyone else.
@@ -103,9 +103,10 @@ export const joinFamily = onCall(async (req) => {
     tx.set(accountRef(uid), { familyOf: member }, { merge: true });
     history(tx, member, uid, 'joined', invite.relationship);
     notify(tx, member, 'family', 'Family update', 'Someone accepted your family invitation.', '/family/circle');
-    return member;
+    return { member, chats: (invite.permissions as string[]).includes('read_chats'), relationship: invite.relationship as string };
   });
-  return { member };
+  if (joined.chats) await noteChatAccess(joined.member, joined.relationship, true);
+  return { member: joined.member };
 });
 
 export const rejectFamilyInvite = onCall(async (req) => {
@@ -158,18 +159,24 @@ export const updateGuardianPermissions = onCall(async (req) => {
   const uid = uidOf(req);
   const guardian = idArg(req.data?.guardian, 'guardian');
   const permissions = permissionsArg(req.data?.permissions);
-  await db.runTransaction(async (tx) => {
+  const change = await db.runTransaction(async (tx) => {
     const ref = membershipRef(uid, guardian);
-    if (!(await tx.get(ref)).exists) throw new HttpsError('not-found', 'That person is not in your family circle.');
+    const before = (await tx.get(ref)).data();
+    if (!before) throw new HttpsError('not-found', 'That person is not in your family circle.');
     tx.update(ref, { permissions });
     history(tx, uid, uid, 'permissions_changed', permissions.join(','));
     notify(tx, guardian, 'family', 'Family update', 'Your access was updated.', '/family/view');
+    const had = ((before.permissions ?? []) as string[]).includes('read_chats');
+    const has = permissions.includes('read_chats');
+    return { had, has, relationship: String(before.relationship ?? 'other') };
   });
+  if (change.had !== change.has) await noteChatAccess(uid, change.relationship, change.has);
   return { ok: true };
 });
 
 /** Removes a guardian from one circle. Takes effect on their next request. */
 export async function dropGuardian(member: string, guardian: string, actor: string): Promise<void> {
+  const membership = (await membershipRef(member, guardian).get()).data();
   const others = await db.collection(`familyLinks/${guardian}/circles`).limit(10).get();
   const next = others.docs.map((d) => d.id).find((id) => id !== member);
   const batch = db.batch();
@@ -179,6 +186,9 @@ export async function dropGuardian(member: string, guardian: string, actor: stri
   batch.set(accountRef(guardian), { familyOf: next ?? FieldValue.delete() }, { merge: true });
   history(batch, member, actor, 'removed');
   await batch.commit();
+  if (((membership?.permissions ?? []) as string[]).includes('read_chats')) {
+    await noteChatAccess(member, String(membership?.relationship ?? 'other'), false);
+  }
 }
 
 export const removeGuardian = onCall(async (req) => {
@@ -186,12 +196,14 @@ export const removeGuardian = onCall(async (req) => {
   const guardian = idArg(req.data?.guardian, 'guardian');
   const member = req.data?.member === undefined ? uid : idArg(req.data.member, 'member');
   if (uid !== member && uid !== guardian) throw new HttpsError('permission-denied', 'Not allowed.');
+  // Already gone, or never there: nothing to change on anyone's account.
+  if (!(await membershipRef(member, guardian).get()).exists) return { ok: true };
   await dropGuardian(member, guardian, uid);
   return { ok: true };
 });
 
 export const shareWithFamily = onCall(async (req) => {
-  const uid = approvedUid(req);
+  const uid = await activeUid(req);
   const id = idArg(req.data?.profile, 'profile');
   const [snap, blocked, viewed] = await Promise.all([
     db.doc(`profiles/${id}`).get(), blockedEitherWay(uid, id),
@@ -261,6 +273,137 @@ export const familyRespondProposal = onCall(async (req) => {
   notify(batch, member, 'family', 'Family update', 'A family member answered a proposal for you.', '/home/proposals');
   await batch.commit();
   return { ok: true };
+});
+
+// ─── Chats, only with read_chats ─────────────────────────────────────────────
+
+/** The member's guardians who may read and write in their chats. */
+export async function chatWalisOf(member: string): Promise<{ uid: string; name: string; relationship: string }[]> {
+  const snap = await familyRef(member).collection('memberships').where('permissions', 'array-contains', 'read_chats').get();
+  return snap.docs.map((d) => ({ uid: d.id, name: String(d.data().name ?? ''), relationship: String(d.data().relationship ?? 'other') }));
+}
+
+/**
+ * Opens or shuts writing in the chats that need [member]'s wali, after who may
+ * read their chats changed. Returns the ids of the chats that opened.
+ */
+async function syncWali(member: string): Promise<Set<string>> {
+  return db.runTransaction(async (tx) => {
+    const waliIn = await hasChatWali(tx, member);
+    const chats = await tx.get(db.collection('matches').where('waliFor', '==', member).limit(200));
+    const changed = chats.docs.filter((d) => d.data().status === 'active' && d.data().waliIn !== waliIn);
+    changed.forEach((d) => tx.update(d.ref, { waliIn }));
+    return new Set(waliIn ? changed.map((d) => d.id) : []);
+  });
+}
+
+/**
+ * Puts a line in each of the member's open chats when a guardian's chat access
+ * starts or ends, so both people always know. The other person is also told.
+ */
+async function noteChatAccess(member: string, relationship: string, on: boolean): Promise<void> {
+  const opened = await syncWali(member);
+  const matches = await db.collection('matches').where('users', 'array-contains', member).limit(200).get();
+  const batch = db.batch();
+  for (const m of matches.docs) {
+    if (m.data().status !== 'active') continue;
+    batch.set(m.ref.collection('messages').doc(), {
+      sender: 'system', system: on ? 'wali_on' : 'wali_off', waliOf: member, relationship,
+      text: on ? 'A family member can now read and write in this chat.' : 'A family member can no longer read this chat.',
+      sentAt: FieldValue.serverTimestamp(),
+    });
+    const other = (m.data().users as string[]).find((u) => u !== member);
+    if (other && opened.has(m.id)) {
+      notify(batch, other, 'match', 'Chat is open', 'Her wali has joined. You can start talking now.', `/chat/${member}`);
+    } else if (other && on) {
+      notify(batch, other, 'message', 'Chat update', 'A family member of your match can now read and write in your chat.', `/chat/${member}`);
+    }
+  }
+  await batch.commit();
+}
+
+/** The open chat between the member and another person, or a refusal. With [toWrite], also one still waiting for a wali. */
+async function openChatOf(member: string, other: string, toWrite = false): Promise<FirebaseFirestore.DocumentReference> {
+  const ref = db.doc(`matches/${R.pairId(member, other)}`);
+  const m = (await ref.get()).data();
+  if (!m || !(m.users as string[]).includes(member) || m.status !== 'active') {
+    throw new HttpsError('not-found', 'This chat is not open.');
+  }
+  if (toWrite && m.waliIn === false) throw new HttpsError('failed-precondition', 'The chat opens once her wali joins.');
+  return ref;
+}
+
+/** A guardian's list of the member's open chats. */
+export const familyChats = onCall(async (req) => {
+  const uid = uidOf(req);
+  const member = idArg(req.data?.member, 'member');
+  await requirePermission(member, uid, 'read_chats');
+  const matches = await db.collection('matches').where('users', 'array-contains', member).limit(200).get();
+  const open = matches.docs.filter((d) => d.data().status === 'active');
+  const others = open.map((d) => (d.data().users as string[]).find((u) => u !== member) ?? '');
+  const profiles = await Promise.all(others.map((o) => db.doc(`profiles/${o}`).get()));
+  return {
+    chats: open.map((d, i) => ({
+      other: others[i],
+      firstName: String(profiles[i].data()?.name ?? '').split(' ')[0],
+      lastMessage: String(d.data().lastMessage ?? ''),
+      lastMessageAt: (d.data().lastMessageAt as Timestamp | undefined)?.toMillis() ?? null,
+    })),
+  };
+});
+
+/** One chat of the member, newest 50 messages, or the 50 before `before`. */
+export const familyMessages = onCall(async (req) => {
+  const uid = uidOf(req);
+  const member = idArg(req.data?.member, 'member');
+  const other = idArg(req.data?.other, 'other');
+  await requirePermission(member, uid, 'read_chats');
+  const ref = await openChatOf(member, other);
+  let q = ref.collection('messages').orderBy('sentAt', 'desc').limit(50);
+  if (typeof req.data?.before === 'number') q = q.startAfter(Timestamp.fromMillis(req.data.before));
+  const snap = await q.get();
+  return {
+    messages: snap.docs.reverse().map((d) => {
+      const m = d.data();
+      const from = m.system ? 'system' : m.waliOf ? (m.sender === uid ? 'me' : 'wali') : m.sender === member ? 'member' : 'other';
+      return {
+        id: d.id, text: String(m.text ?? ''), at: (m.sentAt as Timestamp | undefined)?.toMillis() ?? Date.now(), from,
+        senderName: m.senderName ?? null, relationship: m.relationship ?? null, system: m.system ?? null,
+        waliOf: m.waliOf ?? null,
+      };
+    }),
+  };
+});
+
+/** A guardian writes in the member's chat. The message carries their name and relationship. */
+export const familySendMessage = onCall(async (req) => {
+  const uid = uidOf(req);
+  const member = idArg(req.data?.member, 'member');
+  const other = idArg(req.data?.other, 'other');
+  const text = stringArg(req.data?.text, 'text', 2000).trim();
+  if (!text) throw new HttpsError('invalid-argument', 'text is invalid.');
+  const problem = R.chatTextProblem(text);
+  if (problem) throw new HttpsError('invalid-argument', problem);
+  const membership = (await membershipRef(member, uid).get()).data();
+  if (!((membership?.permissions ?? []) as string[]).includes('read_chats')) throw new HttpsError('permission-denied', 'Not allowed.');
+  await rateLimit(uid, 'wali_message', 100, 86400000);
+  const ref = await openChatOf(member, other, true);
+  const doc = ref.collection('messages').doc();
+  await doc.set({
+    sender: uid, text, sentAt: FieldValue.serverTimestamp(), waliOf: member,
+    senderName: String(membership?.name ?? ''), relationship: String(membership?.relationship ?? 'other'),
+  });
+  return { id: doc.id };
+});
+
+/** For someone in a chat: which family members on either side can read and write in it. */
+export const chatFamily = onCall(async (req) => {
+  const uid = uidOf(req);
+  const other = idArg(req.data?.other, 'other');
+  await openChatOf(uid, other);
+  const [mine, theirs] = await Promise.all([chatWalisOf(uid), chatWalisOf(other)]);
+  const shown = (w: { name: string; relationship: string }) => ({ name: w.name, relationship: w.relationship });
+  return { mine: mine.map(shown), theirs: theirs.map(shown) };
 });
 
 // ─── The person a family-managed profile is about ────────────────────────────

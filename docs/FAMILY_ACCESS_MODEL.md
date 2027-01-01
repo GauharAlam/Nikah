@@ -1,7 +1,7 @@
 # Family Access Model
 
 Family participation is optional. The owner of a profile decides who joins and what they can
-do, and can remove anyone at any time.
+do, and can remove anyone at any time. The simple version is in [07-family.md](features/07-family.md).
 
 ## People
 
@@ -21,17 +21,24 @@ Only permissions with a real, server-enforced feature exist. Each is checked on 
 | `view_profile` | See a short summary of the owner's published profile | `familyOverview` |
 | `view_proposals` | See pending proposals, as summaries | `familyOverview` |
 | `manage_proposals` | Accept or decline a proposal for the owner. The owner is notified and the action is recorded | `familyRespondProposal` |
+| `read_chats` | Read the owner's open chats and write in them. Never on by default. Both people in each chat are told when it starts or ends, see a notice naming who can read, and every message shows the writer's name and relationship. Text only, no numbers or links. The app asks about it once in every new chat | `familyChats`, `familyMessages`, `familySendMessage` |
 
-The brief's other examples (`edit_profile`, `send_proposals`, `view_matches`,
-`manage_introductions`, `view_family_information`, `receive_notifications`) are not offered,
-because no feature enforces them yet. A permission that does nothing would mislead the owner.
+Nothing else can be granted: not editing the profile, sending proposals, seeing matches or family
+details, or getting notifications. No feature enforces those yet, and a permission that does nothing
+would mislead the owner.
 
 ## What a guardian can never do
 
-No permission grants any of these, and each has a test: read messages, read verification
-documents, see contact details, act as the owner on any other callable, change their own
-permissions, or keep access after removal. Firestore rules give guardians no path to
-`matches`, `accounts`, `contactShares` or `drafts`.
+No permission grants any of these, and each has a test: read verification documents, see
+contact details, act as the owner on any other callable, change their own permissions, or keep
+access after removal. Messages only with `read_chats`, only in the owner's open chats, and only
+through the server: Firestore rules give guardians no path to `matches`, `accounts`,
+`contactShares` or `drafts`, and nobody can write a message that claims to be from a guardian
+or the system.
+
+**Why both people are told.** The other person agreed to talk to the owner, not to their family.
+So a guardian is never in a chat silently: a line in the chat, a notification, a notice at the top,
+and a name on every message. Either person can end the chat at any time.
 
 ## Invitation lifecycle
 
@@ -50,6 +57,7 @@ stateDiagram-v2
 - A code works once and expires after seven days. A wrong phone gets the same answer as a
   wrong code, so codes cannot be probed.
 - Joining is limited to five attempts an hour per account.
+- Someone who signed in with Google confirms their number on the family page before the code can work.
 - The app has no SMS provider, so the owner shares the code through their phone's share sheet.
 
 ## Family-managed profiles
@@ -87,4 +95,4 @@ and ids, never phone numbers. It is deleted with the account.
 ## Legal note
 
 This model follows the brief's product rules. It has not been reviewed by a lawyer, and
-guardianship rules differ between countries (blocker X-4).
+guardianship rules differ between countries. See [OPEN_ITEMS.md](OPEN_ITEMS.md).

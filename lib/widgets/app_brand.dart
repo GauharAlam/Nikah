@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The Nikah mark, in gold, for dark surfaces: two interlaced arches with a
-/// door between them. Drawn by `tool/brand/render_brand.py`.
+/// The MyQalb mark for dark surfaces: the Arabic word qalb, heart, closed into
+/// a heart by a gold stroke. Drawn by `tool/brand/render_brand.py`.
 class NikahLogo extends StatelessWidget {
   const NikahLogo({super.key, this.size = 96});
 
@@ -14,28 +14,28 @@ class NikahLogo extends StatelessWidget {
         'assets/brand/nikah-logo.png',
         width: size,
         height: size,
-        semanticLabel: 'Nikah logo',
+        semanticLabel: 'MyQalb logo',
       );
 }
 
-/// The mark cropped tight, for small sizes. Gold on dark, or midnight on light.
+/// The mark cropped tight, for small sizes. White and gold on dark, or teal and gold on light.
 class NikahWordmark extends StatelessWidget {
   const NikahWordmark({super.key, this.size = 24, this.dark = false});
 
   final double size;
-  /// Midnight, for light surfaces. Gold otherwise.
+  /// Teal letters, for light surfaces. White otherwise.
   final bool dark;
 
   @override
   Widget build(BuildContext context) => Image.asset(
-        'assets/brand/nikah-word-${dark ? 'midnight' : 'gold'}.png',
+        'assets/brand/nikah-word-${dark ? 'dark' : 'light'}.png',
         width: size,
         height: size,
         excludeFromSemantics: true,
       );
 }
 
-/// Rounded-square midnight app mark with the gold mark.
+/// The app mark: the mark on a rounded dark teal tile.
 class NikahLogoMark extends StatelessWidget {
   const NikahLogoMark({super.key, this.size = 34});
 
@@ -63,10 +63,10 @@ class NikahLogoMark extends StatelessWidget {
   }
 }
 
-/// Logo mark + "Nikah" wordmark used on the entry pages.
+/// Logo mark + "MyQalb" wordmark used on the entry pages.
 ///
 /// Renders the wordmark text exactly once so tests can locate it with a
-/// single `find.text('Nikah')`.
+/// single `find.text('MyQalb')`.
 class NikahLockup extends StatelessWidget {
   const NikahLockup({super.key, this.markSize = 34, this.fontSize = 17});
 
@@ -82,7 +82,7 @@ class NikahLockup extends StatelessWidget {
         const SizedBox(width: 9),
         Flexible(
           child: Text(
-            'Nikah',
+            'MyQalb',
             style: AppTheme.ts(
               fontSize,
               FontWeight.w800,
@@ -113,7 +113,7 @@ class GoldSeal extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFFE9CE6E), AppTheme.goldAccent, Color(0xFFB8973B)],
+          colors: <Color>[AppTheme.ivoryWarm, AppTheme.gold, AppTheme.goldAccent],
         ),
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: <BoxShadow>[
@@ -127,17 +127,17 @@ class GoldSeal extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Icon(Icons.workspace_premium_rounded, size: size * 0.30, color: Colors.white),
+          Icon(Icons.workspace_premium_rounded, size: size * 0.30, color: AppTheme.goldInk),
           Text(
             '100%',
-            style: AppTheme.ts(size * 0.17, FontWeight.w800, color: Colors.white),
+            style: AppTheme.ts(size * 0.17, FontWeight.w800, color: AppTheme.goldInk),
           ),
           Text(
             'REVIEWED',
             style: AppTheme.ts(
               size * 0.115,
               FontWeight.w800,
-              color: Colors.white,
+              color: AppTheme.goldInk,
               letterSpacing: 0.3,
             ),
           ),

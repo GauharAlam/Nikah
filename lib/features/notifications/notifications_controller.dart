@@ -11,7 +11,11 @@ class NotificationsController extends FeatureController {
   List<NotificationItem> _items = <NotificationItem>[];
   Map<String, bool> _prefs = <String, bool>{};
 
-  List<NotificationItem> get items => List<NotificationItem>.unmodifiable(_items.reversed);
+  /// Newest first. A notification seen a day ago has left the list.
+  List<NotificationItem> get items {
+    final DateTime now = DateTime.now();
+    return List<NotificationItem>.unmodifiable(_items.reversed.where((NotificationItem n) => !n.goneBy(now)));
+  }
   bool wants(String category) => _prefs[category] ?? true;
 
   void setWants(String category, bool on) {
@@ -33,14 +37,20 @@ class NotificationsController extends FeatureController {
     });
   }
 
+  /// Seen: the count drops at once, and the server keeps when, so the
+  /// notification can leave a day later.
   void markRead(String id) {
+    if (!_items.any((NotificationItem n) => n.id == id && !n.isRead)) return;
+    final DateTime now = DateTime.now();
+    _items = <NotificationItem>[for (final NotificationItem n in _items) n.id == id ? n.markRead(now) : n];
+    notifyListeners();
     if (_session.user != null) {
       send(() => backend.markNotificationRead(_session.uid, id));
     }
   }
 
   void markAllRead() {
-    for (final NotificationItem n in _items.where((NotificationItem n) => !n.isRead)) {
+    for (final NotificationItem n in _items.where((NotificationItem n) => !n.isRead).toList()) {
       markRead(n.id);
     }
   }

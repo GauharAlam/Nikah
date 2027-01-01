@@ -83,6 +83,16 @@ void main() {
       expect(store.totalUnread, 3);
     });
 
+    test('a closed chat adds nothing to the total, as nobody could open it to clear it', () async {
+      backend.matches.add(<MatchThread>[
+        thread(open: false, unread: 2, lastAt: DateTime(2026)),
+        MatchThread(pairId: 'b_me', otherId: 'b', isOpen: true, unread: 4, lastMessage: 'Salam', lastMessageAt: DateTime(2026)),
+        MatchThread(pairId: 'c_me', otherId: 'c', isOpen: true, unread: 1, lastMessage: 'Salam', lastMessageAt: DateTime(2026)),
+      ]);
+      await settle();
+      expect(store.totalUnread, 5);
+    });
+
     test('marking read tells the server only when something is unread', () async {
       backend.matches.add(<MatchThread>[thread()]);
       await settle();
@@ -200,6 +210,32 @@ void main() {
     ]);
     await settle();
     expect(store.activityLog.single.title, 'New match');
+  });
+
+  test('a seen notification counts down at once, and leaves the list a day after it was seen', () async {
+    final DateTime now = DateTime.now();
+    NotificationItem note(String id, {bool read = false, DateTime? readAt, DateTime? created}) => NotificationItem(
+          id: id, type: NotificationType.system, title: id, body: '', createdAt: created ?? now,
+          isRead: read, readAt: readAt,
+        );
+    backend.notifications.add(<NotificationItem>[
+      note('new1'),
+      note('new2'),
+      note('seenNow', read: true, readAt: now.subtract(const Duration(hours: 1))),
+      note('seenYesterday', read: true, readAt: now.subtract(const Duration(hours: 25))),
+      note('oldRead', read: true, created: now.subtract(const Duration(days: 3))),
+      note('oldUnread', created: now.subtract(const Duration(days: 3))),
+    ]);
+    await settle();
+    expect(store.notifications.map((NotificationItem n) => n.id).toSet(), <String>{'new1', 'new2', 'seenNow', 'oldUnread'});
+    expect(store.unreadNotificationCount, 3);
+
+    store.markNotificationRead('new1');
+    expect(store.unreadNotificationCount, 2, reason: 'no wait for the server');
+    expect(store.notifications.any((NotificationItem n) => n.id == 'new1'), isTrue, reason: 'it stays for a day');
+    store.markAllNotificationsRead();
+    expect(store.unreadNotificationCount, 0);
+    expect(store.notifications.any((NotificationItem n) => n.id == 'oldUnread'), isTrue, reason: 'the day counts from when it was seen');
   });
 
   test('closed matches and pending contacts have their own views', () async {

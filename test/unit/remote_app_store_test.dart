@@ -8,6 +8,7 @@ import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/nikah_journey.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
+import 'package:nikah_app/models/qa.dart';
 import 'package:nikah_app/models/ward_profile.dart';
 import 'package:nikah_app/providers/app_store.dart';
 
@@ -85,7 +86,7 @@ void main() {
   });
 
   test('a saved draft restores the member to their step', () async {
-    backend.draft = <String, dynamic>{'fullName': 'Sara', 'step': 4, 'stepVersion': 2, 'gender': 'female'};
+    backend.draft = <String, dynamic>{'fullName': 'Sara', 'step': 4, 'stepVersion': 3, 'gender': 'female'};
     await signIn(approved: false);
     expect(store.profile!.displayName, 'Sara');
     expect(store.profile!.onboardingStep, 4);
@@ -235,6 +236,53 @@ void main() {
     expect(backend.calls, contains('message:p:Wa alaikum salam'));
   });
 
+  test('the team can switch Nearby and Refer and earn off', () async {
+    await signIn();
+    expect(store.nearbyEnabled, isTrue);
+    expect(store.invitesEnabled, isTrue);
+    backend.limits.add(const AppLimits(nearbyEnabled: false, invitesEnabled: false));
+    await settle();
+    expect(store.nearbyEnabled, isFalse);
+    expect(store.invitesEnabled, isFalse);
+  });
+
+  test('at the chat limit nothing is sent or accepted until the member makes room', () async {
+    await signIn();
+    backend.limits.add(const AppLimits(activeChatLimit: 2));
+    backend.proposals.add(<Proposal>[proposal('c', ProposalDirection.incoming, ProposalStatus.pending)]);
+    backend.matches.add(<MatchThread>[
+      const MatchThread(pairId: 'p1', otherId: 'a', isOpen: true),
+      // Accepted by me, waiting for them: it keeps my place.
+      const MatchThread(pairId: 'p2', otherId: 'b', isOpen: false, end: ChatEnd.waiting),
+      // Waiting for me: it does not, and it is not a closed match.
+      MatchThread(pairId: 'p3', otherId: 'd', isOpen: false, end: ChatEnd.waiting, waitingForMe: true,
+          waitUntil: DateTime(2026, 12, 9)),
+      const MatchThread(pairId: 'p4', otherId: 'e', isOpen: false, end: ChatEnd.theirs),
+    ]);
+    await settle();
+
+    expect(store.chatLimit, 2);
+    expect(store.chatRoomUsed, 2);
+    expect(store.chatLimitReached, isTrue);
+    expect(store.chatRoomHolders.map((MatchProfile p) => p.id), unorderedEquals(<String>['a', 'b']));
+    expect(store.waitingForMyRoom.map((MatchProfile p) => p.id), <String>['d']);
+    expect(store.chatWaitUntil('d'), DateTime(2026, 12, 9));
+    expect(store.isWaitingForTheirRoom('b'), isTrue);
+    expect(store.closedMatches.map((MatchProfile p) => p.id), <String>['e']);
+    expect(store.chatEnd('e'), ChatEnd.theirs);
+
+    expect(store.sendProposal('x'), isFalse);
+    expect(store.acceptProposal('c'), isFalse);
+    await settle();
+    expect(backend.calls.where((String c) => c.startsWith('propose') || c.startsWith('respond')), isEmpty);
+
+    // Room again once one closes.
+    backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p1', otherId: 'a', isOpen: true)]);
+    await settle();
+    expect(store.chatLimitReached, isFalse);
+    expect(store.acceptProposal('c'), isTrue);
+  });
+
   test('a closed match cannot be messaged and leaves the lists', () async {
     await signIn();
     backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true)]);
@@ -337,26 +385,82 @@ void main() {
     expect(backend.savedDraft!['partnerCasteStrict'], isTrue);
   });
 
-  test('journey steps and answers go to the server', () async {
+  test('the journey ticks from the match, and private steps go to the server alone', () async {
     await signIn();
-    backend.matches.add(const <MatchThread>[
-      MatchThread(pairId: 'p', otherId: 'a', isOpen: true, myStep: 'families', theirStep: 'questions'),
-    ]);
-    await settle();
-    expect(store.journeyStep('a'), JourneyStep.families);
-    expect(store.theirJourneyStep('a'), JourneyStep.questions);
+    Future<NikahJourney> match(MatchThread t) async {
+      backend.matches.add(<MatchThread>[t]);
+      await settle();
+      return store.journey('a');
+    }
 
-    store.setJourneyStep('a', JourneyStep.istikhara);
-    await settle();
-    expect(backend.calls, contains('journey:istikhara'));
+    NikahJourney j = await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true));
+    expect(j.current, JourneyStep.talking);
+    j = await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true, talked: true, theyAnswered: true));
+    expect((j.current, j.theyAnswered), (JourneyStep.questions, true));
+
+    // An agreed meeting counts once its time has passed, not before.
+    j = await match(MatchThread(
+        pairId: 'p', otherId: 'a', isOpen: true, meetingAt: DateTime.now().add(const Duration(days: 1))));
+    expect((j.isDone(JourneyStep.families), j.meetingAhead), (false, true));
+    j = await match(MatchThread(
+        pairId: 'p', otherId: 'a', isOpen: true, talked: true, meetingAt: DateTime.now().subtract(const Duration(hours: 1))));
+    expect(j.isDone(JourneyStep.families), isTrue);
 
     await store.saveAnswers('a', <String, String>{'deen1': 'Yes'});
     expect(await store.myAnswers('a'), <String, String>{'deen1': 'Yes'});
+    expect(store.journey('a').current, JourneyStep.istikhara, reason: 'answers show at once');
+
+    await store.markFamiliesSpoke('a');
+    await store.saveIstikhara('a');
+    await store.saveDecision('a', JourneyDecision.yes);
+    await store.saveDecision('a', null);
+    expect(
+      backend.calls.where((String c) => c.startsWith('journey:') || c.startsWith('saveJourney')),
+      <String>['journey:families', 'saveJourney:a:istikhara true', 'saveJourney:a:yes', 'saveJourney:a:null'],
+      reason: 'istikhara and the decision never go on the shared match',
+    );
+
+    backend.journeyNotes.add(const <String, JourneyNote>{'a': JourneyNote(istikhara: true, decision: JourneyDecision.yes)});
+    await settle();
+    j = store.journey('a');
+    expect((j.current, j.note.decision, j.isDone(JourneyStep.decision)), (JourneyStep.decision, JourneyDecision.yes, false));
+    j = await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true, agreed: true));
+    expect(JourneyStep.values.every(j.isDone), isTrue);
+  });
+
+  test('a step tapped in an older build counts for the families only', () async {
+    await signIn();
+    backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true, myStep: 'decision')]);
+    await settle();
+    expect(JourneyStep.values.where(store.journey('a').isDone), <JourneyStep>[JourneyStep.families]);
   });
 
   test('an approved member marks activity', () async {
     await signIn();
     expect(backend.calls, contains('touchActive'));
+  });
+
+  test('while the app is open it checks in, at most every minute and a half', () async {
+    await signIn();
+    backend.account.add(const AccountState(stage: ReviewStage.approved));
+    await settle();
+    backend.calls.clear();
+    await store.markActive();
+    await settle();
+    expect(backend.calls.where((String c) => c == 'touchActive'), hasLength(1));
+    await store.markActive();
+    await settle();
+    expect(backend.calls.where((String c) => c == 'touchActive'), hasLength(1), reason: 'too soon to check in again');
+  });
+
+  test('the online setting reaches the server', () async {
+    await signIn();
+    backend.account.add(const AccountState(stage: ReviewStage.approved));
+    await settle();
+    store.updatePrivacy(showOnline: false);
+    await settle();
+    expect(store.profile?.showOnline, isFalse);
+    expect(backend.calls, contains('showOnline:false'));
   });
 
   test('the free limit comes from the server', () async {
@@ -434,5 +538,37 @@ void main() {
     await settle();
     expect(store.isPremium, isTrue);
     expect(store.proposalsLeft, greaterThan(1000));
+  });
+
+  test('questions to scholars go to the server, and a server answer is read in full', () async {
+    await signIn();
+    await store.qaAsk(category: 'nikah', madhab: 'hanafi', text: '  Can the mahr be paid in parts later?  ', public: false);
+    expect(backend.lastQuestion, <String, dynamic>{
+      'category': 'nikah',
+      'madhab': 'hanafi',
+      'text': 'Can the mahr be paid in parts later?',
+      'public': false,
+    });
+    expect(store.qaMadhab, 'hanafi', reason: 'Hanafi until the member picks another');
+    await store.rememberQaMadhab('shafii');
+    expect(store.qaMadhab, 'shafii');
+
+    final QaItem item = QaItem.fromJson(<String, dynamic>{
+      'id': 'q1', 'category': 'nikah', 'madhab': 'hanafi', 'text': 'Q', 'status': 'published', 'public': true,
+      'helpful': 3, 'answer': <String, dynamic>{
+        'body': 'A', 'title': 'Mufti', 'name': 'Ahmad', 'madhab': 'hanafi', 'at': 1700000000000,
+        'references': <Map<String, String>>[<String, String>{'type': 'quran', 'source': 'An-Nisa', 'detail': '4:4'}],
+      },
+    });
+    expect(item.isAnswered, isTrue);
+    expect(item.answer!.scholar, 'Mufti Ahmad');
+    expect(item.answer!.references.single.detail, '4:4');
+    backend.qaPublished = <QaItem>[item];
+    expect((await store.qaList(madhab: 'shafii')), isEmpty);
+    expect((await store.qaGet('q1')).helpful, 3);
+    expect(await store.qaHelpful('q1', on: true), 1);
+    await store.qaReport('q1', 'The reference looks wrong');
+    expect(backend.calls, containsAll(<String>['askQa', 'getQa:q1', 'qaHelpful:q1:true', 'qaReport:q1']));
+    expect(qaQuestionProblem('Call 98765 43210 about my mahr please'), contains('phone number'));
   });
 }

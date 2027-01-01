@@ -16,14 +16,21 @@ import '../../models/ward_profile.dart';
 import '../../providers/app_store.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/interests_fields.dart';
 import '../../widgets/app_snacks.dart';
+import '../../widgets/live_photo.dart';
 import '../../widgets/onboarding_shell.dart';
 import '../../widgets/partner_prefs_fields.dart';
+import '../../widgets/profile_form.dart';
 import '../../widgets/photo_manager.dart';
+import '../../widgets/upload_progress.dart';
+import '../../services/privacy_shield.dart';
+import '../../widgets/address_fields.dart';
 import '../../widgets/picker_sheets.dart';
 
-/// The six profile steps. Each Next saves the draft, so a member resumes
-/// where they stopped, on any device.
+/// The eight profile steps, in three parts: about the member (1 to 5), their
+/// future partner (6), and the last checks (7 and 8). Each Next saves the
+/// draft, so a member resumes where they stopped, on any device.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -38,6 +45,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late int _step;
   bool _busy = false;
   String? _error;
+
+  /// Counts problems shown, so the message shakes each time.
+  int _errors = 0;
+
+  /// Which way the last move went, so the next step slides in from that side.
+  bool _forward = true;
+
+  /// A part just finished: the page between parts shows before the next step.
+  ProfilePart? _breakAfter;
+
+  /// Opened with Edit from the review: Next goes straight back to it.
+  bool _fromReview = false;
   late final TextEditingController _name;
   late final TextEditingController _company;
   late final TextEditingController _invite;
@@ -46,7 +65,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _familyLocation;
   late final TextEditingController _career;
   late final TextEditingController _subjectPhone;
-  double? _uploadProgress;
+
+  /// Saves what has been filled in a moment after the last change, so leaving
+  /// by mistake never loses it. Coming back opens the same step, as it was.
+  Timer? _autosave;
+  bool _dirty = false;
+  late final AppStore _store;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -61,10 +86,52 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _familyLocation = TextEditingController(text: _d.familyLocation);
     _career = TextEditingController(text: _d.careerDescription);
     _subjectPhone = TextEditingController(text: _d.subjectPhone);
+    _store = context.read<AppStore>();
+    for (final TextEditingController c in _typed) {
+      c.addListener(_scheduleSave);
+    }
+    // The app going to the background (home button, a call, being swiped
+    // away) saves at once, rather than waiting for the timer.
+    _lifecycle = AppLifecycleListener(onHide: _saveNow, onPause: _saveNow);
+  }
+
+  List<TextEditingController> get _typed => <TextEditingController>[
+        _name, _company, _invite, _about, _familyBackground, _familyLocation, _career, _subjectPhone,
+      ];
+
+  /// Whatever is on screen, with the step the member is on.
+  WardProfile get _snapshot => _withTyped().copyWith(onboardingStep: _step);
+
+  void _scheduleSave() {
+    _dirty = true;
+    _autosave?.cancel();
+    _autosave = Timer(const Duration(milliseconds: 1200), _saveNow);
+  }
+
+  /// Saves now if anything changed since the last save. A failed save is
+  /// quiet: the next change or Next tries again, and Next says if it fails.
+  Future<void> _saveNow() async {
+    _autosave?.cancel();
+    _autosave = null;
+    if (!_dirty || _busy || !_store.isSignedIn) return;
+    _dirty = false;
+    try {
+      await _store.saveDraft(_snapshot);
+    } on Object {
+      _dirty = true; // Kept on screen; tried again with the next change.
+    }
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _autosave?.cancel();
+    if (_dirty) {
+      // Saved after this frame: the store tells the router, which may not
+      // rebuild while this screen is being taken down.
+      final WardProfile snapshot = _snapshot;
+      if (_store.isSignedIn) scheduleMicrotask(() => _store.saveDraft(snapshot).catchError((Object _) {}));
+    }
     _name.dispose();
     _company.dispose();
     _invite.dispose();
@@ -76,10 +143,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _set(WardProfile next) => setState(() {
-        _d = next;
-        _error = null;
-      });
+  void _set(WardProfile next) {
+    setState(() {
+      _d = next;
+      _error = null;
+    });
+    _scheduleSave();
+  }
 
   WardProfile _withTyped() => _d.copyWith(
         displayName: _name.text.trim(),
@@ -92,47 +162,66 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         subjectPhone: _subjectPhone.text.trim(),
       );
 
+  bool _livePhotoMissing(AppStore store) =>
+      store.requireLivePhoto &&
+      store.verificationDocs.any((VerificationDoc x) => x.id == VerificationDoc.livePhoto && x.status.needsUpload);
+
   /// What stops the current step being completed, if anything.
-  String? _problem(WardProfile d) {
+  String? _problem(WardProfile d) => _problemAt(_step, d);
+
+  String? _problemAt(int step, WardProfile d) {
     final AppStore store = context.read<AppStore>();
-    switch (_step) {
+    switch (step) {
       case 1:
-        if (d.displayName.length < 2) return tr('Enter your full name.');
-        if (!d.hasGender) return tr('Select your gender.');
-        if (d.dateOfBirth == null) return tr('Select your date of birth.');
-        if ((d.age ?? 0) < 18) return tr('You must be at least 18.');
-        if (d.maritalStatus.isEmpty) return tr('Select your marital status.');
-        if (d.marriageReadiness.isEmpty) return tr('Select your marriage readiness.');
-        if (d.maritalStatus != OptionLists.maritalStatus.first && d.children.isEmpty) {
-          return tr('Tell us about children.');
-        }
-        if (d.city.isEmpty) return tr('Choose your home city.');
-        if (store.verifiedPhone.isEmpty) return tr('Verify your phone number.');
-      case 2:
         if (d.managedBy == 'family' && !d.candidateConsent) {
           return tr('Confirm that the person has agreed to this profile.');
         }
         if (d.managedBy == 'family' && !RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(d.subjectPhone)) {
           return tr('Enter their phone number, starting with the country code.');
         }
+        if (d.displayName.length < 2) return tr('Enter your full name.');
+        if (!d.hasGender) return tr('Select your gender.');
+        if (d.dateOfBirth == null) return tr('Select your date of birth.');
+        if (!store.oldEnough(d)) return store.ageRule;
         if (d.height.isEmpty) return tr('Select your height.');
+        if (d.maritalStatus.isEmpty) return tr('Select your marital status.');
+        if (d.maritalStatus != OptionLists.maritalStatus.first && d.children.isEmpty) {
+          return tr('Tell us about children.');
+        }
+        if (d.marriageReadiness.isEmpty) return tr('Select your marriage readiness.');
+        if (store.requirePhone && store.verifiedPhone.isEmpty) return tr('Verify your phone number.');
+      case 2:
+        if (d.city.isEmpty) return tr('Choose your permanent address.');
+        if (!d.workSameAsHome && d.workCity.isEmpty) return tr('Choose your current address.');
       case 3:
+        if (d.madhab.isEmpty) return tr('Select your school of thought.');
+        if (d.prayerFrequency == null) return tr('Tell us how regularly you pray.');
+        if (d.quranComfort == null) return tr('Tell us how comfortable you are reciting the Quran.');
+      case 4:
         if (d.almaMaters.isEmpty) return tr('Select your alma mater.');
         if (d.qualification.isEmpty) return tr('Select your qualification.');
         if (store.graduatesOnly && OptionLists.qualifications[d.qualification] == false) {
           return tr('This community is for graduates and degree students.');
         }
         if (d.profession.isEmpty) return tr('Select your profession.');
-        if (!d.workSameAsHome && d.workCity.isEmpty) return tr('Choose your current city.');
-      case 4:
-        if (d.photos.isEmpty) return tr('Add at least one photo.');
       case 5:
+        if (d.photos.isEmpty) return tr('Add at least one photo.');
+        if (_livePhotoMissing(store)) return tr('Take a live photo to continue.');
+      case 6:
+        // Your future partner: everything on it is optional.
+        break;
+      case 7:
         final VerificationDoc id = store.verificationDocs
             .firstWhere((VerificationDoc x) => x.id == 'name-proof');
         if (store.requireIdProof && id.status.needsUpload) {
           return tr('Upload your ID to continue.');
         }
-      case 6:
+      case 8:
+        // A draft from an older build may have skipped a question asked since.
+        for (int earlier = 1; earlier < 8; earlier++) {
+          final String? missing = _problemAt(earlier, d);
+          if (missing != null) return missing;
+        }
         if (!d.intentConfirmed) return tr('Confirm that you are here for marriage.');
         if (!d.dataConsent) return tr('Agree to how your details are used.');
     }
@@ -141,10 +230,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _next() async {
     if (_busy) return;
+    // The page between two parts only needs a tap to go on.
+    if (_breakAfter != null) {
+      setState(() {
+        _breakAfter = null;
+        _forward = true;
+      });
+      return;
+    }
     final WardProfile typed = _withTyped();
     final String? problem = _problem(typed);
-    setState(() => _error = problem);
+    setState(() {
+      _error = problem;
+      if (problem != null) _errors++;
+    });
     if (problem != null) return;
+    FocusScope.of(context).unfocus();
+    _autosave?.cancel();
+    _dirty = false;
     setState(() => _busy = true);
     final AppStore store = context.read<AppStore>();
     try {
@@ -152,62 +255,116 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         await store.saveDraft(typed);
         await store.submitProfile();
       } else {
-        final WardProfile next = typed.copyWith(onboardingStep: _step + 1);
+        final int to = _fromReview ? OnboardingShell.totalSteps : _step + 1;
+        final WardProfile next = typed.copyWith(onboardingStep: to);
         await store.saveDraft(next);
         if (mounted) {
+          final ProfilePart from = ProfileStep.of(_step).part;
           setState(() {
             _d = next;
-            _step++;
+            _forward = true;
+            // Finishing a part is marked with a page of its own.
+            _breakAfter = !_fromReview && ProfileStep.of(to).part != from ? from : null;
+            _fromReview = false;
+            _step = to;
           });
         }
       }
     } on BackendException catch (e) {
+      _dirty = true;
       if (mounted) showAppSnack(context, e.message);
     } on Object {
+      _dirty = true;
       if (mounted) showAppSnack(context, 'Could not save. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /// One step back, keeping everything filled in on this one.
   void _back() {
+    if (_busy) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _d = _withTyped();
       _error = null;
+      _forward = false;
+      _fromReview = false;
+      // From the page between parts too, back is the last step of the part before.
       _step--;
+      _breakAfter = null;
     });
+    _dirty = true;
+    _saveNow();
+  }
+
+  /// Opens one step from the review; Next brings the member back to it.
+  void _edit(int step) {
+    setState(() {
+      _d = _withTyped();
+      _forward = false;
+      _fromReview = true;
+      _step = step;
+      _error = null;
+    });
+    _scheduleSave();
+  }
+
+  /// Leaves the profile for now. It is saved first, so the member can come back
+  /// and carry on from this step.
+  Future<void> _exit() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    await _saveNow();
+    if (!mounted) return;
+    showAppSnack(context, tr('Saved. You can finish your profile any time.'));
+    final ReviewStage stage = _store.reviewStage;
+    context.go(stage == ReviewStage.changesRequested || stage == ReviewStage.rejected
+        ? AppRoutes.reviewStatus
+        : AppRoutes.homeDiscovery);
   }
 
   Future<void> _pickDob() async {
-    final DateTime now = DateTime.now();
-    final DateTime latest = DateTime(now.year - 18, now.month, now.day);
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _d.dateOfBirth ?? DateTime(now.year - 25),
-      firstDate: DateTime(now.year - 80),
-      lastDate: latest,
-    );
-    if (picked != null) _set(_d.copyWith(dateOfBirth: picked));
+    final DateTime? picked = await pickBirthDate(context, _d.dateOfBirth);
+    if (picked != null && mounted) _setIfOldEnough(_d.copyWith(dateOfBirth: picked));
+  }
+
+  /// Keeps a new date of birth or gender only if they are then old enough to
+  /// marry. Typed answers save themselves, and a saved one that is too young
+  /// would close the form.
+  void _setIfOldEnough(WardProfile next) {
+    final AppStore store = context.read<AppStore>();
+    if (next.dateOfBirth == null || store.oldEnough(next)) {
+      _set(next);
+      return;
+    }
+    setState(() {
+      _error = store.ageRule;
+      _errors++;
+    });
   }
 
   Future<void> _uploadAll(List<XFile> files) async {
     if (files.isEmpty || !mounted) return;
     final AppStore store = context.read<AppStore>();
-    setState(() {
-      _busy = true;
-      _uploadProgress = 0;
-    });
+    setState(() => _busy = true);
     try {
-      final List<String> stored = <String>[];
-      for (int i = 0; i < files.length; i++) {
-        stored.add(await store.uploadPhoto(
-          files[i].path,
-          onProgress: (double p) {
-            if (mounted) setState(() => _uploadProgress = (i + p) / files.length);
-          },
-        ));
-      }
+      // The upload card shows a line per photo, and chimes when all are in.
+      final List<String> stored = await runUpload<List<String>>(
+        context,
+        title: files.length > 1 ? tr('Uploading your photos') : tr('Uploading your photo'),
+        files: files.length,
+        task: (UploadReport report) async {
+          final List<String> done = <String>[];
+          for (int i = 0; i < files.length; i++) {
+            done.add(await store.uploadPhoto(
+              files[i].path,
+              onProgress: (double p) => report((i + p) / files.length),
+            ));
+          }
+          return done;
+        },
+      );
       _set(_d.copyWith(photos: <String>[..._d.photos, ...stored]));
       await store.saveDraft(_d);
     } on BackendException catch (e) {
@@ -216,10 +373,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (mounted) showAppSnack(context, 'Upload failed. Please try again.');
     } finally {
       if (mounted) {
-        setState(() {
-          _busy = false;
-          _uploadProgress = null;
-        });
+        setState(() => _busy = false);
       }
     }
   }
@@ -264,210 +418,184 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  Widget _label(String text, {bool required = false, int? count, int? max}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 7, top: 12),
-      child: Row(
-        children: <Widget>[
-          Flexible(
-            child: Text(
-              text.toUpperCase(),
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.brand, letterSpacing: 0.6),
-            ),
-          ),
-          if (required)
-            Text(' *', style: AppTheme.ts(12, FontWeight.w800, color: AppTheme.danger)),
-          const Spacer(),
-          if (max != null) Text('$count/$max', style: AppTheme.bodySmall),
-        ],
-      ),
-    );
-  }
-
-  Widget _picker({
-    required Key key,
-    required IconData icon,
-    required String value,
-    required String hint,
-    required VoidCallback onTap,
-  }) {
-    return PickerField(key: key, icon: icon, value: value, hint: hint, onTap: onTap);
-  }
-
   Future<void> _choose(String title, List<String> options, void Function(String) apply) async {
     final String? v = await showOptionSheet(context, title: title, options: options);
     if (v != null) apply(v);
   }
 
-  Widget _whoStep() {
-    Widget option(String value, IconData icon, String title, String body) {
-      final bool on = _d.managedBy == value;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: InkWell(
-          key: Key('who_$value'),
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _set(_d.copyWith(managedBy: value)),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: on ? AppTheme.brand : AppTheme.slate200, width: on ? 1.6 : 1),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(icon, color: AppTheme.brand),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(title, style: AppTheme.ts(15.5, FontWeight.w800, color: AppTheme.slate900)),
-                      const SizedBox(height: 2),
-                      Text(body, style: AppTheme.bodySmall),
-                    ],
-                  ),
-                ),
-                Icon(
-                  on ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                  color: on ? AppTheme.brand : AppTheme.slate300,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
+  /// A typed answer, with its label and how much room is left.
+  Widget _text(
+    String key,
+    String label,
+    String hint,
+    TextEditingController controller, {
+    int lines = 1,
+    int max = 300,
+    bool required = false,
+    bool counter = false,
+  }) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        option('self', Icons.person_outline_rounded, tr('Myself'), tr('I am creating this profile for myself')),
-        option('family', Icons.people_outline_rounded, tr('A family Member'), tr('I am helping a family member')),
-        if (_d.managedBy == 'family')
-          CheckboxListTile(
-            key: const Key('candidate_consent'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(tr('The person this profile is for has agreed to it and is 18 or older.')),
-            value: _d.candidateConsent,
-            onChanged: (bool? v) => _set(_d.copyWith(candidateConsent: v ?? false)),
-          ),
-        if (_d.managedBy == 'family') ...<Widget>[
-          _label(tr('Their phone number'), required: true),
-          TextField(
-            key: const Key('subject_phone'),
-            controller: _subjectPhone,
-            keyboardType: TextInputType.phone,
-            inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(16)],
-            decoration: const InputDecoration(hintText: '+91…'),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr('They will confirm this profile from their own phone before it can go live.'),
-            style: AppTheme.bodySmall,
-          ),
-        ],
+        FieldLabel(label, required: required, count: counter ? controller.text.length : null, max: counter ? max : null),
+        TextField(
+          key: Key(key),
+          controller: controller,
+          maxLines: lines,
+          minLines: 1,
+          textCapitalization: lines > 1 ? TextCapitalization.sentences : TextCapitalization.words,
+          inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(max)],
+          decoration: InputDecoration(hintText: hint),
+          onChanged: counter ? (_) => setState(() {}) : null,
+        ),
       ],
     );
   }
 
+  // ─── Part 1: about you ──────────────────────────────────────────────────
+
+  /// Step 1: who the profile is for, and the basics.
   Widget _basicsStep() {
-    final DateTime? dob = _d.dateOfBirth;
-    final String home = <String>[_d.city, _d.homeState]
-        .where((String s) => s.isNotEmpty)
-        .join(', ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final bool family = _d.managedBy == 'family';
+    return StaggerIn(
       children: <Widget>[
-        _label(tr('Full name'), required: true, count: _name.text.length, max: 20),
-        TextField(
-          key: const Key('full_name'),
-          controller: _name,
-          textCapitalization: TextCapitalization.words,
-          inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(20)],
-          decoration: InputDecoration(hintText: tr('Enter your full name')),
-          onChanged: (_) => setState(() {}),
+        FormCard(
+          icon: Icons.person_search_rounded,
+          title: tr('Who is looking for a Nikah match?'),
+          children: <Widget>[
+            ChoiceTile(
+              key: const Key('who_self'),
+              icon: Icons.person_rounded,
+              title: tr('Myself'),
+              body: tr('I am creating this profile for myself'),
+              selected: !family,
+              onTap: () => _set(_d.copyWith(managedBy: 'self')),
+            ),
+            ChoiceTile(
+              key: const Key('who_family'),
+              icon: Icons.people_rounded,
+              title: tr('A family Member'),
+              body: tr('I am helping a family member'),
+              selected: family,
+              onTap: () => _set(_d.copyWith(managedBy: 'family')),
+            ),
+            AnimatedSize(
+              duration: motion(context, 260),
+              curve: Curves.easeOutCubic,
+              child: !family
+                  ? const SizedBox(width: double.infinity)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const SizedBox(height: 6),
+                        CheckboxListTile(
+                          key: const Key('candidate_consent'),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(tr('The person this profile is for has agreed to it and is 18 or older.'),
+                              style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate700)),
+                          value: _d.candidateConsent,
+                          onChanged: (bool? v) => _set(_d.copyWith(candidateConsent: v ?? false)),
+                        ),
+                        FieldLabel(tr('Their phone number'), required: true),
+                        TextField(
+                          key: const Key('subject_phone'),
+                          controller: _subjectPhone,
+                          keyboardType: TextInputType.phone,
+                          inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(16)],
+                          decoration: const InputDecoration(hintText: '+91…'),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(tr('They will confirm this profile from their own phone before it can go live.'),
+                            style: AppTheme.bodySmall),
+                      ],
+                    ),
+            ),
+          ],
         ),
-        _label(tr('Gender'), required: true),
-        _picker(
-          key: const Key('pick_gender'),
-          icon: Icons.wc_rounded,
-          value: _d.hasGender ? _d.gender.title : '',
-          hint: tr('Select your gender'),
-          onTap: () => _choose(tr('Select gender'), <String>['Male', 'Female'], (String v) {
-            _set(_d.copyWith(
-              hasGender: true,
-              gender: v == 'Male' ? Gender.male : Gender.female,
-            ));
-          }),
+        FormCard(
+          icon: Icons.badge_rounded,
+          title: family ? tr('About them') : tr('About you'),
+          children: <Widget>[
+            _text('full_name', tr('Full name'), tr('Enter your full name'), _name,
+                max: 20, required: true, counter: true),
+            FieldLabel(tr('Gender'), required: true),
+            ChoicePills(
+              keyPrefix: 'gender',
+              options: const <String>['Male', 'Female'],
+              value: _d.hasGender ? _d.gender.title : '',
+              labels: <String, String>{
+                'Male': genderLabel(Gender.male),
+                'Female': genderLabel(Gender.female),
+              },
+              onChanged: (String v) =>
+                  _setIfOldEnough(_d.copyWith(hasGender: true, gender: v == 'Male' ? Gender.male : Gender.female)),
+            ),
+            GenderNote(gender: _d.hasGender ? _d.gender : null),
+            FieldLabel(tr('Date of birth'), required: true),
+            PickerField(
+              key: const Key('pick_dob'),
+              icon: Icons.cake_outlined,
+              value: birthDateText(_d.dateOfBirth),
+              hint: tr('Select your date of birth'),
+              onTap: _pickDob,
+            ),
+            FieldLabel(tr('Height'), required: true),
+            PickerField(
+              key: const Key('pick_height'),
+              icon: Icons.height_rounded,
+              value: _d.height,
+              hint: tr('Select your height'),
+              onTap: () => _choose(tr('Height'), OptionLists.heights, (String v) => _set(_d.copyWith(height: v))),
+            ),
+          ],
         ),
-        _label(tr('Date of birth'), required: true),
-        _picker(
-          key: const Key('pick_dob'),
-          icon: Icons.calendar_month_outlined,
-          value: dob == null ? '' : '${dob.day}/${dob.month}/${dob.year}',
-          hint: tr('Select your date of birth'),
-          onTap: _pickDob,
+        FormCard(
+          icon: Icons.favorite_rounded,
+          title: tr('Marriage'),
+          children: <Widget>[
+            FieldLabel(tr('Marital status'), required: true),
+            ChoicePills(
+              keyPrefix: 'marital',
+              options: OptionLists.maritalStatus,
+              value: _d.maritalStatus,
+              onChanged: (String v) => _set(_d.copyWith(maritalStatus: v)),
+            ),
+            AnimatedSize(
+              duration: motion(context, 260),
+              curve: Curves.easeOutCubic,
+              child: _d.maritalStatus.isEmpty || _d.maritalStatus == OptionLists.maritalStatus.first
+                  ? const SizedBox(width: double.infinity)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        FieldLabel(tr('Children'), required: true),
+                        ChoicePills(
+                          keyPrefix: 'children',
+                          options: OptionLists.children,
+                          value: _d.children,
+                          onChanged: (String v) => _set(_d.copyWith(children: v)),
+                        ),
+                      ],
+                    ),
+            ),
+            FieldLabel(tr('Marriage readiness'), required: true),
+            ChoicePills(
+              keyPrefix: 'readiness',
+              options: OptionLists.marriageReadiness,
+              value: _d.marriageReadiness,
+              onChanged: (String v) => _set(_d.copyWith(marriageReadiness: v)),
+            ),
+          ],
         ),
-        _label(tr('Marital status'), required: true),
-        _picker(
-          key: const Key('pick_marital'),
-          icon: Icons.favorite_border_rounded,
-          value: _d.maritalStatus,
-          hint: tr('Select marital status'),
-          onTap: () => _choose(tr('Marital Status'), OptionLists.maritalStatus,
-              (String v) => _set(_d.copyWith(maritalStatus: v))),
+        FormCard(
+          icon: Icons.phone_iphone_rounded,
+          title: tr('Phone number'),
+          subtitle: context.watch<AppStore>().requirePhone
+              ? tr('Needed before you can submit your profile.')
+              : tr('Optional. Without one, your email is shared when you accept a contact request.'),
+          children: <Widget>[_phoneRow()],
         ),
-        _label(tr('Marriage readiness'), required: true),
-        _picker(
-          key: const Key('pick_readiness'),
-          icon: Icons.schedule_rounded,
-          value: _d.marriageReadiness,
-          hint: tr('Select marriage readiness'),
-          onTap: () => _choose(tr('Marriage readiness'), OptionLists.marriageReadiness,
-              (String v) => _set(_d.copyWith(marriageReadiness: v))),
-        ),
-        if (_d.maritalStatus.isNotEmpty &&
-            _d.maritalStatus != OptionLists.maritalStatus.first) ...<Widget>[
-          _label(tr('Children'), required: true),
-          _picker(
-            key: const Key('pick_children'),
-            icon: Icons.child_care_rounded,
-            value: _d.children,
-            hint: tr('Select'),
-            onTap: () => _choose(tr('Children'), OptionLists.children,
-                (String v) => _set(_d.copyWith(children: v))),
-          ),
-        ],
-        _label(tr('Home city'), required: true),
-        _picker(
-          key: const Key('pick_home'),
-          icon: Icons.home_outlined,
-          value: home,
-          hint: tr('Choose home city'),
-          onTap: () async {
-            final PickedLocation? p = await showLocationSheet(
-              context,
-              title: tr('Your home city'),
-              initial: PickedLocation(_d.country, _d.homeState, _d.city),
-            );
-            if (p != null) {
-              _set(_d.copyWith(country: p.country, homeState: p.region, city: p.city));
-            }
-          },
-        ),
-        _label(tr('Preferred language')),
-        _picker(
-          key: const Key('pick_language'),
-          icon: Icons.translate_rounded,
-          value: _d.preferredLanguage,
-          hint: tr('Select language'),
-          onTap: () => _choose(tr('Preferred language'), OptionLists.languages,
-              (String v) => _set(_d.copyWith(preferredLanguage: v))),
-        ),
-        _label(tr('Phone number'), required: true),
-        _phoneRow(),
       ],
     );
   }
@@ -479,503 +607,730 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         key: const Key('phone_verified'),
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.verified_rounded, color: AppTheme.brand),
-        title: Text(phone),
-        subtitle: Text(tr('Verified. Never shown without your consent.')),
+        title: Text(phone, style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.slate900)),
+        subtitle: Text(tr('Verified. Never shown without your consent.'), style: AppTheme.bodySmall),
       );
     }
     return ListTile(
       key: const Key('verify_phone'),
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.phone_iphone_rounded, color: AppTheme.goldDeep),
-      title: Text(tr('Verify your phone number')),
-      subtitle: Text(tr('Needed before you can submit your profile.')),
+      leading: const Icon(Icons.sms_outlined, color: AppTheme.goldDeep),
+      title: Text(tr('Verify your phone number'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.slate900)),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => context.push(AppRoutes.verifyPhone),
     );
   }
 
-  Widget _workCity() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// Step 2: where home is, now and always.
+  Widget _addressStep() {
+    return StaggerIn(
       children: <Widget>[
-        _label(tr('Work city')),
-        if (!_d.workSameAsHome)
-          _picker(
-            key: const Key('pick_work'),
-            icon: Icons.work_outline_rounded,
-            value: _d.workCity,
-            hint: tr('Current city'),
-            onTap: () async {
-              final PickedLocation? p =
-                  await showLocationSheet(context, title: tr('Your current city'));
-              if (p != null) _set(_d.copyWith(workCity: p.city));
-            },
-          ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('Same as home city')),
-          subtitle: Text(tr('Turn off if you live or work in a different city.')),
-          value: _d.workSameAsHome,
-          onChanged: (bool v) => _set(_d.copyWith(workSameAsHome: v)),
+        FormCard(
+          icon: Icons.home_rounded,
+          title: tr('Your address'),
+          children: <Widget>[
+            AddressFields(
+              value: _d,
+              onChanged: _set,
+              label: (String text, bool required) => FieldLabel(text, required: required),
+            ),
+          ],
+        ),
+        FormCard(
+          icon: Icons.translate_rounded,
+          title: tr('Family and language'),
+          children: <Widget>[
+            _text('family_location', tr('Family location'), tr('City or town'), _familyLocation, max: 100),
+            FieldLabel(tr('Preferred language')),
+            PickerField(
+              key: const Key('pick_language'),
+              icon: Icons.translate_rounded,
+              value: _d.preferredLanguage,
+              hint: tr('Select language'),
+              onTap: () => _choose(tr('Preferred language'), OptionLists.languages,
+                  (String v) => _set(_d.copyWith(preferredLanguage: v))),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _text(
-    String key,
-    String label,
-    String hint,
-    TextEditingController controller, {
-    int lines = 1,
-    int max = 300,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  void _toggleLifestyle(String option) {
+    final List<String> now = _d.halalLifestyle;
+    _set(_d.copyWith(
+      halalLifestyle: now.contains(option)
+          ? now.where((String o) => o != option).toList()
+          : <String>[...now, option],
+    ));
+  }
+
+  /// Step 3: what they follow, how they practise, and their family.
+  Widget _deenFamilyStep() {
+    return StaggerIn(
       children: <Widget>[
-        _label(label),
-        TextField(
-          key: Key(key),
-          controller: controller,
-          maxLines: lines,
-          inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(max)],
-          decoration: InputDecoration(hintText: hint),
+        FormCard(
+          icon: Icons.mosque_rounded,
+          title: tr('Your deen'),
+          children: <Widget>[
+            FieldLabel(tr('School of thought'), required: true),
+            ChoicePills(
+              keyPrefix: 'madhab',
+              options: OptionLists.madhabs,
+              value: _d.madhab,
+              onChanged: (String v) => _set(_d.copyWith(madhab: v)),
+            ),
+            FieldLabel(tr('Sect (optional)')),
+            ChoicePills(
+              keyPrefix: 'sect',
+              options: OptionLists.sects,
+              value: _d.sect,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(sect: v)),
+            ),
+            FieldLabel(tr('Caste (optional)')),
+            PickerField(
+              key: const Key('pick_caste'),
+              icon: Icons.people_outline_rounded,
+              value: _d.caste,
+              hint: tr('Select caste'),
+              onTap: () => _choose('Caste', OptionLists.castes, (String v) => _set(_d.copyWith(caste: v))),
+            ),
+            if (_d.caste.isNotEmpty && _d.caste != OptionLists.noCaste)
+              SwitchListTile(
+                key: const Key('show_caste'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Show caste on my profile'), style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.slate800)),
+                value: _d.showCaste,
+                onChanged: (bool v) => _set(_d.copyWith(showCaste: v)),
+              ),
+          ],
+        ),
+        FormCard(
+          icon: Icons.menu_book_rounded,
+          title: tr('Salah and Quran'),
+          subtitle: tr('Answer honestly. Members see your salah and lifestyle on your profile.'),
+          children: <Widget>[
+            FieldLabel(tr('How regularly do you pray?'), required: true),
+            for (final PrayerFrequency f in PrayerFrequency.values)
+              ChoiceTile(
+                key: Key('prayer_${f.name}'),
+                icon: prayerIcon(f),
+                title: tr(f.label),
+                body: tr(f.detail ?? ''),
+                selected: _d.prayerFrequency == f,
+                onTap: () => _set(_d.copyWith(prayerFrequency: f)),
+              ),
+            FieldLabel(tr('How comfortable are you reciting the Quran?'), required: true),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final QuranComfort c in QuranComfort.values)
+                  ChoicePill(
+                    key: Key('quran_${c.name}'),
+                    label: tr(c.label),
+                    selected: _d.quranComfort == c,
+                    onTap: () => _set(_d.copyWith(quranComfort: c)),
+                  ),
+              ],
+            ),
+            FieldLabel(tr('Halal lifestyle (optional)')),
+            Text(tr('Choose all that describe you.'), style: AppTheme.bodySmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final String option in OptionLists.halalLifestyle)
+                  ChoicePill(
+                    key: Key('lifestyle_$option'),
+                    label: tr(option),
+                    selected: _d.halalLifestyle.contains(option),
+                    onTap: () => _toggleLifestyle(option),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        FormCard(
+          icon: Icons.family_restroom_rounded,
+          title: tr('Your family'),
+          subtitle: tr('Optional. Shared only with people you match with.'),
+          children: <Widget>[
+            FieldLabel(tr('Family type')),
+            ChoicePills(
+              keyPrefix: 'family_type',
+              options: OptionLists.familyTypes,
+              value: _d.familyType,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(familyType: v)),
+            ),
+            FieldLabel(tr('Family values')),
+            ChoicePills(
+              keyPrefix: 'family_values',
+              options: OptionLists.familyValues,
+              value: _d.familyValues,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(familyValues: v)),
+            ),
+            FieldLabel(tr('Total number of brothers')),
+            ChoicePills(
+              keyPrefix: 'brothers',
+              options: OptionLists.siblingNumbers,
+              value: _d.brothers,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(brothers: v)),
+            ),
+            FieldLabel(tr('Total number of sisters')),
+            ChoicePills(
+              keyPrefix: 'sisters',
+              options: OptionLists.siblingNumbers,
+              value: _d.sisters,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(sisters: v)),
+            ),
+            _text('family_background', tr('Family background'), tr('A short summary'), _familyBackground,
+                lines: 3, max: 800),
+          ],
         ),
       ],
     );
   }
 
-  Widget _personalFamilyStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(tr('Who is looking for a Nikah match?'),
-            style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
-        const SizedBox(height: 10),
-        _whoStep(),
-        _label(tr('Height'), required: true),
-        _picker(
-          key: const Key('pick_height'),
-          icon: Icons.height_rounded,
-          value: _d.height,
-          hint: tr('Select your height'),
-          onTap: () => _choose(tr('Height'), OptionLists.heights,
-              (String v) => _set(_d.copyWith(height: v))),
-        ),
-        _text('about_me', tr('About you'), tr('A few lines in your own words'), _about, lines: 3, max: 1000),
-        _label(tr('Caste (optional)')),
-        _picker(
-          key: const Key('pick_caste'),
-          icon: Icons.people_outline_rounded,
-          value: _d.caste,
-          hint: tr('Select caste'),
-          onTap: () => _choose('Caste', OptionLists.castes,
-              (String v) => _set(_d.copyWith(caste: v))),
-        ),
-        if (_d.caste.isNotEmpty && _d.caste != OptionLists.noCaste)
-          SwitchListTile(
-            key: const Key('show_caste'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(tr('Show caste on my profile')),
-            value: _d.showCaste,
-            onChanged: (bool v) => _set(_d.copyWith(showCaste: v)),
-          ),
-        _label(tr('Sect (optional)')),
-        _picker(
-          key: const Key('pick_sect'),
-          icon: Icons.mosque_outlined,
-          value: _d.sect,
-          hint: tr('Select sect'),
-          onTap: () => _choose('Sect', OptionLists.sects,
-              (String v) => _set(_d.copyWith(sect: v))),
-        ),
-        const SizedBox(height: 18),
-        Text(tr('Who you are looking for'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
-        Text(tr('Optional. You can change this any time in Settings.'), style: AppTheme.bodySmall),
-        PartnerPrefsFields(
-          value: _d.partnerPrefs,
-          onChanged: (PartnerPrefs v) => _set(_d.copyWith(partnerPrefs: v)),
-        ),
-        const SizedBox(height: 18),
-        Text(tr('Your family'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
-        Text(tr('Optional. Shared only with people you match with.'), style: AppTheme.bodySmall),
-        _label(tr('Family type')),
-        _picker(
-          key: const Key('pick_family_type'),
-          icon: Icons.home_work_outlined,
-          value: _d.familyType,
-          hint: tr('Select'),
-          onTap: () => _choose(tr('Family type'), OptionLists.familyTypes,
-              (String v) => _set(_d.copyWith(familyType: v))),
-        ),
-        _label(tr('Family values')),
-        _picker(
-          key: const Key('pick_family_values'),
-          icon: Icons.volunteer_activism_outlined,
-          value: _d.familyValues,
-          hint: tr('Select'),
-          onTap: () => _choose(tr('Family values'), OptionLists.familyValues,
-              (String v) => _set(_d.copyWith(familyValues: v))),
-        ),
-        _label(tr('Siblings')),
-        _picker(
-          key: const Key('pick_siblings'),
-          icon: Icons.groups_outlined,
-          value: _d.siblings,
-          hint: tr('Select'),
-          onTap: () => _choose(tr('Siblings'), OptionLists.siblingCounts,
-              (String v) => _set(_d.copyWith(siblings: v))),
-        ),
-        _text('family_location', tr('Family location'), tr('City or town'), _familyLocation, max: 100),
-        _text('family_background', tr('Family background'), tr('A short summary'), _familyBackground, lines: 3, max: 800),
-      ],
-    );
-  }
-
+  /// Step 4: where they studied and what they do.
   Widget _educationStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StaggerIn(
       children: <Widget>[
-        _label(tr('Alma mater'), required: true),
-        _picker(
-          key: const Key('pick_alma'),
-          icon: Icons.account_balance_outlined,
-          value: _d.almaMaters.join(', '),
-          hint: tr('Select Alma Mater'),
-          onTap: () async {
-            final List<String>? v =
-                await showAlmaMaterSheet(context, selected: _d.almaMaters);
-            if (v != null) _set(_d.copyWith(almaMaters: v));
-          },
+        FormCard(
+          icon: Icons.school_rounded,
+          title: tr('Studies'),
+          children: <Widget>[
+            FieldLabel(tr('Alma mater'), required: true),
+            PickerField(
+              key: const Key('pick_alma'),
+              icon: Icons.account_balance_outlined,
+              value: _d.almaMaters.join(', '),
+              hint: tr('Select Alma Mater'),
+              onTap: () async {
+                final List<String>? v = await showAlmaMaterSheet(context, selected: _d.almaMaters);
+                if (v != null) _set(_d.copyWith(almaMaters: v));
+              },
+            ),
+            FieldLabel(tr('Education (completed / pursuing)'), required: true),
+            PickerField(
+              key: const Key('pick_qualification'),
+              icon: Icons.workspace_premium_outlined,
+              value: _d.qualification,
+              hint: tr('Select qualification'),
+              onTap: () => _choose('Qualification', OptionLists.qualifications.keys.toList(),
+                  (String v) => _set(_d.copyWith(qualification: v))),
+            ),
+            if (OptionLists.qualifications[_d.qualification] == false) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(tr('This community is for graduates and degree students.'),
+                  style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.danger)),
+            ],
+            FieldLabel(tr('Education status')),
+            ChoicePills(
+              keyPrefix: 'education_status',
+              options: OptionLists.educationStatuses,
+              value: _d.educationStatus,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(educationStatus: v)),
+            ),
+            FieldLabel(tr('Graduation year')),
+            PickerField(
+              key: const Key('pick_graduation_year'),
+              icon: Icons.event_outlined,
+              value: _d.graduationYear,
+              hint: tr('Select'),
+              onTap: () => _choose(
+                tr('Graduation year'),
+                <String>[for (int y = DateTime.now().year + 6; y >= 1970; y--) '$y'],
+                (String v) => _set(_d.copyWith(graduationYear: v)),
+              ),
+            ),
+          ],
         ),
-        _label(tr('Education (completed / pursuing)'), required: true),
-        _picker(
-          key: const Key('pick_qualification'),
-          icon: Icons.school_outlined,
-          value: _d.qualification,
-          hint: tr('Select qualification'),
-          onTap: () => _choose('Qualification', OptionLists.qualifications.keys.toList(),
-              (String v) => _set(_d.copyWith(qualification: v))),
+        FormCard(
+          icon: Icons.work_rounded,
+          title: tr('Work'),
+          children: <Widget>[
+            FieldLabel(tr('Profession'), required: true),
+            PickerField(
+              key: const Key('pick_profession'),
+              icon: Icons.work_outline_rounded,
+              value: _d.profession,
+              hint: tr('Select profession'),
+              onTap: () => _choose(tr('Profession'), OptionLists.professions,
+                  (String v) => _set(_d.copyWith(profession: v))),
+            ),
+            FieldLabel(tr('Employment status')),
+            ChoicePills(
+              keyPrefix: 'employment',
+              options: OptionLists.employmentStatuses,
+              value: _d.employmentStatus,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(employmentStatus: v)),
+            ),
+            FieldLabel(tr('Income range')),
+            ChoicePills(
+              keyPrefix: 'income',
+              options: OptionLists.incomeRanges,
+              value: _d.incomeRange,
+              clearable: true,
+              onChanged: (String v) => _set(_d.copyWith(incomeRange: v)),
+            ),
+            _text('company', tr('Company / business name'), tr('Employer, business, or institution'), _company,
+                max: 40, counter: true),
+            _text('career', tr('About your work'), tr('A few lines about your career'), _career, lines: 3, max: 800),
+          ],
         ),
-        _label(tr('Education status')),
-        _picker(
-          key: const Key('pick_education_status'),
-          icon: Icons.history_edu_outlined,
-          value: _d.educationStatus,
-          hint: tr('Select'),
-          onTap: () => _choose(tr('Education status'), OptionLists.educationStatuses,
-              (String v) => _set(_d.copyWith(educationStatus: v))),
-        ),
-        _label(tr('Graduation year')),
-        _picker(
-          key: const Key('pick_graduation_year'),
-          icon: Icons.event_outlined,
-          value: _d.graduationYear,
-          hint: tr('Select'),
-          onTap: () => _choose(
-            tr('Graduation year'),
-            <String>[for (int y = DateTime.now().year + 6; y >= 1970; y--) '$y'],
-            (String v) => _set(_d.copyWith(graduationYear: v)),
-          ),
-        ),
-        if (OptionLists.qualifications[_d.qualification] == false) ...<Widget>[
-          const SizedBox(height: 6),
-          Text(
-            tr('This community is for graduates and degree students.'),
-            style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.danger),
-          ),
-        ],
-        _label(tr('Profession'), required: true),
-        _picker(
-          key: const Key('pick_profession'),
-          icon: Icons.work_outline_rounded,
-          value: _d.profession,
-          hint: tr('Select profession'),
-          onTap: () => _choose(tr('Profession'), OptionLists.professions,
-              (String v) => _set(_d.copyWith(profession: v))),
-        ),
-        _label(tr('Employment status')),
-        _picker(
-          key: const Key('pick_employment'),
-          icon: Icons.badge_outlined,
-          value: _d.employmentStatus,
-          hint: tr('Select'),
-          onTap: () => _choose(tr('Employment status'), OptionLists.employmentStatuses,
-              (String v) => _set(_d.copyWith(employmentStatus: v))),
-        ),
-        _label(tr('Income range')),
-        _picker(
-          key: const Key('pick_income'),
-          icon: Icons.currency_rupee_rounded,
-          value: _d.incomeRange,
-          hint: tr('Select'),
-          onTap: () => _choose(tr('Income range'), OptionLists.incomeRanges,
-              (String v) => _set(_d.copyWith(incomeRange: v))),
-        ),
-        _label(tr('Company / business name'), count: _company.text.length, max: 40),
-        TextField(
-          key: const Key('company'),
-          controller: _company,
-          inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(40)],
-          decoration: InputDecoration(hintText: tr('Employer, business, or institution')),
-          onChanged: (_) => setState(() {}),
-        ),
-        _workCity(),
-        _text('career', tr('About your work'), tr('A few lines about your career'), _career, lines: 3, max: 800),
       ],
     );
   }
 
-  Widget _photoStep() {
+  /// Step 5: in their own words, what they enjoy, and photos.
+  Widget _aboutPhotosStep() {
     Widget avoid(String text) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               const Icon(Icons.close_rounded, size: 15, color: AppTheme.danger),
               const SizedBox(width: 10),
-              Flexible(
-                child: Text(text, style: AppTheme.ts(14, FontWeight.w600, color: AppTheme.slate600)),
-              ),
+              Flexible(child: Text(text, style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate600))),
             ],
           ),
         );
-    return Column(
+    return StaggerIn(
       children: <Widget>[
-        if (_d.photos.isNotEmpty || _uploadProgress != null)
-          PhotoManager(
-            photos: _d.photos,
-            rejected: context.watch<AppStore>().rejectedPhotos,
-            progress: _uploadProgress,
-            onRemove: _removePhoto,
-            onReorder: _reorderPhotos,
-          ),
-        if (_d.photos.isNotEmpty && _d.photos.length < _maxPhotos)
-          TextButton.icon(
-            key: const Key('add_more_photos'),
-            onPressed: _busy ? null : _pickPhotos,
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: Text(tr('Add more photos')),
-          ),
-        TextButton.icon(
-          key: const Key('take_photo'),
-          onPressed: _busy ? null : _takePhoto,
-          icon: const Icon(Icons.photo_camera_outlined),
-          label: Text(tr('Take a photo')),
+        FormCard(
+          icon: Icons.edit_note_rounded,
+          title: tr('In your own words'),
+          children: <Widget>[
+            _text('about_me', tr('About you'), tr('A few lines in your own words'), _about, lines: 4, max: 1000),
+            InterestsFields(draft: _d, onChanged: _set),
+          ],
         ),
-        SwitchListTile(
-          key: const Key('photos_after_match'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('Show my photos only after we match')),
-          subtitle: Text(tr('Others see your details, but not your face, until you match.')),
-          value: _d.photoPrivacy == 'matches',
-          onChanged: (bool v) =>
-              _set(_d.copyWith(photoPrivacy: v ? 'matches' : 'everyone')),
-        ),
-        const SizedBox(height: 18),
-        Text(tr('PLEASE AVOID'), style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.slate400)),
-        const SizedBox(height: 10),
-        avoid(tr('AI-edited or filtered photos')),
-        avoid(tr('Blurry or dark photos')),
-        avoid(tr('Group photos')),
-        const SizedBox(height: 16),
-        Text(tr('Who sees your photos'),
-            style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.brand)),
-        Text(
-          tr('Only reviewed photos are shown. We block screenshots where the phone allows it, but no app can prevent every copy.'),
-          style: AppTheme.bodySmall,
+        FormCard(
+          icon: Icons.photo_library_rounded,
+          title: tr('Add your photos'),
+          subtitle: tr('Add at least one clear photo of yourself. The first is your main photo.'),
+          children: <Widget>[
+            const SizedBox(height: 8),
+            PhotoManager(
+              photos: _d.photos,
+              rejected: context.watch<AppStore>().rejectedPhotos,
+              onRemove: _removePhoto,
+              onReorder: _reorderPhotos,
+              onAdd: _busy ? null : _pickPhotos,
+              slots: _maxPhotos,
+            ),
+            const SizedBox(height: 4),
+            Center(
+              child: TextButton.icon(
+                key: const Key('take_photo'),
+                onPressed: _busy ? null : _takePhoto,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(tr('Take a photo')),
+              ),
+            ),
+            LivePhotoCard(required: context.watch<AppStore>().requireLivePhoto),
+            SwitchListTile(
+              key: const Key('photos_after_match'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Mask my profile'), style: AppTheme.ts(15, FontWeight.w700, color: AppTheme.slate900)),
+              subtitle: Text(tr('Others see a blurred photo until you match'), style: AppTheme.bodySmall),
+              value: _d.photoPrivacy == 'matches',
+              onChanged: (bool v) => _set(_d.copyWith(photoPrivacy: v ? 'matches' : 'everyone')),
+            ),
+            const SizedBox(height: 10),
+            Text(tr('PLEASE AVOID'), style: AppTheme.ts(11.5, FontWeight.w800, color: AppTheme.slate400)),
+            const SizedBox(height: 8),
+            avoid(tr('AI-edited or filtered photos')),
+            avoid(tr('Blurry or dark photos')),
+            avoid(tr('Group photos')),
+            const SizedBox(height: 8),
+            Text(tr('Who sees your photos'), style: AppTheme.ts(13.5, FontWeight.w800, color: AppTheme.brand)),
+            const SizedBox(height: 2),
+            Text(
+              // Test builds allow screenshots, so they make no promise about them.
+              PrivacyShield.blocksScreenshots
+                  ? tr('Only reviewed photos are shown. We block screenshots where the phone allows it, but no app can prevent every copy.')
+                  : tr('Only reviewed photos are shown. No app can prevent every copy, so share photos you are comfortable with.'),
+              style: AppTheme.bodySmall,
+            ),
+          ],
         ),
       ],
     );
   }
 
+  // ─── Part 2: your future partner ────────────────────────────────────────
+
+  /// Step 6: who they hope to marry, on a page of its own.
+  Widget _partnerStep() {
+    return StaggerIn(
+      children: <Widget>[
+        Container(
+          key: const Key('partner_step_note'),
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: <Color>[
+              AppTheme.moonlight.withValues(alpha: 0.35),
+              AppTheme.brandSoft,
+            ]),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.favorite_rounded, size: 20, color: AppTheme.goldDeep),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('This page is about the person you hope to marry, not about you. All of it is optional, and you can change it any time from the Me tab.'),
+                  style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.slate700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        FormCard(
+          icon: Icons.favorite_border_rounded,
+          title: tr('Your future partner'),
+          children: <Widget>[
+            PartnerPrefsFields(
+              value: _d.partnerPrefs,
+              onChanged: (PartnerPrefs v) => _set(_d.copyWith(partnerPrefs: v)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ─── Part 3: finish ─────────────────────────────────────────────────────
+
+  /// Step 7: documents for the verified badge.
   Widget _verificationStep() {
     final AppStore store = context.watch<AppStore>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StaggerIn(
       children: <Widget>[
-        Text(
-          store.requireIdProof
+        FormCard(
+          icon: Icons.verified_user_rounded,
+          title: tr('Your documents'),
+          subtitle: store.requireIdProof
               ? tr('Your ID is needed to go live. Our team reviews it and it is never shown to members.')
               : tr('Upload documents to earn the verified badge.'),
-          style: AppTheme.bodySmall,
-        ),
-        const SizedBox(height: 6),
-        for (final VerificationDoc doc in store.verificationDocs)
-          ListTile(
-            key: Key('step_doc_${doc.id}'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(doc.title),
-            subtitle: Text(doc.rejectionReason.isEmpty
-                ? doc.status.label
-                : '${doc.status.label}: ${doc.rejectionReason}'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.push(AppRoutes.verifyProfile),
-          ),
-        const SizedBox(height: 10),
-        Text(
-          tr('A badge means our team reviewed the evidence you sent. It is not a background check or a guarantee.'),
-          style: AppTheme.bodySmall,
+          children: <Widget>[
+            for (final VerificationDoc doc in store.verificationDocs)
+              ListTile(
+                key: Key('step_doc_${doc.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  doc.status.needsUpload ? Icons.upload_file_rounded : Icons.task_alt_rounded,
+                  color: doc.status.needsUpload ? AppTheme.slate400 : AppTheme.brand,
+                ),
+                title: Text(doc.title, style: AppTheme.ts(14.5, FontWeight.w700, color: AppTheme.slate900)),
+                subtitle: Text(
+                  doc.rejectionReason.isEmpty ? doc.status.label : '${doc.status.label}: ${doc.rejectionReason}',
+                  style: AppTheme.bodySmall,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push(AppRoutes.verifyProfile),
+              ),
+            const SizedBox(height: 6),
+            Text(
+              tr('A badge means our team reviewed the evidence you sent. It is not a background check or a guarantee.'),
+              style: AppTheme.bodySmall,
+            ),
+          ],
         ),
       ],
     );
   }
 
+  /// Step 8: everything at a glance, in the three parts, then send.
   Widget _reviewStep() {
-    Widget row(String k, String v) => v.isEmpty
+    final WardProfile d = _withTyped();
+    Widget row(IconData icon, String k, String v) => v.isEmpty
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SizedBox(width: 110, child: Text(k, style: AppTheme.bodySmall)),
-                Expanded(
-                  child: Text(v, style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate900)),
-                ),
+                Icon(icon, size: 16, color: AppTheme.brand),
+                const SizedBox(width: 8),
+                SizedBox(width: 104, child: Text(k, style: AppTheme.bodySmall)),
+                Expanded(child: Text(v, style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate900))),
               ],
             ),
           );
-    Widget section(String title, int step, List<Widget> rows) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget stepCard(int step, List<Widget> rows) {
+      final ProfileStep s = ProfileStep.of(step);
+      final bool missing = _problemAt(step, d) != null;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: missing ? AppTheme.danger.withValues(alpha: 0.5) : AppTheme.slate100),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(s.icon, size: 18, color: AppTheme.brand),
+                const SizedBox(width: 8),
+                Expanded(child: Text(tr(s.short), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900))),
+                if (missing)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: AppTheme.dangerBg, borderRadius: BorderRadius.circular(10)),
+                    child: Text(tr('Needs a look'), style: AppTheme.ts(11, FontWeight.w800, color: AppTheme.danger)),
+                  ),
+                TextButton(key: Key('edit_step_$step'), onPressed: () => _edit(step), child: Text(tr('Edit'))),
+              ],
+            ),
+            ...rows,
+          ],
+        ),
+      );
+    }
+
+    Widget partHeader(ProfilePart part) => Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 10),
+          child: Row(
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(title, style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
-                  ),
-                  TextButton(
-                    key: Key('edit_step_$step'),
-                    onPressed: () => setState(() => _step = step),
-                    child: Text(tr('Edit')),
-                  ),
-                ],
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: AppTheme.brandGradient,
+                ),
+                child: Icon(part.icon, size: 15, color: Colors.white),
               ),
-              ...rows,
+              const SizedBox(width: 10),
+              Expanded(child: Text(tr(part.title), style: AppTheme.serif(20, color: AppTheme.night))),
             ],
           ),
         );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+
+    return StaggerIn(
       children: <Widget>[
-        section(tr('Basic information'), 1, <Widget>[
-          row('Name', _d.displayName),
-          row('Status', tr(_d.maritalStatus)),
-          row('Readiness', tr(_d.marriageReadiness)),
-          row('Home', <String>[_d.city, _d.homeState, _d.country].where((String s) => s.isNotEmpty).join(', ')),
+        partHeader(ProfilePart.you),
+        stepCard(1, <Widget>[
+          row(Icons.edit_note_rounded, tr('Managed by'), d.managedBy == 'family' ? tr('A family Member') : tr('Myself')),
+          row(Icons.person_outline_rounded, tr('Name'), d.displayName),
+          row(Icons.wc_rounded, tr('Profile of'), d.hasGender ? genderLabel(d.gender) : ''),
+          row(Icons.height_rounded, tr('Height'), d.height),
+          row(Icons.favorite_border_rounded, tr('Status'), tr(d.maritalStatus)),
+          row(Icons.event_available_outlined, tr('Readiness'), tr(d.marriageReadiness)),
         ]),
-        section(tr('Personal and family'), 2, <Widget>[
-          row(tr('Managed by'), _d.managedBy == 'family' ? tr('A family Member') : tr('Myself')),
-          row('Caste', _d.caste),
-          row(tr('Height'), _d.height),
-          row(tr('Family type'), _d.familyType),
-          row(tr('Family location'), _d.familyLocation),
+        stepCard(2, <Widget>[
+          row(Icons.home_outlined, tr('Permanent address'), d.permanentAddress),
+          if (!d.workSameAsHome) row(Icons.location_city_outlined, tr('Current address'), d.currentAddress),
+          row(Icons.home_work_outlined, tr('Family location'), d.familyLocation),
         ]),
-        section(tr('Education & profession'), 3, <Widget>[
-          row(tr('Alma mater'), _d.almaMaters.join(', ')),
-          row('Education', _d.qualification),
-          row(tr('Profession'), <String>[_d.profession, _d.company].where((String s) => s.isNotEmpty).join(', ')),
+        stepCard(3, <Widget>[
+          row(Icons.menu_book_outlined, tr('School of thought'), tr(d.madhab)),
+          row(Icons.mosque_outlined, tr('Sect'), tr(d.sect)),
+          row(Icons.groups_outlined, tr('Caste'), d.caste),
+          row(Icons.schedule_rounded, tr('Salah'), tr(d.prayerFrequency?.label ?? '')),
+          row(Icons.auto_stories_outlined, tr('Quran'), tr(d.quranComfort?.label ?? '')),
+          row(Icons.eco_outlined, tr('Halal lifestyle'), d.halalLifestyle.map(tr).join(', ')),
+          row(Icons.family_restroom_outlined, tr('Family type'), tr(d.familyType)),
         ]),
-        section(tr('Photos'), 4, <Widget>[
-          row('Photos', '${_d.photos.length}'),
+        stepCard(4, <Widget>[
+          row(Icons.account_balance_outlined, tr('Alma mater'), d.almaMaters.join(', ')),
+          row(Icons.school_outlined, tr('Education'), d.qualification),
+          row(Icons.work_outline_rounded, tr('Profession'),
+              <String>[tr(d.profession), d.company].where((String s) => s.isNotEmpty).join(', ')),
+        ]),
+        stepCard(5, <Widget>[
+          row(Icons.photo_library_outlined, tr('Photos'), '${d.photos.length}'),
           row(
+            Icons.visibility_outlined,
             tr('Who sees them'),
-            _d.photoPrivacy == 'matches' ? tr('Only people you match with') : tr('Members who see your profile'),
+            d.photoPrivacy == 'matches' ? tr('Only people you match with') : tr('Members who see your profile'),
           ),
+          row(Icons.interests_outlined, tr('Interests'), d.interests.map(tr).join(', ')),
         ]),
-        ListTile(
-          key: const Key('add_deen'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('Deen and values (optional)')),
-          subtitle: Text(tr('Prayer, Quran and lifestyle')),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () async {
-            final AppStore s = context.read<AppStore>();
-            await s.saveDraft(_withTyped());
-            if (!mounted) return;
-            await context.push(AppRoutes.practice);
-            if (mounted && s.profile != null) _set(s.profile!);
-          },
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('invite_code_input'),
-          controller: _invite,
-          maxLength: 6,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-            hintText: tr('Invite code (optional)'),
-            counterText: '',
-          ),
-        ),
-        CheckboxListTile(
-          key: const Key('confirm_intent'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('I am here for marriage, and my details are true.')),
-          value: _d.intentConfirmed,
-          onChanged: (bool? v) => _set(_d.copyWith(intentConfirmed: v ?? false)),
-        ),
-        CheckboxListTile(
-          key: const Key('confirm_consent'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            tr('I agree that my details, photos and documents are used for review and matching, '
-            'as described in the Privacy Policy.'),
-          ),
-          value: _d.dataConsent,
-          onChanged: (bool? v) => _set(_d.copyWith(dataConsent: v ?? false)),
+        partHeader(ProfilePart.partner),
+        stepCard(6, <Widget>[
+          row(Icons.favorite_border_rounded, tr('Looking for'), partnerPrefsSummary(d.partnerPrefs)),
+        ]),
+        partHeader(ProfilePart.finish),
+        FormCard(
+          icon: Icons.task_alt_rounded,
+          title: tr('Before you send'),
+          children: <Widget>[
+            TextField(
+              key: const Key('invite_code_input'),
+              controller: _invite,
+              maxLength: 6,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                hintText: tr('Invite code (optional)'),
+                prefixIcon: const Icon(Icons.card_giftcard_rounded),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 6),
+            CheckboxListTile(
+              key: const Key('confirm_intent'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(tr('I am here for marriage, and my details are true.'),
+                  style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800)),
+              value: d.intentConfirmed,
+              onChanged: (bool? v) => _set(_d.copyWith(intentConfirmed: v ?? false)),
+            ),
+            CheckboxListTile(
+              key: const Key('confirm_consent'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                tr('I agree that my details, photos and documents are used for review and matching, '
+                'as described in the Privacy Policy.'),
+                style: AppTheme.ts(13.5, FontWeight.w600, color: AppTheme.slate800),
+              ),
+              value: d.dataConsent,
+              onChanged: (bool? v) => _set(_d.copyWith(dataConsent: v ?? false)),
+            ),
+          ],
         ),
       ],
     );
   }
 
+  String get _nextLabel {
+    if (_busy) return tr('Please wait…');
+    if (_breakAfter != null) return tr('Continue');
+    if (_step == 5 && _d.photos.isEmpty) return tr('Add photos');
+    if (_step == 5 && _livePhotoMissing(context.read<AppStore>())) return tr('Take a live photo');
+    if (_step == OnboardingShell.totalSteps) return tr('Submit for review');
+    if (_fromReview) return tr('Save and back to review');
+    return trArgs('Next: {step}', <String, Object>{'step': tr(ProfileStep.of(_step + 1).short)});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final (String title, String? subtitle, Widget body) = switch (_step) {
-      1 => (tr('Basic information'), null, _basicsStep()),
-      2 => (tr('Personal and family'), null, _personalFamilyStep()),
-      3 => (tr('Education & profession'), null, _educationStep()),
-      4 => (tr('Add your photos'), tr('A clear photo helps your profile get noticed.'), _photoStep()),
-      5 => (tr('Verification'), null, _verificationStep()),
-      _ => (tr('Review and submit'), 'Our team checks every profile.', _reviewStep()),
-    };
-    final bool needsPhotos = _step == 4 && _d.photos.isEmpty;
-    return OnboardingShell(
-      step: _step,
-      title: title,
-      subtitle: subtitle,
-      onBack: _step > 1 ? _back : null,
-      bottom: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _error!,
-                key: const Key('onboarding_error'),
-                textAlign: TextAlign.center,
-                style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.danger),
-              ),
+    final ProfilePart? breakAfter = _breakAfter;
+    final Widget body = breakAfter != null
+        ? PartBreak(done: breakAfter, next: ProfileStep.of(_step).part)
+        : switch (_step) {
+            1 => _basicsStep(),
+            2 => _addressStep(),
+            3 => _deenFamilyStep(),
+            4 => _educationStep(),
+            5 => _aboutPhotosStep(),
+            6 => _partnerStep(),
+            7 => _verificationStep(),
+            _ => _reviewStep(),
+          };
+    final bool needsPhotos = breakAfter == null && _step == 5 && _d.photos.isEmpty;
+    // The photos are there: the same button now takes the live photo.
+    final bool needsLive =
+        breakAfter == null && _step == 5 && !needsPhotos && _livePhotoMissing(context.watch<AppStore>());
+    final bool canGoBack = _step > 1 || breakAfter != null;
+    // Back goes to the previous step; on the first step it saves and leaves.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (didPop) return;
+        canGoBack ? _back() : _exit();
+      },
+      child: OnboardingShell(
+        step: _step,
+        breakAfter: breakAfter,
+        forward: _forward,
+        onBack: canGoBack ? _back : _exit,
+        backIcon: canGoBack ? Icons.arrow_back_rounded : Icons.close_rounded,
+        backTooltip: canGoBack ? tr('Back') : tr('Save and exit'),
+        bottom: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            AnimatedSize(
+              duration: motion(context, 220),
+              child: _error == null
+                  ? const SizedBox(width: double.infinity)
+                  : Shake(
+                      trigger: _errors,
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(color: AppTheme.dangerBg, borderRadius: BorderRadius.circular(14)),
+                        child: Row(
+                          children: <Widget>[
+                            const Icon(Icons.info_outline_rounded, size: 18, color: AppTheme.danger),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                key: const Key('onboarding_error'),
+                                style: AppTheme.ts(13, FontWeight.w700, color: AppTheme.danger),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
             ),
-          PrimaryButton(
-            key: const Key('onboarding_next'),
-            label: _busy
-                ? tr('Please wait…')
-                : needsPhotos
-                    ? tr('Add photos')
-                    : _step == OnboardingShell.totalSteps
-                        ? tr('Submit for review')
-                        : tr('Next'),
-            icon: needsPhotos ? Icons.add_photo_alternate_outlined : Icons.arrow_forward_rounded,
-            progress: _busy,
-            onPressed: _busy ? null : (needsPhotos ? _pickPhotos : _next),
-          ),
-        ],
+            Row(
+              children: <Widget>[
+                if (canGoBack) ...<Widget>[
+                  SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: OutlinedButton(
+                      key: const Key('onboarding_back'),
+                      style: OutlinedButton.styleFrom(
+                        shape: const CircleBorder(),
+                        padding: EdgeInsets.zero,
+                        side: const BorderSide(color: AppTheme.slate200),
+                      ),
+                      onPressed: _busy ? null : _back,
+                      child: Icon(Icons.arrow_back_rounded, semanticLabel: tr('Back')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: PrimaryButton(
+                    key: const Key('onboarding_next'),
+                    label: _nextLabel,
+                    icon: needsPhotos
+                        ? Icons.add_photo_alternate_outlined
+                        : needsLive
+                        ? Icons.photo_camera_outlined
+                        : _step == OnboardingShell.totalSteps
+                            ? Icons.send_rounded
+                            : Icons.arrow_forward_rounded,
+                    progress: _busy,
+                    onPressed: _busy
+                        ? null
+                        : needsPhotos
+                            ? _pickPhotos
+                            : needsLive
+                                ? () => takeLivePhoto(context, context.read<AppStore>())
+                                : _next,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        child: body,
       ),
-      child: body,
     );
   }
 }

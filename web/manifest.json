@@ -1,11 +1,11 @@
 {
-    "name": "nikah_app",
-    "short_name": "nikah_app",
+    "name": "MyQalb",
+    "short_name": "MyQalb",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#111833",
-    "theme_color": "#1C2554",
-    "description": "A new Flutter project.",
+    "background_color": "#F7FBFA",
+    "theme_color": "#0B6B65",
+    "description": "A private place for educated Muslims to find a spouse.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

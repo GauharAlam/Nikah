@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
+import '../data/logo_credits.dart';
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
@@ -25,7 +26,6 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('About & Help'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
@@ -37,9 +37,11 @@ class AboutScreen extends StatelessWidget {
           const _FaqTile(
             question: 'Can my family see my chats?',
             answer:
-                'No. Conversations are between the two of you. Family members '
-                'see only what you choose in Family Circle, and that never '
-                'includes messages, documents or your phone number.',
+                'Only a family member you choose as your trusted guardian or '
+                'wali, and only if you turn on Read and write in my chats for '
+                'them in Family Circle. The other person is always told, and you '
+                'can turn it off at any time. Family never see your documents or '
+                'phone number.',
           ),
           const _FaqTile(
             question: 'What does the verified badge mean?',
@@ -93,6 +95,22 @@ class AboutScreen extends StatelessWidget {
             subtitle: tr('The rules every member agrees to'),
             onTap: () => _open(context, Uri.parse(AppConfig.termsUrl)),
           ),
+          if (logoCredits.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            SettingsTile(
+              key: const Key('about_logo_credits'),
+              icon: Icons.school_outlined,
+              title: tr('Logo credits'),
+              subtitle: tr('Who made the university logos'),
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                backgroundColor: Colors.white,
+                builder: (_) => const _LogoCredits(),
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           Center(
             child: Text(
@@ -135,12 +153,12 @@ class _BrandHero extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Nikah',
+            'MyQalb',
             style: AppTheme.ts(21, FontWeight.w800, color: Colors.white),
           ),
           const SizedBox(height: 4),
           Text(
-            'نكاح',
+            'قلبي',
             style: AppTheme.ts(15, FontWeight.w700,
                 color: AppTheme.gold.withValues(alpha: 0.9)),
           ),
@@ -162,7 +180,7 @@ class _BrandHero extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.25)),
             ),
             child: Text(
-              'v1.0.0+1',
+              'v${AppConfig.version}',
               style: AppTheme.ts(10.5, FontWeight.w700, color: Colors.white),
             ),
           ),
@@ -183,7 +201,10 @@ class _FaqTile extends StatelessWidget {
     return AppCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: EdgeInsets.zero,
-      child: Theme(
+      // Its own Material, so the tap ripple shows on the card's background.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
@@ -206,6 +227,43 @@ class _FaqTile extends StatelessWidget {
             ),
           ],
         ),
+        ),
+      ),
+    );
+  }
+}
+
+/// University logos used under licences that ask for credit.
+class _LogoCredits extends StatelessWidget {
+  const _LogoCredits();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.75,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: <Widget>[
+          Text(tr('Logo credits'), style: AppTheme.ts(18, FontWeight.w800, color: AppTheme.slate900)),
+          const SizedBox(height: 6),
+          Text(
+            tr('University logos belong to their institutions and are shown only to say where a member studied. These files come from Wikimedia Commons.'),
+            style: AppTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          for (final LogoCredit c in logoCredits)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(c.university, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+                  Text('${c.author} · ${c.licence}', style: AppTheme.bodySmall),
+                  SelectableText(c.source, style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.brand)),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

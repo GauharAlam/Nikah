@@ -3,6 +3,7 @@ import '../../data/option_lists.dart';
 import '../../models/partner_prefs.dart';
 import '../../models/verification_doc.dart';
 import '../../models/ward_profile.dart';
+import '../../services/live_capture.dart';
 import '../core/feature_controller.dart';
 import '../session/session_controller.dart';
 
@@ -57,6 +58,12 @@ class ProfileController extends FeatureController {
         qualificationGraduate: OptionLists.qualifications[p.qualification],
       );
 
+  /// Changes the draft without saving it yet.
+  void prefill(WardProfile Function(WardProfile) mutate) {
+    _profile = mutate(_profile ?? const WardProfile());
+    notifyListeners();
+  }
+
   void updateProfile(WardProfile Function(WardProfile) mutate) {
     final WardProfile next = mutate(_profile ?? const WardProfile());
     _profile = next;
@@ -92,6 +99,7 @@ class ProfileController extends FeatureController {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
   }) {
     updateProfile((WardProfile p) => p.copyWith(
           photoPrivacy: photoPrivacy,
@@ -99,6 +107,7 @@ class ProfileController extends FeatureController {
           allowFamilyShare: allowFamilyShare,
           nearbyOptIn: nearbyOptIn,
           allowContactRequests: allowContactRequests,
+          showOnline: showOnline,
         ));
     if (_session.isActive) {
       send(() => backend.updatePrivacy(
@@ -107,6 +116,7 @@ class ProfileController extends FeatureController {
             allowFamilyShare: allowFamilyShare,
             nearbyOptIn: nearbyOptIn,
             allowContactRequests: allowContactRequests,
+            showOnline: showOnline,
           ));
     }
   }
@@ -126,9 +136,10 @@ class ProfileController extends FeatureController {
     }
   }
 
-  Future<void> uploadVerificationDoc(String docId, List<String> localPaths) {
+  Future<void> uploadVerificationDoc(String docId, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress}) {
     if (_session.user == null) throw const BackendException('Please sign in again.');
-    return backend.submitDocument(_session.uid, docId, localPaths);
+    return backend.submitDocument(_session.uid, docId, localPaths, capture: capture, onProgress: onProgress);
   }
 
   @override

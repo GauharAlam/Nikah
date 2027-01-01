@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -14,12 +15,15 @@ import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/university_badge.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/app_snacks.dart';
-import '../widgets/arch.dart';
+import '../widgets/chat_limit_sheet.dart';
+import '../widgets/personality_fit.dart';
+import '../widgets/premium_badge.dart';
 import '../widgets/upsell_sheet.dart';
 import '../widgets/report_sheet.dart';
 
@@ -42,9 +46,20 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   int _photoIndex = 0;
   bool _savingBookmark = false;
 
+  // Section tabs: tapping one scrolls to its section; scrolling lights the tab.
+  static const double _tabsHeight = 56;
+  final ScrollController _scroll = ScrollController();
+  final ScrollController _tabScroll = ScrollController();
+  final Map<String, GlobalKey> _sectionKeys = <String, GlobalKey>{};
+  final Map<String, GlobalKey> _tabKeys = <String, GlobalKey>{};
+  List<String> _sectionOrder = const <String>[];
+  String? _activeSection;
+  bool _jumping = false;
+
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_trackSection);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final AppStore store = context.read<AppStore>();
@@ -57,7 +72,61 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   @override
   void dispose() {
     _photoController.dispose();
+    _scroll.dispose();
+    _tabScroll.dispose();
     super.dispose();
+  }
+
+  /// The scroll offset that puts section [id] just under the pinned tabs.
+  /// The viewport already leaves room for the pinned tabs.
+  double? _offsetOf(String id) {
+    final RenderObject? box = _sectionKeys[id]?.currentContext?.findRenderObject();
+    if (box == null || !box.attached) return null;
+    return RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+  }
+
+  Future<void> _jumpTo(String id) async {
+    final double? target = _offsetOf(id);
+    if (target == null || !_scroll.hasClients) return;
+    _setActive(id);
+    _jumping = true;
+    await _scroll.animateTo(
+      target.clamp(0.0, _scroll.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+    _jumping = false;
+  }
+
+  void _trackSection() {
+    if (_jumping || _sectionOrder.isEmpty) return;
+    String current = _sectionOrder.first;
+    if (_scroll.offset >= _scroll.position.maxScrollExtent - 4) {
+      current = _sectionOrder.last;
+    } else {
+      for (final String id in _sectionOrder) {
+        final double? at = _offsetOf(id);
+        if (at != null && at <= _scroll.offset + 12) current = id;
+      }
+    }
+    _setActive(current);
+  }
+
+  void _setActive(String id) {
+    if (id == _activeSection) return;
+    setState(() => _activeSection = id);
+    // Keep the lit tab in view in the tab row. Only the row moves: revealing
+    // it through every scrollable would pull the page back up as well.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final RenderObject? tab = _tabKeys[id]?.currentContext?.findRenderObject();
+      if (tab == null || !tab.attached || !_tabScroll.hasClients) return;
+      final double target = RenderAbstractViewport.of(tab).getOffsetToReveal(tab, 0.5).offset;
+      unawaited(_tabScroll.animateTo(
+        target.clamp(0.0, _tabScroll.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      ));
+    });
   }
 
   void _openPhoto(MatchProfile match, String url) {
@@ -90,7 +159,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   void _sendProposal(MatchProfile match) {
-    final bool ok = context.read<AppStore>().sendProposal(match.id);
+    final AppStore store = context.read<AppStore>();
+    final bool ok = store.sendProposal(match.id);
+    if (!ok && store.chatLimitReached) {
+      unawaited(showChatLimitSheet(context));
+      return;
+    }
     if (ok) {
       showWaliSnack(
         context,
@@ -128,6 +202,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       if (match.profession.isNotEmpty) match.profession,
       if (match.location.isNotEmpty) match.location,
       if (match.maritalStatus.isNotEmpty) match.maritalStatus,
+      '',
+      // Opens the profile in the app, or offers the download. The page itself shows nothing about them.
+      trArgs('See their profile on MyQalb: {link}', <String, Object>{'link': '${AppConfig.shareSite}/p/${match.id}'}),
     ].join('\n');
     unawaited(SharePlus.instance.share(ShareParams(text: summary)));
   }
@@ -232,9 +309,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final bool requested = store.contactRequested(match.id);
     final bool proposed = store.hasProposed(match.id);
     final bool incoming = store.incomingProposal(match.id)?.isPending ?? false;
+    final bool waiting = store.isWaitingForTheirRoom(match.id) || store.chatWaitUntil(match.id) != null;
+    final bool fresh = !incoming && !shared && !approved && !requested && !proposed && !waiting;
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
+      // Read the profile first; the proposal waits at the bottom the whole way.
+      bottomNavigationBar: fresh ? _ProposalBar(store: store, onSend: () => _sendProposal(match)) : null,
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(
@@ -271,91 +351,94 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: <Widget>[
-          _buildCarousel(match),
-          _buildHeader(match),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
+      body: _buildBody(
+        match,
+        store: store,
+        shared: shared,
+        approved: approved,
+        requested: requested,
+        proposed: proposed,
+        incoming: incoming,
+        fresh: fresh,
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    MatchProfile match, {
+    required AppStore store,
+    required bool shared,
+    required bool approved,
+    required bool requested,
+    required bool proposed,
+    required bool incoming,
+    required bool fresh,
+  }) {
+    final List<_Section> sections = _sections(match, store: store);
+    _sectionOrder = <String>[for (final _Section x in sections) x.id];
+    final List<Widget> steps = <Widget>[
+      Text(tr('Your next step'), style: AppTheme.serif(21, color: AppTheme.night)),
+      const SizedBox(height: 12),
+      ..._buildSteps(
+        match,
+        store: store,
+        shared: shared,
+        approved: approved,
+        requested: requested,
+        proposed: proposed,
+        incoming: incoming,
+      ),
+    ];
+    return CustomScrollView(
+      controller: _scroll,
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: _buildCarousel(match)),
+        SliverToBoxAdapter(child: _buildHeader(match)),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _TabsHeader(
+            height: _tabsHeight,
+            child: _buildTabs(sections),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 26),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(tr('Your next step'), style: AppTheme.serif(21, color: AppTheme.night)),
-                const SizedBox(height: 12),
-                ..._buildSteps(
-                  match,
-                  store: store,
-                  shared: shared,
-                  approved: approved,
-                  requested: requested,
-                  proposed: proposed,
-                  incoming: incoming,
-                ),
-                const SizedBox(height: 26),
+                // Something to do now (answer, chat) comes before the reading.
+                if (!fresh) ...<Widget>[...steps, const SizedBox(height: 22)],
                 if (shared) ...<Widget>[
                   _ContactCard(match: match),
                   const SizedBox(height: 18),
                 ],
-                if (match.photosHidden) ...<Widget>[
+                if (match.photosHidden || match.photosMasked) ...<Widget>[
                   InfoBanner(
-                    icon: Icons.visibility_off_outlined,
+                    key: const Key('detail_masked_note'),
+                    icon: Icons.blur_on_rounded,
                     variant: InfoVariant.info,
-                    text: tr('This member shares photos after you match.'),
+                    text: match.photosMasked
+                        ? tr('This member masks their photos. They become clear after you match.')
+                        : tr('This member shares photos after you match.'),
                   ),
                   const SizedBox(height: 14),
                 ],
-                _WhatWasChecked(match: match),
-                const SizedBox(height: 18),
-                SectionHeader(
-                  tr('Biodata Snapshot'),
-                  subtitle: tr('Key details'),
-                ),
-                const SizedBox(height: 12),
-                _demGrid(<(String, String)>[
-                  ('Age', trArgs('{age} years', <String, Object>{'age': match.age})),
-                  (tr('Height'), match.height),
-                  ('Education', match.education),
-                  ('University', match.university),
-                  (tr('Marital Status'), match.maritalStatus),
-                  ('Location', match.location),
-                  (tr('Profession'), match.employer),
-                  ('Sect', match.sect),
-                  ('Caste', tr(match.caste)),
-                  (tr('Children'), match.children),
-                ].where(((String, String) c) => c.$2.isNotEmpty).toList()),
-                const SizedBox(height: 22),
-                if (match.religiousPractices.isNotEmpty) ...<Widget>[
-                  SectionLabel(tr('Faith Practice')),
-                  const SizedBox(height: 10),
-                  _PracticeCard(practices: match.religiousPractices),
-                  const SizedBox(height: 22),
+                for (final _Section section in sections) ...<Widget>[
+                  _ProfileSection(
+                    key: _sectionKeys.putIfAbsent(section.id, GlobalKey.new),
+                    id: section.id,
+                    title: section.title,
+                    icon: section.icon,
+                    trailing: section.trailing,
+                    children: section.children,
+                  ),
+                  const SizedBox(height: 18),
                 ],
-                if (match.aboutMe.isNotEmpty) ...<Widget>[
-                  SectionHeader(tr('About Me')),
-                  const SizedBox(height: 8),
-                  Text(match.aboutMe, style: AppTheme.bodyLarge),
-                  const SizedBox(height: 22),
+                if (AppConfig.guardianFeatures) ...<Widget>[
+                  _GuardianCard(match: match),
+                  const SizedBox(height: 14),
                 ],
-                if (match.languages.isNotEmpty) SectionHeader(tr('Languages & Interests')),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final String language in match.languages.split(','))
-                      TagChip(language.trim()),
-                    for (final String hobby in match.hobbies)
-                      TagChip(
-                        hobby,
-                        icon: Icons.interests_outlined,
-                        selected: true,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                if (AppConfig.guardianFeatures) _GuardianCard(match: match),
-                const SizedBox(height: 14),
                 InfoBanner(
                   icon: shared
                       ? Icons.chat_bubble_outline_rounded
@@ -368,12 +451,226 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       : tr('Contact details stay private until both sides '
                             'agree.'),
                 ),
+                if (fresh) ...<Widget>[const SizedBox(height: 26), ...steps],
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabs(List<_Section> sections) {
+    final String active = _activeSection ?? (sections.isEmpty ? '' : sections.first.id);
+    // Every tab is built, so the lit one can always be scrolled into view.
+    return SingleChildScrollView(
+      key: const Key('detail_tabs'),
+      controller: _tabScroll,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final _Section section in sections) ...<Widget>[
+            _SectionTab(
+              key: _tabKeys.putIfAbsent(section.id, GlobalKey.new),
+              id: section.id,
+              label: section.tab,
+              selected: section.id == active,
+              onTap: () => _jumpTo(section.id),
+            ),
+            if (section != sections.last) const SizedBox(width: 8),
+          ],
         ],
       ),
     );
+  }
+
+  /// "2", "None" or "5 or more", in the app's language. Empty when not given.
+  static String _siblingCount(String value) => switch (value) {
+        '' => '',
+        '0' => tr('None'),
+        _ => tr(value),
+      };
+
+  /// The profile, a section at a time. A section with nothing to show is left out.
+  List<_Section> _sections(MatchProfile match, {required AppStore store}) {
+    String v(String value) => value.trim().isEmpty ? '' : tr(value.trim());
+    final String uni = match.university.trim();
+    final bool uniRepeats = uni.isEmpty || match.education.contains(uni);
+    final List<_Section> all = <_Section>[
+      _Section(
+        id: 'about',
+        tab: tr('About'),
+        title: tr('About'),
+        icon: Icons.person_outline_rounded,
+        children: <Widget>[
+          // The quiz belongs to the chat, so the fit shows only once you are matched.
+          if (match.personality != null && store.isApproved(match.id))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: PersonalityFitCard(
+                theirs: match.personality!,
+                mine: store.personality,
+                name: match.firstName,
+                onTakeQuiz: () => context.push(AppRoutes.personality),
+              ),
+            ),
+          if (match.aboutMe.isNotEmpty) _Paragraph(match.aboutMe),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.cake_outlined, tr('Age'), match.age > 0 ? trArgs('{age} years', <String, Object>{'age': match.age}) : ''),
+            (Icons.height_rounded, tr('Height'), match.height),
+            (Icons.favorite_border_rounded, tr('Marital status'), v(match.maritalStatus)),
+            (Icons.child_care_outlined, tr('Children'), v(match.children)),
+            (Icons.home_outlined, tr('Permanent address'), match.location),
+            (Icons.location_on_outlined, tr('Current address'), match.currentAddress),
+            (Icons.public_rounded, tr('Country'), v(match.nationality)),
+            (Icons.translate_rounded, tr('Language'), match.languages),
+            (Icons.edit_note_rounded, tr('Profile made by'), match.isSelfManaged ? tr('Themselves') : tr('Their family')),
+          ]),
+        ],
+      ),
+      _Section(
+        id: 'education',
+        tab: tr('Education'),
+        title: tr('Education & career'),
+        icon: Icons.school_outlined,
+        trailing: uni.isEmpty ? null : UniversityBadge(university: uni, size: 34),
+        children: <Widget>[
+          ..._facts(<(IconData, String, String)>[
+            (Icons.school_outlined, tr('Qualification'), match.education),
+            (Icons.workspace_premium_outlined, tr('Degree level'), v(match.degreeLevel)),
+            (Icons.account_balance_outlined, tr('University'), uniRepeats ? '' : uni),
+            (Icons.menu_book_outlined, tr('Studies'), v(match.educationStatus)),
+            (Icons.event_outlined, tr('Graduation year'), match.graduationYear),
+            (Icons.work_outline_rounded, tr('Profession'), match.profession),
+            (Icons.category_outlined, tr('Field'), v(match.professionField)),
+            (Icons.business_outlined, tr('Works at'), match.employer),
+            (Icons.badge_outlined, tr('Work'), v(match.employmentStatus)),
+          ]),
+          if (match.careerDescription.isNotEmpty) _Paragraph(match.careerDescription, afterFacts: true),
+        ],
+      ),
+      _Section(
+        id: 'religion',
+        tab: tr('Religion'),
+        title: tr('Religion & deen'),
+        icon: Icons.mosque_outlined,
+        children: <Widget>[
+          ..._facts(<(IconData, String, String)>[
+            (Icons.mosque_outlined, tr('Sect'), v(match.sect)),
+            (Icons.menu_book_outlined, tr('School of thought'), v(match.madhab)),
+            (Icons.schedule_rounded, tr('Prayer'), v(match.prayer)),
+            (Icons.groups_outlined, tr('Caste'), v(match.caste)),
+          ]),
+          if (match.faithTags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[for (final String tag in match.faithTags) TagChip(tr(tag))],
+              ),
+            ),
+          if (match.religiousPractices.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _Practices(practices: match.religiousPractices),
+            ),
+        ],
+      ),
+      _Section(
+        id: 'marriage',
+        tab: tr('Marriage'),
+        title: tr('Marriage plans'),
+        icon: Icons.favorite_outline_rounded,
+        children: _facts(<(IconData, String, String)>[
+          (Icons.event_available_outlined, tr('Wants to marry'), v(match.marriageReadiness)),
+          (Icons.luggage_outlined, tr('Relocation'), v(match.relocation)),
+        ]),
+      ),
+      _Section(
+        id: 'family',
+        tab: tr('Family'),
+        title: tr('Family'),
+        icon: Icons.family_restroom_rounded,
+        children: <Widget>[
+          ..._facts(<(IconData, String, String)>[
+            (Icons.home_outlined, tr('Family type'), v(match.familyType)),
+            (Icons.history_edu_outlined, tr('Background'), v(match.familyBackground)),
+            (Icons.volunteer_activism_outlined, tr('Values'), v(match.familyValues)),
+            (Icons.home_work_outlined, tr('Family lives in'), match.familyLocation),
+            (Icons.man_outlined, tr('Brothers'), _siblingCount(match.brothers)),
+            (Icons.woman_outlined, tr('Sisters'), _siblingCount(match.sisters)),
+            // Older profiles gave one answer for both.
+            if (match.brothers.isEmpty && match.sisters.isEmpty)
+              (Icons.people_outline_rounded, tr('Siblings'), match.siblings),
+            if (AppConfig.guardianFeatures && match.waliName.isNotEmpty)
+              (Icons.shield_outlined, tr('Wali'), '${match.waliName} · ${match.waliRelation}'),
+          ]),
+          if (!match.familyShared)
+            _Note(
+              key: const Key('family_after_match'),
+              icon: Icons.lock_outline_rounded,
+              text: tr('Family details are shared once you both match.'),
+            ),
+        ],
+      ),
+      _Section(
+        id: 'interests',
+        tab: tr('Interests'),
+        title: tr('Interests and lifestyle'),
+        icon: Icons.interests_outlined,
+        children: <Widget>[
+          if (match.hobbies.isNotEmpty)
+            Wrap(
+              key: const Key('profile_interests'),
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final String hobby in match.hobbies) TagChip(tr(hobby), icon: Icons.interests_outlined, selected: true),
+              ],
+            ),
+          if (match.hobbies.isNotEmpty && (match.smoking.isNotEmpty || match.fitness.isNotEmpty))
+            const SizedBox(height: 12),
+          ..._facts(<(IconData, String, String)>[
+            (Icons.smoke_free_rounded, tr('Smoking'), v(match.smoking)),
+            (Icons.fitness_center_rounded, tr('Fitness'), v(match.fitness)),
+          ]),
+        ],
+      ),
+      _Section(
+        id: 'trust',
+        tab: tr('Trust'),
+        title: tr('Trust & safety'),
+        icon: Icons.verified_user_outlined,
+        children: <Widget>[
+          _WhatWasChecked(match: match),
+          ..._facts(<(IconData, String, String)>[
+            (
+              Icons.access_time_rounded,
+              tr('Last active'),
+              match.activeNow
+                  ? tr('Active now')
+                  : match.activeDaysAgo == null
+                      ? ''
+                      : match.activeDaysAgo == 0
+                          ? tr('Active today')
+                          : trArgs('Active {count}d ago', <String, Object>{'count': match.activeDaysAgo!}),
+            ),
+            (Icons.chat_bubble_outline_rounded, tr('Replies'), match.replyRate > 0 ? trArgs('{rate}% of the time', <String, Object>{'rate': match.replyRate}) : ''),
+          ]),
+        ],
+      ),
+    ];
+    return <_Section>[for (final _Section x in all) if (x.children.isNotEmpty) x];
+  }
+
+  /// Icon, label and value tiles, leaving out the empty ones.
+  List<Widget> _facts(List<(IconData, String, String)> rows) {
+    final List<(IconData, String, String)> filled =
+        rows.where(((IconData, String, String) r) => r.$3.trim().isNotEmpty).toList();
+    return <Widget>[if (filled.isNotEmpty) _FactGrid(filled)];
   }
 
   // ─── Photo carousel (1/2 counter · quote overlay · dots) ─────────────────
@@ -381,55 +678,53 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final List<String> photos = match.photos.isEmpty ? <String>[match.imageUrl] : match.photos;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-      child: ArchFrame(
-        bottomRadius: 24,
-        borderColor: AppTheme.goldAccent,
-        child: AspectRatio(
-          aspectRatio: 0.84,
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child: PageView.builder(
-                  controller: _photoController,
-                  onPageChanged: (int i) => setState(() => _photoIndex = i),
-                  itemCount: photos.length,
-                  itemBuilder: (BuildContext context, int i) => _PhotoSlide(
-                    match: match,
-                    url: photos[i],
-                    slideKey: i == 0 ? Key('photo_${match.id}') : null,
-                    showQuote: i == 0,
-                    onOpen: () => _openPhoto(match, photos[i]),
+      child: Stack(
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: AspectRatio(
+              aspectRatio: 0.84,
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fill(
+                    child: PageView.builder(
+                      controller: _photoController,
+                      onPageChanged: (int i) => setState(() => _photoIndex = i),
+                      itemCount: photos.length,
+                      itemBuilder: (BuildContext context, int i) => _PhotoSlide(
+                        match: match,
+                        url: photos[i],
+                        slideKey: i == 0 ? Key('photo_${match.id}') : null,
+                        showQuote: i == 0,
+                        onOpen: () => _openPhoto(match, photos[i]),
+                      ),
+                    ),
                   ),
-                ),
+                  // One line for each photo; the open one is bright.
+                  if (photos.length > 1)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 14,
+                      child: Semantics(
+                        key: const Key('photo_position'),
+                        label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
+                        child: Row(
+                          children: <Widget>[
+                            for (int i = 0; i < photos.length; i++) ...<Widget>[
+                              if (i > 0) const SizedBox(width: 4),
+                              Expanded(child: _PhotoLine(key: Key('photo_line_$i'), active: i == _photoIndex)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              Positioned(
-                bottom: 12,
-                right: 12,
-                child: Semantics(
-                  key: const Key('photo_position'),
-                  label: trArgs('Photo {n} of {total}', <String, Object>{'n': _photoIndex + 1, 'total': photos.length}),
-                  child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: AppTheme.night.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (int i = 0; i < photos.length; i++) ...<Widget>[
-                        if (i > 0) const SizedBox(width: 5),
-                        _CarouselDot(active: _photoIndex == i),
-                      ],
-                    ],
-                  ),
-                ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Positioned(left: 12, top: 12, child: UniversityBadge(university: match.university, size: 54)),
+        ],
       ),
     );
   }
@@ -447,13 +742,17 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 child: Text.rich(
                   TextSpan(children: <InlineSpan>[
                     TextSpan(text: match.name),
-                    TextSpan(text: '  ${match.age}', style: AppTheme.serif(26, color: AppTheme.rose)),
+                    TextSpan(text: '  ${match.age}', style: AppTheme.serif(26, color: AppTheme.brand)),
                   ]),
                   style: AppTheme.serif(28, color: AppTheme.night, height: 1.1),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (match.isPremium) ...<Widget>[
+                const SizedBox(width: 8),
+                const PremiumBadge(key: Key('detail_premium')),
+              ],
               const SizedBox(width: 10),
               Material(
                 color: Colors.white,
@@ -480,14 +779,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               ),
             ],
           ),
-          if (match.activeDaysAgo != null) ...<Widget>[
-            const SizedBox(height: 5),
-            Text(
-              match.activeDaysAgo == 0 ? tr('Active today') : trArgs('Active {count}d ago', <String, Object>{'count': match.activeDaysAgo!}),
-              style: _t(12, FontWeight.w600, AppTheme.slate500),
-            ),
-          ],
-          const SizedBox(height: 7),
+          const SizedBox(height: 8),
           Row(
             children: <Widget>[
               const Icon(
@@ -506,20 +798,25 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               ),
             ],
           ),
-          if (match.isNew || match.isSelfManaged) ...<Widget>[
-            const SizedBox(height: 9),
-            Row(
+          if (match.isNew || match.isSelfManaged || match.activeDaysAgo != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: <Widget>[
-                if (match.isNew) ...<Widget>[
-                  _CoverPill(tr('New profile'), highlight: true),
-                  const SizedBox(width: 6),
-                ],
-                if (match.isSelfManaged)
-                  const _CoverPill('Self-managed'),
+                if (match.isNew) _CoverPill(tr('New profile'), highlight: true),
+                if (match.isSelfManaged) _CoverPill(tr('Self-managed')),
+                if (match.activeDaysAgo != null)
+                  _CoverPill(
+                    match.activeDaysAgo == 0
+                        ? tr('Active today')
+                        : trArgs('Active {count}d ago', <String, Object>{'count': match.activeDaysAgo!}),
+                    dot: match.activeDaysAgo! <= 2,
+                  ),
               ],
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Divider(height: 1, color: AppTheme.slate200.withValues(alpha: 0.7)),
         ],
       ),
@@ -544,12 +841,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           subtitle: tr('They sent you a proposal'),
           icon: Icons.check_rounded,
           onTap: () {
-            if (store.acceptProposal(match.id)) {
-              showWaliSnack(
-                context,
-                tr('Proposal accepted — you are matched, barakallahu feekum'),
-              );
+            if (!store.acceptProposal(match.id)) {
+              if (store.chatLimitReached) unawaited(showChatLimitSheet(context));
+              return;
             }
+            showWaliSnack(
+              context,
+              tr('Proposal accepted — you are matched, barakallahu feekum'),
+            );
           },
         ),
         const SizedBox(height: 10),
@@ -609,6 +908,23 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         ),
       ];
     }
+    final DateTime? waitUntil = store.chatWaitUntil(match.id);
+    if (waitUntil != null || store.isWaitingForTheirRoom(match.id)) {
+      final bool mine = waitUntil != null && !store.isWaitingForTheirRoom(match.id);
+      return <Widget>[
+        _StepButton(
+          key: const Key('detail_waiting_room'),
+          title: mine ? tr('They said yes') : tr('Accepted'),
+          subtitle: mine
+              ? tr('End one of your conversations to start this one')
+              : trArgs('The chat opens once {name} makes room', <String, Object>{'name': match.firstName}),
+          icon: Icons.hourglass_top_rounded,
+          muted: !mine,
+          chevron: mine,
+          onTap: mine ? () => showChatLimitSheet(context) : () {},
+        ),
+      ];
+    }
     if (requested) {
       return <Widget>[
         Container(
@@ -657,13 +973,23 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           onTap: () => context.push(AppRoutes.chat(match.id)),
         ),
         const SizedBox(height: 10),
-        PositiveOutlinedButton(
-          key: const Key('detail_request_contact'),
-          label: tr('Ask for their number · 1 credit'),
-          icon: Icons.phone_in_talk_outlined,
-          gold: true,
-          onPressed: () => _requestContact(match),
-        ),
+        if (store.waliWait(match.id) case final WaliWait wait)
+          Text(
+            wait == WaliWait.mine
+                ? tr('You can ask for their number once your wali joins the chat.')
+                : trArgs("You can ask for a number once {name}'s wali joins the chat.",
+                    <String, Object>{'name': match.firstName}),
+            key: const Key('detail_contact_wali'),
+            style: AppTheme.bodySmall,
+          )
+        else
+          PositiveOutlinedButton(
+            key: const Key('detail_request_contact'),
+            label: tr('Ask for their number · 1 credit'),
+            icon: Icons.phone_in_talk_outlined,
+            gold: true,
+            onPressed: () => _requestContact(match),
+          ),
       ];
     }
     if (proposed) {
@@ -681,97 +1007,306 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             icon: Icons.favorite_rounded,
           ),
         ),
-        const SizedBox(height: 10),
-        PositiveOutlinedButton(
-          key: const Key('detail_request_contact'),
-          label: tr('Ask for their number · 1 credit'),
-          icon: Icons.phone_in_talk_outlined,
-          gold: true,
-          onPressed: () => _requestContact(match),
-        ),
       ];
     }
+    // The proposal itself sits in the bar at the bottom of the screen. A number
+    // can be asked for only once a proposal is accepted.
     return <Widget>[
-      _StepButton(
-        key: const Key('detail_intro'),
-        title: tr('Send Proposal'),
-        subtitle: tr('Share your interest'),
-        icon: Icons.favorite_rounded,
-        onTap: () => _sendProposal(match),
-      ),
-      const SizedBox(height: 10),
-      PositiveOutlinedButton(
-        key: const Key('detail_request_contact'),
-        label: tr('Ask for their number · 1 credit'),
-        icon: Icons.phone_in_talk_outlined,
-        gold: true,
-        onPressed: () => _requestContact(match),
-      ),
-      const SizedBox(height: 10),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Icon(Icons.favorite_rounded, size: 11, color: AppTheme.slate400),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              trArgs(
-                '{left} of {limit} proposals left today · {credits} gold credits',
-                <String, Object>{
-                  'left': store.proposalsLeft,
-                  'limit': store.dailyProposalLimit,
-                  'credits': store.contactCredits,
-                },
-              ),
-              style: _t(10.5, FontWeight.w600, AppTheme.slate500),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-      Center(
-        child: TextButton.icon(
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
           key: const Key('detail_incompatible'),
           onPressed: () => _markIncompatible(match),
-          icon: const Icon(Icons.close_rounded, size: 16),
-          label: Text(
-            tr('Not a fit — hide from deck'),
-            style: _t(12, FontWeight.w700, AppTheme.slate500),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            foregroundColor: AppTheme.danger,
+            backgroundColor: AppTheme.dangerBg,
+            side: BorderSide(color: AppTheme.danger.withValues(alpha: 0.45)),
+            shape: const StadiumBorder(),
           ),
+          icon: const Icon(Icons.close_rounded, size: 18),
+          label: Text(tr('Not a fit — hide from deck'), style: _t(14, FontWeight.w700, AppTheme.danger)),
         ),
       ),
     ];
   }
+}
 
-  Widget _demGrid(List<(String, String)> cells) {
-    return Column(
-      children: <Widget>[
-        for (int i = 0; i < cells.length; i += 2)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Expanded(
-                    child: InfoTile(label: cells[i].$1, value: cells[i].$2),
-                  ),
-                  const SizedBox(width: 10),
-                  if (i + 1 < cells.length)
-                    Expanded(
-                      child: InfoTile(
-                        label: cells[i + 1].$1,
-                        value: cells[i + 1].$2,
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                ],
+/// One part of the profile, with its tab.
+class _Section {
+  const _Section({
+    required this.id,
+    required this.tab,
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.trailing,
+  });
+
+  final String id;
+  final String tab;
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+  final Widget? trailing;
+}
+
+/// Keeps the section tabs under the app bar while the profile scrolls.
+class _TabsHeader extends SliverPersistentHeaderDelegate {
+  _TabsHeader({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final bool stuck = shrinkOffset > 0 || overlapsContent;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: AppTheme.paper,
+        boxShadow: stuck
+            ? <BoxShadow>[BoxShadow(color: AppTheme.night.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))]
+            : const <BoxShadow>[],
+      ),
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_TabsHeader old) => true;
+}
+
+class _SectionTab extends StatelessWidget {
+  const _SectionTab({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String id;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        key: Key('detail_tab_$id'),
+        color: selected ? AppTheme.brand : Colors.white,
+        shape: StadiumBorder(side: BorderSide(color: selected ? AppTheme.brand : AppTheme.slate200)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Center(
+              child: Text(
+                label,
+                style: _t(13, FontWeight.w700, selected ? Colors.white : AppTheme.slate700),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A titled card for one section of the profile.
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({
+    super.key,
+    required this.id,
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.trailing,
+  });
+
+  final String id;
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      key: Key('detail_section_$id'),
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(color: AppTheme.brandSoft, shape: BoxShape.circle),
+                child: Icon(icon, size: 18, color: AppTheme.brand),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: AppTheme.serif(19, color: AppTheme.night))),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// A section's details as tiles: two short ones to a row, a long one on its
+/// own, so the page reads at a glance instead of as a long list.
+class _FactGrid extends StatelessWidget {
+  const _FactGrid(this.facts);
+
+  final List<(IconData, String, String)> facts;
+
+  static const double _gap = 10;
+
+  /// Fits half a row without crowding.
+  static bool _short((IconData, String, String) f) => f.$3.length <= 18 && f.$2.length <= 18;
+
+  @override
+  Widget build(BuildContext context) {
+    // In their own order: two short ones side by side, anything else on its own.
+    final List<Widget> rows = <Widget>[];
+    for (int i = 0; i < facts.length; i++) {
+      if (_short(facts[i]) && i + 1 < facts.length && _short(facts[i + 1])) {
+        rows.add(IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: _FactTile(facts[i])),
+              const SizedBox(width: _gap),
+              Expanded(child: _FactTile(facts[i + 1])),
+            ],
+          ),
+        ));
+        i++;
+      } else {
+        rows.add(_FactTile(facts[i]));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (int i = 0; i < rows.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: _gap),
+          rows[i],
+        ],
       ],
+    );
+  }
+}
+
+/// One detail: what it is above, the answer below.
+class _FactTile extends StatelessWidget {
+  const _FactTile(this.fact);
+
+  final (IconData, String, String) fact;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData icon, String label, String value) = fact;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.paper,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.slate100),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(icon, size: 15, color: AppTheme.brand),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: _t(11.5, FontWeight.w600, AppTheme.slate500),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(value, style: AppTheme.ts(14.5, FontWeight.w700, color: AppTheme.slate900, height: 1.3)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The member's own words, set apart from the details.
+class _Paragraph extends StatelessWidget {
+  const _Paragraph(this.text, {this.afterFacts = false});
+
+  final String text;
+
+  /// Placed below the tiles rather than above them.
+  final bool afterFacts;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(top: afterFacts ? 12 : 0, bottom: afterFacts ? 0 : 14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      decoration: BoxDecoration(
+        color: AppTheme.brandSoft.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Icon(Icons.format_quote_rounded, size: 22, color: AppTheme.brand),
+          const SizedBox(height: 2),
+          Text(text, style: AppTheme.ts(15, FontWeight.w500, color: AppTheme.slate800, height: 1.55)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({super.key, required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppTheme.slate100, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 18, color: AppTheme.slate500),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: _t(13, FontWeight.w600, AppTheme.slate600))),
+        ],
+      ),
     );
   }
 }
@@ -846,16 +1381,8 @@ class _PhotoSlide extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: <Widget>[
-                      const Expanded(child: _StorySegment(active: true)),
-                      const SizedBox(width: 4),
-                      const Expanded(child: _StorySegment()),
-                      const SizedBox(width: 4),
-                      const Expanded(child: _StorySegment()),
-                    ],
-                  ),
+                  // Room for the photo lines, which sit above every photo.
+                  const SizedBox(height: 15),
                 ],
               ),
             ),
@@ -865,9 +1392,9 @@ class _PhotoSlide extends StatelessWidget {
   }
 }
 
-/// Thin story-progress segment under the quote overlay.
-class _StorySegment extends StatelessWidget {
-  const _StorySegment({this.active = false});
+/// The thin line at the bottom of the photos that stands for one photo.
+class _PhotoLine extends StatelessWidget {
+  const _PhotoLine({super.key, required this.active});
 
   final bool active;
 
@@ -883,28 +1410,67 @@ class _StorySegment extends StatelessWidget {
   }
 }
 
-/// Carousel pagination dot.
-class _CarouselDot extends StatelessWidget {
-  const _CarouselDot({required this.active});
+/// Full-width stacked step button of the "Your next step" section.
+/// Stays at the bottom of a profile that has no proposal either way yet.
+class _ProposalBar extends StatelessWidget {
+  const _ProposalBar({required this.store, required this.onSend});
 
-  final bool active;
+  final AppStore store;
+  final VoidCallback onSend;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: active ? 6 : 5,
-      height: active ? 6 : 5,
+    return DecoratedBox(
+      key: const Key('detail_proposal_bar'),
       decoration: BoxDecoration(
-        color: active
-            ? AppTheme.moonlight
-            : Colors.white.withValues(alpha: 0.45),
-        shape: BoxShape.circle,
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: AppTheme.night.withValues(alpha: 0.10), blurRadius: 18, offset: const Offset(0, -4)),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('detail_intro'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    shape: const StadiumBorder(),
+                    elevation: 2,
+                    shadowColor: AppTheme.brand.withValues(alpha: 0.4),
+                    textStyle: AppTheme.ts(16, FontWeight.w700),
+                  ),
+                  onPressed: onSend,
+                  icon: const Icon(Icons.favorite_rounded, size: 20),
+                  label: Text(tr('Send proposal')),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                trArgs('{left} of {limit} proposals left today · {credits} gold credits', <String, Object>{
+                  'left': store.proposalsLeft,
+                  'limit': store.dailyProposalLimit,
+                  'credits': store.contactCredits,
+                }),
+                style: AppTheme.ts(11, FontWeight.w600, color: AppTheme.slate500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Full-width stacked step button of the "Your next step" section.
 class _StepButton extends StatelessWidget {
   const _StepButton({
     super.key,
@@ -1004,10 +1570,13 @@ class _StepButton extends StatelessWidget {
 
 /// Pill chip shown in the profile header.
 class _CoverPill extends StatelessWidget {
-  const _CoverPill(this.label, {this.highlight = false});
+  const _CoverPill(this.label, {this.highlight = false, this.dot = false});
 
   final String label;
   final bool highlight;
+
+  /// A small dot: active in the last few days.
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,13 +1591,26 @@ class _CoverPill extends StatelessWidget {
               : AppTheme.slate200,
         ),
       ),
-      child: Text(
-        label,
-        style: _t(
-          10.5,
-          FontWeight.w800,
-          highlight ? AppTheme.goldInk : AppTheme.slate700,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (dot) ...<Widget>[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(color: AppTheme.success, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: _t(
+              10.5,
+              FontWeight.w800,
+              highlight ? AppTheme.goldInk : AppTheme.slate700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1048,8 +1630,9 @@ class _WhatWasChecked extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    return Padding(
       key: const Key('what_was_checked'),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1124,11 +1707,15 @@ class _ContactCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          _ContactRow(
-            icon: Icons.phone_outlined,
-            label: tr('Phone'),
-            value: phone.isEmpty ? tr('Not available') : phone,
-          ),
+          // Without a number, the email they gave is shared instead.
+          if (phone.contains('@'))
+            _ContactRow(icon: Icons.mail_outline_rounded, label: tr('Email'), value: phone)
+          else
+            _ContactRow(
+              icon: Icons.phone_outlined,
+              label: tr('Phone'),
+              value: phone.isEmpty ? tr('Not available') : phone,
+            ),
           if (AppConfig.guardianFeatures) ...<Widget>[
             const SizedBox(height: 8),
             _ContactRow(
@@ -1178,14 +1765,15 @@ class _ContactRow extends StatelessWidget {
 }
 
 /// Bullet rows for the religious-practice list.
-class _PracticeCard extends StatelessWidget {
-  const _PracticeCard({required this.practices});
+class _Practices extends StatelessWidget {
+  const _Practices({required this.practices});
 
   final List<String> practices;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    return Padding(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

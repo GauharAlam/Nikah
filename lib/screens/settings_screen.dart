@@ -11,10 +11,10 @@ import '../app_router.dart';
 import '../config/app_config.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
-import '../models/partner_prefs.dart';
 import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../services/app_lock.dart';
+import '../services/photo_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_brand.dart';
@@ -22,7 +22,6 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_snacks.dart';
 import '../widgets/app_switch.dart';
-import '../widgets/partner_prefs_fields.dart';
 import '../widgets/picker_sheets.dart';
 
 /// Settings & privacy hub: notifications, modesty toggles, guardian
@@ -50,21 +49,13 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Settings & Privacy'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 60),
         children: <Widget>[
-          const SectionLabel('Matching'),
-          const SizedBox(height: 10),
-          SettingsTile(
-            key: const Key('settings_partner_prefs'),
-            icon: Icons.favorite_border_rounded,
-            title: tr('Partner preferences'),
-            subtitle: partnerPrefsSummary(store.profile?.partnerPrefs ?? const PartnerPrefs()),
-            onTap: () => context.push(AppRoutes.partnerPreferences),
-          ),
-          const SizedBox(height: 22),
+          // Partner preferences, Edit Biodata, Safety Centre and About, and the
+          // switches for the photo and the caste, live on the Me tab only, so
+          // each has one place.
           const SectionLabel('Notifications'),
           const SizedBox(height: 10),
           AppCard(
@@ -99,16 +90,6 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 20),
                 SwitchTile(
-                  key: const Key('photos_after_match_setting'),
-                  icon: Icons.visibility_off_outlined,
-                  title: tr('Show my photos only after we match'),
-                  subtitle: tr('Others see your details, but not your face'),
-                  value: store.profile?.photoPrivacy == 'matches',
-                  onChanged: (bool v) =>
-                      store.updatePrivacy(photoPrivacy: v ? 'matches' : 'everyone'),
-                ),
-                const Divider(height: 20),
-                SwitchTile(
                   key: const Key('pause_setting'),
                   icon: Icons.pause_circle_outline_rounded,
                   title: tr('Pause my profile'),
@@ -134,22 +115,25 @@ class SettingsScreen extends StatelessWidget {
                   value: AppLock.enabled(store.prefs),
                   onChanged: (bool v) => unawaited(_setLock(context, store, v)),
                 ),
+                if (store.nearbyEnabled) ...<Widget>[
+                  const Divider(height: 20),
+                  SwitchTile(
+                    key: const Key('nearby_setting'),
+                    icon: Icons.near_me_outlined,
+                    title: tr('Nearby discovery'),
+                    subtitle: tr('People who turn this on can find you by home city. Never GPS.'),
+                    value: store.profile?.nearbyOptIn ?? false,
+                    onChanged: (bool v) => store.updatePrivacy(nearbyOptIn: v),
+                  ),
+                ],
                 const Divider(height: 20),
                 SwitchTile(
-                  key: const Key('nearby_setting'),
-                  icon: Icons.near_me_outlined,
-                  title: tr('Nearby discovery'),
-                  subtitle: tr('People who turn this on can find you by home city. Never GPS.'),
-                  value: store.profile?.nearbyOptIn ?? false,
-                  onChanged: (bool v) => store.updatePrivacy(nearbyOptIn: v),
-                ),
-                const Divider(height: 20),
-                SwitchTile(
-                  icon: Icons.groups_outlined,
-                  title: tr('Show my caste'),
-                  subtitle: tr('Turn off to keep it private'),
-                  value: store.profile?.showCaste ?? true,
-                  onChanged: (bool v) => store.updatePrivacy(showCaste: v),
+                  key: const Key('show_online'),
+                  icon: Icons.circle_outlined,
+                  title: tr('Show when I am online'),
+                  subtitle: tr('Others see Live on your profile while you use the app'),
+                  value: store.profile?.showOnline ?? true,
+                  onChanged: (bool v) => store.updatePrivacy(showOnline: v),
                 ),
                 const Divider(height: 20),
                 SwitchTile(
@@ -218,26 +202,23 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           SettingsTile(
-            icon: Icons.shield_outlined,
-            title: tr('Safety Centre'),
-            subtitle: tr('Scams to watch for and how to report'),
-            onTap: () => context.push(AppRoutes.safety),
+            key: const Key('settings_login'),
+            icon: Icons.key_outlined,
+            title: tr('Email and password'),
+            subtitle: store.hasPassword ? store.loginEmail : tr('Not set yet'),
+            onTap: () => context.push(AppRoutes.settingsLogin),
           ),
           const SizedBox(height: 10),
-          SettingsTile(
-            icon: Icons.edit_outlined,
-            title: tr('Edit Biodata'),
-            subtitle: tr('Update your visible profile'),
-            onTap: () => context.push(AppRoutes.editProfile),
-          ),
-          const SizedBox(height: 10),
-          SettingsTile(
-            icon: Icons.info_outline_rounded,
-            title: tr('About Nikah'),
-            subtitle: tr('FAQs, guidelines & support'),
-            onTap: () => context.push(AppRoutes.about),
-          ),
-          const SizedBox(height: 26),
+          if (store.agentLink != null) ...<Widget>[
+            SettingsTile(
+              key: const Key('settings_agent'),
+              icon: Icons.diversity_1_rounded,
+              title: tr('What my agent sees'),
+              subtitle: store.agentLink!.name,
+              onTap: () => context.push(AppRoutes.agentShare),
+            ),
+            const SizedBox(height: 10),
+          ],
           SettingsTile(
             key: const Key('blocked_members'),
             icon: Icons.block_rounded,
@@ -251,7 +232,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.download_outlined,
             title: tr('Download my data'),
             subtitle: tr('A copy of what we hold about you'),
-            onTap: () => _export(context, store),
+            onTap: () => export(context, store),
           ),
           const SizedBox(height: 22),
           DangerButton(
@@ -265,7 +246,7 @@ class SettingsScreen extends StatelessWidget {
                 const NikahLogoMark(size: 40),
                 const SizedBox(height: 8),
                 Text(
-                  'Nikah · v1.0.0+1',
+                  'MyQalb · v${AppConfig.version}',
                   style: AppTheme.ts(11.5, FontWeight.w600,
                       color: AppTheme.slate400),
                 ),
@@ -277,11 +258,12 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  static Future<void> _export(BuildContext context, AppStore store) async {
+  /// Hands the member a file with everything the server holds about them.
+  static Future<void> export(BuildContext context, AppStore store) async {
     try {
       final String json = await store.exportData();
       final Directory dir = await getTemporaryDirectory();
-      final File file = File('${dir.path}/my-nikah-data.json');
+      final File file = File('${dir.path}/${PhotoStore.exportName}');
       await file.writeAsString(json);
       await SharePlus.instance.share(ShareParams(files: <XFile>[XFile(file.path)]));
     } on BackendException catch (e) {

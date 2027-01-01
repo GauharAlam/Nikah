@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
-import '../models/notification_item.dart' show NotificationType;
 import '../theme/app_theme.dart';
 
 /// Tinted info strip at the top of forms and portals.
@@ -27,7 +26,7 @@ class InfoBanner extends StatelessWidget {
       InfoVariant.success => (AppTheme.successBg, AppTheme.success),
       InfoVariant.warning => (AppTheme.warningBg, AppTheme.warning),
       InfoVariant.danger => (AppTheme.dangerBg, AppTheme.danger),
-      InfoVariant.gold => (AppTheme.gold, AppTheme.goldDeep),
+      InfoVariant.gold => (AppTheme.ivoryWarm, AppTheme.goldDeep),
       InfoVariant.info => (AppTheme.infoBg, AppTheme.info),
       InfoVariant.neutral => (AppTheme.slate100, AppTheme.slate700),
     };
@@ -139,60 +138,3 @@ class SettingsTile extends StatelessWidget {
     );
   }
 }
-
-/// Notification icon shown in AppBars with unread dot.
-class NotificationBell extends StatelessWidget {
-  const NotificationBell({super.key, required this.unread, this.onTap});
-
-  final int unread;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tr('Notifications'),
-      onPressed: onTap,
-      icon: Badge(
-        isLabelVisible: unread > 0,
-        label: Text('$unread'),
-        backgroundColor: AppTheme.danger,
-        textColor: Colors.white,
-        textStyle: const TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          fontFamily: AppTheme.fontFamily,
-        ),
-        offset: const Offset(3, -3),
-        child: const Icon(Icons.notifications_none_rounded, size: 24),
-      ),
-    );
-  }
-}
-
-/// Icon used by notification cards, colour-coded by [NotificationType].
-IconData notificationIcon(NotificationType type) => switch (type) {
-  NotificationType.match => Icons.person_search_outlined,
-  NotificationType.intro => Icons.handshake_outlined,
-  NotificationType.wali => Icons.verified_user_outlined,
-  NotificationType.chat => Icons.chat_bubble_outline_rounded,
-  NotificationType.milestone => Icons.celebration_outlined,
-  NotificationType.system => Icons.info_outline_rounded,
-};
-
-Color notificationColor(NotificationType type) => switch (type) {
-  NotificationType.match => AppTheme.infoBg,
-  NotificationType.intro => AppTheme.successBg,
-  NotificationType.wali => AppTheme.gold,
-  NotificationType.chat => AppTheme.midnight,
-  NotificationType.milestone => AppTheme.warningBg,
-  NotificationType.system => AppTheme.slate100,
-};
-
-Color notificationForegroundColor(NotificationType type) => switch (type) {
-  NotificationType.match => AppTheme.info,
-  NotificationType.intro => AppTheme.success,
-  NotificationType.wali => AppTheme.goldDeep,
-  NotificationType.chat => Colors.white,
-  NotificationType.milestone => AppTheme.warning,
-  NotificationType.system => AppTheme.slate700,
-};

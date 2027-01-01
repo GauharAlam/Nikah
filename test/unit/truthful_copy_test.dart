@@ -40,7 +40,7 @@ void main() {
   }
 
   test('the app carries its own logo, not the Flutter default', () {
-    for (final String name in <String>['nikah-logo', 'nikah-word-gold', 'nikah-word-midnight']) {
+    for (final String name in <String>['nikah-logo', 'nikah-word-light', 'nikah-word-dark']) {
       expect(File('assets/brand/$name.png').existsSync(), isTrue, reason: name);
     }
     const String res = 'android/app/src/main/res';
@@ -50,6 +50,11 @@ void main() {
       expect(File('$res/mipmap-$d/ic_launcher_foreground.png').existsSync(), isTrue, reason: d);
     }
     expect(File('$res/drawable/launch_background.xml').readAsStringSync(), contains('launch_logo'));
+  });
+
+  test('store builds always block screenshots', () {
+    // Test builds leave screenshots on for testers; the store build must not.
+    expect(File('tool/build_release.sh').readAsStringSync(), contains('--dart-define=BLOCK_SCREENSHOTS=true'));
   });
 
   test('fonts are bundled, not fetched while a member waits', () {

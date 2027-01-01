@@ -1,5 +1,28 @@
 # Deployment
 
+How to put things live: the server, the websites and the app.
+
+## The short version
+
+```sh
+npx --prefix functions firebase deploy --only firestore:indexes     # 1. new indexes first, then wait until they are ready
+npx --prefix functions firebase deploy --only firestore:rules,storage
+npx --prefix functions firebase deploy --only functions             # 2. the server
+npx --prefix functions firebase deploy --only hosting:admin         # 3. the websites, one at a time
+npx --prefix functions firebase deploy --only hosting:landing
+npx --prefix functions firebase deploy --only hosting:public
+```
+
+Run these from the main folder. The Firebase tool is installed inside `functions/`, so every command
+needs `--prefix functions`. A plain `npx firebase` fails there with "could not determine executable to run".
+
+4. The app comes last, see *Test builds for invited testers* and *Android release* below.
+
+**Nothing goes live by itself.** A commit or a push changes nothing for members. What waits to be deployed is in
+[OPEN_ITEMS.md](OPEN_ITEMS.md).
+
+## Where we are
+
 The production project `nikah-prod` exists and the backend is deployed to it (2026-11-14). The
 Play Store steps have not been done. First-time Firebase setup is in `SETUP.md`. What already ran
 is marked **Done** below, so a second environment can follow the same order.
@@ -21,9 +44,10 @@ Use one Firebase project per environment, and never share data between them.
 | Firebase project `nikah-prod` on Blaze, Android app registered, `google-services.json` added (git ignores it) | Done | You |
 | Debug SHA-1 and SHA-256 added. The release key's fingerprints still need adding | Partly done | You |
 | Phone and Google sign-in on, SMS limited to India, Firestore and Storage in `asia-south1` | Done | You |
-| Final name and id. The app is `Nikah`, id `com.gauharalam.nikah`, which cannot change after first publish | Please confirm | You |
+| Final name: **MyQalb**, one word | Done in the code. See [Changing the name to MyQalb](#changing-the-name-to-myqalb) | You |
+| Final app id. It is `com.gauharalam.nikah`, and cannot change after the first publish | Please confirm | You |
 | Terms, privacy policy, retention periods reviewed by a lawyer | Not done | You |
-| Launcher icon and logo | Done: two interlaced arches, drawn by `tool/brand/render_brand.py`. Landing artwork is still yours | You |
+| Launcher icon and logo | Done: the word qalb as a heart, drawn by `tool/brand/render_brand.py`. Landing artwork is still yours | You |
 | Owner of the admin website (`ADMIN_EMAILS`) | Done: set in `functions/.env.nikah-prod` | You |
 | Reviewers named, and a real support address | Not done. Reviewers are added on the admin website's Team page | You |
 | Real institution list and quota decisions | Not done | You |
@@ -31,11 +55,10 @@ Use one Firebase project per environment, and never share data between them.
 ## Backend
 
 ```sh
-npm install -g firebase-tools
-firebase login
-firebase use <project-id>
-(cd functions && npm ci)
-firebase deploy --only firestore,storage,functions,hosting
+(cd functions && npm ci)                        # also installs the Firebase tool
+npx --prefix functions firebase login
+npx --prefix functions firebase use <project-id>
+npx --prefix functions firebase deploy --only firestore,storage,functions,hosting
 ```
 
 What happened on the first deploy, so the next one goes faster:
@@ -44,8 +67,8 @@ What happened on the first deploy, so the next one goes faster:
   three event-triggered functions (`onMessageCreated`, `onNotificationCreated`,
   `onPlayNotification`) failed the first time with an Eventarc permission error, which is normal
   on a new project. Deploying just those three again a few minutes later worked.
-- The public website (`hosting:public`) was not deployed on purpose: its policies still carry
-  draft notices and `support@example.com`.
+- The public website (`hosting:public`) was not part of the first deploy. It is live now, for shared
+  links and the APK download, but its old policy pages still carry draft notices.
 
 Then, in the Google Cloud console:
 
@@ -117,10 +140,10 @@ shows "Plans are not available". To switch payments on:
 6. Real-time notifications: create the Pub/Sub topic `play-notifications`, give
    `google-play-developer-notifications@system.gserviceaccount.com` the Publisher role on it, and
    enter the topic in Play Console → Monetize → Monetization setup.
-7. **`config/app` already exists in production**, so add the new plan by hand in the Firestore
-   console: `products.nikah_quarterly = { kind: "subscription" }`. The app only offers plans listed
-   there.
-8. Deploy functions (`npx firebase deploy --only functions`) so the server knows `nikah_quarterly`.
+7. Open the admin website → **Products and universities** and check that every id above is listed.
+   Until an admin saves that page, the app and the server both use the list in the code
+   (`DEFAULT_PRODUCTS`), which has all of them. After it is saved, the app offers only what is
+   listed there.
 
 ## Websites
 
@@ -130,9 +153,9 @@ Three Firebase Hosting sites, mapped in `.firebaserc`:
 |---|---|---|---|
 | `landing` | https://nikah-landing.web.app | `landing/` (built into `landing/dist`) | Live since 2026-11-15. Marketing pages, plus the **privacy policy, terms and account deletion page**, published as marked drafts |
 | `admin` | https://nikah-prod-admin.web.app | `admin/` (built into `admin/dist`) | Live since 2026-11-15. Staff only |
-| `public` | https://nikah-prod.web.app | `public/` | Not deployed. Its legal pages are superseded by `landing/` |
+| `public` | https://nikah-prod.web.app | `public/` | Live. Shared profile links (`/p/`), invites (`/ref/`) and the APK download. Its legal pages are superseded by `landing/` |
 
-Deploy one at a time, only when you mean to: `npx firebase deploy --only hosting:landing`.
+Deploy one at a time, only when you mean to: `npx --prefix functions firebase deploy --only hosting:landing`.
 
 **Legal pages now live on the landing site.** Use these addresses for Google Play (privacy policy and
 account deletion) and in release builds:
@@ -148,11 +171,11 @@ every "To be confirmed" item is filled, and the draft notices are removed. For t
 sign people in, add `nikah-landing.web.app` under Firebase Authentication → Settings → Authorized
 domains.
 
-The steps below were written for `public/` and still apply if it is ever deployed:
+To finish the old pages in `public/` (or delete them and keep only the links):
 
 1. Have a lawyer review `privacy.html` and `terms.html`, fill every `[bracketed]` item, and remove
    the `draft-notice` paragraph from each.
-2. Replace `support@example.com` everywhere with the real address.
+2. The support address is the same as on the landing website. If it changes, change it in both places.
 3. Put the Play app signing SHA-256 (Play Console → Setup → App signing) in
    `public/.well-known/assetlinks.json`.
 4. In Firebase Authentication, add the hosting domain to the authorised domains, so the deletion
@@ -162,13 +185,57 @@ The steps below were written for `public/` and still apply if it is ever deploye
 `tool/build_release.sh` refuses to build while any of the public files still has a draft notice
 or a placeholder.
 
-App Links also need an intent filter for the final domain in `AndroidManifest.xml`, with
-`android:autoVerify="true"`. It is not added yet, because the domain is not known.
+App Links: `AndroidManifest.xml` already has the intent filter for `https://nikah-prod.web.app/p/`, with
+`android:autoVerify="true"`. Only step 3 is missing, so for now a tap on a link opens the web page, and its
+button opens the app.
+
+### Our own domain
+
+`myqalbapp.com` was bought at Hostinger on 1 January 2027. Its DNS records are changed there, never the nameservers.
+
+| Address | Firebase Hosting site | Record at Hostinger | Status |
+|---|---|---|---|
+| `myqalbapp.com` | `nikah-landing` | A `@` → `199.36.158.100`, TXT `@` → `hosting-site=nikah-landing` | Opens since 2 January 2027 |
+| `admin.myqalbapp.com` | `nikah-prod-admin` | CNAME `admin` → `nikah-prod-admin.web.app` | Opens since 2 January 2027 |
+| `www.myqalbapp.com` | `nikah-landing` | CNAME `www` → `nikah-landing.web.app` | Live |
+
+- All three are in Firebase → Authentication → Settings → **Authorised domains**. Without that, Google sign-in and the
+  password email do not work there, nor does sign-in on *Delete your account*.
+- The `web.app` addresses keep working. The app's share links still use `nikah-prod.web.app`.
+- The preview picture of a shared link comes from `site` in [build.mjs](../landing/build.mjs), which is `https://myqalbapp.com`.
+
+### Changing the name to MyQalb
+
+The app, websites, admin, notifications and docs say MyQalb in the code. These are changed by hand, in the consoles:
+
+1. Firebase → Project settings → General → **Public-facing name**: `MyQalb`. Sign-in emails use it.
+2. Firebase → Authentication → **Templates**: the sender name, and later the sender address on `myqalbapp.com`.
+3. Google Cloud → Google Auth Platform → **Branding**: the app name people see when they sign in with Google.
+4. **The app id,** before the first Play Store release. A new id needs a new Android app in Firebase, a new
+   `google-services.json`, and everyone who tests the app installs it again.
 
 ## Admin website
 
 The staff website is in `admin/`. Setup, roles and deployment are in `admin/README.md`. Owners are
 set with `ADMIN_EMAILS` in `functions/.env.nikah-prod`, so no service account key is needed.
+
+Staff can also use a password: see the next section. Until it is switched on, Google works as before, and the password
+form says it is not switched on.
+
+## Email and password
+
+For members and for staff. In this order:
+
+1. Deploy the **rules and all functions**. Every function checks the sign-in, so a function left behind would refuse members
+   who use a password. Do not skip this: the old rules and functions are safe, but they lock those members out.
+2. Firebase Console → Authentication → Sign-in method → **Email/Password** → on. Leave *Email link* off.
+3. Authentication → Settings → **User actions** → *Email enumeration protection* on. Do **not** untick *Enable create
+   (sign-up)*: new app members need it.
+4. Authentication → Settings → **Password policy** → require at least 10 characters.
+5. Authentication → Templates → **Email address verification** and **Password reset** → check the sender name and the
+   words. Send one to yourself and see if it lands in spam.
+6. Release the app (build 18). Try it on a real phone: join with an email, and add an email to a phone account.
+7. Admin website → Settings → **Email and password required** → on. From now on every member on build 18 sets them once.
 
 ## Reviewers (without the admin website)
 
@@ -190,18 +257,22 @@ Until the Play Store listing exists, share builds through **Firebase App Distrib
 
 ```sh
 flutter build apk --release --dart-define=BACKEND=firebase
-npx firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+npx --prefix functions firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
   --app <Android app id from google-services.json> --testers "a@gmail.com,b@gmail.com"
 ```
 
+**Build it alone.** `flutter test` and `make_screens.py` at the same time change a file the build needs, and it fails. An old APK then
+stays in the folder, so check the build number: `aapt2 dump badging <apk>`.
+
 Pass the real links, or the app shows `example.com` placeholders. **The first tester build
-(1.0.0 (1)) was built without them**, so its privacy, terms and support links point to example.com:
+(1.0.0 (1)) and build 16 were built without them**, so their privacy, terms and support links point to
+example.com. Before sharing, check that `strings` on `libapp.so` from the APK shows the real links:
 
 ```sh
 flutter build apk --release --dart-define=BACKEND=firebase \
   --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
   --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
-  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com \
+  --dart-define=SUPPORT_EMAIL=myqalbapp@gmail.com \
   --dart-define=APP_LINK=https://nikah-landing.web.app
 ```
 
@@ -254,6 +325,7 @@ Declare these in Play Data safety, and have them checked against the final priva
 | Phone number | Sign-in, contact sharing | Yes | Only on an accepted request |
 | Photos | Profile | Yes | By the member's setting |
 | Government ID, degree and work documents | Review | Yes | Never |
+| Live photo with its date, time and rough location | Verification | Yes | Never |
 | Messages | Conversations | Yes | With the match only |
 | Purchase history | Entitlement | Yes | Never |
 | Device token | Notifications | Yes | Never |
@@ -267,8 +339,8 @@ https://nikah-landing.web.app/delete-account, which Google Play requires.
 | Permission | Why |
 |---|---|
 | Internet | Everything |
-| Camera, photos | Profile photos and documents |
-| Coarse location, while in use | Suggesting a home city, only when the member taps it |
+| Camera, photos | Profile photos, documents and the live photo |
+| Coarse location, while in use | Suggesting a home city, only when the member taps it. And the place of a live photo |
 | Notifications | Push |
 | Biometric | Optional app lock |
 
@@ -325,10 +397,23 @@ Testers install from Firebase App Distribution. Anyone who signs up through the 
 flutter build apk --release --dart-define=BACKEND=firebase \
   --dart-define=PRIVACY_URL=https://nikah-landing.web.app/privacy \
   --dart-define=TERMS_URL=https://nikah-landing.web.app/terms \
-  --dart-define=SUPPORT_EMAIL=gauhar54995@gmail.com --dart-define=APP_LINK=https://nikah-landing.web.app
+  --dart-define=SUPPORT_EMAIL=myqalbapp@gmail.com --dart-define=APP_LINK=https://nikah-landing.web.app
 functions/node_modules/.bin/firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
   --app 1:725810090240:android:5ecf3ce9997f6729d923e5 --groups early-users --release-notes "..." --project nikah-prod
 ```
 
-Raise the build number in `pubspec.yaml` first, so phones install it as an update. The app is still
+These test builds allow screenshots, so testers can capture problems. Store builds from
+`tool/build_release.sh` block them (`--dart-define=BLOCK_SCREENSHOTS=true`); add that flag to a
+tester build too once screenshots should be blocked again.
+
+The same APK can also be downloaded by anyone from `https://nikah-prod.web.app/download/nikah.apk`:
+copy it to `public/download/nikah.apk` (kept out of git) and run
+`firebase deploy --only hosting:public`.
+
+**Shared profile links.** Sharing a profile adds `https://nikah-prod.web.app/p/<id>`. That page
+(`public/p.html`, rewritten from `/p/**`) shows nothing about the member: its *Open in MyQalb*
+button opens the app when installed, and the download otherwise. Tapping the link itself opens the
+app directly only once `public/.well-known/assetlinks.json` holds the app's signing fingerprint.
+
+Raise the build number in `pubspec.yaml` and `AppConfig.build` first, so phones install it as an update. The app is still
 signed with the debug key; create a release key before publishing on Google Play.

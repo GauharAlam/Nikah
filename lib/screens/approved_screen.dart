@@ -11,6 +11,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_images.dart';
 import '../widgets/how_to_use_sheet.dart';
+import '../widgets/icon_facts.dart';
 
 /// First screen after approval: the member's live card and a short pledge.
 class ApprovedScreen extends StatefulWidget {
@@ -41,8 +42,11 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
   }
 
   Future<void> _start(AppStore store) async {
-    await showHowToUseSheet(context, store);
-    if (mounted) store.acceptPledge();
+    await showHowToUseSheet(context, store, limitsOnly: true);
+    if (!mounted) return;
+    // The buttons are explained on the pages themselves, once.
+    store.startTips();
+    store.acceptPledge();
   }
 
   @override
@@ -50,7 +54,6 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
     final AppStore store = context.watch<AppStore>();
     final WardProfile? p = store.profile;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(22),
@@ -92,10 +95,9 @@ class _ApprovedScreenState extends State<ApprovedScreen> {
                                 style: AppTheme.ts(20, FontWeight.w800, color: Colors.white),
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                <String>[p?.profession ?? '', p?.city ?? '']
-                                    .where((String s) => s.isNotEmpty)
-                                    .join(' · '),
+                              IconFacts(
+                                <(IconData, String)>[(Icons.work_outline_rounded, p?.profession ?? ''), (Icons.place_outlined, p?.city ?? '')],
+                                color: Colors.white70,
                                 style: AppTheme.ts(13, FontWeight.w600, color: Colors.white70),
                               ),
                             ],

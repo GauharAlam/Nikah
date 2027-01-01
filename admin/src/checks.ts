@@ -33,8 +33,11 @@ export function profileFlags(
   const age = ageOf(draft.dateOfBirth, now);
   const name = typeof draft.fullName === 'string' ? draft.fullName.trim() : '';
 
+  // The same ages as `minAgeFor` in functions/src/rules.ts.
+  const least = draft.gender === 'male' ? 21 : 18;
   if (age !== null && age < 18) flags.push({ level: 'danger', text: `Under 18 (${age}). Must be rejected.` });
-  else if (age !== null && age < 21) flags.push({ level: 'warn', text: `Young: ${age} years old. Check the ID carefully.` });
+  else if (age !== null && age < least) flags.push({ level: 'danger', text: `A groom under 21 (${age}). Must be rejected.` });
+  else if (age !== null && age < least + 3) flags.push({ level: 'warn', text: `Young: ${age} years old. Check the ID carefully.` });
   else if (age !== null && age > 70) flags.push({ level: 'warn', text: `Age ${age} looks unlikely. Check the date of birth.` });
   if (PHONE.test(text)) flags.push({ level: 'danger', text: 'A phone number is written in their text. Contact goes through requests only.' });
   if (CONTACT.test(text)) flags.push({ level: 'danger', text: 'Links, emails or social handles in their text. A common way to move people off the app.' });
@@ -48,6 +51,7 @@ export function profileFlags(
   const id = context.documents.find((d) => d.type === 'name-proof');
   if (!id) flags.push({ level: 'warn', text: 'No government ID uploaded.' });
   else if (id.status === 'rejected') flags.push({ level: 'warn', text: 'Their government ID was rejected before.' });
+  if (!context.isEdit && !context.documents.some((d) => d.type === 'live-photo')) flags.push({ level: 'warn', text: 'No live photo.' });
   if (draft.managedBy === 'family' && !draft.subjectPhone) {
     flags.push({ level: 'warn', text: 'Made by family, without the person\'s own phone number.' });
   }

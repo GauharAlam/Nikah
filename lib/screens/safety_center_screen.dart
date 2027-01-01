@@ -33,7 +33,6 @@ class SafetyCenterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Safety Centre'))),
       body: ListView(
         padding: const EdgeInsets.all(18),

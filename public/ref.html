@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>You are invited to MyQalb</title>
+  <meta name="description" content="A friend invited you to MyQalb, a private, reviewed place to find a spouse.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .hero { text-align: center; padding: 28px 18px; }
+    .code {
+      display: inline-block; margin: 6px 0 4px; padding: 10px 22px; border-radius: 14px;
+      background: var(--brand-soft); color: var(--brand); font-size: 32px; font-weight: 800; letter-spacing: 6px;
+    }
+    .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; }
+    .steps li { counter-increment: step; position: relative; padding: 0 0 12px 40px; }
+    .steps li::before {
+      content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--brand); color: var(--on-brand); font-weight: 800; font-size: 14px; text-align: center; line-height: 28px;
+    }
+    a.button {
+      display: inline-block; margin-top: 10px; padding: 13px 22px; border-radius: 999px; background: var(--brand);
+      color: var(--on-brand); font-weight: 700; text-decoration: none;
+    }
+    .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .row button { border-radius: 999px; background: var(--card); color: var(--brand); border: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+  <header class="site">
+    <nav>
+      <a class="brand" href="/">MyQalb</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/delete-account">Delete account</a>
+    </nav>
+  </header>
+  <main>
+    <div class="card hero">
+      <h1>A friend invited you to MyQalb</h1>
+      <p class="muted">A private, reviewed place for educated Muslims to find a spouse, with family involved as far as you choose.</p>
+      <div id="has-code" hidden>
+        <p>Your invite code</p>
+        <div class="code" id="code"></div>
+        <div class="row">
+          <button type="button" id="copy">Copy code</button>
+        </div>
+        <p class="muted">You both get free contact credits once your profile is approved.</p>
+      </div>
+      <a class="button" href="/download/nikah.apk">Download the app for Android</a>
+    </div>
+
+    <div class="card">
+      <h2>How to use your invite</h2>
+      <ol class="steps">
+        <li>Install the app and sign in with Google or your mobile number.</li>
+        <li>While making your profile, enter the invite code when asked.</li>
+        <li>Once our team approves your profile, you and your friend both get free credits.</li>
+      </ol>
+    </div>
+  </main>
+  <footer>MyQalb is not on Google Play yet. The download is the same app our testers use.</footer>
+  <script>
+    // The code is the last part of the address: /ref/ABC234. Anything else is ignored.
+    (function () {
+      var match = location.pathname.match(/\/ref\/([A-Za-z0-9]{6})\/?$/);
+      if (!match) return;
+      var code = match[1].toUpperCase();
+      document.getElementById('code').textContent = code;
+      document.getElementById('has-code').hidden = false;
+      var copy = document.getElementById('copy');
+      copy.addEventListener('click', function () {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(code).then(function () { copy.textContent = 'Copied'; });
+      });
+    })();
+  </script>
+</body>
+</html>

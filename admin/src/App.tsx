@@ -1,22 +1,36 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
+import type { User } from 'firebase/auth';
+import { createContext, Fragment, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { api, type Stats } from './api';
+import { AccountMenu } from './components/Account';
 import { Icon } from './components/icons';
-import { Button, DialogProvider, Loading, ToastProvider, useLoad, type Loaded } from './components/ui';
-import { configured, projectId, usingEmulators } from './firebase';
+import { DialogProvider, ToastProvider, useLoad, type Loaded, Sk } from './components/ui';
+import { configured, usingEmulators } from './firebase';
+import { HOME, menuFor, pageAt, type Area, type PageInfo } from './nav';
+import { Agents } from './pages/Agents';
 import { AuditLog } from './pages/AuditLog';
+import { Announcements } from './pages/Announcements';
+import { Bans } from './pages/Bans';
+import { Catalog } from './pages/Catalog';
+import { LegalRecords, LegalRecordView } from './pages/Legal';
 import { Dashboard } from './pages/Dashboard';
 import { Documents } from './pages/Documents';
 import { MemberDetail } from './pages/MemberDetail';
 import { Members } from './pages/Members';
 import { Payments } from './pages/Payments';
+import { Questions } from './pages/Questions';
 import { Reports } from './pages/Reports';
 import { ReviewQueue } from './pages/ReviewQueue';
 import { Risk } from './pages/Risk';
+import { ScholarDesk } from './pages/ScholarDesk';
+import { Scholars } from './pages/Scholars';
 import { Settings } from './pages/Settings';
-import { SignIn } from './pages/SignIn';
+import { GateFrame, SignIn } from './pages/SignIn';
+import { Support } from './pages/Support';
 import { Team } from './pages/Team';
+import { staffTitle, type StaffTitle } from './people';
 import { SessionProvider, useSession, useStaff } from './session';
+import { applyTheme, nextTheme, storedTheme, type ThemeChoice } from './theme';
 
 const StatsContext = createContext<Loaded<Stats> | null>(null);
 
@@ -30,12 +44,10 @@ export function useStats(): Loaded<Stats> {
 export function App() {
   if (!configured && !usingEmulators) {
     return (
-      <div className="gate">
-        <div className="card">
-          <h1>Firebase is not configured</h1>
-          <p className="muted">Create <span className="mono">admin/.env.local</span> with the web app settings. See admin/README.md.</p>
-        </div>
-      </div>
+      <GateFrame>
+        <h1>Firebase is not configured</h1>
+        <p className="muted">Create <span className="mono">admin/.env.local</span> with the web app settings. See admin/README.md.</p>
+      </GateFrame>
     );
   }
   return (
@@ -53,20 +65,85 @@ export function App() {
 
 function Gate() {
   const { session } = useSession();
-  if (session.status === 'loading') return <div className="gate"><Loading label="Checking your access…" /></div>;
+  if (session.status === 'loading') {
+    return (
+      <GateFrame>
+        <div className="sk-stack" role="status" style={{ gap: 18 }}>
+          <span className="sr-only">Loading</span>
+          <Sk w={130} h={28} r={8} /><Sk w={230} h={12} /><Sk w="100%" h={46} r={11} /><Sk w="100%" h={44} r={11} /><Sk w="100%" h={44} r={11} />
+        </div>
+      </GateFrame>
+    );
+  }
+  if (session.status === 'scholar') return <ScholarShell user={session.user} />;
   if (session.status !== 'ready') return <SignIn />;
   return <Shell />;
 }
 
-function Shell() {
-  const staff = useStaff();
-  const { signOut } = useSession();
-  const stats = useLoad(api.stats, []);
+const THEME_WORDS: Record<ThemeChoice, string> = { auto: 'Same as this computer', light: 'Light', dark: 'Dark' };
+
+function ThemeButton() {
+  const [choice, setChoice] = useState<ThemeChoice>(storedTheme);
+  const change = () => {
+    const next = nextTheme(choice);
+    applyTheme(next);
+    setChoice(next);
+  };
+  const words = `Theme: ${THEME_WORDS[choice]}. Change`;
+  return <button type="button" className="round" aria-label={words} title={words} onClick={change}><Icon name={choice} /></button>;
+}
+
+/** Finds a member from any page. The Members page shows who matched. */
+function Finder() {
+  const [text, setText] = useState('');
+  const navigate = useNavigate();
+  const go = (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    navigate(`/members?q=${encodeURIComponent(text.trim())}`);
+    setText('');
+  };
+  return (
+    <form className="finder" onSubmit={go}>
+      <Icon name="search" />
+      <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Find by name, email or phone" aria-label="Find someone" />
+    </form>
+  );
+}
+
+function Frame({ name, note, home, menu, finder, user, title, children }: {
+  name: string; note: string; home: Area; menu: ReactNode; finder?: boolean; user: User; title: StaffTitle; children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  const isAdmin = staff.role === 'admin';
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [location.pathname]);
+  return (
+    <div className="shell">
+      <nav className={`side ${open ? 'open' : ''}`} aria-label="Main">
+        <NavLink to="/" className="brand" aria-label="MyQalb Admin home">
+          <img src="/logo.png" alt="" /><span><b>{name}</b><small>{note}</small></span>
+        </NavLink>
+        {menu}
+      </nav>
+      {open && <button type="button" className="side-shade" aria-label="Close menu" onClick={() => setOpen(false)} />}
+      <div className="page" data-area={finder ? pageAt(location.pathname).area : home}>
+        <div className="topbar">
+          <button type="button" className="round only-phone" aria-label="Open menu" onClick={() => setOpen(true)}><Icon name="menu" /></button>
+          {finder && <Finder />}
+          <span className="spacer" />
+          <ThemeButton />
+          <AccountMenu user={user} title={title} />
+        </div>
+        <main className="main">{children}</main>
+      </div>
+    </div>
+  );
+}
 
-  useEffect(() => setOpen(false), [location.pathname]);
+function Shell() {
+  const staff = useStaff();
+  const stats = useLoad(api.stats, []);
+
   // Counts stay fresh while a reviewer works through a queue.
   useEffect(() => {
     const t = setInterval(() => void stats.reload(), 60000);
@@ -74,47 +151,31 @@ function Shell() {
   }, [stats.reload]);
 
   const s = stats.data;
+  const menu = (
+    <>
+      <PageLink page={HOME} />
+      {menuFor(staff).map((g) => (
+        <Fragment key={g.title}>
+          <div className="nav-group">{g.title}</div>
+          {g.pages.map((p) => <PageLink key={p.path} page={p} count={s && p.count ? p.count(s) : undefined} />)}
+        </Fragment>
+      ))}
+    </>
+  );
   return (
     <StatsContext.Provider value={stats}>
-      <div className="mobile-bar">
-        <Button small onClick={() => setOpen(true)} aria-label="Open menu">☰</Button>
-        Nikah Admin
-      </div>
-      <div className="shell">
-        <nav className={`side ${open ? 'open' : ''}`} aria-label="Main">
-          <div className="brand">
-            <img src="/logo.png" alt="" />
-            <div><b>Nikah Admin</b><small>{usingEmulators ? 'Local emulators' : projectId}</small></div>
-          </div>
-          <Link to="/" icon="dashboard" label="Dashboard" />
-          <div className="nav-group">Review</div>
-          <Link to="/review" icon="review" label="Profile reviews" count={s?.queue} />
-          <Link to="/documents" icon="documents" label="Documents" count={s?.documents} />
-          <div className="nav-group">Safety</div>
-          <Link to="/reports" icon="reports" label="Reports" count={s?.reports} />
-          <Link to="/risk" icon="risk" label="Fraud & risk" />
-          <Link to="/members" icon="members" label="Members" />
-          {isAdmin && (
-            <>
-              <div className="nav-group">Admin</div>
-              <Link to="/payments" icon="payments" label="Payments" />
-              <Link to="/team" icon="team" label="Team" />
-              <Link to="/settings" icon="settings" label="Settings" />
-              <Link to="/audit" icon="audit" label="Audit log" />
-            </>
-          )}
-          <div className="side-foot">
-            <span className="avatar" aria-hidden="true">{(staff.email ?? '?').charAt(0)}</span>
-            <div className="who">{staff.email}</div>
-            <div style={{ color: 'var(--side-muted)' }}>{isAdmin ? 'Admin' : 'Reviewer'}</div>
-            <Button small onClick={() => void signOut()}>Sign out</Button>
-          </div>
-        </nav>
-        <main className="main">
+      <Frame name="MyQalb" note={usingEmulators ? 'Admin, local emulators' : 'Admin'} home="review" menu={menu} finder
+        user={staff.user} title={staffTitle(staff.role, staff.owner)}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/review" element={<ReviewQueue />} />
             <Route path="/documents" element={<Documents />} />
+            <Route path="/questions" element={<Questions />} />
+            {staff.scholar && <Route path="/desk" element={<ScholarDesk />} />}
+            <Route path="/support" element={<AdminOnly><Support /></AdminOnly>} />
+            <Route path="/support/:uid" element={<AdminOnly><Support /></AdminOnly>} />
+            <Route path="/agents" element={<AdminOnly><Agents /></AdminOnly>} />
+            <Route path="/scholars" element={<OwnerOnly><Scholars /></OwnerOnly>} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/risk" element={<Risk />} />
             <Route path="/members" element={<Members />} />
@@ -123,21 +184,42 @@ function Shell() {
             <Route path="/team" element={<AdminOnly><Team /></AdminOnly>} />
             <Route path="/settings" element={<AdminOnly><Settings /></AdminOnly>} />
             <Route path="/audit" element={<AdminOnly><AuditLog /></AdminOnly>} />
+            <Route path="/bans" element={<AdminOnly><Bans /></AdminOnly>} />
+            <Route path="/announcements" element={<AdminOnly><Announcements /></AdminOnly>} />
+            <Route path="/catalog" element={<AdminOnly><Catalog /></AdminOnly>} />
+            <Route path="/legal" element={<OwnerOnly><LegalRecords /></OwnerOnly>} />
+            <Route path="/legal/:id" element={<OwnerOnly><LegalRecordView /></OwnerOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </main>
-      </div>
+      </Frame>
     </StatsContext.Provider>
   );
 }
 
-function Link({ to, icon, label, count }: { to: string; icon: string; label: string; count?: number }) {
+function PageLink({ page, count }: { page: PageInfo; count?: number }) {
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-      <Icon name={icon} />
-      {label}
+    <NavLink to={page.path} end={page.path === '/'} data-area={page.area} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+      <span className="nav-icon"><Icon name={page.icon} /></span>
+      {page.label}
       {count !== undefined && count > 0 && <span className="count" aria-label={`${count} waiting`}>{count}</span>}
     </NavLink>
+  );
+}
+
+/** Legal records and scholars belong to the owner named in ADMIN_EMAILS. */
+function OwnerOnly({ children }: { children: ReactNode }) {
+  const staff = useStaff();
+  if (!staff.owner) return <div className="card card-pad"><b>Owner only.</b> <span className="muted">Only the owner of MyQalb can open this.</span></div>;
+  return <>{children}</>;
+}
+
+/** A scholar not on the team sees their own questions and nothing else. */
+function ScholarShell({ user }: { user: User }) {
+  return (
+    <Frame name="MyQalb" note="Community answers" home="review" user={user} title="Scholar"
+      menu={<PageLink page={{ path: '/', label: 'Questions for you', icon: 'desk', area: 'review' }} />}>
+      <ScholarDesk />
+    </Frame>
   );
 }
 

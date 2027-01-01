@@ -13,6 +13,7 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/google_logo.dart';
 
 /// Phone number entry, then the SMS code. The router moves on once signed in.
 class PhoneSignInScreen extends StatefulWidget {
@@ -100,7 +101,6 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
   Widget build(BuildContext context) {
     final bool codeStep = _verificationId != null;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(),
       body: SafeArea(
         child: ListView(
@@ -198,6 +198,27 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
                           _error = null;
                         }),
                 child: Text(tr('Change number')),
+              ),
+            ],
+            if (!widget.linking && !codeStep) ...<Widget>[
+              // Someone who joined with Google must come back through it: a
+              // number never added to their account would make a new one.
+              const SizedBox(height: 26),
+              Text(
+                tr('Made your account with Google?'),
+                textAlign: TextAlign.center,
+                style: AppTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('signin_google'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: _busy ? null : () => _run(context.read<AppStore>().signInWithGoogle),
+                icon: const GoogleLogo(),
+                label: Text(tr('Continue with Google')),
               ),
             ],
           ],

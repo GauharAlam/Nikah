@@ -61,7 +61,7 @@ extension QuranComfortX on QuranComfort {
   };
 }
 
-/// The ward account — built through the 4-step onboarding and shown in
+/// The ward account — built through the 8-step onboarding and shown in
 /// profile / edit screens.
 class WardProfile {
   final String displayName;
@@ -74,12 +74,14 @@ class WardProfile {
   final String country;
   final String education;
   final String profession;
-  final PrayerFrequency prayerFrequency;
+  /// How often they pray. Null until they answer: it is shown to others, so it
+  /// is never filled in for them.
+  final PrayerFrequency? prayerFrequency;
   final List<String> extraPractices;
-  final QuranComfort quranComfort;
+
+  /// Null until they answer, like [prayerFrequency].
+  final QuranComfort? quranComfort;
   final List<String> halalLifestyle;
-  final String timeline;
-  final String relocation;
   final String aboutMe;
   final AccountFor mode;
   final Guardian? guardian;
@@ -90,7 +92,12 @@ class WardProfile {
   final String maritalStatus;
   final String marriageReadiness;
   final String homeState;
+
+  /// The current address: city, state and country. The city keeps its old
+  /// name, `workCity`. When [workSameAsHome] is on, it is the permanent one.
   final String workCity;
+  final String currentState;
+  final String currentCountry;
   final bool workSameAsHome;
   final String caste;
   final PartnerPrefs partnerPrefs;
@@ -102,10 +109,16 @@ class WardProfile {
   final List<String> photos;
   final int onboardingStep;
   final String sect;
+
+  /// School of thought, from [OptionLists.madhabs]. Required when sending; "None" is an answer.
+  final String madhab;
   final String children;
   final String photoPrivacy;
   final bool showCaste;
   final bool allowFamilyShare;
+
+  /// Others see a Live badge while this member is using the app.
+  final bool showOnline;
   final bool intentConfirmed;
   final bool dataConsent;
   final bool candidateConsent;
@@ -121,7 +134,20 @@ class WardProfile {
   final String familyBackground;
   final String familyValues;
   final String familyLocation;
+  /// The old one-answer siblings field. Kept so older profiles still show it;
+  /// the app now asks for [brothers] and [sisters].
   final String siblings;
+
+  /// From [OptionLists.siblingNumbers]. Optional.
+  final String brothers;
+  final String sisters;
+
+  /// Up to [OptionLists.maxInterests] from [OptionLists.interests]. Optional.
+  final List<String> interests;
+
+  /// From [OptionLists.smokingHabits] and [OptionLists.fitnessHabits]. Optional.
+  final String smoking;
+  final String fitness;
   final String graduationYear;
   final String educationStatus;
   final String employmentStatus;
@@ -138,12 +164,10 @@ class WardProfile {
     this.country = '',
     this.education = '',
     this.profession = '',
-    this.prayerFrequency = PrayerFrequency.always,
+    this.prayerFrequency,
     this.extraPractices = const [],
-    this.quranComfort = QuranComfort.intermediate,
+    this.quranComfort,
     this.halalLifestyle = const [],
-    this.timeline = 'Nikah: 6-12 mos',
-    this.relocation = 'Open to discuss',
     this.aboutMe = '',
     this.mode = AccountFor.myself,
     this.guardian,
@@ -155,6 +179,8 @@ class WardProfile {
     this.marriageReadiness = '',
     this.homeState = '',
     this.workCity = '',
+    this.currentState = '',
+    this.currentCountry = '',
     this.workSameAsHome = true,
     this.caste = '',
     this.partnerPrefs = const PartnerPrefs(),
@@ -166,10 +192,12 @@ class WardProfile {
     this.photos = const <String>[],
     this.onboardingStep = 1,
     this.sect = '',
+    this.madhab = '',
     this.children = '',
     this.photoPrivacy = 'everyone',
     this.showCaste = true,
     this.allowFamilyShare = true,
+    this.showOnline = true,
     this.intentConfirmed = false,
     this.dataConsent = false,
     this.candidateConsent = false,
@@ -184,6 +212,11 @@ class WardProfile {
     this.familyValues = '',
     this.familyLocation = '',
     this.siblings = '',
+    this.brothers = '',
+    this.sisters = '',
+    this.interests = const <String>[],
+    this.smoking = '',
+    this.fitness = '',
     this.graduationYear = '',
     this.educationStatus = '',
     this.employmentStatus = '',
@@ -205,8 +238,6 @@ class WardProfile {
     List<String>? extraPractices,
     QuranComfort? quranComfort,
     List<String>? halalLifestyle,
-    String? timeline,
-    String? relocation,
     String? aboutMe,
     AccountFor? mode,
     Guardian? guardian,
@@ -218,6 +249,8 @@ class WardProfile {
     String? marriageReadiness,
     String? homeState,
     String? workCity,
+    String? currentState,
+    String? currentCountry,
     bool? workSameAsHome,
     String? caste,
     PartnerPrefs? partnerPrefs,
@@ -229,10 +262,12 @@ class WardProfile {
     List<String>? photos,
     int? onboardingStep,
     String? sect,
+    String? madhab,
     String? children,
     String? photoPrivacy,
     bool? showCaste,
     bool? allowFamilyShare,
+    bool? showOnline,
     bool? intentConfirmed,
     bool? dataConsent,
     bool? candidateConsent,
@@ -247,6 +282,11 @@ class WardProfile {
     String? familyValues,
     String? familyLocation,
     String? siblings,
+    String? brothers,
+    String? sisters,
+    List<String>? interests,
+    String? smoking,
+    String? fitness,
     String? graduationYear,
     String? educationStatus,
     String? employmentStatus,
@@ -267,8 +307,6 @@ class WardProfile {
       extraPractices: extraPractices ?? this.extraPractices,
       quranComfort: quranComfort ?? this.quranComfort,
       halalLifestyle: halalLifestyle ?? this.halalLifestyle,
-      timeline: timeline ?? this.timeline,
-      relocation: relocation ?? this.relocation,
       aboutMe: aboutMe ?? this.aboutMe,
       mode: mode ?? this.mode,
       guardian: guardian ?? this.guardian,
@@ -280,6 +318,8 @@ class WardProfile {
       marriageReadiness: marriageReadiness ?? this.marriageReadiness,
       homeState: homeState ?? this.homeState,
       workCity: workCity ?? this.workCity,
+      currentState: currentState ?? this.currentState,
+      currentCountry: currentCountry ?? this.currentCountry,
       workSameAsHome: workSameAsHome ?? this.workSameAsHome,
       caste: caste ?? this.caste,
       partnerPrefs: partnerPrefs ?? this.partnerPrefs,
@@ -291,10 +331,12 @@ class WardProfile {
       photos: photos ?? this.photos,
       onboardingStep: onboardingStep ?? this.onboardingStep,
       sect: sect ?? this.sect,
+      madhab: madhab ?? this.madhab,
       children: children ?? this.children,
       photoPrivacy: photoPrivacy ?? this.photoPrivacy,
       showCaste: showCaste ?? this.showCaste,
       allowFamilyShare: allowFamilyShare ?? this.allowFamilyShare,
+      showOnline: showOnline ?? this.showOnline,
       intentConfirmed: intentConfirmed ?? this.intentConfirmed,
       dataConsent: dataConsent ?? this.dataConsent,
       candidateConsent: candidateConsent ?? this.candidateConsent,
@@ -309,6 +351,11 @@ class WardProfile {
       familyValues: familyValues ?? this.familyValues,
       familyLocation: familyLocation ?? this.familyLocation,
       siblings: siblings ?? this.siblings,
+      brothers: brothers ?? this.brothers,
+      sisters: sisters ?? this.sisters,
+      interests: interests ?? this.interests,
+      smoking: smoking ?? this.smoking,
+      fitness: fitness ?? this.fitness,
       graduationYear: graduationYear ?? this.graduationYear,
       educationStatus: educationStatus ?? this.educationStatus,
       employmentStatus: employmentStatus ?? this.employmentStatus,
@@ -342,12 +389,10 @@ class WardProfile {
     'country': country,
     'education': education,
     'profession': profession,
-    'prayerFrequency': prayerFrequency.name,
+    'prayerFrequency': prayerFrequency?.name,
     'extraPractices': extraPractices,
-    'quranComfort': quranComfort.name,
+    'quranComfort': quranComfort?.name,
     'halalLifestyle': halalLifestyle,
-    'timeline': timeline,
-    'relocation': relocation,
     'aboutMe': aboutMe,
     'mode': mode.name,
     'guardian': guardian?.toJson(),
@@ -359,6 +404,8 @@ class WardProfile {
     'marriageReadiness': marriageReadiness,
     'homeState': homeState,
     'workCity': workCity,
+    'currentState': currentState,
+    'currentCountry': currentCountry,
     'workSameAsHome': workSameAsHome,
     'caste': caste,
     'partnerPrefs': partnerPrefs.toWire(),
@@ -369,11 +416,14 @@ class WardProfile {
     'company': company,
     'photos': photos,
     'onboardingStep': onboardingStep,
+    'stepVersion': stepVersion,
     'sect': sect,
+    'madhab': madhab,
     'children': children,
     'photoPrivacy': photoPrivacy,
     'showCaste': showCaste,
     'allowFamilyShare': allowFamilyShare,
+    'showOnline': showOnline,
     'intentConfirmed': intentConfirmed,
     'dataConsent': dataConsent,
     'candidateConsent': candidateConsent,
@@ -385,6 +435,11 @@ class WardProfile {
     'familyValues': familyValues,
     'familyLocation': familyLocation,
     'siblings': siblings,
+    'brothers': brothers,
+    'sisters': sisters,
+    'interests': interests,
+    'smoking': smoking,
+    'fitness': fitness,
     'graduationYear': graduationYear,
     'educationStatus': educationStatus,
     'employmentStatus': employmentStatus,
@@ -404,17 +459,12 @@ class WardProfile {
     country: json['country'] as String? ?? '',
     education: json['education'] as String? ?? '',
     profession: json['profession'] as String? ?? '',
-    prayerFrequency:
-        PrayerFrequency.values.asNameMap()[json['prayerFrequency']] ??
-        PrayerFrequency.always,
+    prayerFrequency: _prayerIn(json),
     extraPractices:
         (json['extraPractices'] as List?)?.cast<String>() ?? const [],
-    quranComfort: QuranComfort.values.asNameMap()[json['quranComfort']] ??
-        QuranComfort.intermediate,
+    quranComfort: _quranIn(json),
     halalLifestyle:
         (json['halalLifestyle'] as List?)?.cast<String>() ?? const [],
-    timeline: json['timeline'] as String? ?? 'Nikah: 6-12 mos',
-    relocation: json['relocation'] as String? ?? 'Open to discuss',
     aboutMe: json['aboutMe'] as String? ?? '',
     mode: AccountFor.values.asNameMap()[json['mode']] ?? AccountFor.myself,
     guardian: json['guardian'] == null
@@ -430,6 +480,8 @@ class WardProfile {
     marriageReadiness: json['marriageReadiness'] as String? ?? '',
     homeState: json['homeState'] as String? ?? '',
     workCity: json['workCity'] as String? ?? '',
+    currentState: json['currentState'] as String? ?? '',
+    currentCountry: json['currentCountry'] as String? ?? '',
     workSameAsHome: json['workSameAsHome'] as bool? ?? true,
     caste: json['caste'] as String? ?? '',
     partnerPrefs: json['partnerPrefs'] is Map
@@ -441,12 +493,15 @@ class WardProfile {
     incomeRange: json['incomeRange'] as String? ?? '',
     company: json['company'] as String? ?? '',
     photos: (json['photos'] as List?)?.cast<String>() ?? const <String>[],
-    onboardingStep: json['onboardingStep'] as int? ?? 1,
+    // Saved on the phone before version 4, the steps were numbered as in version 3.
+    onboardingStep: migrateStep(json['onboardingStep'] as int?, json['stepVersion'] as int? ?? 3),
     sect: json['sect'] as String? ?? '',
+    madhab: json['madhab'] as String? ?? '',
     children: json['children'] as String? ?? '',
     photoPrivacy: json['photoPrivacy'] as String? ?? 'everyone',
     showCaste: json['showCaste'] as bool? ?? true,
     allowFamilyShare: json['allowFamilyShare'] as bool? ?? true,
+    showOnline: json['showOnline'] as bool? ?? true,
     intentConfirmed: json['intentConfirmed'] as bool? ?? false,
     dataConsent: json['dataConsent'] as bool? ?? false,
     candidateConsent: json['candidateConsent'] as bool? ?? false,
@@ -458,11 +513,25 @@ class WardProfile {
     familyValues: json['familyValues'] as String? ?? '',
     familyLocation: json['familyLocation'] as String? ?? '',
     siblings: json['siblings'] as String? ?? '',
+    brothers: json['brothers'] as String? ?? '',
+    sisters: json['sisters'] as String? ?? '',
+    interests: (json['interests'] as List?)?.cast<String>() ?? const <String>[],
+    smoking: json['smoking'] as String? ?? '',
+    fitness: json['fitness'] as String? ?? '',
     graduationYear: json['graduationYear'] as String? ?? '',
     educationStatus: json['educationStatus'] as String? ?? '',
     employmentStatus: json['employmentStatus'] as String? ?? '',
     careerDescription: json['careerDescription'] as String? ?? '',
   );
+
+  /// The permanent address as one line, such as "Patna, Bihar, India".
+  String get permanentAddress =>
+      <String>[city, homeState, country].where((String s) => s.isNotEmpty).join(', ');
+
+  /// The current address as one line. The permanent one while they are the same.
+  String get currentAddress => workSameAsHome
+      ? permanentAddress
+      : <String>[workCity, currentState, currentCountry].where((String s) => s.isNotEmpty).join(', ');
 
   /// Full E.164 number, or empty when unset.
   String get e164Phone {
@@ -483,6 +552,8 @@ class WardProfile {
         'homeState': homeState,
         'homeCountry': country,
         'workCity': workSameAsHome ? city : workCity,
+        'currentState': workSameAsHome ? homeState : currentState,
+        'currentCountry': workSameAsHome ? country : currentCountry,
         'workSameAsHome': workSameAsHome,
         'dateOfBirth': dateOfBirth?.millisecondsSinceEpoch,
         'caste': caste,
@@ -500,13 +571,15 @@ class WardProfile {
         'photos': photos,
         'aboutMe': aboutMe,
         'step': onboardingStep,
-        'stepVersion': 2,
+        'stepVersion': stepVersion,
         'subjectPhone': subjectPhone,
         'sect': sect,
+        'madhab': madhab,
         'children': children,
         'photoPrivacy': photoPrivacy,
         'showCaste': showCaste,
         'allowFamilyShare': allowFamilyShare,
+        'showOnline': showOnline,
         'intentConfirmed': intentConfirmed,
         'dataConsent': dataConsent,
         'candidateConsent': candidateConsent,
@@ -519,28 +592,79 @@ class WardProfile {
         'familyValues': familyValues,
         'familyLocation': familyLocation,
         'siblings': siblings,
+        'brothers': brothers,
+        'sisters': sisters,
+        'interests': interests,
+        'smoking': smoking,
+        'fitness': fitness,
         'graduationYear': graduationYear,
         'educationStatus': educationStatus,
         'employmentStatus': employmentStatus,
         'careerDescription': careerDescription,
-        'prayer': prayerFrequency.label,
-        'prayerFrequency': prayerFrequency.name,
-        'quranComfort': quranComfort.name,
+        // Empty while not answered.
+        'prayer': prayerFrequency?.label ?? '',
+        'prayerFrequency': prayerFrequency?.name ?? '',
+        'quranComfort': quranComfort?.name ?? '',
         'practices': <String>[...extraPractices, ...halalLifestyle],
         'extraPractices': extraPractices,
         'halalLifestyle': halalLifestyle,
       };
 
-  /// Drafts saved under the old seven-step flow resume at the matching step.
+  /// The numbering of the steps today. Saved with the draft, so a change to
+  /// the steps can move a member who was part-way through to the right one.
+  /// Version 5 has the same steps as 4, and asks about salah and the Quran.
+  static const int stepVersion = 5;
+
+  /// Before version 5 the app saved "always" and "intermediate" for everyone,
+  /// asked or not. With exactly those two and no lifestyle chosen, nobody can
+  /// tell an answer from the default, so it counts as not answered.
+  static bool _deenNotAsked(Map<String, dynamic> saved) =>
+      ((saved['stepVersion'] as int?) ?? 0) < 5 &&
+      saved['prayerFrequency'] == PrayerFrequency.always.name &&
+      saved['quranComfort'] == QuranComfort.intermediate.name &&
+      ((saved['halalLifestyle'] as List?) ?? const <Object?>[]).isEmpty;
+
+  static PrayerFrequency? _prayerIn(Map<String, dynamic> saved) =>
+      _deenNotAsked(saved) ? null : PrayerFrequency.values.asNameMap()[saved['prayerFrequency']];
+
+  static QuranComfort? _quranIn(Map<String, dynamic> saved) =>
+      _deenNotAsked(saved) ? null : QuranComfort.values.asNameMap()[saved['quranComfort']];
+
+  /// Drafts saved under an older numbering resume at the matching step.
+  /// Version 4 puts everything about the member first (steps 1 to 5), then the
+  /// future partner (6), then verification (7) and review (8).
   static int migrateStep(int? step, int? version) {
     if (step == null) return 1;
-    if (version == 2) return step;
-    return switch (step) {
-      <= 4 => 1,
-      5 => 3,
-      6 => 4,
-      _ => 5,
+    if (version == stepVersion || version == 4) return step;
+    // Version 3: 1 basics, 2 personal and family, 3 partner, 4 education,
+    // 5 photos, 6 verification, 7 review. Height and who the profile is for
+    // moved to step 1, so someone on the old step 2 starts there again; the
+    // partner page, all optional, now comes after their own details.
+    final int v3 = _migrateToV3(step, version);
+    return switch (v3) {
+      <= 2 => 1,
+      3 || 4 => 4,
+      5 => 5,
+      6 => 7,
+      _ => 8,
     };
+  }
+
+  /// Version 3 gave "Your future partner" its own page, step 3.
+  static int _migrateToV3(int step, int? version) {
+    if (version == 3) return step;
+    // Version 2: 1 basics, 2 personal and family, 3 education, 4 photos,
+    // 5 verification, 6 review.
+    final int v2 = version == 2
+        ? step
+        : switch (step) {
+            // The first, seven-step flow.
+            <= 4 => 1,
+            5 => 3,
+            6 => 4,
+            _ => 5,
+          };
+    return v2 <= 2 ? v2 : v2 + 1;
   }
 
   static WardProfile fromDraft(Map<String, dynamic> d) => WardProfile(
@@ -554,6 +678,8 @@ class WardProfile {
         homeState: d['homeState'] as String? ?? '',
         country: d['homeCountry'] as String? ?? '',
         workCity: d['workCity'] as String? ?? '',
+        currentState: d['currentState'] as String? ?? '',
+        currentCountry: d['currentCountry'] as String? ?? '',
         workSameAsHome: d['workSameAsHome'] as bool? ?? true,
         dateOfBirth: d['dateOfBirth'] == null
             ? null
@@ -572,10 +698,12 @@ class WardProfile {
         aboutMe: d['aboutMe'] as String? ?? '',
         onboardingStep: migrateStep(d['step'] as int?, d['stepVersion'] as int?),
         sect: d['sect'] as String? ?? '',
+        madhab: d['madhab'] as String? ?? '',
         children: d['children'] as String? ?? '',
         photoPrivacy: d['photoPrivacy'] as String? ?? 'everyone',
         showCaste: d['showCaste'] as bool? ?? true,
         allowFamilyShare: d['allowFamilyShare'] as bool? ?? true,
+        showOnline: d['showOnline'] as bool? ?? true,
         intentConfirmed: d['intentConfirmed'] as bool? ?? false,
         dataConsent: d['dataConsent'] as bool? ?? false,
         candidateConsent: d['candidateConsent'] as bool? ?? false,
@@ -591,14 +719,17 @@ class WardProfile {
         familyValues: d['familyValues'] as String? ?? '',
         familyLocation: d['familyLocation'] as String? ?? '',
         siblings: d['siblings'] as String? ?? '',
+        brothers: d['brothers'] as String? ?? '',
+        sisters: d['sisters'] as String? ?? '',
+        interests: (d['interests'] as List?)?.cast<String>() ?? const <String>[],
+        smoking: d['smoking'] as String? ?? '',
+        fitness: d['fitness'] as String? ?? '',
         graduationYear: d['graduationYear'] as String? ?? '',
         educationStatus: d['educationStatus'] as String? ?? '',
         employmentStatus: d['employmentStatus'] as String? ?? '',
         careerDescription: d['careerDescription'] as String? ?? '',
-        prayerFrequency: PrayerFrequency.values.asNameMap()[d['prayerFrequency']] ??
-            PrayerFrequency.always,
-        quranComfort: QuranComfort.values.asNameMap()[d['quranComfort']] ??
-            QuranComfort.intermediate,
+        prayerFrequency: _prayerIn(d),
+        quranComfort: _quranIn(d),
         extraPractices: (d['extraPractices'] as List?)?.cast<String>() ?? const <String>[],
         halalLifestyle: (d['halalLifestyle'] as List?)?.cast<String>() ?? const <String>[],
       );

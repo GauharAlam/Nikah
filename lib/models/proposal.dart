@@ -13,7 +13,7 @@ enum ProposalDirection {
 ///
 /// Replaces the parallel `Set<String>` flags that previously stood in for this
 /// lifecycle and allowed contradictory combinations (see
-/// `docs/GAP_ANALYSIS.md` G-04).
+/// `docs/history/GAP_ANALYSIS.md` G-04).
 enum ProposalStatus {
   /// Sent, awaiting the other side's decision.
   pending,

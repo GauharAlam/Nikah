@@ -40,7 +40,6 @@ class WaliHubScreen extends StatelessWidget {
     final List<ActivityLogEntry> recentLog = store.activityLog.take(6).toList();
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: const Text('Wali & Privacy Hub')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),

@@ -8,6 +8,7 @@ import '../l10n/app_strings.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import 'app_brand.dart';
+import 'skyline.dart';
 
 /// The welcome that plays once each time the app starts, over whatever the
 /// router shows underneath. The logo begins where Android's launch screen left
@@ -102,7 +103,7 @@ class _AppIntroState extends State<AppIntro> with TickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           onTap: _skip,
           child: Semantics(
-            label: tr('Welcome to Nikah'),
+            label: tr('Welcome to MyQalb'),
             button: true,
             onTapHint: tr('Skip'),
             child: ExcludeSemantics(
@@ -122,7 +123,7 @@ class _Stage extends StatelessWidget {
   final Animation<double> play;
   final bool waiting;
 
-  static const String _name = 'Nikah';
+  static const String _name = 'MyQalb';
 
   /// [t] mapped onto the window [begin, end], eased, clamped to 0..1.
   static double _span(double t, double begin, double end, [Curve curve = Curves.easeOutCubic]) =>
@@ -131,10 +132,10 @@ class _Stage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final MediaQueryData media = MediaQuery.of(context);
-    // Android's launch screen draws the mark 202 physical pixels wide; the
+    // Android's launch screen draws the mark 269 physical pixels wide; the
     // asset's mark fills 80% of it. Starting at that size makes the hand-over seamless.
-    final double startLogo = 252 / media.devicePixelRatio;
-    const double endLogo = 104;
+    final double startLogo = 336 / media.devicePixelRatio;
+    const double endLogo = 128;
     final List<String> tagline = tr('A private community for educated Muslims seeking nikah').split(' ');
 
     return AnimatedBuilder(
@@ -158,6 +159,17 @@ class _Stage extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               CustomPaint(painter: _BackdropPainter(t)),
+              // A mosque rises on the horizon behind the words.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: fadeUp(
+                  _span(t, 0.08, 0.5),
+                  MosqueSkyline(color: AppTheme.midnight, windows: AppTheme.gold.withValues(alpha: 0.4)),
+                  by: 40,
+                ),
+              ),
               // The logo, from the middle of the screen up to its place.
               Align(
                 alignment: Alignment(0, -0.38 * rise),

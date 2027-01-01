@@ -19,7 +19,7 @@ void main() {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{AppStore.kWelcomeSeen: true});
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     backend = FakeBackend();
     final RemoteAppStore store = RemoteAppStore(prefs, backend);
@@ -45,7 +45,7 @@ void main() {
     await tester.pump(AppIntro.exitTime);
     await tester.pumpAndSettle();
     expect(intro, findsNothing);
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
   });
 
   testWidgets('stays until the session is known, so no loading screen flashes', (WidgetTester tester) async {
@@ -60,7 +60,7 @@ void main() {
     await tester.pump(AppIntro.exitTime);
     await tester.pumpAndSettle();
     expect(intro, findsNothing);
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
   });
 
   testWidgets('a tap skips it', (WidgetTester tester) async {
@@ -73,6 +73,6 @@ void main() {
     await tester.pump(AppIntro.exitTime);
     await tester.pumpAndSettle();
     expect(intro, findsNothing);
-    expect(find.byKey(const Key('continue_phone')), findsOneWidget);
+    expect(find.byKey(const Key('landing_join')), findsOneWidget);
   });
 }

@@ -17,7 +17,8 @@ keep it.
 
 ## Steps
 
-1. Open **Reports** in the admin website (`admin/`), or **Review queue → Reports** in the app. The
+1. Open **Reports** in the admin website (`admin/`), or the report on the **Team page** of the app. A notification comes for
+   each new one, and it cannot be turned off. The
    reporter's identity is not shown, so judge the content. A report's id is the target plus a random
    reference, so it never names the reporter either.
 2. Read the reason, details and context. Three open reports hold a profile automatically.
@@ -29,9 +30,14 @@ keep it.
      lifted. **Delete** is final and runs the same deletion as a member's own request.
    - The **Fraud & risk** page ranks members by reports, flags, blocks and holds. It points at
      someone to look at; it never decides.
-4. Reviewers do not read conversations from the app. If evidence from a conversation is
-   needed, ask the reporter for screenshots. No tool gives reviewers access to private messages,
-   and none should be added without legal review.
+4. Reviewers and admins do not read conversations, and cannot see who reported, so they cannot ask
+   for screenshots. Judge from the report and the member file. If it is serious and not clear, hold
+   the profile while you check. Only the owner can read a conversation, by making a
+   **legal record**, and only for a legal case or a request from the police or a court: it needs
+   a case reference and a reason, and making or opening it is in the audit log. A **legal hold**
+   keeps a member's conversations as legal records if an account is deleted. Before this is used,
+   the privacy policy must say that messages can be kept and read for legal reasons (see "Not
+   legal advice").
 5. Every decision writes to `auditLogs`.
 
 ## High message volume
@@ -52,5 +58,5 @@ Audit entries hold ids and action names only. Reports stay according to the rete
 
 ## Not legal advice
 
-This procedure needs review by a lawyer in each country of operation (blocker X-4), especially
+This procedure needs review by a lawyer in each country of operation (see [OPEN_ITEMS.md](OPEN_ITEMS.md)), especially
 the duties around minors and the police.

@@ -9,11 +9,15 @@ import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
 import 'package:nikah_app/models/match_profile.dart';
 import 'package:nikah_app/models/meeting.dart';
+import 'package:nikah_app/models/nikah_journey.dart';
+import 'package:nikah_app/models/notification_item.dart';
 import 'package:nikah_app/models/partner_prefs.dart';
 import 'package:nikah_app/models/proposal.dart';
 import 'package:nikah_app/models/verification_doc.dart';
 import 'package:nikah_app/providers/app_store.dart';
+import 'package:nikah_app/services/live_capture.dart';
 import 'package:nikah_app/services/purchase_service.dart';
+import 'package:nikah_app/screens/community_screen.dart';
 import 'package:nikah_app/screens/account_screens.dart';
 import 'package:nikah_app/screens/activities_screen.dart';
 import 'package:nikah_app/screens/settings_screen.dart';
@@ -23,9 +27,13 @@ import 'package:nikah_app/screens/edit_profile_screen.dart';
 import 'package:nikah_app/screens/family_circle_screen.dart';
 import 'package:nikah_app/screens/landing_front_screen.dart';
 import 'package:nikah_app/screens/match_detail_screen.dart';
+import 'package:nikah_app/screens/journey_screen.dart';
+import 'package:nikah_app/screens/matches_hub_screen.dart';
 import 'package:nikah_app/screens/partner_preferences_screen.dart';
 import 'package:nikah_app/screens/phone_signin_screen.dart';
 import 'package:nikah_app/screens/plans_screen.dart';
+import 'package:nikah_app/screens/profile_screen.dart';
+import 'package:nikah_app/screens/quick_start_screen.dart';
 import 'package:nikah_app/screens/premium_screen.dart';
 import 'package:nikah_app/screens/proposals_screen.dart';
 import 'package:nikah_app/screens/review_status_screen.dart';
@@ -37,6 +45,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nikah_app/widgets/app_buttons.dart';
+import 'package:nikah_app/widgets/chat_ticks.dart';
 
 import '../helpers/fake_backend.dart';
 import '../helpers/test_app.dart' show useFakeImageTransport;
@@ -50,12 +59,13 @@ void main() {
     AccountState? account,
     bool approved = true,
     Map<String, dynamic>? draft,
+    String phone = '+911',
   }) async {
     await tester.runAsync(() async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
+      SharedPreferences.setMockInitialValues(<String, Object>{AppStore.kWelcomeSeen: true});
       backend = FakeBackend()..draft = draft;
       store = RemoteAppStore(await SharedPreferences.getInstance(), backend);
-      backend.auth.add(AuthUser(uid: 'me', isApproved: approved, phone: '+911'));
+      backend.auth.add(AuthUser(uid: 'me', isApproved: approved, phone: phone));
       await Future<void>.delayed(const Duration(milliseconds: 20));
       backend.account.add(account ?? const AccountState(stage: ReviewStage.approved));
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -83,6 +93,7 @@ void main() {
       routes: <RouteBase>[
         GoRoute(path: '/x', builder: (_, _) => screen),
         GoRoute(path: AppRoutes.verifyPhone, builder: (_, _) => const Scaffold(body: Text('verify screen'))),
+        GoRoute(path: AppRoutes.support, builder: (_, GoRouterState s) => Scaffold(body: Text('support: ${s.extra}'))),
       ],
     );
     await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
@@ -103,8 +114,8 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       expect(tester.widget<PrimaryButton>(find.byKey(const Key('partner_prefs_save'))).onPressed, isNull,
           reason: 'nothing to save yet');
-      await tester.scrollUntilVisible(find.byKey(const Key('partner_sect_Sunni')), -200,
-          scrollable: find.byType(Scrollable).first);
+      await Scrollable.ensureVisible(tester.element(find.byKey(const Key('partner_sect_Sunni'))), alignment: 0.5);
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('partner_sect_Sunni')));
       await tester.pump();
@@ -123,13 +134,47 @@ void main() {
       expect(find.textContaining('Preferences saved'), findsOneWidget);
     });
 
+    testWidgets('several states can be chosen, and made the only ones', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const PartnerPreferencesScreen());
+      expect(find.byKey(const Key('partner_states_strict')), findsNothing, reason: 'no states yet');
+      await tester.scrollUntilVisible(find.byKey(const Key('pick_partner_states')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(const Key('pick_partner_states')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('partner_state_search')), 'del');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('partner_state_Delhi')));
+      await tester.enterText(find.byKey(const Key('partner_state_search')), 'bih');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('partner_state_Bihar')));
+      await tester.pump();
+      expect(find.text('2/10 selected'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('partner_state_done')));
+      await tester.pumpAndSettle();
+      expect(find.text('Delhi, Bihar'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_states_strict')), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('People from these states come first. Others are still shown.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('partner_states_strict')));
+      await tester.pump();
+      expect(find.text('Only members from these states will appear.'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('partner_prefs_save')));
+      await tester.pumpAndSettle();
+      expect(backend.partnerPrefs, const PartnerPrefs(states: <String>['Delhi', 'Bihar'], statesStrict: true));
+    });
+
     testWidgets('a refused save says why and keeps the screen open', (WidgetTester tester) async {
       await signIn(tester);
       await showRouted(tester, const PartnerPreferencesScreen());
       await tester.tap(find.byKey(const Key('partner_marital_Divorced')));
       await tester.pump();
       backend.failOn = 'partnerPrefs';
-      await tester.ensureVisible(find.byKey(const Key('partner_prefs_save')));
+      await tester.scrollUntilVisible(find.byKey(const Key('partner_prefs_save')), 200,
+          scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('partner_prefs_save')));
       await tester.pumpAndSettle();
@@ -154,6 +199,7 @@ void main() {
       'almaMaters': <String>['Aligarh Muslim University'],
       'qualification': 'B.Tech / BE',
       'profession': 'Software Engineer / Developer',
+      'madhab': 'Hanafi',
       'photos': <String>['photos/me/1.jpg', 'photos/me/2.jpg'],
       'stepVersion': 2,
     };
@@ -164,22 +210,42 @@ void main() {
 
       expect(find.byKey(const Key('photo_tile_0')), findsOneWidget);
       expect(find.byKey(const Key('photo_tile_1')), findsOneWidget);
-      expect(find.text('Lucknow, Uttar Pradesh, India'), findsOneWidget);
       expect(find.text('United Kingdom'), findsNothing);
 
       // The list builds lazily, so the later sections are scrolled to.
       for (final String value in <String>[
-        'Aligarh Muslim University', 'B.Tech / BE', 'Software Engineer / Developer',
+        'Lucknow, Uttar Pradesh, India', 'Aligarh Muslim University', 'B.Tech / BE', 'Software Engineer / Developer',
       ]) {
         await tester.scrollUntilVisible(find.text(value), 300, scrollable: find.byType(Scrollable).first);
+        // The jump needs a frame before the next value is looked for.
+        await tester.pump();
         expect(find.text(value), findsOneWidget);
       }
+    });
+
+    testWidgets('shows whose profile it is, fixed, with a way to ask our team', (WidgetTester tester) async {
+      await signIn(tester, draft: approvedDraft);
+      await showRouted(tester, const EditProfileScreen());
+
+      await tester.scrollUntilVisible(find.byKey(const Key('fixed_gender')), 300, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
+      expect(find.text('Female · Ladki (bride)'), findsOneWidget);
+      expect(find.byKey(const Key('gender_Male')), findsNothing, reason: 'it cannot be changed here');
+
+      await tester.tap(find.byKey(const Key('gender_wrong')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('support: My profile says Female · Ladki (bride), but it should be Male · Ladka (groom). Please change it.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('saves the draft, then sends it for review', (WidgetTester tester) async {
       await signIn(tester, draft: approvedDraft);
       await showRouted(tester, const EditProfileScreen());
 
+      await tester.scrollUntilVisible(find.byKey(const Key('full_name')), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
       await tester.pump();
       await tester.tap(find.byTooltip('Save changes'));
@@ -195,10 +261,38 @@ void main() {
       expect(find.textContaining('Sent for review'), findsOneWidget);
     });
 
+    testWidgets('a member from before the school of thought is asked for it on their next edit',
+        (WidgetTester tester) async {
+      await signIn(tester, draft: Map<String, dynamic>.of(approvedDraft)..remove('madhab'));
+      await showRouted(tester, const EditProfileScreen());
+
+      await tester.scrollUntilVisible(find.byKey(const Key('full_name')), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
+      await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please fill in School of thought.'), findsOneWidget);
+      expect(backend.calls, isNot(contains('submitEdits')));
+
+      await tester.scrollUntilVisible(find.byKey(const Key('pick_madhab')), 300, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('pick_madhab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salafi').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save changes'));
+      await tester.pumpAndSettle();
+      expect(backend.savedDraft!['madhab'], 'Salafi');
+      expect(backend.calls, contains('submitEdits'));
+    });
+
     testWidgets('a refused edit says why and claims nothing', (WidgetTester tester) async {
       await signIn(tester, draft: approvedDraft);
       await showRouted(tester, const EditProfileScreen());
 
+      await tester.scrollUntilVisible(find.byKey(const Key('full_name')), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pump();
       await tester.enterText(find.byKey(const Key('full_name')), 'Ayesha K');
       await tester.pump();
       backend.failOn = 'submitEdits';
@@ -347,12 +441,54 @@ void main() {
 
     testWidgets('running out of contact credits offers options, and sends nothing', (WidgetTester tester) async {
       await signIn(tester, account: const AccountState(stage: ReviewStage.approved, monthlyCreditsUsed: 30));
+      // A number can be asked for only once a proposal is accepted and the chat is open.
+      await tester.runAsync(() async {
+        backend.matches.add(const <MatchThread>[MatchThread(pairId: 'me_p', otherId: 'p', isOpen: true)]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
       await show(tester, const MatchDetailScreen(matchId: 'p'));
-      await tester.ensureVisible(find.byKey(const Key('detail_request_contact')));
+      // Mid-screen, clear of the section tabs pinned at the top.
+      await Scrollable.ensureVisible(tester.element(find.byKey(const Key('detail_request_contact'))), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('detail_request_contact')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('upsell_contactCredits')), findsOneWidget);
       expect(backend.calls.where((String c) => c.startsWith('requestContact')), isEmpty);
+    });
+
+    testWidgets('a number cannot be asked for before a proposal is accepted', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_request_contact')), findsNothing, reason: 'no proposal yet');
+      expect(find.byKey(const Key('detail_incompatible')), findsOneWidget);
+    });
+
+    testWidgets('no number is asked for or shared while the chat waits for her wali', (WidgetTester tester) async {
+      await signIn(tester);
+      Future<void> wait(WaliWait? w) => tester.runAsync(() async {
+            backend.matches.add(<MatchThread>[MatchThread(pairId: 'me_p', otherId: 'p', isOpen: true, waliWait: w)]);
+            backend.contacts.add(const <ContactRequestRecord>[
+              ContactRequestRecord(profileId: 'p', isIncoming: true, status: 'pending'),
+            ]);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+      await wait(WaliWait.theirs);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_contact_wali')), findsOneWidget);
+      expect(find.byKey(const Key('detail_request_contact')), findsNothing);
+      await wait(null);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('detail_contact_wali')), findsNothing);
+      expect(find.byKey(const Key('detail_request_contact')), findsOneWidget);
+
+      // A request from before she took her wali away: it can only be declined.
+      await show(tester, const ProposalsScreen());
+      final Finder share = find.byKey(const Key('contact_share_p'));
+      expect(tester.widget<FilledButton>(share).onPressed, isNotNull);
+      await wait(WaliWait.mine);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(share).onPressed, isNull);
+      expect(find.text('Numbers can be shared once her wali has joined.'), findsOneWidget);
     });
 
     testWidgets('a used-up daily limit offers options; a bought boost lifts it', (WidgetTester tester) async {
@@ -460,6 +596,56 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('refused'), findsOneWidget);
       expect(find.text('Meeting agreed.'), findsNothing);
+    });
+
+    testWidgets('a number in the notes is refused before anything is sent', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      final Finder page = find.byType(Scrollable).first;
+      for (final String field in <String>['meeting_date', 'meeting_time']) {
+        await tester.scrollUntilVisible(find.byKey(Key(field)), 200, scrollable: page);
+        await tester.tap(find.byKey(Key(field)));
+        await tester.pumpAndSettle();
+        if (field == 'meeting_date') {
+          // Today at this very minute is not in the future.
+          await tester.tap(find.byTooltip('Next month'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('15'));
+        }
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(find.byKey(const Key('meeting_notes')), 200, scrollable: page);
+      await tester.enterText(find.byKey(const Key('meeting_notes')), 'Call me on 98765 43210');
+      final Finder send = find.byKey(const ValueKey<String>('submit_meeting'));
+      await tester.scrollUntilVisible(send, 200, scrollable: page);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Only one Google Meet link can be written here'), findsOneWidget);
+      expect(backend.calls.where((String c) => c.startsWith('proposeMeeting')), isEmpty);
+
+      // The link of the call itself is fine.
+      await tester.enterText(find.byKey(const Key('meeting_notes')), 'https://meet.google.com/abc-defg-hij');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(backend.calls.where((String c) => c.startsWith('proposeMeeting')), hasLength(1));
+    });
+
+    testWidgets('an agreed video call opens Google Meet; one still waiting does not', (WidgetTester tester) async {
+      MeetingSlot call(String id, MeetingSlotStatus status, {MeetingFormat format = MeetingFormat.video}) => MeetingSlot(
+            id: id, format: format, at: DateTime.now().add(const Duration(days: 2)),
+            status: status, proposedByMe: false, notes: 'https://meet.google.com/abc-defg-hij',
+          );
+      await signIn(tester);
+      await show(tester, const ScheduleMeetingScreen(matchId: 'p'));
+      await slots(tester, <MeetingSlot>[call('m1', MeetingSlotStatus.proposed)]);
+      expect(find.byKey(const Key('meeting_join')), findsNothing);
+      await slots(tester, <MeetingSlot>[call('m1', MeetingSlotStatus.accepted)]);
+      expect(find.byKey(const Key('meeting_join')), findsOneWidget);
+      await slots(tester, <MeetingSlot>[slot('m2', mine: true, status: MeetingSlotStatus.accepted)]);
+      expect(find.byKey(const Key('meeting_join')), findsNothing, reason: 'no link, no button');
     });
 
     testWidgets('past and closed times are not listed, and no guardian is promised', (WidgetTester tester) async {
@@ -595,13 +781,32 @@ void main() {
     expect(position(), 'Photo 2 of 3');
   });
 
+  testWidgets('there is one line for each photo, and none for a single photo', (WidgetTester tester) async {
+    await signIn(tester);
+    final Finder lines = find.byWidgetPredicate((Widget w) {
+      final Key? key = w.key;
+      return key is ValueKey<String> && key.value.startsWith('photo_line_');
+    });
+    for (final int count in <int>[1, 2, 5]) {
+      backend.fullProfiles['m$count'] = MatchProfile.fromCard(<String, dynamic>{
+        'id': 'm$count',
+        'name': 'Member',
+        'age': 27,
+        'photos': <String>[for (int i = 0; i < count; i++) 'https://example.com/$i.jpg'],
+      });
+      await tester.runAsync(() => store.loadFullProfile('m$count'));
+      await show(tester, MatchDetailScreen(key: ValueKey<int>(count), matchId: 'm$count'));
+      expect(lines, findsNWidgets(count == 1 ? 0 : count), reason: '$count photos');
+    }
+  });
+
   group('looking around before a profile', () {
     Future<void> explorer(WidgetTester tester) async {
       await signIn(
         tester,
         approved: false,
         account: const AccountState(stage: ReviewStage.draft),
-        draft: <String, dynamic>{'quickStart': true, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'},
+        draft: <String, dynamic>{'quickStart': true, 'dateOfBirth': 883612800000, 'gender': 'male', 'fullName': 'Visitor', 'email': 'v@x.com'},
       );
       backend.preview = <MatchProfile>[
         MatchProfile.fromCard(<String, dynamic>{'id': 'sara', 'name': 'Sara', 'age': 27, 'photosHidden': true, 'preview': true}),
@@ -616,7 +821,10 @@ void main() {
       expect(backend.calls, contains('previewIntroductions'));
       expect(backend.calls.where((String c) => c.startsWith('fetchIntroductions')), isEmpty, reason: 'member-only list is never asked for');
       expect(find.byKey(const Key('discovery_card_sara')), findsOneWidget);
-      expect(find.text('Make your profile to see photos'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key('discovery_card_sara')), matching: find.text('Make your profile to see photos')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('explore_progress')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('discovery_intro_sara')));
@@ -636,6 +844,14 @@ void main() {
       await explorer(tester);
       await showRouted(tester, const ProposalsScreen());
       expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
+      // Community: the server answers approved members only, so it is never asked.
+      await showRouted(tester, const CommunityScreen());
+      expect(find.byKey(const Key('create_profile_banner')), findsOneWidget);
+      expect(find.byKey(const Key('qa_ask')), findsNothing);
+      expect(backend.calls.where((String c) => c.startsWith('qa') || c == 'listExperts'), isEmpty);
+      expect(find.text('Your profile has not been approved yet.'), findsNothing);
+      await showRouted(tester, const ProfileScreen());
+      expect(find.byKey(const Key('me_support')), findsOneWidget, reason: 'the team is there for everyone');
     });
 
     testWidgets('once live, the proposal they tried to send is offered', (WidgetTester tester) async {
@@ -647,6 +863,144 @@ void main() {
       await tester.tap(find.byKey(const Key('remembered_send')));
       await tester.pumpAndSettle();
       expect(store.pendingIntent, isNull, reason: 'offered once');
+    });
+  });
+
+  group('how a profile looks', () {
+    useFakeImageTransport();
+
+    MatchProfile marked(String id) => MatchProfile.fromCard(<String, dynamic>{
+          'id': id,
+          'name': 'Member $id',
+          'age': 27,
+          'photos': <String>['https://example.com/$id-blur.jpg'],
+          'photosMasked': true,
+          'premium': true,
+          'madhab': 'Hanafi',
+        });
+
+    testWidgets('Today marks a Premium member and a masked photo, and the bell sits top right',
+        (WidgetTester tester) async {
+      await signIn(tester);
+      backend.pages = <IntroductionPage>[IntroductionPage(<MatchProfile>[marked('p'), card('q')], null)];
+      await tester.runAsync(() async {
+        backend.notifications.add(<NotificationItem>[
+          NotificationItem(id: 'n1', type: NotificationType.intro, title: 'A proposal', body: 'Hi', createdAt: DateTime.now()),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final GoRouter router = GoRouter(
+        initialLocation: '/x',
+        routes: <RouteBase>[
+          GoRoute(path: '/x', builder: (_, _) => const DiscoveryScreen()),
+          GoRoute(path: AppRoutes.notifications, builder: (_, _) => const Scaffold(body: Text('notifications page'))),
+        ],
+      );
+      await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
+        value: store,
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('premium_tag_p')), findsOneWidget);
+      expect(find.byKey(const Key('masked_tag_p')), findsOneWidget);
+
+      final Finder bell = find.byKey(const Key('today_notifications'));
+      expect(bell, findsOneWidget);
+      expect(find.descendant(of: bell, matching: find.text('1')), findsOneWidget, reason: 'the unread count');
+      final double right = tester.getTopRight(bell).dx;
+      for (final String other in <String>['discovery_open_search', 'discovery_open_filters', 'today_membership']) {
+        expect(tester.getTopRight(find.byKey(Key(other))).dx, lessThan(right), reason: '$other sits left of the bell');
+      }
+      await tester.tap(bell);
+      await tester.pumpAndSettle();
+      expect(find.text('notifications page'), findsOneWidget);
+    });
+
+    testWidgets('a full profile shows Premium, the school of thought and why the photo is blurred',
+        (WidgetTester tester) async {
+      await signIn(tester);
+      backend.fullProfiles['p'] = marked('p');
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_premium')), findsOneWidget);
+      expect(find.byKey(const Key('detail_masked_note')), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Hanafi'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('School of thought'), findsWidgets);
+    });
+
+    testWidgets('a plain profile carries neither mark', (WidgetTester tester) async {
+      await signIn(tester);
+      await show(tester, const MatchDetailScreen(matchId: 'p'));
+      expect(find.byKey(const Key('detail_premium')), findsNothing);
+      expect(find.byKey(const Key('detail_masked_note')), findsNothing);
+    });
+
+    testWidgets('Me shows a round photo and Premium, with no second way to notifications or settings',
+        (WidgetTester tester) async {
+      await signIn(
+        tester,
+        account: AccountState(stage: ReviewStage.approved, premiumUntil: DateTime.now().add(const Duration(days: 30))),
+        draft: <String, dynamic>{'fullName': 'Ayesha Khan', 'gender': 'female'},
+      );
+      await showRouted(tester, const ProfileScreen());
+      expect(find.byKey(const Key('me_avatar')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('me_avatar')), matching: find.byType(ClipOval)), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('me_avatar')), matching: find.text('A')), findsOneWidget,
+          reason: 'the initial stands in without a photo');
+      expect(find.byKey(const Key('me_premium')), findsOneWidget);
+      expect(find.byKey(const Key('me_settings')), findsOneWidget);
+      expect(find.byKey(const Key('me_notifications')), findsNothing, reason: 'the bell lives on Today');
+      for (final String gone in <String>['Notifications', 'Privacy & modesty']) {
+        await tester.scrollUntilVisible(find.text('Sign out'), 300, scrollable: find.byType(Scrollable).first);
+        expect(find.text(gone), findsNothing);
+      }
+    });
+
+    testWidgets('a free member has no Premium badge on Me', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{'fullName': 'Ayesha Khan', 'gender': 'female'});
+      await showRouted(tester, const ProfileScreen());
+      expect(find.byKey(const Key('me_premium')), findsNothing);
+    });
+
+    testWidgets('Settings lists only what is not on the Me tab', (WidgetTester tester) async {
+      await signIn(tester);
+      await showRouted(tester, const SettingsScreen());
+      final Finder last = find.byKey(const Key('export_data'));
+      const List<String> gone = <String>[
+        'Partner preferences', 'Safety Centre', 'Edit Biodata', 'About MyQalb', 'Mask my profile', 'Show my caste',
+      ];
+      for (int i = 0; i < 20 && last.evaluate().isEmpty; i++) {
+        for (final String g in gone) {
+          expect(find.text(g), findsNothing, reason: '$g is on the Me tab');
+        }
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
+      expect(last, findsOneWidget);
+    });
+
+    testWidgets('the photo mask and the caste are switched on Me itself', (WidgetTester tester) async {
+      await signIn(tester, draft: <String, dynamic>{'fullName': 'Ayesha Khan', 'gender': 'female'});
+      await showRouted(tester, const ProfileScreen());
+      final Finder mask = find.byKey(const Key('photos_after_match_setting'));
+      final Finder caste = find.byKey(const Key('show_caste'));
+      Switch knob(Finder row) => tester.widget<Switch>(find.descendant(of: row, matching: find.byType(Switch)));
+      // Below "Your profile", so it is built only once scrolled to.
+      await tester.scrollUntilVisible(mask, 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect((knob(mask).value, knob(caste).value), (false, true));
+
+      await tester.tap(find.descendant(of: mask, matching: find.byType(Switch)));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('privacy:matches'));
+      // The words work too, not only the knob.
+      await tester.tap(find.text('Show my caste'));
+      await tester.pumpAndSettle();
+      expect((knob(mask).value, knob(caste).value), (true, false));
+      expect(store.profile?.showCaste, isFalse);
     });
   });
 
@@ -705,17 +1059,12 @@ void main() {
   });
 
   group('landing and sign-in', () {
-    testWidgets('landing offers phone sign-in', (WidgetTester tester) async {
+    testWidgets('landing asks one thing: new here, or coming back', (WidgetTester tester) async {
       await signIn(tester);
       await show(tester, const LandingScreen());
-      expect(find.byKey(const Key('continue_phone')), findsOneWidget);
-    });
-
-    testWidgets('landing offers an account and a way back in', (WidgetTester tester) async {
-      await signIn(tester);
-      await show(tester, const LandingScreen());
-      expect(find.text('Join with phone number'), findsOneWidget);
-      expect(find.byKey(const Key('landing_sign_in')), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Create account'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNWidgets(2));
     });
 
     testWidgets('a code is sent only for a valid number, and a wrong code shows why', (WidgetTester tester) async {
@@ -774,6 +1123,15 @@ void main() {
       expect(find.textContaining('reviewing your upload'), findsOneWidget);
     });
 
+    testWidgets('a live photo reaches the server with its time and place, a document without', (WidgetTester tester) async {
+      await signIn(tester);
+      final LiveCapture capture = LiveCapture(at: DateTime(2026, 12, 26), latitude: 25.6, longitude: 85.1, accuracy: 1500, place: 'Patna');
+      await tester.runAsync(() => store.uploadVerificationDoc(VerificationDoc.livePhoto, <String>['/none/1.jpg'], capture: capture));
+      expect(backend.lastCapture?.toMap(), capture.toMap());
+      await tester.runAsync(() => store.uploadVerificationDoc('education-proof', <String>['/none/2.jpg']));
+      expect(backend.lastCapture, isNull);
+    });
+
     testWidgets('a new-upload request opens the source choice', (WidgetTester tester) async {
       await signIn(tester);
       await show(tester, const VerificationScreen());
@@ -785,9 +1143,162 @@ void main() {
     });
   });
 
+  group('quick start without a mobile number', () {
+    // Google sign-ins have no number; SMS codes cost money, so it is optional
+    // unless the requirePhone setting is on.
+    Future<void> open(WidgetTester tester) async {
+      await signIn(tester, phone: '', approved: false, account: const AccountState(stage: ReviewStage.draft));
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final GoRouter router = GoRouter(
+        initialLocation: AppRoutes.quickStart,
+        routes: <RouteBase>[
+          GoRoute(path: AppRoutes.quickStart, builder: (_, _) => const QuickStartScreen()),
+          GoRoute(path: AppRoutes.registered, builder: (_, _) => const Scaffold(body: Text('registered'))),
+          GoRoute(path: AppRoutes.verifyPhone, builder: (_, _) => const Scaffold(body: Text('verify phone'))),
+          GoRoute(path: AppRoutes.familyView, builder: (_, _) => const Scaffold(body: Text('family view'))),
+          GoRoute(path: AppRoutes.homeDiscovery, builder: (_, _) => const Scaffold(body: Text('today'))),
+          GoRoute(path: AppRoutes.deleteAccount, builder: (_, _) => const Scaffold(body: Text('delete page'))),
+        ],
+      );
+      await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
+        value: store,
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('quick_name')), 'Sara Khan');
+      await tester.enterText(find.byKey(const Key('quick_email')), 'sara@example.com');
+      await tester.tap(find.byKey(const Key('quick_groom')));
+      await tester.pump();
+    }
+
+    Future<void> press(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    /// Picks the first of January, [age] years ago.
+    Future<void> born(WidgetTester tester, int age) async {
+      await press(tester, 'quick_dob');
+      await tester.tap(find.text('${DateTime.now().year - age}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('needs a date of birth, and it fills the profile', (WidgetTester tester) async {
+      await open(tester);
+      expect(find.text('Your date of birth'), findsOneWidget);
+      await press(tester, 'quick_continue');
+      expect(find.text('Choose the date of birth.'), findsOneWidget);
+      expect(backend.savedDraft, isNull);
+
+      await born(tester, 24);
+      expect(find.text('1/1/${DateTime.now().year - 24}'), findsOneWidget);
+      await press(tester, 'quick_continue');
+      expect(find.text('registered'), findsOneWidget);
+      expect(backend.savedDraft?['dateOfBirth'], DateTime(DateTime.now().year - 24).millisecondsSinceEpoch);
+    });
+
+    testWidgets('a groom of 20 is stopped and nothing is saved, a bride of 20 goes on', (WidgetTester tester) async {
+      await open(tester);
+      await press(tester, 'quick_bride');
+      await born(tester, 20);
+      expect(find.byKey(const Key('quick_too_young')), findsNothing, reason: 'said only when they ask to go on');
+      await press(tester, 'quick_continue');
+      expect(find.byKey(const Key('quick_too_young')), findsOneWidget);
+      expect(find.text('For nikah, a bride must be at least 18 years old and a groom at least 21.'), findsOneWidget);
+      expect(find.text('registered'), findsNothing);
+      expect(backend.savedDraft, isNull);
+
+      await press(tester, 'quick_groom');
+      expect(find.byKey(const Key('quick_too_young')), findsNothing);
+      await press(tester, 'quick_continue');
+      expect(find.text('registered'), findsOneWidget);
+    });
+
+    testWidgets('a bride of 17 is stopped, and can delete the account from there', (WidgetTester tester) async {
+      await open(tester);
+      await press(tester, 'quick_family');
+      expect(find.text('Date of birth of the person getting married'), findsOneWidget);
+      await born(tester, 17);
+      await press(tester, 'quick_continue');
+      await press(tester, 'quick_delete');
+      expect(find.text('delete page'), findsOneWidget);
+      expect(backend.savedDraft, isNull);
+    });
+
+    testWidgets('the Minimum age setting raises it', (WidgetTester tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        backend.limits.add(const AppLimits(minAge: 23));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await born(tester, 22);
+      await press(tester, 'quick_continue');
+      expect(find.text('For nikah, a bride must be at least 23 years old and a groom at least 23.'), findsOneWidget);
+    });
+
+    testWidgets('says bride and groom in plain words, and whose profile it makes', (WidgetTester tester) async {
+      await open(tester);
+      expect(find.text('Ladki · a woman'), findsOneWidget);
+      expect(find.text('Ladka · a man'), findsOneWidget);
+      // Looking for a groom: the profile is a bride's.
+      expect(find.text('This profile is for a bride (ladki). You will see grooms (ladke).'), findsOneWidget);
+      expect(find.text('You can change this until you submit. After that it cannot be changed.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('quick_bride')));
+      await tester.pumpAndSettle();
+      expect(find.text('This profile is for a groom (ladka). You will see brides (ladkiyan).'), findsOneWidget);
+      await born(tester, 25);
+      await tester.ensureVisible(find.byKey(const Key('quick_continue')));
+      await tester.tap(find.byKey(const Key('quick_continue')));
+      await tester.pumpAndSettle();
+      expect(backend.savedDraft?['gender'], 'male');
+    });
+
+    testWidgets('is optional, and the member goes on', (WidgetTester tester) async {
+      await open(tester);
+      expect(find.text('Mobile number (optional)'), findsOneWidget);
+      await born(tester, 25);
+      await tester.ensureVisible(find.byKey(const Key('quick_continue')));
+      await tester.tap(find.byKey(const Key('quick_continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('registered'), findsOneWidget);
+      expect(backend.savedDraft?['email'], 'sara@example.com');
+    });
+
+    testWidgets('a wali with a family code is not held up by the form', (WidgetTester tester) async {
+      await open(tester);
+      await tester.ensureVisible(find.byKey(const Key('have_family_code')));
+      await tester.tap(find.byKey(const Key('have_family_code')));
+      await tester.pumpAndSettle();
+      expect(find.text('family view'), findsOneWidget);
+    });
+
+    testWidgets('is required again once the setting is on', (WidgetTester tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        backend.limits.add(const AppLimits(requirePhone: true));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Not verified yet'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('quick_continue')));
+      await tester.tap(find.byKey(const Key('quick_continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('registered'), findsNothing);
+      expect(find.text('Verify your mobile number to continue.'), findsOneWidget);
+    });
+  });
+
   group('chat', () {
-    Future<void> openChat(WidgetTester tester, {bool open = true}) async {
+    Future<void> openChat(WidgetTester tester, {bool open = true, bool asked = true}) async {
       await signIn(tester);
+      if (asked) store.rememberWaliChoice('a');
       await tester.runAsync(() async {
         backend.matches.add(<MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: open)]);
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -795,10 +1306,218 @@ void main() {
       await show(tester, const ChatScreen(matchId: 'a'));
     }
 
+    testWidgets('a yes from both shows the good news, and until then nothing does', (WidgetTester tester) async {
+      await signIn(tester);
+      Future<void> match(MatchThread t, {JourneyNote note = const JourneyNote()}) => tester.runAsync(() async {
+            backend.journeyNotes.add(<String, JourneyNote>{'a': note});
+            backend.matches.add(<MatchThread>[t]);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+      await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true, talked: true, answered: true, myStep: 'families'),
+          note: const JourneyNote(istikhara: true, decision: JourneyDecision.yes));
+      await show(tester, const JourneyScreen(matchId: 'a'));
+      expect(find.text('You said yes.'), findsOneWidget, reason: 'the current step is open');
+      expect(find.byKey(const Key('journey_agreed')), findsNothing);
+
+      await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: true, agreed: true));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('journey_agreed')), findsOneWidget);
+      expect(find.byKey(const Key('journey_change')), findsNothing);
+
+      await match(const MatchThread(pairId: 'p', otherId: 'a', isOpen: false, end: ChatEnd.theirs));
+      await tester.pumpAndSettle();
+      expect(find.text('This journey has ended'), findsOneWidget);
+    });
+
+    testWidgets('a match who answered the questions waits under Needs your attention', (WidgetTester tester) async {
+      await signIn(tester);
+      await tester.runAsync(() async {
+        backend.matches.add(const <MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true, theyAnswered: true)]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await show(tester, const MatchesHubScreen());
+      expect(find.byKey(const Key('nudge_answers_a')), findsOneWidget);
+    });
+
+    testWidgets('the chat icon in Journey counts the messages not read yet', (WidgetTester tester) async {
+      await signIn(tester);
+      Future<void> unread(int a, int b) => tester.runAsync(() async {
+            MatchThread one(String id, int n) => MatchThread(
+                pairId: 'me_$id', otherId: id, isOpen: true, unread: n, lastMessage: 'Salam', lastMessageAt: DateTime(2026));
+            backend.matches.add(<MatchThread>[one('a', a), one('b', b)]);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+      await showRouted(tester, const MatchesHubScreen());
+      Finder number(String n) => find.descendant(of: find.byKey(const Key('journey_chats')), matching: find.text(n));
+      expect(number('0'), findsNothing);
+      await unread(2, 1);
+      await tester.pumpAndSettle();
+      expect(number('3'), findsOneWidget, reason: 'it changes while the page is open');
+      await unread(99, 1);
+      await tester.pumpAndSettle();
+      expect(number('99+'), findsOneWidget);
+      await unread(0, 0);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Badge>(find.descendant(of: find.byKey(const Key('journey_chats')), matching: find.byType(Badge))).isLabelVisible,
+          isFalse, reason: 'gone once read');
+    });
+
     testWidgets('an ended conversation cannot be written to', (WidgetTester tester) async {
       await openChat(tester, open: false);
       expect(find.byKey(const Key('chat_closed')), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('every new chat asks about the wali before the first message', (WidgetTester tester) async {
+      await openChat(tester, asked: false);
+      expect(find.byKey(const Key('chat_wali_choice')), findsOneWidget);
+      expect(find.byKey(const Key('chat_input')), findsNothing, reason: 'choosing comes first');
+      await tester.tap(find.byKey(const Key('chat_wali_without')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_choice')), findsNothing);
+      expect(find.byKey(const Key('chat_input')), findsOneWidget);
+      expect(store.waliChoiceMade('a'), isTrue, reason: 'asked once for this chat');
+      expect(store.waliChoiceMade('b'), isFalse, reason: 'and again in the next');
+      expect(find.byKey(const Key('chat_wali_open')), findsOneWidget, reason: 'it can be changed later');
+    });
+
+    testWidgets('choosing to add a wali opens the sheet, and closing it has not chosen', (WidgetTester tester) async {
+      await openChat(tester, asked: false);
+      await tester.tap(find.byKey(const Key('chat_wali_add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wali_sheet')), findsOneWidget);
+      expect(find.byKey(const Key('wali_invite')), findsOneWidget);
+      await tester.tapAt(const Offset(200, 40));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_choice')), findsOneWidget);
+    });
+
+    testWidgets('a new chat of a woman waits for her wali, with no way around, and opens by itself', (WidgetTester tester) async {
+      await openChat(tester, asked: false);
+      Future<void> wait(WaliWait? w) => tester.runAsync(() async {
+            backend.matches.add(<MatchThread>[MatchThread(pairId: 'p', otherId: 'a', isOpen: true, waliWait: w)]);
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+      await wait(WaliWait.mine);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_needed')), findsOneWidget);
+      expect(find.byKey(const Key('chat_wali_without')), findsNothing);
+      expect(find.byKey(const Key('chat_input')), findsNothing);
+      // Her mother is in her chats already, and that does not count. Only men of the family can be invited here.
+      await tester.runAsync(() async {
+        backend.familyAdmin.add(const FamilyAdmin(members: <FamilyMember>[
+          FamilyMember(uid: 'm', name: 'Ammi', relationship: 'mother', permissions: <String>['read_chats']),
+        ], invitations: <FamilyInvitation>[
+          FamilyInvitation(id: 's', name: 'Aapa', relationship: 'sister', status: 'pending', permissions: <String>['read_chats']),
+        ]));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Add your wali to start'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('chat_wali_add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wali_sheet')), findsOneWidget);
+      expect(find.textContaining('Does not count as your wali'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('wali_invite')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('invite_wali_note')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('invite_relationship')));
+      await tester.pumpAndSettle();
+      for (final String word in <String>['Father', 'Brother', 'Uncle', 'Guardian']) {
+        expect(find.text(word), findsWidgets);
+      }
+      for (final String word in <String>['Mother', 'Sister', 'Aunt', 'Other']) {
+        expect(find.text(word), findsNothing);
+      }
+      await tester.tap(find.text('Uncle').last);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+
+      // Invited: she sees whom it waits for. An invitation alone does not open it.
+      await tester.runAsync(() async {
+        backend.familyAdmin.add(FamilyAdmin(invitations: <FamilyInvitation>[
+          FamilyInvitation(id: 'i', name: 'Abu', relationship: 'father', status: 'pending',
+              expiresAt: DateTime.now().add(const Duration(days: 3)), permissions: const <String>['read_chats']),
+        ]));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for your wali'), findsOneWidget);
+      expect(find.textContaining('Abu has to install'), findsOneWidget);
+      expect(find.byKey(const Key('chat_input')), findsNothing);
+
+      // The man sees why, and has nothing to do.
+      await wait(WaliWait.theirs);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_wali_needed')), findsNothing);
+      expect(find.textContaining('wali joins. We will tell you.'), findsOneWidget);
+      expect(find.byKey(const Key('chat_input')), findsNothing);
+
+      store.rememberWaliChoice('a');
+      await wait(null);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_input')), findsOneWidget);
+    });
+
+    testWidgets('a chat that waits for her wali is under Needs your attention', (WidgetTester tester) async {
+      await signIn(tester);
+      await tester.runAsync(() async {
+        backend.matches.add(const <MatchThread>[
+          MatchThread(pairId: 'p', otherId: 'a', isOpen: true, waliWait: WaliWait.mine),
+          MatchThread(pairId: 'q', otherId: 'b', isOpen: true, waliWait: WaliWait.theirs),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await show(tester, const MatchesHubScreen());
+      expect(find.byKey(const Key('nudge_wali_a')), findsOneWidget);
+      expect(find.byKey(const Key('nudge_wali_b')), findsNothing);
+    });
+
+    testWidgets('a number or link says why and never leaves the phone', (WidgetTester tester) async {
+      await openChat(tester);
+      for (final String text in <String>['Call me on 98765 43210', 'see www.example.com']) {
+        await tester.enterText(find.byKey(const Key('chat_input')), text);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('chat_blocked')), findsOneWidget, reason: text);
+        await tester.tap(find.byKey(const Key('chat_send')));
+        await tester.pumpAndSettle();
+      }
+      expect(backend.sentIds, isEmpty);
+      await tester.enterText(find.byKey(const Key('chat_input')), 'We are 4 brothers, 2 sisters');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_blocked')), findsNothing);
+      await tester.tap(find.byKey(const Key('chat_send')));
+      await tester.pumpAndSettle();
+      expect(backend.sentIds, hasLength(1));
+    });
+
+    testWidgets('one tick when sent, two blue ones once it is read', (WidgetTester tester) async {
+      await openChat(tester);
+      final DateTime at = DateTime.now().subtract(const Duration(minutes: 5));
+      Future<void> matches(DateTime? read) async {
+        await tester.runAsync(() async {
+          backend.matches.add(<MatchThread>[
+            MatchThread(pairId: 'p', otherId: 'a', isOpen: true, lastMessage: 'Salam', lastMessageAt: at, lastFromMe: true, theirReadAt: read),
+          ]);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await tester.runAsync(() async {
+        backend.messages.add(<ChatMessage>[
+          ChatMessage(id: 'm1', text: 'Salam', time: '10:00', createdAt: at, sender: MessageSender.user),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await matches(null);
+      TickState tick() => tester.widget<ChatTicks>(find.byKey(const ValueKey<String>('ticks_m1'))).state;
+      expect(tick(), TickState.sent);
+      expect(store.lastMessageSeen('a'), isFalse);
+      await matches(DateTime.now());
+      expect(tick(), TickState.seen);
+      expect(store.lastMessageSeen('a'), isTrue, reason: 'the list of chats shows the same');
     });
 
     testWidgets('a failed message offers a retry and never claims it arrived', (WidgetTester tester) async {
@@ -813,10 +1532,71 @@ void main() {
       expect(backend.sentIds, <String>[id, id]);
     });
 
+    testWidgets('reply ideas fill the box and never send on their own', (WidgetTester tester) async {
+      await openChat(tester);
+      final Finder idea = find.descendant(
+        of: find.byKey(const Key('reply_ideas')),
+        matching: find.text('Assalamu alaikum, how are you?'),
+      );
+      expect(idea, findsOneWidget);
+      await tester.tap(idea);
+      await tester.pump();
+      final TextField box = tester.widget<TextField>(find.byKey(const Key('chat_input')));
+      expect(box.controller!.text, 'Assalamu alaikum, how are you? ');
+      expect(store.messages('a'), isEmpty);
+      expect(backend.sentIds, isEmpty);
+      // Once there is text, short phrases that fit after it take their place.
+      expect(find.descendant(of: find.byKey(const Key('reply_ideas')), matching: find.text('MashaAllah')), findsOneWidget);
+    });
+
     testWidgets('the screen shows no invented online status', (WidgetTester tester) async {
       await openChat(tester);
       expect(find.textContaining('Online'), findsNothing);
       expect(store.messages('a'), isA<List<ChatMessage>>());
+    });
+
+    testWidgets('reply ideas are never cut off, even with large text', (WidgetTester tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openChat(tester);
+      final Rect row = tester.getRect(find.byKey(const Key('reply_ideas')));
+      final Finder words = find.descendant(
+        of: find.byKey(const Key('reply_ideas')),
+        matching: find.text('Assalamu alaikum, how are you?'),
+      );
+      final Rect text = tester.getRect(words);
+      expect(text.top, greaterThanOrEqualTo(row.top));
+      expect(text.bottom, lessThanOrEqualTo(row.bottom), reason: 'the whole line shows');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a new conversation opens with a salam card', (WidgetTester tester) async {
+      await openChat(tester);
+      expect(find.byKey(const Key('chat_welcome')), findsOneWidget);
+    });
+
+    testWidgets('messages are grouped under the day they were sent', (WidgetTester tester) async {
+      await openChat(tester);
+      final DateTime now = DateTime.now();
+      await tester.runAsync(() async {
+        backend.messages.add(<ChatMessage>[
+          ChatMessage(id: 'm1', text: 'Salam', time: '10:00', createdAt: now.subtract(const Duration(days: 1)), sender: MessageSender.match),
+          ChatMessage(id: 'm2', text: 'Wa alaikum assalam', time: '10:01', createdAt: now.subtract(const Duration(minutes: 2)), sender: MessageSender.user),
+          ChatMessage(id: 'm3', text: 'How are you?', time: '10:02', createdAt: now.subtract(const Duration(minutes: 1)), sender: MessageSender.user),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('chat_welcome')), findsNothing);
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      for (final String id in <String>['m1', 'm2', 'm3']) {
+        expect(find.byKey(Key('chat_bubble_$id')), findsOneWidget);
+      }
+      // Two in a row from the same person sit close together.
+      final double gap = tester.getTopLeft(find.byKey(const Key('chat_bubble_m3'))).dy -
+          tester.getBottomLeft(find.byKey(const Key('chat_bubble_m2'))).dy;
+      expect(gap, lessThan(6));
     });
   });
 
@@ -880,6 +1660,27 @@ void main() {
       await tester.tap(find.byKey(const Key('delete_confirm')));
       await tester.pumpAndSettle();
       expect(find.text('verify screen'), findsOneWidget);
+    });
+
+    testWidgets('someone with a password types it instead of getting an SMS', (WidgetTester tester) async {
+      await signIn(tester);
+      await tester.runAsync(() async {
+        backend.auth.add(const AuthUser(uid: 'me', isApproved: true, email: 'a@x.com', emailProved: true, hasPassword: true));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await showRouted(tester, const DeleteAccountScreen());
+      backend.failNext = const BackendException('verify', code: 'requires-recent-login');
+      await tester.tap(find.byKey(const Key('delete_agree')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('delete_confirm')));
+      // The button is busy behind the dialog, so nothing settles.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byKey(const Key('confirm_password')), 'a-long-password');
+      await tester.tap(find.byKey(const Key('confirm_password_go')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('signInWithEmail:a@x.com'));
+      expect(find.text('Thank you. Tap Delete once more to finish.'), findsOneWidget);
+      expect(backend.calls.where((String c) => c == 'deleteAccount'), hasLength(1), reason: 'only the first, refused try');
     });
 
     testWidgets('a failure is shown and can be tried again', (WidgetTester tester) async {

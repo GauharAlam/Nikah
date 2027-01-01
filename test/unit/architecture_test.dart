@@ -49,6 +49,12 @@ void main() {
     expect(back.cities, <String>['Delhi']);
   });
 
+  test('a contact sharing choice saved by an older build does not count as a filter', () {
+    final MatchFilters back = MatchFilters.fromJson(<String, dynamic>{'contactSharing': 'Open to verified members'});
+    expect(back.isDefault, isTrue);
+    expect(back.activeCount, 0);
+  });
+
   group('production store', () {
     late FakeBackend backend;
     late RemoteAppStore store;

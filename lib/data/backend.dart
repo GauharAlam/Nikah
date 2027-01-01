@@ -1,11 +1,20 @@
 import '../models/chat_message.dart';
+import '../models/agent_desk.dart';
+import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
 import '../models/meeting.dart';
+import '../models/nikah_journey.dart';
 import '../models/notification_item.dart';
 import '../models/partner_prefs.dart';
+import '../models/personality.dart';
 import '../models/proposal.dart';
+import '../models/qa.dart';
+import '../models/support.dart';
+import '../models/team_work.dart';
 import '../models/verification_doc.dart';
+import '../models/wallet.dart';
+import '../services/live_capture.dart';
 
 /// Review progress of a member's profile. Owned by the server.
 enum ReviewStage {
@@ -24,6 +33,18 @@ enum ReviewStage {
       };
 }
 
+/// An account the person made before, found from the email they just proved
+/// with Google. [hint] shows part of how they signed up, such as a masked number.
+class ExistingAccount {
+  const ExistingAccount({required this.method, required this.hint});
+
+  /// 'phone' or 'google'.
+  final String method;
+  final String hint;
+
+  bool get byPhone => method == 'phone';
+}
+
 class AuthUser {
   const AuthUser({
     required this.uid,
@@ -31,13 +52,42 @@ class AuthUser {
     this.email = '',
     this.isApproved = false,
     this.isReviewer = false,
+    this.isAdmin = false,
+    this.isExpert = false,
+    this.isAgent = false,
+    this.emailProved = false,
+    this.byPassword = false,
+    this.hasPassword = false,
   });
 
   final String uid;
   final String phone;
   final String email;
+
+  /// By Google, or by opening the link we emailed.
+  final bool emailProved;
+
+  /// This sign-in was made with the email and password.
+  final bool byPassword;
+
+  /// Whether the account has a password at all.
+  final bool hasPassword;
+
+  /// Anyone can make a password account with any address, so the server
+  /// answers nothing until the link is opened.
+  bool get mustProveEmail => byPassword && !emailProved;
   final bool isApproved;
+  /// On the MyQalb team: may check reports, profiles and questions.
   final bool isReviewer;
+
+  /// On the team too, and may also read and answer members' chats with it.
+  final bool isAdmin;
+
+  /// A scholar, legal expert or relationship advisor who may answer questions.
+  final bool isExpert;
+
+  /// Someone who arranges marriages and brings people to MyQalb.
+  final bool isAgent;
 }
 
 /// Server-owned account state. The client only ever reads this.
@@ -61,6 +111,11 @@ class AccountState {
     this.subjectConfirmed = false,
     this.paused = false,
     this.browsePrivately = false,
+    this.personality,
+    this.expert,
+    this.staff,
+    this.agent,
+    this.agentLink,
   });
 
   final ReviewStage stage;
@@ -101,6 +156,24 @@ class AccountState {
   /// The member's own visits are not recorded, and they do not see their visitors.
   final bool browsePrivately;
 
+  /// The member's personality quiz result, once they have taken it.
+  final Personality? personality;
+
+  /// Set when the owner adds this person as an expert, and false once they are
+  /// switched off. The server goes by the sign-in and its own list.
+  final bool? expert;
+
+  /// Set when they get or lose a role on the team: `admin`, `reviewer` or
+  /// `none`. The server goes by the sign-in.
+  final String? staff;
+
+  /// Set when the team adds this person as an agent, and false once they are
+  /// switched off. The server goes by its own list.
+  final bool? agent;
+
+  /// The agent this member said yes to, if any.
+  final AgentLink? agentLink;
+
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
 }
@@ -111,9 +184,20 @@ class AppLimits {
     this.proposalsPerDay = 5,
     this.decisionsPerDay = 10,
     this.pendingLimit = 15,
+    this.freeProfileWindow = 'total',
     this.monthlyContactCredits = 30,
+    this.premiumMonthlyContactCredits = 60,
     this.requireIdProof = true,
+    this.requireLivePhoto = true,
+    this.requirePhone = false,
+    this.requirePassword = false,
     this.graduatesOnly = true,
+    this.minAge = 18,
+    this.activeChatLimit = 4,
+    this.chatIdleDays = 30,
+    this.chatWaitDays = 7,
+    this.nearbyEnabled = true,
+    this.invitesEnabled = true,
     this.subscriptionIds = const <String>{'nikah_weekly', 'nikah_monthly', 'nikah_quarterly'},
     this.creditIds = const <String>{'nikah_credit_single', 'nikah_credits_small'},
     this.boostKinds = const <String, String>{
@@ -126,9 +210,46 @@ class AppLimits {
   final int proposalsPerDay;
   final int decisionsPerDay;
   final int pendingLimit;
+
+  /// When a free member's profiles to view start again: `day`, `month`, or
+  /// `total` for never.
+  final String freeProfileWindow;
   final int monthlyContactCredits;
+
+  /// The monthly allowance while Premium. Never below [monthlyContactCredits].
+  final int premiumMonthlyContactCredits;
   final bool requireIdProof;
+
+  /// A live photo, for verification only, is needed to submit a profile.
+  final bool requireLivePhoto;
+
+  /// This month's contact credits for a free or a Premium member.
+  int monthlyAllowance({required bool premium}) => premium && premiumMonthlyContactCredits > monthlyContactCredits
+      ? premiumMonthlyContactCredits
+      : monthlyContactCredits;
+
+  /// A verified mobile number is needed to submit. Off while SMS codes are paused.
+  final bool requirePhone;
+
+  /// Everyone sets an email and a password once, however they joined.
+  final bool requirePassword;
   final bool graduatesOnly;
+
+  /// The youngest age for anyone. A groom is never younger than 21, see `minAgeFor`.
+  final int minAge;
+
+  /// Conversations open at once. See `activeChatLimit` in `functions/src/rules.ts`.
+  final int activeChatLimit;
+
+  /// A chat with no message for this many days closes itself.
+  final int chatIdleDays;
+
+  /// How long an accepted match waits for the proposer to make room.
+  final int chatWaitDays;
+
+  /// Feature switches from admin Settings. Off hides the feature.
+  final bool nearbyEnabled;
+  final bool invitesEnabled;
 
   /// Store product ids. Prices always come from the store.
   final Set<String> subscriptionIds;
@@ -194,6 +315,17 @@ class VisitorsPage {
   final List<ProfileVisit> visits;
 }
 
+/// How many people Today would show for some filters, counted by the server.
+class IntroductionCount {
+  const IntroductionCount(this.count, {this.nearFit = 0});
+
+  /// Full matches.
+  final int count;
+
+  /// Shown after them, labelled as nearly fitting.
+  final int nearFit;
+}
+
 class IntroductionPage {
   const IntroductionPage(
     this.profiles,
@@ -213,28 +345,86 @@ class IntroductionPage {
   final String? cursor;
 }
 
+/// Why a match is not an open chat. Null while it is open.
+enum ChatEnd {
+  /// Accepted, but one side must end another conversation first.
+  waiting,
+
+  /// This member ended it.
+  mine,
+
+  /// The other member ended it.
+  theirs,
+
+  /// Nobody wrote for a long while.
+  idle,
+
+  /// The MyQalb team closed it, for safety.
+  team,
+
+  /// It waited too long for room.
+  lapsed,
+
+  /// Blocked.
+  blocked,
+}
+
+/// Whose wali an open chat still waits for. Nobody can write until then.
+enum WaliWait { mine, theirs }
+
 /// One open or closed match, seen from this member's side.
 class MatchThread {
   const MatchThread({
     required this.pairId,
     required this.otherId,
     required this.isOpen,
+    this.end,
+    this.waitingForMe = false,
+    this.waitUntil,
     this.lastMessage = '',
     this.lastMessageAt,
+    this.lastFromMe = false,
     this.unread = 0,
     this.myStep,
-    this.theirStep,
     this.theirReadAt,
+    this.talked = false,
+    this.answered = false,
+    this.theyAnswered = false,
+    this.meetingAt,
+    this.agreed = false,
+    this.waliWait,
   });
 
   final String pairId;
   final String otherId;
   final bool isOpen;
+
+  /// Null when the chat needs no wali, or has one.
+  final WaliWait? waliWait;
+
+  /// Why it is not open, when it is not.
+  final ChatEnd? end;
+
+  /// Waiting for this member to end another conversation, until [waitUntil].
+  final bool waitingForMe;
+  final DateTime? waitUntil;
+
+  /// Takes one of this member's places: open, or waiting on the other side.
+  bool get takesRoom => isOpen || (end == ChatEnd.waiting && !waitingForMe);
   final String lastMessage;
   final DateTime? lastMessageAt;
+
+  /// This member wrote the last message.
+  final bool lastFromMe;
   final int unread;
   final String? myStep;
-  final String? theirStep;
+
+  /// The journey, as the server marked it on the match. See [NikahJourney].
+  final bool talked;
+  final bool answered;
+  final bool theyAnswered;
+  final DateTime? meetingAt;
+  final bool agreed;
 
   /// When the other member last read this conversation.
   final DateTime? theirReadAt;
@@ -253,10 +443,38 @@ class ContactRequestRecord {
 }
 
 class InviteInfo {
-  const InviteInfo(this.code, this.invited, this.earned);
+  const InviteInfo(
+    this.code,
+    this.invited,
+    this.earned, {
+    this.link = '',
+    this.waiting = 0,
+    this.perInvite = 2,
+    this.friendGets = 2,
+    this.cap = 10,
+  });
   final String code;
+
+  /// Friends approved so far.
   final int invited;
+
+  /// Credits earned so far.
   final int earned;
+
+  /// The page a shared link opens. Empty from an older server.
+  final String link;
+
+  /// Friends who entered the code and are not approved yet.
+  final int waiting;
+
+  /// What each approved friend earns the member, and what the friend gets.
+  final int perInvite;
+  final int friendGets;
+
+  /// The most a member can earn from invites, in all.
+  final int cap;
+
+  bool get capReached => earned >= cap;
 }
 
 /// A profile summary shared with family. Never holds a photo or contact.
@@ -282,6 +500,7 @@ const Map<String, String> familyPermissionLabels = <String, String>{
   'view_profile': 'See a summary of my profile',
   'view_proposals': 'See proposals I receive',
   'manage_proposals': 'Answer proposals for me',
+  'read_chats': 'Read and write in my chats',
 };
 
 const Map<String, String> familyRelationships = <String, String>{
@@ -294,6 +513,9 @@ const Map<String, String> familyRelationships = <String, String>{
   'guardian': 'Guardian',
   'other': 'Other',
 };
+
+/// Who counts as the wali a woman's new chat needs. The server checks the same list (`WALI_RELATIONSHIPS`).
+const Set<String> waliRelationships = <String>{'father', 'brother', 'uncle', 'guardian'};
 
 class FamilyMember {
   const FamilyMember({
@@ -315,13 +537,20 @@ class FamilyInvitation {
     required this.relationship,
     required this.status,
     this.expiresAt,
+    this.permissions = const <String>[],
   });
   final String id;
   final String name;
   final String relationship;
   final String status;
   final DateTime? expiresAt;
+
+  /// What they may do once they join.
+  final List<String> permissions;
   bool get isPending => status == 'pending';
+
+  /// Its code still works. An old one has to be sent again.
+  bool get isUsable => isPending && !(expiresAt?.isBefore(DateTime.now()) ?? false);
 }
 
 class FamilyEvent {
@@ -360,26 +589,57 @@ class FamilyOverview {
   final List<FamilyProposal>? proposals;
 }
 
-/// A report as a reviewer sees it. Never names the reporter.
-class ReportItem {
-  const ReportItem({
+/// One of the member's open chats, as a guardian with `read_chats` sees it.
+class FamilyChat {
+  const FamilyChat({required this.other, required this.firstName, this.lastMessage = '', this.lastMessageAt});
+  final String other;
+  final String firstName;
+  final String lastMessage;
+  final DateTime? lastMessageAt;
+}
+
+/// Who wrote a message, from the guardian's side.
+enum FamilyChatFrom { system, me, wali, member, other }
+
+/// A message in the member's chat, as a guardian with `read_chats` sees it.
+class FamilyChatMessage {
+  const FamilyChatMessage({
     required this.id,
-    required this.target,
-    required this.name,
-    required this.reason,
-    this.details = '',
-    this.context = 'profile',
-    this.held = false,
-    this.count = 0,
+    required this.text,
+    required this.at,
+    required this.from,
+    this.senderName,
+    this.relationship,
+    this.note,
+    this.noteAboutMember = true,
   });
   final String id;
-  final String target;
+  final String text;
+  final DateTime at;
+  final FamilyChatFrom from;
+  final String? senderName;
+  final String? relationship;
+
+  /// `wali_on` or `wali_off` for a line about family access.
+  final String? note;
+
+  /// The line is about the member's family, not the other person's.
+  final bool noteAboutMember;
+}
+
+/// A family member who can read a chat. Shown to both people in it.
+class ChatReader {
+  const ChatReader({required this.name, required this.relationship});
   final String name;
-  final String reason;
-  final String details;
-  final String context;
-  final bool held;
-  final int count;
+  final String relationship;
+}
+
+/// Who can read one chat, on each side.
+class ChatReaders {
+  const ChatReaders({this.mine = const <ChatReader>[], this.theirs = const <ChatReader>[]});
+  final List<ChatReader> mine;
+  final List<ChatReader> theirs;
+  bool get isEmpty => mine.isEmpty && theirs.isEmpty;
 }
 
 class BlockedMember {
@@ -401,6 +661,9 @@ class FamilyState {
 
 /// What a screen should do about a failure.
 enum FailureKind { offline, notAllowed, notFound, limitReached, recentSignInNeeded, invalid, other }
+
+/// The same number is in functions/src/rules.ts and Firebase's password policy.
+const int kPasswordMin = 10;
 
 /// Server failure with text that is safe to show a member.
 class BackendException implements Exception {
@@ -438,8 +701,39 @@ abstract class Backend {
   /// Signs in, or links the number when already signed in another way.
   Future<void> confirmOtp(String verificationId, String code);
   Future<void> signInWithGoogle();
+
+  /// Also proves it is them again, before something like account deletion.
+  Future<void> signInWithEmail(String email, String password);
+
+  /// Makes a new account. It can do nothing until the email is proved.
+  Future<void> joinWithEmail(String email, String password);
+
+  /// Emails a link to choose a new password. Never says whether anyone has [email].
+  Future<void> sendPasswordLink(String email);
+
+  /// Emails the link that proves the address of the signed-in password account.
+  Future<void> sendEmailProof();
+
+  /// Whether that link was opened. When it was, [authChanges] says so too.
+  Future<bool> checkEmailProof();
+
+  /// Emails a link that adds [email] to the signed-in account once opened.
+  /// False when no link is needed, because the address is proved already.
+  Future<bool> sendLoginEmailLink(String email);
+
+  /// Sets the password and signs in with it. False, and nothing changes, while
+  /// the link of [sendLoginEmailLink] has not been opened.
+  Future<bool> setLoginPassword(String password);
   Future<void> refreshClaims();
   Future<void> signOut();
+
+  /// For a new, empty account: the account this person already has, when the
+  /// email they signed in with was given on it. Null when there is none.
+  Future<ExistingAccount?> findMyAccount();
+
+  /// Removes the new, empty account and signs out, so they can sign in to
+  /// [found]. Their Google sign-in is added to it once they do.
+  Future<void> leaveForExistingAccount(ExistingAccount found);
 
   /// Confirms the person's identity afresh is the caller's job: this fails with
   /// [FailureKind.recentSignInNeeded] on an old session.
@@ -458,6 +752,9 @@ abstract class Backend {
   // Discovery
   /// [cursor] is opaque: pass back what the previous page returned.
   Future<IntroductionPage> fetchIntroductions(MatchFilters filters, String? cursor, {bool nearby = false});
+
+  /// For the Filters page: how many people Today would show, by Today's own rules.
+  Future<IntroductionCount> countIntroductions(MatchFilters filters);
   /// A look around before a profile exists: a few profiles, never any photos.
   Future<List<MatchProfile>> previewIntroductions();
   Future<List<MatchProfile>> getProfiles(List<String> ids);
@@ -497,12 +794,65 @@ abstract class Backend {
     bool? allowFamilyShare,
     bool? nearbyOptIn,
     bool? allowContactRequests,
+    bool? showOnline,
     bool? browsePrivately,
   });
   /// Records that the member opened [target]'s full profile.
   Future<void> recordVisit(String target);
   /// Who visited the member's profile. [since] decides which visits are new.
   Future<VisitorsPage> listVisitors({required DateTime since});
+
+  // Ask a scholar. Questions never carry who asked.
+  /// Answered questions asked in public, newest first.
+  Future<List<QaItem>> listQa({String? madhab, String? category, String query = ''});
+  /// One question: answered and public, or the member's own.
+  Future<QaItem> getQa(String id);
+  /// The member's own questions, in every state.
+  Future<List<QaItem>> myQa();
+  /// Sends a question for the team to check. Returns its id.
+  Future<String> askQa({required String category, required String madhab, required String text, required bool public});
+  /// Marks an answer helpful, or takes the mark back. Returns the new count.
+  Future<int> markQaHelpful(String id, {required bool on});
+  Future<void> reportQa(String id, String reason);
+  /// The scholars and legal experts who answer.
+  Future<List<QaExpert>> listExperts();
+  /// One of them, with their page and latest public answers.
+  Future<QaExpert> getExpert(String id);
+
+  // For the people who answer
+  /// Takes up the invitations waiting for this proved email, if there are any:
+  /// whether this person answers questions, and their role on the team
+  /// (`admin`, `reviewer` or `none`).
+  Future<TakenInvites> takeUpInvites();
+
+  /// The agent's own page: their points, and everyone they added.
+  Future<AgentDesk> getAgentDesk();
+  Future<void> addAgentPerson(NewAgentPerson person);
+
+  /// Only someone who has not said yes yet.
+  Future<void> removeAgentPerson(String id);
+
+  /// Null when the person does not show it.
+  Future<AgentCounts?> getAgentCounts(String id);
+
+  /// The person's own answer to whoever added them. [counts] lets the agent
+  /// see how many proposals and matches they have.
+  Future<void> answerAgentOffer({required bool agree, bool counts = false});
+  Future<void> setAgentShare(AgentShare share);
+  /// The questions waiting for them, their answers and their page.
+  Future<ExpertDesk> getExpertDesk();
+  /// Takes a question so nobody else writes the same answer, or gives it back.
+  Future<void> claimQuestion(String id, {bool release});
+  /// Sends an answer. True when members can read it at once, without the team.
+  Future<bool> answerQuestion(String id, String body, List<QaReference> references);
+
+  // Chat with the team
+  /// Replies the member has not read yet.
+  Stream<int> watchSupportUnread(String uid);
+  /// The latest messages, oldest first.
+  Stream<List<SupportMessage>> watchSupport(String uid);
+  Future<void> sendSupport(String text);
+  Future<void> markSupportRead(String uid);
   /// Replaces the member's partner preferences. Takes effect at once, with no review.
   Future<void> updatePartnerPrefs(PartnerPrefs prefs);
   Future<void> touchActive();
@@ -536,9 +886,22 @@ abstract class Backend {
   Future<void> removeGuardian(String guardian, {String? member});
   Future<void> shareWithFamily(String profileId);
   Future<void> giveFamilyOpinion(String member, String profileId, String opinion);
+  Future<List<FamilyChat>> familyChats(String member);
+  Future<List<FamilyChatMessage>> familyMessages(String member, String other, {DateTime? before});
+  Future<void> familySendMessage(String member, String other, String text);
+
+  /// For someone in a chat: the family members on either side who can read it.
+  Future<ChatReaders> chatFamily(String other);
 
   // Nikah Journey
+  /// Shared with the other person: used only to say the families have spoken.
   Future<void> setJourneyStep(String pairId, String uid, String step);
+
+  /// The member's private notes about their matches, by the other person's id.
+  Stream<Map<String, JourneyNote>> watchJourneyNotes(String uid);
+
+  /// Saves one private step. [decide] is there to send a [decision] of null, which takes the last one back.
+  Future<void> saveJourney(String other, {bool? istikhara, bool decide = false, JourneyDecision? decision});
   Future<void> saveAnswers(String pairId, String uid, Map<String, String> answers);
   Future<Map<String, String>?> loadAnswers(String pairId, String uid);
 
@@ -575,7 +938,9 @@ abstract class Backend {
 
   // Verification
   Stream<List<VerificationDoc>> watchDocuments(String uid);
-  Future<void> submitDocument(String uid, String type, List<String> localPaths);
+  /// [onProgress] runs from 0 to 1 across all the files.
+  Future<void> submitDocument(String uid, String type, List<String> localPaths,
+      {LiveCapture? capture, void Function(double)? onProgress});
 
   // Purchases
   Future<void> validatePurchase({
@@ -585,13 +950,39 @@ abstract class Backend {
   });
   Stream<List<PurchaseRecord>> watchPurchases(String uid);
 
-  // Review tools, reviewer accounts only
-  Future<List<Map<String, dynamic>>> listReviewQueue();
-  Future<List<ReportItem>> listReports();
-  Future<void> resolveReport(String id, {required String decision, String note});
-  Future<void> releaseHold(String uid);
-  Future<List<String>> documentUrls(String uid, String type);
+  /// The member's credit balances and every credit bought, used or given back.
+  Future<WalletSummary> walletHistory();
 
+  /// Scores the personality quiz on the server. [answers] holds one choice,
+  /// 0 to 3, for each of [personalityQuestions].
+  Future<Personality> savePersonality(List<int> answers);
+
+  // The Team page, for accounts with a role. The server checks it on every call.
+  /// What waits for the team. Chats only for an admin.
+  Future<TeamInbox> getTeamInbox();
+  Future<TeamProfile> getTeamProfile(String uid);
+
+  /// [decision] is `uphold` or `dismiss`.
+  Future<void> resolveReport(String id, {required String decision, String note});
+
+  /// Hides a profile from everyone while the team looks. [reason] is for the audit log.
+  Future<void> holdProfile(String uid, String reason);
+  Future<void> releaseHold(String uid);
+
+  /// Short-lived links to one document. Opening them is written in the audit
+  /// log. [upload] is the one on screen: a newer file is refused, not shown.
+  Future<List<String>> documentUrls(String uid, String type, {String? upload});
+
+  /// A member's chat with the team, admins only. Also in the audit log.
+  Future<TeamThread> getTeamThread(String uid);
+  Future<void> replyAsTeam(String uid, String text);
+
+  /// Nothing more to answer in this chat.
+  Future<void> closeTeamThread(String uid);
+
+  /// [action] is `accept`, which sends it to the experts of [madhab], or
+  /// `decline` with a [reason] the person who asked reads.
+  Future<void> decideQuestion(String id, {required String action, String reason, String? category, String? madhab});
 
   /// [decision] is `approve`, `changes` or `reject`. [version] is the
   /// submission the reviewer actually saw.
@@ -603,11 +994,12 @@ abstract class Backend {
     List<String> rejectedPhotos,
   });
 
-  /// [decision] is `approve`, `reject` or `resubmit`.
+  /// [decision] is `approve`, `reject` or `resubmit`. [upload] is the one they saw.
   Future<void> reviewDocument(
     String uid,
     String type, {
     required String decision,
     String reason,
+    String? upload,
   });
 }

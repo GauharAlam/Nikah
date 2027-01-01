@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'personality.dart';
+
 /// A suitor / spouse candidate profile shown across discovery, matches,
 /// chat and the full biodata sheet.
 class MatchProfile {
@@ -37,6 +39,10 @@ class MatchProfile {
 
   /// Today's suggestion, picked by the server. It leads the Today deck.
   final bool isProfileOfDay;
+
+  /// Shown once the strict deck ran out: a little outside this member's own
+  /// preferences (age, for now). The other side's preferences still fit.
+  final bool isNearFit;
   final String marriageReadiness;
   final int replyRate;
   final String degreeLevel;
@@ -49,14 +55,66 @@ class MatchProfile {
   /// Photos held back until a match. Set by the server.
   final bool photosHidden;
 
+  /// The member masks their profile: [photos] are blurred copies until a match.
+  final bool photosMasked;
+
+  /// A Premium member right now. Shown as a badge.
+  final bool isPremium;
+
+  /// School of thought, such as Hanafi. Empty for profiles from before it was asked.
+  final String madhab;
+
+  /// Their personality quiz result, if they took it.
+  final Personality? personality;
+
   /// Documents a reviewer approved.
   final List<String> verifiedDocs;
   final int? activeDaysAgo;
+
+  /// Using the app right now, as of when the card was loaded.
+  final bool activeNow;
   final String children;
   final bool allowFamilyShare;
 
   /// 'male' or 'female'. Used to choose demo profiles; the server filters real ones.
   final String gender;
+
+  // Shown on the full profile, section by section.
+  final String prayer;
+  /// The city of the current address. Its old name stays, for older builds.
+  final String workCity;
+
+  /// The state of the current address. Empty on profiles made before it was asked.
+  final String currentState;
+
+  /// Where they live now, such as "Delhi, Delhi", or empty when it is the
+  /// same city as [location], the permanent address.
+  String get currentAddress {
+    final String now = <String>[workCity, currentState].where((String s) => s.isNotEmpty).join(', ');
+    final String home = location.split(',').first.trim().toLowerCase();
+    return workCity.trim().isEmpty || workCity.trim().toLowerCase() == home ? '' : now;
+  }
+  final String employmentStatus;
+  final String educationStatus;
+  final String graduationYear;
+  final String careerDescription;
+
+  /// Family details. The server sends them only once both have matched,
+  /// which [familyShared] records.
+  final String familyType;
+  final String familyBackground;
+  final String familyValues;
+  final String familyLocation;
+  final String siblings;
+
+  /// How many brothers and sisters, from [OptionLists.siblingNumbers]. Empty when not given.
+  final String brothers;
+  final String sisters;
+  final bool familyShared;
+
+  /// Smoking and fitness answers. Empty when not given. Interests are in [hobbies].
+  final String smoking;
+  final String fitness;
 
   const MatchProfile({
     required this.id,
@@ -87,6 +145,7 @@ class MatchProfile {
     this.isSelfManaged = true,
     this.isNew = false,
     this.isProfileOfDay = false,
+    this.isNearFit = false,
     this.marriageReadiness = 'Ready within 1 year',
     this.replyRate = 95,
     this.degreeLevel = '',
@@ -94,11 +153,33 @@ class MatchProfile {
     this.photos = const <String>[],
     this.isVerified = false,
     this.photosHidden = false,
+    this.photosMasked = false,
+    this.isPremium = false,
+    this.madhab = '',
+    this.personality,
     this.verifiedDocs = const <String>[],
     this.activeDaysAgo,
+    this.activeNow = false,
     this.children = '',
     this.allowFamilyShare = true,
     this.gender = 'male',
+    this.prayer = '',
+    this.workCity = '',
+    this.currentState = '',
+    this.employmentStatus = '',
+    this.educationStatus = '',
+    this.graduationYear = '',
+    this.careerDescription = '',
+    this.familyType = '',
+    this.familyBackground = '',
+    this.familyValues = '',
+    this.familyLocation = '',
+    this.siblings = '',
+    this.brothers = '',
+    this.sisters = '',
+    this.familyShared = false,
+    this.smoking = '',
+    this.fitness = '',
   });
 
   /// Shown while a real profile is loading or after it became unavailable.
@@ -126,6 +207,7 @@ class MatchProfile {
   factory MatchProfile.fromCard(Map<String, dynamic> c) {
     final List<String> photos =
         (c['photos'] as List?)?.cast<String>() ?? const <String>[];
+    final Map<String, dynamic>? family = (c['family'] as Map?)?.cast<String, dynamic>();
     return MatchProfile(
       id: c['id'] as String,
       name: c['name'] as String? ?? 'Member',
@@ -140,8 +222,13 @@ class MatchProfile {
       marriageQuote: c['aboutMe'] as String? ?? '',
       aboutMe: c['aboutMe'] as String? ?? '',
       photosHidden: c['photosHidden'] as bool? ?? false,
+      photosMasked: c['photosMasked'] == true,
+      isPremium: c['premium'] == true,
+      madhab: c['madhab'] as String? ?? '',
+      personality: Personality.fromMap(c['personality']),
       verifiedDocs: (c['verifiedDocs'] as List?)?.cast<String>() ?? const <String>[],
       activeDaysAgo: (c['activeDaysAgo'] as num?)?.toInt(),
+      activeNow: c['activeNow'] == true,
       children: c['children'] as String? ?? '',
       allowFamilyShare: c['allowFamilyShare'] as bool? ?? true,
       sect: c['sect'] as String? ?? '',
@@ -153,7 +240,7 @@ class MatchProfile {
       waliRelation: '',
       maritalStatus: c['maritalStatus'] as String? ?? '',
       nationality: c['country'] as String? ?? '',
-      languages: '',
+      languages: c['languages'] as String? ?? '',
       university: c['university'] as String? ?? '',
       employer: c['employer'] as String? ?? '',
       caste: c['caste'] as String? ?? '',
@@ -161,8 +248,27 @@ class MatchProfile {
       isSelfManaged: c['selfManaged'] as bool? ?? true,
       isNew: c['isNew'] as bool? ?? false,
       isProfileOfDay: c['profileOfDay'] as bool? ?? false,
+      isNearFit: c['nearFit'] as bool? ?? false,
       marriageReadiness: c['marriageReadiness'] as String? ?? '',
       replyRate: 0,
+      prayer: c['prayer'] as String? ?? '',
+      workCity: c['workCity'] as String? ?? '',
+      currentState: c['currentState'] as String? ?? '',
+      employmentStatus: c['employmentStatus'] as String? ?? '',
+      educationStatus: c['educationStatus'] as String? ?? '',
+      graduationYear: '${c['graduationYear'] ?? ''}',
+      careerDescription: c['careerDescription'] as String? ?? '',
+      familyType: family?['type'] as String? ?? '',
+      familyBackground: family?['background'] as String? ?? '',
+      familyValues: family?['values'] as String? ?? '',
+      familyLocation: family?['location'] as String? ?? '',
+      siblings: family?['siblings'] as String? ?? '',
+      brothers: family?['brothers'] as String? ?? '',
+      sisters: family?['sisters'] as String? ?? '',
+      familyShared: family != null,
+      hobbies: (c['interests'] as List?)?.whereType<String>().toList() ?? const <String>[],
+      smoking: c['smoking'] as String? ?? '',
+      fitness: c['fitness'] as String? ?? '',
     );
   }
 
@@ -179,6 +285,10 @@ class MatchProfile {
     'faithTags': faithTags,
     'marriageQuote': marriageQuote,
     'sect': sect,
+    'madhab': madhab,
+    'personality': ?personality?.toMap(),
+    'isPremium': isPremium,
+    'photosMasked': photosMasked,
     'height': height,
     'education': education,
     'relocation': relocation,
@@ -196,10 +306,29 @@ class MatchProfile {
     'matchPercent': matchPercent,
     'isSelfManaged': isSelfManaged,
     'isNew': isNew,
+    'isNearFit': isNearFit,
+    'activeNow': activeNow,
     'marriageReadiness': marriageReadiness,
     'replyRate': replyRate,
     'degreeLevel': degreeLevel,
     'professionField': professionField,
+    'prayer': prayer,
+    'workCity': workCity,
+    'currentState': currentState,
+    'employmentStatus': employmentStatus,
+    'educationStatus': educationStatus,
+    'graduationYear': graduationYear,
+    'careerDescription': careerDescription,
+    'familyType': familyType,
+    'familyBackground': familyBackground,
+    'familyValues': familyValues,
+    'familyLocation': familyLocation,
+    'siblings': siblings,
+    'brothers': brothers,
+    'sisters': sisters,
+    'familyShared': familyShared,
+    'smoking': smoking,
+    'fitness': fitness,
   };
 
   factory MatchProfile.fromJson(Map<String, dynamic> json) => MatchProfile(
@@ -213,6 +342,10 @@ class MatchProfile {
     faithTags: (json['faithTags'] as List?)?.cast<String>() ?? const [],
     marriageQuote: json['marriageQuote'] as String? ?? '',
     sect: json['sect'] as String? ?? '',
+    madhab: json['madhab'] as String? ?? '',
+    personality: Personality.fromMap(json['personality']),
+    isPremium: json['isPremium'] as bool? ?? false,
+    photosMasked: json['photosMasked'] as bool? ?? false,
     height: json['height'] as String? ?? '',
     education: json['education'] as String? ?? '',
     relocation: json['relocation'] as String? ?? '',
@@ -231,11 +364,30 @@ class MatchProfile {
     matchPercent: json['matchPercent'] as int? ?? 80,
     isSelfManaged: json['isSelfManaged'] as bool? ?? true,
     isNew: json['isNew'] as bool? ?? false,
+    isNearFit: json['isNearFit'] as bool? ?? false,
+    activeNow: json['activeNow'] as bool? ?? false,
     marriageReadiness:
         json['marriageReadiness'] as String? ?? 'Ready within 1 year',
     replyRate: json['replyRate'] as int? ?? 95,
     degreeLevel: json['degreeLevel'] as String? ?? '',
     professionField: json['professionField'] as String? ?? '',
+    prayer: json['prayer'] as String? ?? '',
+    workCity: json['workCity'] as String? ?? '',
+    currentState: json['currentState'] as String? ?? '',
+    employmentStatus: json['employmentStatus'] as String? ?? '',
+    educationStatus: json['educationStatus'] as String? ?? '',
+    graduationYear: json['graduationYear'] as String? ?? '',
+    careerDescription: json['careerDescription'] as String? ?? '',
+    familyType: json['familyType'] as String? ?? '',
+    familyBackground: json['familyBackground'] as String? ?? '',
+    familyValues: json['familyValues'] as String? ?? '',
+    familyLocation: json['familyLocation'] as String? ?? '',
+    siblings: json['siblings'] as String? ?? '',
+    brothers: json['brothers'] as String? ?? '',
+    sisters: json['sisters'] as String? ?? '',
+    familyShared: json['familyShared'] as bool? ?? false,
+    smoking: json['smoking'] as String? ?? '',
+    fitness: json['fitness'] as String? ?? '',
   );
 
   static String encodeList(List<MatchProfile> list) =>
@@ -293,6 +445,15 @@ class MatchProfile {
     replyRate: 96,
     degreeLevel: 'Masters',
     professionField: 'Engineering',
+    prayer: 'Five times a day',
+    workCity: 'London',
+    employmentStatus: 'Working',
+    graduationYear: '2018',
+    familyType: 'Nuclear',
+    familyValues: 'Religious',
+    familyLocation: 'London, UK',
+    siblings: '1 brother, 1 sister',
+    familyShared: true,
   );
 
   static const MatchProfile farhan = MatchProfile(
@@ -303,6 +464,8 @@ class MatchProfile {
     location: 'Birmingham, UK',
     imageUrl: '', // no licensed demo photo — renders the placeholder
     isWaliVerified: true,
+    isVerified: true,
+    activeNow: true,
     faithTags: ['Prays 5x daily', 'Maliki', 'Nikah: 3-6 mos', 'Quran fluent'],
     marriageQuote:
         'Seeking a partnership where faith leads first — a household of sabr, shukr and shared ibadah.',
@@ -331,6 +494,9 @@ class MatchProfile {
     replyRate: 92,
     degreeLevel: 'Masters',
     professionField: 'Architecture',
+    prayer: 'Five times a day',
+    workCity: 'Birmingham',
+    employmentStatus: 'Working',
   );
 
   static const MatchProfile imran = MatchProfile(
@@ -370,6 +536,11 @@ class MatchProfile {
     replyRate: 89,
     degreeLevel: 'Masters',
     professionField: 'Healthcare',
+    prayer: 'Five times a day',
+    workCity: 'Manchester',
+    employmentStatus: 'Working',
+    graduationYear: '2021',
+    careerDescription: 'Hospital pharmacist on the cardiology ward, studying for an independent prescriber course.',
   );
 
   static const MatchProfile bilal = MatchProfile(
@@ -462,6 +633,8 @@ class MatchProfile {
   static const List<MatchProfile> femaleSeeds = <MatchProfile>[
     MatchProfile(
       id: 'hafsa-1',
+      isVerified: true,
+      activeNow: true,
       name: 'Hafsa Qureshi',
       age: 26,
       profession: 'Paediatric Doctor',

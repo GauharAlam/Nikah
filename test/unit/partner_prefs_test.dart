@@ -27,6 +27,7 @@ void main() {
     final Map<String, dynamic> wire = const PartnerPrefs(caste: 'Syed').toWire();
     expect(wire.keys, containsAll(<String>[
       'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCaste', 'partnerCasteStrict',
+      'partnerStates', 'partnerStatesStrict',
     ]));
     expect(wire['partnerMinAge'], isNull);
     expect(wire['partnerSects'], isNull);
@@ -35,7 +36,7 @@ void main() {
   test('preferences survive the draft and local storage', () {
     const PartnerPrefs prefs = PartnerPrefs(
       minAge: 24, maxAge: 31, maritalStatuses: <String>['Never married'], sects: <String>['Sunni', 'Shia'],
-      caste: 'Ansari', casteStrict: true,
+      caste: 'Ansari', casteStrict: true, states: <String>['Delhi', 'Bihar'], statesStrict: true,
     );
     const WardProfile p = WardProfile(partnerPrefs: prefs);
     expect(WardProfile.fromDraft(p.toDraft(qualificationGraduate: null)).partnerPrefs, prefs);
@@ -53,6 +54,19 @@ void main() {
     expect(p.maxAge, isNull);
     expect(p.sects, <String>['Sunni']);
     expect(p.casteStrict, isFalse);
+  });
+
+  test('states: several at once, and "only these" needs at least one', () {
+    const PartnerPrefs p = PartnerPrefs(states: <String>['Delhi', 'Bihar'], statesStrict: true);
+    expect(p.isEmpty, isFalse);
+    expect(p.copyWith(states: <String>[]).statesStrict, isFalse);
+    expect(const PartnerPrefs().copyWith(statesStrict: true).statesStrict, isFalse);
+    expect(PartnerPrefs.fromWire(<String, dynamic>{'partnerStatesStrict': true}).statesStrict, isFalse);
+    expect(p.toWire()['partnerStates'], <String>['Delhi', 'Bihar']);
+    expect(const PartnerPrefs().toWire()['partnerStates'], isNull);
+    expect(partnerPrefsSummary(const PartnerPrefs(states: <String>['Delhi', 'Bihar'])), 'Delhi, Bihar');
+    expect(partnerPrefsSummary(p), 'Delhi, Bihar only');
+    expect(partnerPrefsSummary(const PartnerPrefs(states: <String>['Delhi', 'Bihar', 'Goa', 'Kerala'])), 'Delhi, Bihar +2');
   });
 
   test('the settings row sums the preferences up', () {

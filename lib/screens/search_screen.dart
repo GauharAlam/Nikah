@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_images.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
+import '../widgets/icon_facts.dart';
 
 /// Search: free-text search on top of the saved filters, with a
 /// Suggestions and Nearby switch. Every result comes from the server.
@@ -72,7 +73,8 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final IntroductionPage page = await context.read<AppStore>().searchProfiles(
             query: _query.text.trim(),
-            nearby: _nearby,
+            // Switched off by the team while the screen was open: back to suggestions.
+            nearby: _nearby && context.read<AppStore>().nearbyEnabled,
             cursor: _cursor,
           );
       if (!mounted) return;
@@ -149,10 +151,12 @@ class _SearchScreenState extends State<SearchScreen> {
               initials: p.firstName.isEmpty ? '?' : p.firstName.substring(0, 1).toUpperCase(),
             ),
             title: Text('${p.firstName}, ${p.age}'),
-            subtitle: Text(
-              <String>[p.education, p.university, p.location].where((String s) => s.isNotEmpty).join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: IconFacts(
+                <(IconData, String)>[(Icons.school_outlined, p.education), (Icons.account_balance_outlined, p.university), (Icons.place_outlined, p.location)],
+                wrap: true,
+              ),
             ),
             trailing: p.isVerified
                 ? const Icon(Icons.verified_rounded, color: AppTheme.brand, size: 18)
@@ -167,7 +171,6 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Search')),
         actions: <Widget>[
@@ -207,12 +210,13 @@ class _SearchScreenState extends State<SearchScreen> {
                   selected: !_nearby,
                   onSelected: (_) => _setNearby(false),
                 ),
-                ChoiceChip(
-                  key: const Key('mode_nearby'),
-                  label: Text(tr('Nearby')),
-                  selected: _nearby,
-                  onSelected: (_) => _setNearby(true),
-                ),
+                if (context.select<AppStore, bool>((AppStore s) => s.nearbyEnabled))
+                  ChoiceChip(
+                    key: const Key('mode_nearby'),
+                    label: Text(tr('Nearby')),
+                    selected: _nearby,
+                    onSelected: (_) => _setNearby(true),
+                  ),
               ],
             ),
           ),

@@ -59,7 +59,8 @@ class ConnectionsController extends FeatureController {
   /// The same sum as `availableContactCredits` in `functions/src/rules.ts`:
   /// what is left of this month's allowance, plus the unspent wallet.
   int get contactCredits {
-    final int monthly = _session.limits.monthlyContactCredits - _session.account.monthlyCreditsUsed;
+    final int monthly =
+        _session.limits.monthlyAllowance(premium: _session.isPremium) - _session.account.monthlyCreditsUsed;
     final int wallet = _session.account.purchasedCredits;
     return (monthly < 0 ? 0 : monthly) + (wallet < 0 ? 0 : wallet);
   }
@@ -108,15 +109,19 @@ class ConnectionsController extends FeatureController {
       .toList()
     ..sort((Proposal a, Proposal b) => b.createdAt.compareTo(a.createdAt));
 
+  /// Conversations open at once, as set in admin. Premium does not change it.
+  int get chatLimit => _session.limits.activeChatLimit;
+  bool get chatLimitReached => _chat.roomUsed >= chatLimit;
+
   bool sendProposal(String id) {
     if (hasProposed(id)) return true;
-    if (proposalsLeft == 0 || pendingLimitReached) return false;
+    if (proposalsLeft == 0 || pendingLimitReached || chatLimitReached) return false;
     unawaited(_withCard(id, () => backend.sendProposal(id)));
     return true;
   }
 
   bool accept(String id) {
-    if (!(incoming(id)?.isPending ?? false)) return false;
+    if (!(incoming(id)?.isPending ?? false) || chatLimitReached) return false;
     send(() => backend.respondProposal(id, accept: true));
     return true;
   }

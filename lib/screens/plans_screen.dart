@@ -14,7 +14,7 @@ import '../providers/app_store.dart';
 import '../services/plan_options.dart';
 import '../services/purchase_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/app_snacks.dart';
 
 /// The Premium paywall: what Premium unlocks, the plans with their store
@@ -125,7 +125,6 @@ class _PlansScreenState extends State<PlansScreen> {
               );
 
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       bottomNavigationBar: bottom,
       body: ListView(
         padding: EdgeInsets.zero,
@@ -218,20 +217,9 @@ class _PaywallHeader extends StatelessWidget {
               icon: const Icon(Icons.close_rounded, size: 26, color: Colors.white),
             ),
           ),
-          ArchFrame(
-            point: 0.3,
-            borderColor: AppTheme.goldAccent,
-            borderWidth: 2,
-            child: Container(
-              width: 76,
-              height: 96,
-              color: AppTheme.midnight,
-              alignment: const Alignment(0, 0.35),
-              child: const Icon(Icons.workspace_premium_rounded, size: 36, color: AppTheme.goldAccent),
-            ),
-          ),
+          const IconTile(Icons.workspace_premium_rounded, size: 76),
           const SizedBox(height: 14),
-          Text(tr('Nikah Premium'), style: AppTheme.serif(32, color: Colors.white)),
+          Text(tr('MyQalb Premium'), style: AppTheme.serif(32, color: Colors.white)),
           const SizedBox(height: 6),
           Text(
             tr('Every door open, for a serious nikah search.'),
@@ -249,7 +237,7 @@ class _PaywallHeader extends StatelessWidget {
                 border: Border.all(color: AppTheme.goldAccent.withValues(alpha: 0.6)),
               ),
               child: Text(
-                trArgs('You are Premium until {date}. Thank you for supporting Nikah.',
+                trArgs('You are Premium until {date}. Thank you for supporting MyQalb.',
                     <String, Object>{'date': AppStore.fmtDate(until!)}),
                 textAlign: TextAlign.center,
                 style: AppTheme.ts(12.5, FontWeight.w600, color: AppTheme.gold),
@@ -269,14 +257,15 @@ class _WhatOpens extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppStore store = context.watch<AppStore>();
-    final String credits = trArgs('{count}/month', <String, Object>{'count': store.monthlyCredits});
+    final String freeCredits = trArgs('{count}/month', <String, Object>{'count': store.freeMonthlyCredits});
+    final String premiumCredits = trArgs('{count}/month', <String, Object>{'count': store.premiumMonthlyCredits});
     final List<(IconData, String, String, String)> rows = <(IconData, String, String, String)>[
       (Icons.person_search_outlined, tr('Profiles you can open'), '${store.freeProfileAllowance}', tr('All')),
       (Icons.favorite_border_rounded, tr('Proposals a day'), '${store.dailyProposalLimit}', tr('Unlimited')),
       (Icons.hourglass_empty_rounded, tr('Proposals waiting at once'), '${store.pendingLimit}', tr('Unlimited')),
       (Icons.tune_rounded, tr('Education, work and city filters'), tr('No'), tr('Yes')),
       (Icons.visibility_outlined, tr('Who visited your profile'), tr('Count'), tr('Names')),
-      (Icons.phone_in_talk_outlined, tr('Contact credits'), credits, credits),
+      (Icons.phone_in_talk_outlined, tr('Contact credits'), freeCredits, premiumCredits),
     ];
     return Container(
       key: const Key('paywall_compare'),
@@ -319,7 +308,7 @@ class _WhatOpens extends StatelessWidget {
                             padding: EdgeInsets.symmetric(horizontal: 6),
                             child: Icon(Icons.arrow_forward_rounded, size: 14, color: AppTheme.slate400),
                           ),
-                          Text(rows[i].$4, style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.rose)),
+                          Text(rows[i].$4, style: AppTheme.ts(13, FontWeight.w800, color: AppTheme.brand)),
                         ],
                       ),
                     ),
@@ -564,7 +553,7 @@ class _PayButton extends StatelessWidget {
         child: Ink(
           height: 56,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: <Color>[AppTheme.rose, Color(0xFFA9533D)]),
+            gradient: AppTheme.brandGradient,
           ),
           child: InkWell(
             key: const Key('paywall_buy'),
@@ -646,7 +635,7 @@ class _Unavailable extends StatelessWidget {
                         style: AppTheme.ts(15, FontWeight.w800, color: AppTheme.slate900)),
                     const SizedBox(height: 3),
                     Text(
-                      tr('Premium can be bought once this copy of Nikah is installed from Google Play.'),
+                      tr('Premium can be bought once this copy of MyQalb is installed from Google Play.'),
                       style: AppTheme.ts(12.5, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
                     ),
                   ],

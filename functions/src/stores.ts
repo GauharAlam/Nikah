@@ -1,7 +1,6 @@
 import { createPrivateKey, createSign } from 'node:crypto';
 import { defineSecret } from 'firebase-functions/params';
-import { google } from 'googleapis';
-import type { StoreState, VerifiedPurchase } from './rules';
+import { playSubscription, type StoreState, type VerifiedPurchase } from './rules';
 import { db } from './shared';
 
 // Talks to Apple and Google. Everything that decides what a purchase is worth
@@ -51,28 +50,23 @@ async function appleTransaction(transactionId: string, bundleId: string): Promis
   return null;
 }
 
+// Only purchase checks need Google's library, so it loads here and not with
+// every function. It is the small one for Google Play alone.
+async function androidPublisher() {
+  const { androidpublisher, auth } = await import('@googleapis/androidpublisher');
+  return androidpublisher({
+    version: 'v3', auth: new auth.GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] }),
+  });
+}
+
 async function googleSubscription(packageName: string, token: string): Promise<VerifiedPurchase | null> {
-  const auth = new google.auth.GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] });
-  const api = google.androidpublisher({ version: 'v3', auth });
+  const api = await androidPublisher();
   const { data } = await api.purchases.subscriptionsv2.get({ packageName, token });
-  const line = data.lineItems?.[0];
-  if (!line?.productId || !data.latestOrderId) return null;
-  const states: Record<string, StoreState> = {
-    SUBSCRIPTION_STATE_ACTIVE: 'active', SUBSCRIPTION_STATE_IN_GRACE_PERIOD: 'active',
-    SUBSCRIPTION_STATE_CANCELED: 'active', SUBSCRIPTION_STATE_PENDING: 'pending',
-    SUBSCRIPTION_STATE_ON_HOLD: 'expired', SUBSCRIPTION_STATE_PAUSED: 'expired',
-    SUBSCRIPTION_STATE_EXPIRED: 'expired',
-  };
-  return {
-    transactionId: data.latestOrderId, productId: line.productId,
-    expiresAt: line.expiryTime ? Date.parse(line.expiryTime) : undefined,
-    state: states[data.subscriptionState ?? ''] ?? 'pending',
-  };
+  return playSubscription(data);
 }
 
 async function googleProduct(packageName: string, productId: string, token: string): Promise<VerifiedPurchase | null> {
-  const auth = new google.auth.GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] });
-  const api = google.androidpublisher({ version: 'v3', auth });
+  const api = await androidPublisher();
   const { data } = await api.purchases.products.get({ packageName, productId, token });
   if (!data.orderId) return null;
   const state: StoreState = data.purchaseState === 0 ? 'active' : data.purchaseState === 2 ? 'pending' : 'refunded';

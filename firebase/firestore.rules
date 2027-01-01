@@ -1,21 +1,48 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // A password sign-in counts only once the email is proved: anyone can make one with any address.
+    function signedIn() {
+      return request.auth != null && (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'password'
+          || request.auth.token.get('email_verified', false) == true);
+    }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
     function isApproved() { return signedIn() && request.auth.token.approved == true; }
-    function isReviewer() { return signedIn() && request.auth.token.reviewer == true; }
 
+    // The same fields are in `DRAFT_TEXT` and `DRAFT_LISTS` in functions/src/rules.ts. A test keeps them equal.
     function under(d, field, max) {
-      return !(field in d) || (d[field] is string && d[field].size() <= max);
+      let v = d.get(field, '');
+      return v is string && v.size() <= max;
+    }
+    function few(d, field, max) {
+      let v = d.get(field, []);
+      return v is list && v.size() <= max;
+    }
+    // The short texts of a draft, checked in one go: adding anything that is not a
+    // text to a text is an error, and an error refuses the write. One check each
+    // would pass the 1000 expressions a request may use, and then nobody could save.
+    // The server checks each one again, with its own limit, when a profile is sent.
+    function shortTexts(d) {
+      return ('' + d.get('managedBy', '') + d.get('gender', '') + d.get('maritalStatus', '') + d.get('marriageReadiness', '')
+        + d.get('homeCity', '') + d.get('homeState', '') + d.get('homeCountry', '') + d.get('workCity', '')
+        + d.get('currentState', '') + d.get('currentCountry', '')
+        + d.get('caste', '') + d.get('height', '') + d.get('phoneCode', '') + d.get('phoneNumber', '') + d.get('phone', '')
+        + d.get('qualification', '') + d.get('profession', '') + d.get('incomeRange', '') + d.get('sect', '')
+        + d.get('children', '') + d.get('photoPrivacy', '') + d.get('inviteCode', '') + d.get('prayer', '')
+        + d.get('prayerFrequency', '') + d.get('quranComfort', '') + d.get('preferredLanguage', '') + d.get('familyType', '')
+        + d.get('siblings', '') + d.get('graduationYear', '') + d.get('educationStatus', '') + d.get('employmentStatus', '')
+        + d.get('subjectName', '') + d.get('subjectPhone', '') + d.get('relationship', '') + d.get('madhab', '')
+        + d.get('brothers', '') + d.get('sisters', '') + d.get('smoking', '') + d.get('fitness', '')).size() <= 3000;
     }
 
     // Partner preferences. Null clears one. The server checks them again.
     function prefAge(d, field) {
-      return !(field in d) || d[field] == null || (d[field] is int && d[field] >= 18 && d[field] <= 70);
+      let v = d.get(field, null);
+      return v == null || (v is int && v >= 18 && v <= 70);
     }
     function prefList(d, field) {
-      return !(field in d) || d[field] == null || (d[field] is list && d[field].size() <= 10);
+      let v = d.get(field, null);
+      return v == null || (v is list && v.size() <= 10);
     }
 
     // An allow-list, so a member can never write a field the server reads as
@@ -23,27 +50,43 @@ service cloud.firestore {
     function validDraft(d) {
       return d.keys().hasOnly([
           'managedBy', 'fullName', 'gender', 'maritalStatus', 'marriageReadiness', 'homeCity', 'homeState',
-          'homeCountry', 'workCity', 'workSameAsHome', 'dateOfBirth', 'caste', 'partnerCaste', 'height',
+          'homeCountry', 'workCity', 'currentState', 'currentCountry', 'workSameAsHome', 'dateOfBirth', 'caste', 'partnerCaste', 'height',
           'phoneCode', 'phoneNumber', 'phone', 'almaMaters', 'qualification', 'qualificationGraduate',
           'profession', 'incomeRange', 'company', 'photos', 'aboutMe', 'step', 'stepVersion', 'sect', 'children',
-          'photoPrivacy', 'showCaste', 'allowFamilyShare', 'intentConfirmed', 'dataConsent', 'candidateConsent',
+          'photoPrivacy', 'showCaste', 'allowFamilyShare', 'showOnline', 'intentConfirmed', 'dataConsent', 'candidateConsent',
           'inviteCode', 'prayer', 'prayerFrequency', 'quranComfort', 'practices', 'extraPractices',
           'halalLifestyle', 'preferredLanguage', 'familyType', 'familyBackground', 'familyValues',
           'familyLocation', 'siblings', 'graduationYear', 'educationStatus', 'employmentStatus',
           'careerDescription', 'subjectName', 'subjectPhone', 'relationship', 'nearbyOptIn', 'allowContactRequests',
           'partnerMinAge', 'partnerMaxAge', 'partnerMaritalStatuses', 'partnerSects', 'partnerCasteStrict',
-          'email', 'quickStart'
+          'partnerStates', 'partnerStatesStrict',
+          'email', 'quickStart', 'madhab', 'brothers', 'sisters', 'interests', 'smoking', 'fitness'
         ])
         && under(d, 'fullName', 80) && under(d, 'email', 120)
         && (!('quickStart' in d) || d.quickStart is bool) && under(d, 'aboutMe', 1500) && under(d, 'company', 80)
         && under(d, 'familyBackground', 1000) && under(d, 'familyValues', 500)
         && under(d, 'careerDescription', 1000) && under(d, 'familyLocation', 120)
-        && (!('photos' in d) || (d.photos is list && d.photos.size() <= 6))
-        && (!('almaMaters' in d) || (d.almaMaters is list && d.almaMaters.size() <= 5))
+        && few(d, 'photos', 6) && few(d, 'almaMaters', 5)
+        && few(d, 'practices', 40) && few(d, 'extraPractices', 40) && few(d, 'halalLifestyle', 40)
+        && few(d, 'interests', 8)
+        && shortTexts(d)
         && under(d, 'partnerCaste', 40)
         && prefAge(d, 'partnerMinAge') && prefAge(d, 'partnerMaxAge')
-        && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects')
-        && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool);
+        && prefList(d, 'partnerMaritalStatuses') && prefList(d, 'partnerSects') && prefList(d, 'partnerStates')
+        && (!('partnerCasteStrict' in d) || d.partnerCasteStrict == null || d.partnerCasteStrict is bool)
+        && (!('partnerStatesStrict' in d) || d.partnerStatesStrict == null || d.partnerStatesStrict is bool);
+    }
+
+    // The update and maintenance switches, read before anyone signs in.
+    match /config/status {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Universities added or hidden by the team, on top of the app's own list.
+    match /config/universities {
+      allow read: if true;
+      allow write: if false;
     }
 
     // Limits and option lists.
@@ -53,9 +96,11 @@ service cloud.firestore {
     }
 
     // The onboarding draft is the only member-written profile data. Nothing
-    // here reaches other members until a reviewer approves it.
+    // here reaches other members until a reviewer approves it. It holds their
+    // number and email, so not even the team reads it here: the server shows
+    // them what they need (teamProfile, adminGetMember) and writes it down.
     match /drafts/{uid} {
-      allow read: if isUser(uid) || isReviewer();
+      allow read: if isUser(uid);
       allow create, update: if isUser(uid) && validDraft(request.resource.data);
       allow delete: if false;
     }
@@ -77,10 +122,19 @@ service cloud.firestore {
         allow read: if isUser(uid);
         allow write: if false;
       }
+      // Istikhara and decision about a match. The other person must never read
+      // these, so they are here and not on the match. Written by saveJourney.
+      match /journeys/{other} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
       match /notifications/{id} {
         allow read: if isUser(uid);
+        // Seen: when, and when the TTL policy on expireAt may delete it.
         allow update: if isUser(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt', 'expireAt'])
+          && request.resource.data.read == true
+          && (!('expireAt' in request.resource.data) || request.resource.data.expireAt is timestamp);
         allow create, delete: if false;
       }
       // Who visited this member. Served by listVisitors only, which decides
@@ -95,7 +149,8 @@ service cloud.firestore {
       match /settings/notifications {
         allow read: if isUser(uid);
         allow write: if isUser(uid)
-          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'visitors', 'suggestions', 'lang'])
+          && request.resource.data.keys().hasOnly(['proposals', 'matches', 'messages', 'contacts', 'family', 'visitors',
+            'suggestions', 'questions', 'teamProfiles', 'teamChats', 'teamQuestions', 'lang'])
           // The language pushes are written in. Anything else would be sent as English.
           && (!('lang' in request.resource.data) || request.resource.data.lang in ['en', 'hi', 'hinglish']);
       }
@@ -103,8 +158,9 @@ service cloud.firestore {
 
     // Published cards are served by getProfiles / fetchIntroductions, which
     // apply block and gender rules. No direct reads, so nothing can be scraped.
+    // Not even your own: it also holds how many members reported it.
     match /profiles/{uid} {
-      allow read: if isUser(uid);
+      allow read: if false;
       allow write: if false;
     }
 
@@ -123,6 +179,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // The member's own chat with the team. Messages are written by supportSend
+    // and by the admin website; the member may only clear their unread count.
+    match /support/{uid} {
+      allow read: if isUser(uid);
+      allow update: if isUser(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadMember'])
+        && request.resource.data.unreadMember == 0;
+      allow create, delete: if false;
+      match /messages/{id} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
+    }
+
     match /matches/{pair} {
       function participant() {
         return signedIn() && request.auth.uid in get(/databases/$(database)/documents/matches/$(pair)).data.users;
@@ -130,11 +200,17 @@ service cloud.firestore {
       function open() {
         return get(/databases/$(database)/documents/matches/$(pair)).data.status == 'active';
       }
+      // In a new chat nobody writes until the woman's wali is in it. Older chats have no such field.
+      function waliReady() {
+        return get(/databases/$(database)/documents/matches/$(pair)).data.get('waliIn', true) == true;
+      }
       allow read: if signedIn() && request.auth.uid in resource.data.users;
       // A member may only move their own read marker and clear their own count.
       allow update: if signedIn() && request.auth.uid in resource.data.users && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt', 'unread'])
           && request.resource.data.readAt.diff(resource.data.readAt).affectedKeys().hasOnly([request.auth.uid])
+          // The other member's app reads this as a time. Anything else would break their chat list.
+          && (request.resource.data.readAt == resource.data.readAt || request.resource.data.readAt[request.auth.uid] is timestamp)
           && request.resource.data.unread.diff(resource.data.unread).affectedKeys().hasOnly([request.auth.uid])
           && (request.resource.data.unread == resource.data.unread || request.resource.data.unread[request.auth.uid] == 0))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['journey'])
@@ -145,12 +221,23 @@ service cloud.firestore {
 
       // Important Questions: you see the other answers only after giving yours.
       match /answers/{uid} {
+        // One entry per question in lib/models/nikah_journey.dart. The app lets people type 500 letters.
+        function answer(a, id) { return !(id in a) || (a[id] is string && a[id].size() <= 1000); }
+        function validAnswers(a) {
+          return a.keys().hasOnly(['deen1', 'deen2', 'char1', 'money1', 'money2', 'mahr1', 'mahr2', 'kids1', 'fam1', 'fam2', 'work1', 'health1'])
+            && answer(a, 'deen1') && answer(a, 'deen2') && answer(a, 'char1') && answer(a, 'money1')
+            && answer(a, 'money2') && answer(a, 'mahr1') && answer(a, 'mahr2') && answer(a, 'kids1')
+            && answer(a, 'fam1') && answer(a, 'fam2') && answer(a, 'work1') && answer(a, 'health1')
+            // A number kept out of the chat must not go here instead. The line between two answers keeps their digits apart.
+            && onlyText(a.values().join(' | '));
+        }
         allow read: if participant() && (request.auth.uid == uid
           || exists(/databases/$(database)/documents/matches/$(pair)/answers/$(request.auth.uid)));
-        allow create, update: if participant() && open() && request.auth.uid == uid
+        allow create, update: if participant() && open() && request.auth.uid == uid && inGoodStanding()
           && request.resource.data.keys().hasOnly(['answers', 'updatedAt'])
           && request.resource.data.answers is map
-          && request.resource.data.answers.size() <= 40;
+          && validAnswers(request.resource.data.answers)
+          && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
         allow delete: if false;
       }
 
@@ -160,15 +247,33 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Only text: no phone numbers, links, emails or handles. The same patterns are in
+      // functions/src/rules.ts (chatTextProblem) and lib/services/chat_text.dart; one test
+      // file keeps them equal.
+      function onlyText(t) {
+        return !t.matches('(?is).*(\\p{Nd}[\\s.()+_*-]{0,3}){8,}\\p{Nd}.*')
+          && !t.matches('(?is).*(\\b(zero|one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch|panch|chhe|che|saat|aath|nau)\\b[\\s,.-]+){7,}(zero|one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch|panch|chhe|che|saat|aath|nau)\\b.*')
+          && !t.matches('(?is).*(https?://|www\\.|@[a-z0-9_.]{3,}|\\b[a-z0-9-]{2,}\\.(com|net|org|io|app|link|ly|gg|xyz|info|online|site|shop|co\\.in)\\b|\\b(wa|t|fb|ig)\\.me\\b|\\b[a-z0-9-]{2,}\\.(in|me|co|be|us)/\\S).*');
+      }
+
+      // A sign-in says "approved" for up to an hour after the team took it back. The account
+      // does not, so somebody held or suspended for what they write is stopped at once.
+      // The same check is `inGoodStanding` in functions/src/rules.ts.
+      function inGoodStanding() {
+        let a = get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data;
+        return a.get('held', false) != true && a.get('suspended', false) != true && a.get('stage', 'approved') == 'approved';
+      }
+
       // Closing or blocking a match, or losing approval, ends access to it.
       match /messages/{id} {
         allow read: if participant() && open() && isApproved();
-        allow create: if participant() && open() && isApproved()
+        allow create: if participant() && open() && waliReady() && isApproved() && inGoodStanding()
           && request.resource.data.keys().hasOnly(['sender', 'text', 'sentAt'])
           && request.resource.data.sender == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 2000
+          && onlyText(request.resource.data.text)
           && request.resource.data.sentAt == request.time;
         allow update, delete: if false;
       }

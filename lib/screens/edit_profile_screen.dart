@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../app_router.dart';
 import '../data/backend.dart';
 import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
@@ -12,9 +13,14 @@ import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_banners.dart';
 import '../widgets/app_buttons.dart';
+import '../widgets/interests_fields.dart';
 import '../widgets/app_snacks.dart';
+import '../widgets/live_photo.dart';
 import '../widgets/photo_manager.dart';
+import '../widgets/upload_progress.dart';
+import '../widgets/address_fields.dart';
 import '../widgets/picker_sheets.dart';
+import '../widgets/profile_form.dart';
 
 /// Lets an approved member change the profile they built in onboarding, with
 /// the same pickers and the same fields. Nothing here is published until a
@@ -36,7 +42,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _dirty = false;
   bool _busy = false;
-  double? _uploadProgress;
+  bool _uploading = false;
 
   @override
   void initState() {
@@ -88,18 +94,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final AppStore store = context.read<AppStore>();
     setState(() {
       _busy = true;
-      _uploadProgress = 0;
+      _uploading = true;
     });
     try {
-      final List<String> stored = <String>[];
-      for (int i = 0; i < files.length; i++) {
-        stored.add(await store.uploadPhoto(
-          files[i].path,
-          onProgress: (double p) {
-            if (mounted) setState(() => _uploadProgress = (i + p) / files.length);
-          },
-        ));
-      }
+      // The upload card shows a line per photo, and chimes when all are in.
+      final List<String> stored = await runUpload<List<String>>(
+        context,
+        title: files.length > 1 ? tr('Uploading your photos') : tr('Uploading your photo'),
+        files: files.length,
+        task: (UploadReport report) async {
+          final List<String> done = <String>[];
+          for (int i = 0; i < files.length; i++) {
+            done.add(await store.uploadPhoto(
+              files[i].path,
+              onProgress: (double p) => report((i + p) / files.length),
+            ));
+          }
+          return done;
+        },
+      );
       await _storePhotos(<String>[..._d.photos, ...stored]);
     } on BackendException catch (e) {
       if (mounted) showAppSnack(context, e.message);
@@ -109,7 +122,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _uploadProgress = null;
+          _uploading = false;
         });
       }
     }
@@ -169,10 +182,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       tr('Marital status'): _d.maritalStatus,
       tr('Marriage readiness'): _d.marriageReadiness,
       tr('Height'): _d.height,
-      tr('Home city'): _d.city,
+      tr('Permanent address'): _d.city,
+      if (!_d.workSameAsHome) tr('Current address'): _d.workCity,
       tr('Alma mater'): _d.almaMaters.join(),
       tr('Education'): _d.qualification,
       tr('Profession'): _d.profession,
+      tr('School of thought'): _d.madhab,
     };
     for (final MapEntry<String, String> field in required.entries) {
       if (field.value.isEmpty) {
@@ -218,6 +233,46 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         child: Text(text, style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
       );
 
+  /// Whose profile it is. Fixed once sent, as matches and chats depend on it;
+  /// a member who chose wrong writes to our team, with the words ready.
+  Widget _fixedGender() {
+    final String now = genderLabel(_d.gender);
+    final String other = genderLabel(_d.gender == Gender.male ? Gender.female : Gender.male);
+    return Container(
+      key: const Key('fixed_gender'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.slate100,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.lock_outline_rounded, size: 18, color: AppTheme.slate500),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(now, style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
+                const SizedBox(height: 2),
+                Text(tr('Cannot be changed here. If it is wrong, write to our team.'), style: AppTheme.bodySmall),
+              ],
+            ),
+          ),
+          TextButton(
+            key: const Key('gender_wrong'),
+            onPressed: () => context.push(
+              AppRoutes.support,
+              extra: trArgs('My profile says {now}, but it should be {other}. Please change it.',
+                  <String, String>{'now': now, 'other': other}),
+            ),
+            child: Text(tr('Write to our team')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _label(String text, {bool required = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 7, top: 12),
@@ -253,21 +308,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return <Widget>[
       _heading(tr('Photos')),
       const SizedBox(height: 10),
-      if (_d.photos.isNotEmpty || _uploadProgress != null)
-        PhotoManager(
-          photos: _d.photos,
-          rejected: context.watch<AppStore>().rejectedPhotos,
-          progress: _uploadProgress,
-          onRemove: _removePhoto,
-          onReorder: _reorderPhotos,
-        ),
-      if (_d.photos.length < _maxPhotos)
-        TextButton.icon(
-          key: const Key('add_more_photos'),
-          onPressed: _busy ? null : _pickPhotos,
-          icon: const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(_d.photos.isEmpty ? tr('Add photos') : tr('Add more photos')),
-        ),
+      PhotoManager(
+        photos: _d.photos,
+        rejected: context.watch<AppStore>().rejectedPhotos,
+        onRemove: _removePhoto,
+        onReorder: _reorderPhotos,
+        onAdd: _busy ? null : _pickPhotos,
+        slots: _maxPhotos,
+      ),
       if (_d.photos.length < _maxPhotos)
         TextButton.icon(
           key: const Key('take_photo'),
@@ -275,16 +323,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           icon: const Icon(Icons.photo_camera_outlined),
           label: Text(tr('Take a photo')),
         ),
+      const LivePhotoCard(),
     ];
   }
 
   List<Widget> _basics() {
-    final String home = <String>[_d.city, _d.homeState, _d.country]
-        .where((String s) => s.isNotEmpty)
-        .join(', ');
     return <Widget>[
+      _heading(tr('Basics')),
       _label(tr('Full name'), required: true),
       _text('full_name', _name, tr('Enter your full name'), max: 20),
+      if (_d.hasGender) ...<Widget>[
+        _label(tr('Profile of')),
+        _fixedGender(),
+      ],
       _label(tr('Marital status'), required: true),
       PickerField(
         key: const Key('pick_marital'),
@@ -324,23 +375,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose(tr('Height'), OptionLists.heights,
             (String v) => _set(_d.copyWith(height: v))),
       ),
-      _label(tr('Home city'), required: true),
-      PickerField(
-        key: const Key('pick_home'),
-        icon: Icons.home_outlined,
-        value: home,
-        hint: tr('Choose home city'),
-        onTap: () async {
-          final PickedLocation? p = await showLocationSheet(
-            context,
-            title: tr('Your home city'),
-            initial: PickedLocation(_d.country, _d.homeState, _d.city),
-          );
-          if (p != null) {
-            _set(_d.copyWith(country: p.country, homeState: p.region, city: p.city));
-          }
-        },
+      _heading(tr('Address')),
+      AddressFields(
+        value: _d,
+        onChanged: _set,
+        label: (String text, bool required) => _label(text, required: required),
       ),
+      _heading(tr('Deen and family')),
       _label(tr('Caste (optional)')),
       PickerField(
         key: const Key('pick_caste'),
@@ -359,8 +400,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose('Sect', OptionLists.sects,
             (String v) => _set(_d.copyWith(sect: v))),
       ),
-      _label(tr('About you')),
-      _text('about_me', _about, tr('A few lines in your own words'), lines: 4, max: 1000),
+      _label(tr('School of thought'), required: true),
+      PickerField(
+        key: const Key('pick_madhab'),
+        icon: Icons.menu_book_outlined,
+        value: _d.madhab,
+        hint: tr('Select school of thought'),
+        onTap: () => _choose(tr('School of thought'), OptionLists.madhabs,
+            (String v) => _set(_d.copyWith(madhab: v))),
+      ),
     ];
   }
 
@@ -419,7 +467,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   List<Widget> _family() {
     return <Widget>[
-      _heading(tr('Your family')),
       _label(tr('Family type')),
       PickerField(
         key: const Key('pick_family_type'),
@@ -438,15 +485,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => _choose(tr('Family values'), OptionLists.familyValues,
             (String v) => _set(_d.copyWith(familyValues: v))),
       ),
-      _label(tr('Siblings')),
+      _label(tr('Total number of brothers')),
       PickerField(
-        key: const Key('pick_siblings'),
-        icon: Icons.groups_outlined,
-        value: _d.siblings,
+        key: const Key('pick_brothers'),
+        icon: Icons.man_outlined,
+        value: _d.brothers,
         hint: tr('Select'),
-        onTap: () => _choose(tr('Siblings'), OptionLists.siblingCounts,
-            (String v) => _set(_d.copyWith(siblings: v))),
+        onTap: () => _choose(tr('Total number of brothers'), OptionLists.siblingNumbers,
+            (String v) => _set(_d.copyWith(brothers: v))),
       ),
+      _label(tr('Total number of sisters')),
+      PickerField(
+        key: const Key('pick_sisters'),
+        icon: Icons.woman_outlined,
+        value: _d.sisters,
+        hint: tr('Select'),
+        onTap: () => _choose(tr('Total number of sisters'), OptionLists.siblingNumbers,
+            (String v) => _set(_d.copyWith(sisters: v))),
+      ),
+    ];
+  }
+
+  /// In their own words, and what they enjoy: the last part of "about you",
+  /// as in the profile steps.
+  List<Widget> _aboutYou() {
+    return <Widget>[
+      _heading(tr('About you')),
+      _label(tr('In your own words')),
+      _text('about_me', _about, tr('A few lines in your own words'), lines: 4, max: 1000),
+      InterestsFields(draft: _d, onChanged: _set),
     ];
   }
 
@@ -454,7 +521,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final bool canSave = _dirty && !_busy;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         title: Text(tr('Edit Biodata')),
         actions: <Widget>[
@@ -472,15 +538,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
         children: <Widget>[
           ..._photos(),
+          // In the order of the profile steps: everything about the member.
           ..._basics(),
-          ..._education(),
           ..._family(),
+          ..._education(),
+          ..._aboutYou(),
           const SizedBox(height: 26),
           PrimaryButton(
             key: const Key('edit_save'),
-            label: _busy && _uploadProgress == null ? tr('Saving…') : tr('Save Changes'),
+            label: _busy && !_uploading ? tr('Saving…') : tr('Save Changes'),
             icon: Icons.check_rounded,
-            progress: _busy && _uploadProgress == null,
+            progress: _busy && !_uploading,
             onPressed: canSave ? _save : null,
           ),
           const SizedBox(height: 14),

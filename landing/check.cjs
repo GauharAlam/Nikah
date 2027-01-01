@@ -1,6 +1,7 @@
 // Checks every landing page in headless Chrome, at desktop and phone size: one h1, the header
 // marks the current page, the download section is there, and there are no errors, failed
-// requests or sideways scrolling. Also drives the home demo, the scroll story and the phone menu.
+// requests or sideways scrolling. Also drives the phone at the top of the home page, the story,
+// the "both yes" doors, the scroll story on /app, the phone menu, and where a refresh goes.
 //
 // Usage: node landing/check.cjs [base URL, default the hosting emulator] [screenshot folder]
 // Needs Google Chrome (or CHROME_PATH) and playwright-core, which admin/ already installs.
@@ -20,7 +21,7 @@ const pages = ['/', '/app', '/how-it-works', '/family', '/safety', '/faq', '/pri
       const errs = [], bad = [];
       p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
       p.on('response', (r) => r.status() >= 400 && bad.push(r.status() + ' ' + r.url()));
-      await p.goto(BASE + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(path === '/' ? 3400 : 1200);
+      await p.goto(BASE + path, { waitUntil: 'networkidle' }); await p.waitForTimeout(path === '/' ? 2600 : 1200);
       const info = await p.evaluate(() => ({
         h1: document.querySelectorAll('h1').length,
         current: document.querySelector('#nav [aria-current="page"]')?.textContent || '(none)',
@@ -30,11 +31,24 @@ const pages = ['/', '/app', '/how-it-works', '/family', '/safety', '/faq', '/pri
       }));
       out.push(`${label} ${path.padEnd(14)} h1=${info.h1} current=${info.current.padEnd(15)} download=${info.download} overflow=${info.over} errors=${errs.length} failed=${bad.length} ${bad.join(' ')} | ${info.title}`);
       await p.screenshot({ path: `${OUT}/${label}${path.replace(/\//g, '_') || '_home'}.png` });
-      if (label === 'desktop' && path === '/') {
+      if (path === '/') {
         await p.click('[data-act="propose"]'); await p.waitForTimeout(150);
-        out.push('  home demo toast: ' + await p.textContent('[data-toast]'));
-        await p.click('a.explore-card[href="/safety"]'); await p.waitForURL('**/safety');
-        out.push('  explore card opens: ' + new URL(p.url()).pathname);
+        out.push('  phone at the top says: ' + await p.textContent('[data-toast]') + ', ' + await p.textContent('[data-left]'));
+        const yes = [];
+        for (const who of ['sara', 'yusuf']) { await p.click(`[data-yes-by="${who}"]`); yes.push(await p.textContent('[data-yes-result]')); }
+        out.push('  both yes: ' + yes.join(' | '));
+        if (!/not changed/.test(yes[0]) || !/both said yes/.test(yes[1])) out.push('  both yes failed=1');
+        await p.waitForTimeout(1600); await p.screenshot({ path: `${OUT}/${label}_both_yes.png` });
+        const cut = await p.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src));
+        out.push(`  pictures failed=${cut.length} ${cut.join(' ')}`);
+      }
+      if (label === 'desktop' && path === '/') {
+        const seen = [];
+        for (let i = 0; i < 6; i++) { await p.evaluate((n) => document.querySelector(`[data-tale-step="${n}"]`).scrollIntoView({ block: 'center', behavior: 'instant' }), i); await p.waitForTimeout(250); seen.push(await p.evaluate(() => document.querySelector('[data-tale-screens] .on').getAttribute('src').match(/app\/([a-z]+)/)[1])); }
+        out.push('  story screens: ' + seen.join(','));
+        if (new Set(seen).size !== 6) out.push('  story failed=1');
+        await p.click('main a[href="/safety"]'); await p.waitForURL('**/safety');
+        out.push('  link opens: ' + new URL(p.url()).pathname);
       }
       if (label === 'desktop' && path === '/app') {
         const r = await p.evaluate(() => { const x = document.querySelector('[data-story]').getBoundingClientRect(); return { top: x.top + scrollY, h: x.height }; });
@@ -51,6 +65,18 @@ const pages = ['/', '/app', '/how-it-works', '/family', '/safety', '/faq', '/pri
       }
       await p.close();
     }
+    // A refresh on a menu page opens the home page. The home page and the legal pages stay, and so does a normal visit.
+    const r = await ctx.newPage();
+    const wrong = [];
+    for (const path of pages) {
+      await r.goto(BASE + path, { waitUntil: 'load' }); await r.waitForTimeout(150);
+      if (new URL(r.url()).pathname !== path) wrong.push(`${path} did not open`);
+      await r.reload({ waitUntil: 'load' }).catch(() => {}); await r.waitForTimeout(400);
+      const want = ['/app', '/how-it-works', '/family', '/safety', '/faq'].includes(path) ? '/' : path;
+      if (new URL(r.url()).pathname !== want) wrong.push(`${path} went to ${new URL(r.url()).pathname}`);
+    }
+    out.push(`${label} refresh failed=${wrong.length} ${wrong.join(', ')}`);
+    await r.close();
     await ctx.close();
   }
   console.log(out.join('\n'));

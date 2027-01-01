@@ -13,6 +13,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_images.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/load_states.dart';
+import '../widgets/icon_facts.dart';
 
 /// Profiles this member saved. The list is private to them.
 class SavedProfilesScreen extends StatefulWidget {
@@ -34,7 +35,6 @@ class _SavedProfilesScreenState extends State<SavedProfilesScreen> {
     final AppStore store = context.watch<AppStore>();
     final List<MatchProfile> saved = store.bookmarkedProfiles;
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(title: Text(tr('Saved profiles'))),
       body: saved.isEmpty && store.isLoadingBookmarks
           ? const AppSkeleton()
@@ -74,12 +74,8 @@ class _SavedProfilesScreenState extends State<SavedProfilesScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            Text(
-                              p.profession,
-                              style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            const SizedBox(height: 2),
+                            IconFacts(<(IconData, String)>[(Icons.work_outline_rounded, p.profession), (Icons.place_outlined, p.location)], wrap: true),
                           ],
                         ),
                       ),

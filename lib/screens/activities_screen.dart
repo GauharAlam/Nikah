@@ -1,5 +1,5 @@
-// Activity tab: who visited your profile, the timeline of everything that
-// happened on the account, and alerts.
+// Activity: who visited your profile. Everything else that happened is a
+// notification, and those have one home: the bell on Today.
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -11,55 +11,22 @@ import '../app_router.dart';
 import '../data/backend.dart';
 import '../l10n/app_strings.dart';
 import '../models/match_profile.dart';
-import '../models/notification_item.dart';
-import '../models/wali.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_banners.dart';
-import '../widgets/app_card.dart';
-import '../widgets/app_images.dart';
-import '../widgets/arch.dart';
+import '../widgets/frames.dart';
 import '../widgets/create_profile_gate.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/tab_bar_inset.dart';
+import '../widgets/icon_facts.dart';
 
-enum _ActivityTab { visitors, timeline, notifications }
-
-/// Activity tab of the home shell.
-class ActivitiesScreen extends StatefulWidget {
+/// Activity, inside the Journey tab: who visited the member's profile.
+class ActivitiesScreen extends StatelessWidget {
   const ActivitiesScreen({super.key});
 
   @override
-  State<ActivitiesScreen> createState() => _ActivitiesScreenState();
-}
-
-class _ActivitiesScreenState extends State<ActivitiesScreen> {
-  _ActivityTab _tab = _ActivityTab.visitors;
-
-  @override
   Widget build(BuildContext context) {
-    final AppStore store = context.watch<AppStore>();
-    final List<ActivityLogEntry> log = store.activityLog;
-    final List<NotificationItem> notifications = store.notifications;
-
-    Widget pill(_ActivityTab tab, String label, Key key) {
-      final bool on = _tab == tab;
-      return Material(
-        key: key,
-        color: on ? AppTheme.night : Colors.transparent,
-        shape: StadiumBorder(side: BorderSide(color: on ? AppTheme.night : AppTheme.slate300)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () => setState(() => _tab = tab),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Text(label, style: AppTheme.ts(13, FontWeight.w700, color: on ? AppTheme.gold : AppTheme.slate600)),
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
-      backgroundColor: AppTheme.paper,
+      key: const Key('activity_page'),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -80,44 +47,10 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  pill(_ActivityTab.visitors, tr('Visitors'), const Key('activity_tab_visitors')),
-                  pill(_ActivityTab.timeline, trArgs('Timeline ({count})', <String, Object>{'count': log.length}),
-                      const Key('activity_tab_timeline')),
-                  pill(_ActivityTab.notifications,
-                      trArgs('Alerts ({count})', <String, Object>{'count': notifications.length}),
-                      const Key('activity_tab_alerts')),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+              child: Text(tr('Who visited your profile'), style: AppTheme.bodySmall),
             ),
-            Expanded(
-              child: switch (_tab) {
-                _ActivityTab.visitors => const _VisitorsView(),
-                _ActivityTab.timeline => log.isEmpty
-                    ? EmptyState(
-                        icon: Icons.timeline_rounded,
-                        title: tr('Nothing yet'),
-                        body: tr('Proposals, chats and verifications will appear '
-                            'here as your search progresses.'),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                        itemCount: log.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, int index) => _TimelineTile(entry: log[index]),
-                      ),
-                _ActivityTab.notifications => ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    itemCount: notifications.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, int index) => _AlertTile(item: notifications[index]),
-                  ),
-              },
-            ),
+            const Expanded(child: _VisitorsView()),
           ],
         ),
       ),
@@ -167,7 +100,7 @@ class _VisitorsViewState extends State<_VisitorsView> {
 
     if (store.isExplorer) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + tabBarInset(context)),
         children: <Widget>[
           CreateProfileBanner(
             title: tr('See who visits your profile'),
@@ -194,7 +127,7 @@ class _VisitorsViewState extends State<_VisitorsView> {
       color: AppTheme.brand,
       onRefresh: store.refreshVisitors,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + tabBarInset(context)),
         children: <Widget>[
           _VisitorSummary(week: page.week, total: page.total, fresh: _newOnOpen),
           const SizedBox(height: 16),
@@ -247,17 +180,7 @@ class _VisitorSummary extends StatelessWidget {
       decoration: BoxDecoration(gradient: AppTheme.brandWash, borderRadius: BorderRadius.circular(24)),
       child: Row(
         children: <Widget>[
-          ArchFrame(
-            point: 0.3,
-            borderColor: AppTheme.goldAccent,
-            child: Container(
-              width: 46,
-              height: 58,
-              color: AppTheme.midnight,
-              alignment: const Alignment(0, 0.4),
-              child: const Icon(Icons.visibility_outlined, color: AppTheme.goldAccent, size: 22),
-            ),
-          ),
+          const IconTile(Icons.visibility_outlined),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -271,7 +194,7 @@ class _VisitorSummary extends StatelessWidget {
                     Flexible(
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(tr('visits this week'),
+                        child: Text(week == 1 ? tr('visit this week') : tr('visits this week'),
                             style: AppTheme.ts(13, FontWeight.w600, color: AppTheme.moonlight)),
                       ),
                     ),
@@ -316,21 +239,7 @@ class _VisitorRow extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: <Widget>[
-              SizedBox(
-                width: 46,
-                height: 58,
-                child: ArchFrame(
-                  bottomRadius: 10,
-                  child: p.photosHidden || p.imageUrl.trim().isEmpty
-                      ? Container(
-                          color: AppTheme.midnight,
-                          alignment: const Alignment(0, 0.35),
-                          child: Text(p.name.isEmpty ? '?' : p.name.characters.first.toUpperCase(),
-                              style: AppTheme.serif(22, color: AppTheme.gold)),
-                        )
-                      : AppNetworkImage(url: p.imageUrl),
-                ),
-              ),
+              PersonCircle(name: p.name, url: p.photosHidden ? '' : p.imageUrl, size: 52),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -340,18 +249,13 @@ class _VisitorRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.serif(18, color: AppTheme.night)),
-                    Text(
-                      <String>[p.profession, p.location].where((String s) => s.isNotEmpty).join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500),
-                    ),
+                    IconFacts(<(IconData, String)>[(Icons.work_outline_rounded, p.profession), (Icons.place_outlined, p.location)]),
                     const SizedBox(height: 3),
                     Text(
                       visit.count > 1
                           ? trArgs('Visited {count} times · last {ago}', <String, Object>{'count': visit.count, 'ago': _ago(visit.at)})
                           : trArgs('Visited {ago}', <String, Object>{'ago': _ago(visit.at)}),
-                      style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.rose),
+                      style: AppTheme.ts(11.5, FontWeight.w700, color: AppTheme.brand),
                     ),
                   ],
                 ),
@@ -392,9 +296,10 @@ class _HiddenVisitorRow extends StatelessWidget {
         children: <Widget>[
           ImageFiltered(
             imageFilter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-            child: ArchFrame(
-              bottomRadius: 10,
-              child: Container(width: 46, height: 58, color: AppTheme.mist),
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(color: AppTheme.mist, shape: BoxShape.circle),
             ),
           ),
           const SizedBox(width: 12),
@@ -413,7 +318,7 @@ class _HiddenVisitorRow extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   trArgs('Someone visited {ago}', <String, Object>{'ago': _ago(visit.at)}),
-                  style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.rose),
+                  style: AppTheme.ts(12, FontWeight.w700, color: AppTheme.brand),
                 ),
               ],
             ),
@@ -488,171 +393,4 @@ class _PrivateNote extends StatelessWidget {
       ],
     );
   }
-}
-
-IconData _kindIcon(ActivityKind kind) => switch (kind) {
-  ActivityKind.intro => Icons.favorite_rounded,
-  ActivityKind.chat => Icons.chat_bubble_rounded,
-  ActivityKind.meeting => Icons.event_available_rounded,
-  ActivityKind.verification => Icons.verified_user_rounded,
-  ActivityKind.general => Icons.bolt_rounded,
-};
-
-Color _kindBg(ActivityKind kind) => switch (kind) {
-  ActivityKind.intro => AppTheme.roseSoft,
-  ActivityKind.chat => AppTheme.brandSoft,
-  ActivityKind.meeting => AppTheme.ivoryWarm,
-  ActivityKind.verification => AppTheme.successBg,
-  ActivityKind.general => AppTheme.slate100,
-};
-
-Color _kindFg(ActivityKind kind) => switch (kind) {
-  ActivityKind.intro => AppTheme.rose,
-  ActivityKind.chat => AppTheme.brand,
-  ActivityKind.meeting => AppTheme.goldDeep,
-  ActivityKind.verification => AppTheme.success,
-  ActivityKind.general => AppTheme.slate600,
-};
-
-class _TimelineTile extends StatelessWidget {
-  const _TimelineTile({required this.entry});
-
-  final ActivityLogEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: _kindBg(entry.kind),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(_kindIcon(entry.kind), size: 18, color: _kindFg(entry.kind)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        tr(entry.title),
-                        style: AppTheme.ts(
-                          13.5,
-                          FontWeight.w800,
-                          color: AppTheme.slate900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _relative(entry.createdAt),
-                      style: AppTheme.ts(10.5, FontWeight.w600, color: AppTheme.slate400),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  entry.detail,
-                  style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AlertTile extends StatelessWidget {
-  const _AlertTile({required this.item});
-
-  final NotificationItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: notificationColor(item.type),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              notificationIcon(item.type),
-              size: 18,
-              color: notificationForegroundColor(item.type),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        tr(item.title),
-                        style: AppTheme.ts(
-                          item.isRead ? 13.5 : 13.5,
-                          item.isRead ? FontWeight.w700 : FontWeight.w800,
-                          color: AppTheme.slate900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (!item.isRead)
-                      Container(
-                        width: 8,
-                        height: 8,
-                        margin: const EdgeInsets.only(top: 4),
-                        decoration: const BoxDecoration(
-                          color: AppTheme.brand,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  tr(item.body),
-                  style: AppTheme.ts(12, FontWeight.w500, color: AppTheme.slate500, height: 1.4),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  _relative(item.createdAt),
-                  style: AppTheme.ts(10.5, FontWeight.w600, color: AppTheme.slate400),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-String _relative(DateTime time) {
-  final Duration diff = DateTime.now().difference(time);
-  if (diff.inMinutes < 1) return 'now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  return '${diff.inDays}d ago';
 }

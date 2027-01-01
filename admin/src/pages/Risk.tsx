@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router';
 import { api, type RiskLevel } from '../api';
-import { Badge, Button, Empty, ErrorBox, Loading, PageHead, StageBadge, useLoad } from '../components/ui';
+import { Badge, Button, Empty, ErrorBox, Loading, PageHead, Person, StageBadge, useLoad, SkTable } from '../components/ui';
 
 export function RiskMeter({ score, level, number = true }: { score: number; level: RiskLevel; number?: boolean }) {
   return (
-    <span className="actions" style={{ gap: 8 }} aria-label={`Risk ${score} out of 100, ${level}`}>
+    <span className="actions" style={{ gap: 10, flexWrap: 'nowrap' }} role="img" aria-label={`Risk ${score} out of 100, ${level}`}>
       <span className={`meter ${level}`}><i style={{ width: `${score}%` }} /></span>
       {number && <b style={{ fontVariantNumeric: 'tabular-nums' }}>{score}</b>}
     </span>
@@ -33,7 +33,7 @@ export function Risk() {
         </p>
       </div>
       {list.error && <ErrorBox error={list.error} onRetry={() => void list.reload()} />}
-      {!list.data && !list.error && <Loading label="Scoring members…" />}
+      {!list.data && !list.error && <Loading><SkTable cols={4} rows={8} /></Loading>}
       {list.data && (
         <div className="card">
           {rows.length === 0 ? <Empty title="Nobody stands out">No member has reports, flags or a hold.</Empty> : (
@@ -43,10 +43,11 @@ export function Risk() {
                 <tbody>
                   {rows.map((m) => (
                     <tr key={m.uid} className="clickable" onClick={() => navigate(`/members/${m.uid}`)}>
-                      <td className="nowrap"><RiskMeter score={m.score} level={m.level} /> <Badge tone={LEVEL_TONE[m.level]}>{m.level}</Badge></td>
+                      <td><span className="actions" style={{ flexWrap: 'nowrap' }}><RiskMeter score={m.score} level={m.level} /><Badge tone={LEVEL_TONE[m.level]}>{m.level}</Badge></span></td>
                       <td>
-                        <a href={`/members/${m.uid}`} onClick={(e) => { e.preventDefault(); navigate(`/members/${m.uid}`); }}>{m.name ?? m.email ?? m.uid}</a>
-                        <div className="faint">{m.email ?? m.phone ?? ''}</div>
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <Person name={m.name ?? m.email ?? m.uid} to={`/members/${m.uid}`}><span className="faint">{m.email ?? m.phone ?? ''}</span></Person>
+                        </span>
                       </td>
                       <td><div className="chips">{m.reasons.map((r) => <Badge key={r}>{r}</Badge>)}</div></td>
                       <td>

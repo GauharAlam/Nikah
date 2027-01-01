@@ -1,14 +1,16 @@
 // Discovery filters — "Profile Settings" sheet with full-bleed
 // two-line preference rows, diamond premium gates and a single Apply button.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../app_router.dart';
 import '../config/app_config.dart';
+import '../data/backend.dart';
 import '../data/option_lists.dart';
 import '../l10n/app_strings.dart';
 import '../models/filters.dart';
-import '../models/match_profile.dart';
 import '../models/partner_prefs.dart';
 import '../providers/app_store.dart';
 import '../theme/app_theme.dart';
@@ -37,10 +39,10 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   static final List<String> _castes = <String>[_any, ...OptionLists.castes];
 
-  static final List<String> _almaMaters = <String>[
-    _any,
-    for (final List<String> group in OptionLists.universities.values) ...group,
-  ];
+  static List<String> get _almaMaters => <String>[
+        _any,
+        for (final List<String> group in OptionLists.universityGroups.values) ...group,
+      ];
 
   static final List<String> _educationLevels = <String>[
     _any,
@@ -55,12 +57,6 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   static final List<String> _sects = <String>[_any, ...OptionLists.sects];
 
-  static const List<String> _contactModes = <String>[
-    MatchFilters.manualApproval,
-    'Share after proposal accepted',
-    'Open to verified members',
-  ];
-
   MatchFilters _draft = const MatchFilters();
 
   @override
@@ -69,9 +65,44 @@ class _FiltersScreenState extends State<FiltersScreen> {
     _draft = context.read<AppStore>().filters;
   }
 
-  int get _matchCount => context.read<AppStore>().directory
-      .where((MatchProfile p) => _draft.acceptsProfile(p))
-      .length;
+  /// The server's count for [_countedFor]. Null while counting, or when it failed.
+  IntroductionCount? _count;
+  MatchFilters? _countedFor;
+  Timer? _countTimer;
+
+  @override
+  void dispose() {
+    _countTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Asks the server again a moment after the filters stop changing, so the
+  /// number is always what Today would really show.
+  void _recountIfChanged() {
+    final MatchFilters? last = _countedFor;
+    if (last != null && _draft.sameAs(last)) return;
+    _countedFor = _draft;
+    _count = null;
+    _countTimer?.cancel();
+    final MatchFilters asked = _draft;
+    _countTimer = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final IntroductionCount c = await context.read<AppStore>().countIntroductions(asked);
+        if (mounted && asked.sameAs(_draft)) setState(() => _count = c);
+      } on BackendException {
+        // No number is better than a wrong one.
+      }
+    });
+  }
+
+  String? get _countText {
+    final IntroductionCount? c = _count;
+    if (c == null) return null;
+    final String fits = c.count == 1
+        ? tr('1 profile matches')
+        : trArgs('{count} profiles match', <String, Object>{'count': c.count});
+    return c.nearFit == 0 ? fits : trArgs('{fits} · {near} nearly fit', <String, Object>{'fits': fits, 'near': c.nearFit});
+  }
 
   Future<void> _pickValue(
     String title,
@@ -136,8 +167,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _recountIfChanged();
     return Scaffold(
-      backgroundColor: AppTheme.paper,
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(
@@ -182,7 +213,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
               title: Text(tr('Partner preferences'),
                   style: AppTheme.ts(14, FontWeight.w700, color: AppTheme.slate900)),
               subtitle: Text(
-                partnerPrefsSummary(context.watch<AppStore>().profile?.partnerPrefs ?? const PartnerPrefs()),
+                // Only this line follows the store, so the page redraws when the
+                // summary changes, not on every update elsewhere in the app.
+                context.select<AppStore, String>(
+                  (AppStore s) => partnerPrefsSummary(s.profile?.partnerPrefs ?? const PartnerPrefs()),
+                ),
                 style: AppTheme.bodySmall,
               ),
               trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.slate400),
@@ -290,6 +325,20 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 ),
                 const _RowDivider(),
                 _PreferenceRow(
+                  key: const Key('filter_smoking'),
+                  label: tr('Smoking'),
+                  value: _draft.smoking == MatchFilters.nonSmokers ? tr('Non-smokers only') : _draft.smoking,
+                  onTap: () => _pickValue(
+                    'Smoking',
+                    _draft.smoking == MatchFilters.nonSmokers ? 'Non-smokers only' : _draft.smoking,
+                    const <String>[MatchFilters.anyValue, 'Non-smokers only'],
+                    (String v) => _draft = _draft.copyWith(
+                      smoking: v == 'Non-smokers only' ? MatchFilters.nonSmokers : MatchFilters.anyValue,
+                    ),
+                  ),
+                ),
+                const _RowDivider(),
+                _PreferenceRow(
                   label: tr('Alma Mater'),
                   value: _draft.almaMater,
                   onTap: () => _pickValue(
@@ -353,131 +402,6 @@ class _FiltersScreenState extends State<FiltersScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 10),
-
-          // ── Contact sharing ─────────────────────────────────────────────
-          Container(
-            color: AppTheme.moonlight.withValues(alpha: 0.22),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Row(
-              children: <Widget>[
-                const Icon(
-                  Icons.phone_in_talk_outlined,
-                  size: 17,
-                  color: AppTheme.night,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr('Contact Sharing'),
-                    style: AppTheme.ts(
-                      15,
-                      FontWeight.w800,
-                      color: AppTheme.night,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  onTap: () => _pickValue(
-                    'Contact Sharing',
-                    _draft.contactSharing,
-                    _contactModes,
-                    (String v) => _draft = _draft.copyWith(contactSharing: v),
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        tr('Edit'),
-                        style: AppTheme.ts(12.5, FontWeight.w800, color: AppTheme.brand),
-                      ),
-                      const SizedBox(width: 3),
-                      const Icon(
-                        Icons.edit_outlined,
-                        size: 14,
-                        color: AppTheme.brand,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            color: Colors.white,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                InkWell(
-                  onTap: () => _pickValue(
-                    'Contact Sharing',
-                    _draft.contactSharing,
-                    _contactModes,
-                    (String v) => _draft = _draft.copyWith(contactSharing: v),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-                    child: Row(
-                      children: <Widget>[
-                        Text(
-                          tr('Sharing'),
-                          style: AppTheme.ts(
-                            14,
-                            FontWeight.w700,
-                            color: AppTheme.slate900,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.warningBg,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: AppTheme.gold.withValues(alpha: 0.7),
-                            ),
-                          ),
-                          child: Text(
-                            _draft.contactSharing == MatchFilters.manualApproval
-                                ? 'Manual approval'
-                                : (_draft.contactSharing == _contactModes[1]
-                                      ? 'After proposal'
-                                      : 'Verified only'),
-                            style: AppTheme.ts(
-                              10.5,
-                              FontWeight.w800,
-                              color: AppTheme.goldInk,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: AppTheme.slate400,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                  child: Text(
-                    tr('Your number is shared only when you accept a request.'),
-                    style: AppTheme.ts(
-                      11.5,
-                      FontWeight.w500,
-                      color: AppTheme.slate500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 14),
         ],
       ),
@@ -495,7 +419,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                trArgs('{count} profiles match', <String, Object>{'count': _matchCount}),
+                _countText ?? tr('Counting…'),
                 key: const Key('filter_match_count'),
                 style: AppTheme.ts(11, FontWeight.w600, color: AppTheme.slate500),
               ),
@@ -505,12 +429,15 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 label: tr('Apply'),
                 onPressed: () {
                   final AppStore store = context.read<AppStore>();
-                  store.setFilters(_draft);
-                  showAppSnack(
-                    context,
-                    'Filters applied — deck refreshed in sha Allah.',
-                    icon: Icons.filter_alt_rounded,
-                  );
+                  // Unchanged filters close the page without reloading Today.
+                  if (!_draft.sameAs(store.filters)) {
+                    store.setFilters(_draft);
+                    showAppSnack(
+                      context,
+                      tr('Filters applied — deck refreshed in sha Allah.'),
+                      icon: Icons.filter_alt_rounded,
+                    );
+                  }
                   if (context.canPop()) {
                     context.pop();
                   } else {
@@ -543,6 +470,7 @@ class _RowDivider extends StatelessWidget {
 /// gold diamond for premium-gated preferences.
 class _PreferenceRow extends StatelessWidget {
   const _PreferenceRow({
+    super.key,
     required this.label,
     required this.value,
     required this.onTap,
