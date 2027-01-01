@@ -239,7 +239,7 @@ test('an address nobody proved cannot become a scholar, and a deleted scholar le
   assert.deepEqual(await own('adminScholarSave', { email: 'mufti@scholar.test', name: 'X', title: 'Mufti', madhab: 'hanafi' }),
     { uid: null, invited: true }, 'only an invitation, for whoever proves the address');
   assert.equal((await getAuth().getUser('schfake')).customClaims?.scholar, undefined);
-  assert.deepEqual(await (await user('schfake', {}))('expertJoin'), { expert: false, team: 'none' });
+  assert.deepEqual(await (await user('schfake', {}))('expertJoin'), { expert: false, team: 'none', agent: false, addedBy: null });
   assert.equal((await db.doc('scholars/schfake').get()).exists, false);
 
   await scholar('sch9', 'hanafi');
@@ -387,11 +387,11 @@ test('the owner adds an expert by email alone, and their first sign-in in the ap
   assert.deepEqual(waiting.map((s: any) => [s.uid, s.invited, s.city, s.answered]), [['', true, 'Delhi', 0]]);
 
   const stranger = await firstSignIn('qinv0', 'other@scholar.test');
-  assert.deepEqual(await stranger('expertJoin'), { expert: false, team: 'none' });
+  assert.deepEqual(await stranger('expertJoin'), { expert: false, team: 'none', agent: false, addedBy: null });
   const joined = await firstSignIn('qinv1', 'new.mufti@scholar.test');
   assert.equal(await code(joined('scholarQueue')), 'functions/permission-denied', 'not before the invitation is taken up');
-  assert.deepEqual(await joined('expertJoin'), { expert: true, team: 'none' });
-  assert.deepEqual(await joined('expertJoin'), { expert: true, team: 'none' }, 'asking twice changes nothing');
+  assert.deepEqual(await joined('expertJoin'), { expert: true, team: 'none', agent: false, addedBy: null });
+  assert.deepEqual(await joined('expertJoin'), { expert: true, team: 'none', agent: false, addedBy: null }, 'asking twice changes nothing');
   assert.equal((await claimsOf('qinv1')).scholar, true);
   assert.equal((await db.doc('accounts/qinv1').get()).data()?.expert, true);
 
@@ -410,7 +410,7 @@ test('an invitation can be taken back, and the admin website takes one up as wel
   await own('adminScholarSave', { ...form, email: 'qinv2@scholar.test' });
   await own('adminScholarSave', { ...form, email: 'qinv2@scholar.test', active: false });
   assert.equal(await code(own('adminScholarSave', { ...form, email: 'qinv2@scholar.test', active: false })), 'functions/not-found');
-  assert.deepEqual(await (await firstSignIn('qinv2', 'qinv2@scholar.test'))('expertJoin'), { expert: false, team: 'none' });
+  assert.deepEqual(await (await firstSignIn('qinv2', 'qinv2@scholar.test'))('expertJoin'), { expert: false, team: 'none', agent: false, addedBy: null });
 
   await own('adminScholarSave', { ...form, email: 'qinv3@scholar.test' });
   const session = await (await firstSignIn('qinv3', 'qinv3@scholar.test'))('adminSession');
@@ -419,7 +419,7 @@ test('an invitation can be taken back, and the admin website takes one up as wel
   // Switched off: the app sees it on the account, and asking again does not open the desk.
   await own('adminScholarSave', { ...form, email: 'qinv3@scholar.test', active: false });
   assert.equal((await db.doc('accounts/qinv3').get()).data()?.expert, false);
-  assert.deepEqual(await (await user('qinv3', {}))('expertJoin'), { expert: false, team: 'none' });
+  assert.deepEqual(await (await user('qinv3', {}))('expertJoin'), { expert: false, team: 'none', agent: false, addedBy: null });
 });
 
 test('an expert hears about a new question and what became of their answer, and never who asked', async () => {

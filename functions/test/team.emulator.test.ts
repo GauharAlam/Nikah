@@ -156,10 +156,10 @@ test('members cannot open any of it', async () => {
 test('someone added by email gets the role by signing in to the app, and loses it at once when it is taken', async () => {
   await boss('adminSetRole', { email: 'tminvite@nikah.test', role: 'reviewer' });
   const made = await getAuth().getUserByEmail('tminvite@nikah.test');
-  assert.deepEqual(await (await user(made.uid, {}))('expertJoin'), { expert: false, team: 'none' }, 'the email is not proved yet');
+  assert.deepEqual(await (await user(made.uid, {}))('expertJoin'), { expert: false, team: 'none', agent: false, addedBy: null }, 'the email is not proved yet');
 
   await getAuth().updateUser(made.uid, { emailVerified: true });
-  assert.deepEqual(await (await user(made.uid, {}))('expertJoin'), { expert: false, team: 'reviewer' });
+  assert.deepEqual(await (await user(made.uid, {}))('expertJoin'), { expert: false, team: 'reviewer', agent: false, addedBy: null });
   assert.equal((await getAuth().getUser(made.uid)).customClaims?.reviewer, true);
   assert.equal((await db.doc(`accounts/${made.uid}`).get()).data()?.staff, 'reviewer');
 

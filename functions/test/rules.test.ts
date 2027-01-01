@@ -1104,6 +1104,49 @@ test('products from the admin website: store ids, known kinds and sane amounts, 
   assert.equal(typeof r.parseProducts({}), 'string');
 });
 
+test('a mobile number is read however it is written', () => {
+  for (const n of ['9876543210', '+91 98765 43210', '098765-43210', '919876543210', '(98765) 43210']) assert.equal(r.indianMobile(n), '+919876543210', n);
+  for (const n of ['98765', '1234567890', '98765432101', '+1 9876543210', '', null, 9876543210]) assert.equal(r.indianMobile(n), null, String(n));
+});
+
+test('an agent, and someone they add, are checked', () => {
+  const agent = { phone: '98765 43210', name: ' Salma  Khala ', city: 'Delhi', gender: 'female' };
+  assert.deepEqual(r.parseAgent(agent), { phone: '+919876543210', name: 'Salma Khala', city: 'Delhi', gender: 'female', note: '', active: true });
+  for (const bad of [{ phone: '123' }, { name: 'A' }, { name: '98765 43210' }, { city: '' }, { gender: 'x' }]) {
+    assert.equal(typeof r.parseAgent({ ...agent, ...bad }), 'string', JSON.stringify(bad));
+  }
+  const lim = r.DEFAULT_LIMITS;
+  const person = { name: 'Ayesha Khan', gender: 'female', age: 24, city: 'Lucknow', state: 'Uttar Pradesh', phone: '9876500001', graduate: true, agreed: true };
+  assert.deepEqual(r.parseAgentPerson(person, lim), { name: 'Ayesha Khan', gender: 'female', age: 24, city: 'Lucknow', state: 'Uttar Pradesh', phone: '+919876500001' });
+  assert.match(r.parseAgentPerson({ ...person, age: 17 }, lim) as string, /bride must be at least 18/);
+  assert.match(r.parseAgentPerson({ ...person, gender: 'male', age: 20 }, lim) as string, /groom must be at least 21/);
+  assert.match(r.parseAgentPerson({ ...person, agreed: false }, lim) as string, /Ask them first/);
+  assert.match(r.parseAgentPerson({ ...person, graduate: false }, lim) as string, /degree/);
+  assert.equal(typeof r.parseAgentPerson({ ...person, graduate: false }, { ...lim, graduatesOnly: false }), 'object');
+  for (const bad of [{ name: 'Call 98765' }, { name: 'a@b' }, { age: 24.5 }, { age: '24' }, { age: 400 }, { city: 'x' }, { phone: '12' }]) {
+    assert.equal(typeof r.parseAgentPerson({ ...person, ...bad }, lim), 'string', JSON.stringify(bad));
+  }
+});
+
+test('an agent learns the step, never that somebody was refused or reported', () => {
+  assert.equal(r.agentStep(undefined), 'filling');
+  assert.equal(r.agentStep({ stage: 'changes_requested' }), 'filling');
+  assert.equal(r.agentStep({ stage: 'submitted' }), 'checking');
+  assert.equal(r.agentStep({ stage: 'approved' }), 'live');
+  for (const a of [{ stage: 'rejected' }, { stage: 'approved', held: true }, { stage: 'approved', suspended: true }]) assert.equal(r.agentStep(a), 'notLive');
+});
+
+test('points need a week live and a check by the team', () => {
+  const day = 86400000;
+  const now = 100 * day;
+  assert.equal(r.agentEarned({ stage: 'approved' }, now - 7 * day, now), true);
+  assert.equal(r.agentEarned({ stage: 'approved' }, now - 6 * day, now), false);
+  assert.equal(r.agentEarned({ stage: 'approved', reviewPending: true }, now - 9 * day, now), false);
+  assert.equal(r.agentEarned({ stage: 'approved', held: true }, now - 9 * day, now), false);
+  assert.equal(r.agentEarned({ stage: 'approved' }, undefined, now), false);
+  assert.equal(r.agentEarned({ stage: 'submitted' }, now - 9 * day, now), false);
+});
+
 test('the links of the form for agents', () => {
   const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQL-x_y/viewform?usp=sharing';
   const answersUrl = 'https://docs.google.com/spreadsheets/d/abc123/edit#gid=0';

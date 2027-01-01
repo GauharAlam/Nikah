@@ -4,6 +4,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { randomUUID } from 'node:crypto';
+import { agentPageOf, forgetAgent } from './agents';
 import { dropGuardian } from './family';
 import { heldAmong, moveOldLegalHolds, recordChat } from './legal';
 import { cleanOldPhotos } from './photos';
@@ -90,6 +91,7 @@ const STEPS: Record<string, (uid: string) => Promise<void>> = {
     await forgetScholar(uid);
   },
   support: forgetSupport,
+  agents: forgetAgent,
   // The member's own history, and every mention of them in anyone else's.
   history: async (uid) => {
     await Promise.all([
@@ -205,7 +207,7 @@ async function isEmptyAccount(uid: string): Promise<boolean> {
     db.doc(`drafts/${uid}`).get(), accountRef(uid).get(), db.doc(`profiles/${uid}`).get(),
   ]);
   const a = account.data() ?? {};
-  return draft.data()?.quickStart !== true && !published.exists && !a.familyOf && a.expert !== true
+  return draft.data()?.quickStart !== true && !published.exists && !a.familyOf && a.expert !== true && a.agent !== true
     && (a.stage === undefined || a.stage === 'draft');
 }
 
@@ -249,6 +251,7 @@ export const leaveEmptyAccount = onCall(async (req) => {
   const uid = uidOf(req);
   if (!(await isEmptyAccount(uid))) throw new HttpsError('failed-precondition', 'This account already has a profile.');
   if (!(await otherAccountFor(uid, req.auth!.token))) throw new HttpsError('not-found', 'We could not find another account for you.');
+  await forgetAgent(uid);
   await db.recursiveDelete(accountRef(uid));
   await db.doc(`drafts/${uid}`).delete();
   await db.doc(`rateLimits/findAccount_${uid}`).delete();
@@ -357,10 +360,10 @@ export const exportMyData = onCall(async (req) => {
   // Notes the team keeps for itself stay out: who decided, and how many members reported.
   const { reviewedBy, suspendedBy, suspendedReason, legalHold, testData, ...ownAccount } = account.data() ?? {};
   const { reportCount, held, ...ownProfile } = profile.data() ?? {};
-  const [bookmarks, events, questions, support, journeys, expertPage] = await Promise.all([
+  const [bookmarks, events, questions, support, journeys, expertPage, agentPage] = await Promise.all([
     accountRef(uid).collection('bookmarks').limit(200).get(),
     db.collection('events').where('uid', '==', uid).orderBy('at', 'desc').limit(2000).get(),
-    questionsOf(uid), supportOf(uid), accountRef(uid).collection('journeys').limit(500).get(), expertPageOf(uid),
+    questionsOf(uid), supportOf(uid), accountRef(uid).collection('journeys').limit(500).get(), expertPageOf(uid), agentPageOf(uid),
   ]);
   const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (x instanceof Timestamp ? x.toDate().toISOString() : x)));
   return plain({
@@ -374,7 +377,7 @@ export const exportMyData = onCall(async (req) => {
     savedProfiles: bookmarks.docs.map((d) => d.id),
     // Your own istikhara and decisions, without who they were about.
     journeys: journeys.docs.map((d) => ({ istikhara: d.data().istikhara === true, decision: d.data().decision ?? null })),
-    expertPage, questionsToScholars: questions, chatWithTheTeam: support,
+    expertPage, agentPage, questionsToScholars: questions, chatWithTheTeam: support,
     messages: messages.flatMap((q) => q.docs.map((d) => ({ text: d.data().text, sentAt: d.data().sentAt }))),
     // What happened and when, without who: other members' ids stay out, as above.
     history: events.docs.map((d) => {

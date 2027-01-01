@@ -17,6 +17,9 @@ export * from './legal';
 export * from './qa';
 export * from './support';
 export * from './team';
+export {
+  adminAgentDelete, adminAgentPeople, adminAgents, adminAgentSave, agentAdd, agentHome, agentPerson, agentRemove, answerAgentOffer, setAgentShare,
+} from './agents';
 // Off since 20 December 2026 to save money. To wake the busy functions again, put this line back and deploy keepWarm.
 // export * from './warm';
 export { sendProfileOfDay } from './suggestions';

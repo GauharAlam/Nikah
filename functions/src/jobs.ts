@@ -2,6 +2,7 @@
 // and charges for every other one, so all of it is one job. The other two are
 // `sendProfileOfDay` in the evening and `retryDeletions` every hour.
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { giveAgentPoints, tidyAgentReferrals } from './agents';
 import { tidyChats } from './chats';
 import { expireContactRequests } from './contacts';
 import { expireProposals } from './proposals';
@@ -18,6 +19,8 @@ export async function runMorning(now: Date): Promise<string[]> {
     expireContactRequests,
     tidyChats: () => tidyChats(now.getTime()),
     remindClosingProposals: () => remindClosingProposals(now),
+    tidyAgentReferrals: () => tidyAgentReferrals(now),
+    giveAgentPoints: () => giveAgentPoints(now),
     nudgeUnfinishedProfiles: () => nudgeUnfinishedProfiles(now),
     ...(isSunday(now) ? { sendWeeklyDigest: () => sendWeeklyDigest(now) } : {}),
   };

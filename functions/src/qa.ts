@@ -26,6 +26,7 @@
 import { getAuth } from 'firebase-admin/auth';
 import { DocumentSnapshot, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { agentOffer, takeUpAgentInvite } from './agents';
 import * as R from './rules';
 import { accountRef, adminUid, approvedUid, audit, db, idArg, notify, ownerUid, reviewerUid, stringArg, tellTeam, uidOf } from './shared';
 import { takeUpStaffRole } from './staff';
@@ -678,11 +679,19 @@ export async function takeUpExpertInvite(uid: string, token: { email?: string; e
   return (await scholarRef(uid).get()).data()?.active === true;
 }
 
-/** Asked by the app when someone new signs in: whether the owner added them as an expert, or to the team. */
+/**
+ * Asked by the app when someone new signs in: whether the owner added them as
+ * an expert, or to the team, whether the team added them as an agent, and
+ * whether an agent added them.
+ */
 export const expertJoin = onCall(async (req) => {
   const uid = uidOf(req);
-  const expert = await takeUpExpertInvite(uid, req.auth!.token);
-  return { expert, team: (await takeUpStaffRole(uid, req.auth!.token)).role };
+  const token = req.auth!.token;
+  const expert = await takeUpExpertInvite(uid, token);
+  const team = (await takeUpStaffRole(uid, token)).role;
+  if (expert || team !== 'none') return { expert, team, agent: false, addedBy: null };
+  const agent = await takeUpAgentInvite(uid, token);
+  return { expert, team, agent, addedBy: agent ? null : await agentOffer(token) };
 });
 
 /**

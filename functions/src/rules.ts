@@ -54,6 +54,8 @@ export interface Limits {
   featureInvites: boolean;
   featureProfileOfDay: boolean;
   featureWeeklyDigest: boolean;
+  agentPoints: number;
+  agentWaitingMax: number;
   /** Builds below this must update before using the app. 0: no build is too old. */
   minAppBuild: number;
   /** On: the app shows a maintenance screen to everyone. */
@@ -101,6 +103,9 @@ export const DEFAULT_LIMITS: Limits = {
   featureInvites: true,
   featureProfileOfDay: true,
   featureWeeklyDigest: true,
+  // For one profile an agent brought, once it has been live for a week and the team has checked it.
+  agentPoints: 50,
+  agentWaitingMax: 20,
   minAppBuild: 0,
   maintenance: false,
 };
@@ -113,6 +118,7 @@ export const CONSENTS: Record<string, string> = {
   marriage_intent: 'Confirmation that this profile is for marriage and is accurate',
   family_authorised: 'Confirmation by a family member that the person agreed to this profile',
   subject_confirmed: 'Confirmation by the person themselves, from their own phone',
+  agent_added: 'Confirmation by the person, from their own phone, that an agent may have added them and may see how their profile goes',
   live_photo: 'A live photo with its date, time and place, recorded only to verify the member and never shown on a profile',
 };
 
@@ -180,7 +186,7 @@ export const NOTIFICATION_CATEGORIES: Record<string, string> = {
   review: 'account', verification: 'account', proposal: 'proposals', match: 'matches', message: 'messages',
   contact: 'contacts', family: 'family', subscription: 'account', meeting: 'matches', visit: 'visitors',
   suggestion: 'suggestions', nudge: 'account', announcement: 'suggestions', qa: 'account',
-  support: 'account', expert: 'questions',
+  support: 'account', expert: 'questions', agent: 'account',
   // Work for the team. A report always comes: someone may be in trouble.
   team_report: 'account', team_profile: 'teamProfiles', team_chat: 'teamChats', team_question: 'teamQuestions',
 };
@@ -257,6 +263,10 @@ export const PUSH_TEXT: Record<string, [string, string]> = {
   "New message": ["नया संदेश", "Naya message"],
   "Meeting proposed": ["मुलाक़ात का प्रस्ताव", "Meeting ka proposal"],
   "Meeting update": ["मुलाक़ात की जानकारी", "Meeting update"],
+  "Someone you added said yes": ["आपके जोड़े हुए किसी ने हाँ कहा", "Aapke add kiye hue kisi ne haan kaha"],
+  "They are now filling in their profile.": ["वे अब अपनी प्रोफ़ाइल भर रहे हैं।", "Woh ab apni profile bhar rahe hain."],
+  "You earned points": ["आपको पॉइंट मिले", "Aapko points mile"],
+  "A profile you brought has been live for a week.": ["आपकी लाई हुई एक प्रोफ़ाइल एक हफ़्ते से लाइव है।", "Aapki laayi hui ek profile ek hafte se live hai."],
   "Open the app to see more.": ["और जानने के लिए ऐप खोलें।", "Aur jaanne ke liye app kholein."],
   "You have a new message.": ["आपके लिए एक नया संदेश है।", "Aapke liye ek naya message hai."],
   "Interest is mutual. Add your wali to start the chat.": ["रुचि दोनों तरफ़ से है। बात शुरू करने के लिए अपने वली को जोड़ें।", "Interest dono taraf se hai. Chat shuru karne ke liye apne wali ko jodein."],
@@ -1638,6 +1648,8 @@ export const LIMIT_RULES: Record<keyof Limits, { kind: 'int'; min: number; max: 
   featureInvites: { kind: 'bool' },
   featureProfileOfDay: { kind: 'bool' },
   featureWeeklyDigest: { kind: 'bool' },
+  agentPoints: { kind: 'int', min: 0, max: 1000 },
+  agentWaitingMax: { kind: 'int', min: 1, max: 200 },
   minAppBuild: { kind: 'int', min: 0, max: 1000000 },
   maintenance: { kind: 'bool' },
 };
@@ -2076,6 +2088,77 @@ export function parseUniversities(raw: unknown): UniversityChanges | string {
 }
 
 // ─── Agents ────────────────────────────────────────────────────────────────
+
+/** An agent's person has this long to say yes. Then what the agent wrote is deleted. */
+export const AGENT_WAIT_DAYS = 14;
+/** Someone who said no is not asked again for this long. */
+export const AGENT_REFUSED_DAYS = 90;
+/** Points are final only after a profile has been live this long and the team has checked it. */
+export const AGENT_LIVE_DAYS = 7;
+export const AGENT_ADDS_PER_DAY = 30;
+
+/** An Indian mobile number in any way of writing it, as `+91XXXXXXXXXX`, or null. */
+export function indianMobile(raw: unknown): string | null {
+  const m = typeof raw === 'string' ? /^(?:\+?91|0)?([6-9]\d{9})$/.exec(raw.replace(/[\s()-]/g, '')) : null;
+  return m ? `+91${m[1]}` : null;
+}
+
+const plainText = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+/** A name has letters, and nothing that could carry a number, a link or a handle. */
+const isPersonName = (v: string): boolean => v.length >= 2 && /\p{L}/u.test(v) && !/[\p{Nd}@/\\<>]/u.test(v);
+
+export interface AgentInput { phone: string; name: string; city: string; gender: 'male' | 'female'; note: string; active: boolean }
+
+/** An agent as the team wrote them, or why they are refused. */
+export function parseAgent(raw: unknown): AgentInput | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const phone = indianMobile(d.phone);
+  if (!phone) return 'Write a mobile number of 10 digits.';
+  const name = plainText(d.name, 80);
+  if (!isPersonName(name)) return 'Write their name.';
+  const city = plainText(d.city, 60);
+  if (city.length < 2) return 'Write their city.';
+  if (d.gender !== 'male' && d.gender !== 'female') return 'Choose a woman or a man.';
+  return { phone, name, city, gender: d.gender, note: typeof d.note === 'string' ? d.note.trim().slice(0, 500) : '', active: d.active !== false };
+}
+
+export interface AgentPersonInput { phone: string; name: string; gender: 'male' | 'female'; age: number; city: string; state: string }
+
+/** The few details an agent gives about someone, or why they are refused. The person writes the rest. */
+export function parseAgentPerson(raw: unknown, limits: Limits): AgentPersonInput | string {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const name = plainText(d.name, 80);
+  if (!isPersonName(name)) return 'Write their name.';
+  if (d.gender !== 'male' && d.gender !== 'female') return 'Choose a bride or a groom.';
+  if (typeof d.age !== 'number' || !Number.isInteger(d.age) || d.age > MAX_AGE) return 'Write their age in years.';
+  const min = minAgeFor(d.gender, limits);
+  if (d.age < min) return d.gender === 'male' ? `A groom must be at least ${min}` : `A bride must be at least ${min}`;
+  const city = plainText(d.city, 60);
+  if (city.length < 2) return 'Choose their city.';
+  const phone = indianMobile(d.phone);
+  if (!phone) return 'Write a mobile number of 10 digits.';
+  if (limits.graduatesOnly && d.graduate !== true) return 'MyQalb is for people with a degree, or studying for one.';
+  if (d.agreed !== true) return 'Ask them first. Add them only when they agree.';
+  return { phone, name, gender: d.gender, age: d.age, city, state: plainText(d.state, 60) };
+}
+
+/** How much an agent sees of someone they brought: also how many proposals and matches, only the step, or nothing. */
+export const AGENT_SHARES = ['counts', 'status', 'none'] as const;
+export type AgentShare = typeof AGENT_SHARES[number];
+export const isAgentShare = (v: unknown): v is AgentShare => AGENT_SHARES.includes(v as AgentShare);
+
+/** The step someone is at, in words that never say they were refused or reported. */
+export type AgentStep = 'filling' | 'checking' | 'live' | 'notLive';
+export function agentStep(a: Standing | undefined): AgentStep {
+  if (a?.suspended === true || a?.held === true) return 'notLive';
+  if (a?.stage === 'approved') return 'live';
+  if (a?.stage === 'submitted') return 'checking';
+  return a?.stage === 'rejected' || a?.stage === 'deleting' ? 'notLive' : 'filling';
+}
+
+/** Whether a profile an agent brought has earned its points: live for a week, and checked by the team. */
+export const agentEarned = (a: (Standing & { reviewPending?: boolean }) | undefined, approvedAt: number | undefined, now: number): boolean =>
+  a?.stage === 'approved' && inGoodStanding(a) && a.reviewPending !== true && approvedAt !== undefined && now - approvedAt >= AGENT_LIVE_DAYS * 86400000;
 
 /** The Google Form for people who want to be agents, and the sheet its answers go to. */
 export interface AgentForm { formUrl: string; answersUrl: string }
