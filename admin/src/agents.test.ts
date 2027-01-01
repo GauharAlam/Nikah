@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentMessage, whatsappLink } from './agents';
+import { agentInviteMessage, agentMessage, whatsappLink } from './agents';
 
 describe('the form for agents', () => {
   const url = 'https://forms.gle/AbC12';
@@ -16,5 +16,15 @@ describe('the form for agents', () => {
       expect(whatsappLink('x', n)).toBe('https://wa.me/919876543210?text=x');
     }
     for (const n of ['98765', '1234567890', '98765432101', 'abc']) expect(whatsappLink('x', n)).toBeNull();
+  });
+});
+
+describe('the message for a new agent', () => {
+  it('names the number to sign in with, and the way to do it', () => {
+    const text = agentInviteMessage({ name: 'Salma Bano', phone: '+919876543210' });
+    expect(text).toContain('Assalamu alaikum Salma Bano,');
+    expect(text).toContain('"Continue with phone number"');
+    expect(text).toContain('+919876543210');
+    expect(text).toMatch(/https:\/\/\S+/);
   });
 });

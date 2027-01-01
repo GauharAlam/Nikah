@@ -45,6 +45,17 @@ async function main() {
   await db.doc('staff/rev1').set({ email: 'reviewer@nikah.test', role: 'reviewer', updatedAt: Timestamp.now() });
 
   await live('ayesha', 'female', { name: 'Ayesha Rahman' });
+  // An agent, and the one person they brought.
+  await user('agent1', { phoneNumber: '+919800022222' }, { agent: true });
+  await db.doc('accounts/agent1').set({ stage: 'draft', agent: true });
+  await db.doc('agents/agent1').set({
+    phone: '+919800022222', name: 'Rehana Begum', city: 'Patna', gender: 'female', note: '', active: true, points: 50, live: 1,
+    addedAt: Timestamp.fromMillis(now - 30 * DAY), addedBy: 'owner',
+  });
+  await db.doc('agentReferrals/seed1').set({
+    agent: 'agent1', status: 'joined', uid: 'ayesha', name: 'Kulsum Fatima', city: 'Patna', share: 'status', done: true, points: 50,
+    createdAt: Timestamp.fromMillis(now - 28 * DAY), joinedAt: Timestamp.fromMillis(now - 27 * DAY),
+  });
   await live('imran', 'male', { name: 'Imran Qureshi', profession: 'Engineer' }, { purchasedCredits: 3, premiumUntil: Timestamp.fromMillis(now + 20 * DAY), plan: 'nikah_monthly' });
   await live('zoya', 'female', { name: 'Zoya Ansari', held: true, live: false, reportCount: 3 }, { held: true });
   await live('farhan', 'male', { name: 'Farhan Malik', reportCount: 2 });

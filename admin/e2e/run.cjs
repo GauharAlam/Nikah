@@ -207,8 +207,45 @@ async function passwordLink(email) {
   await page.getByLabel(/^WhatsApp number/).fill('98765 43210');
   check('the message goes to the number', (await send.getAttribute('href')).startsWith('https://wa.me/919876543210?'));
   check('the answers open from the page', (await page.getByRole('link', { name: 'Read the answers' }).getAttribute('href')).includes('/spreadsheets/'));
+
+  // An agent is added by number, and the message for them names it.
+  await page.getByLabel(/^Mobile number they sign in with/).fill('12345');
+  await page.getByLabel(/^Name people see/).fill('Salma Bano');
+  await page.getByLabel(/^Agent's city/).fill('Lucknow');
+  await page.getByRole('button', { name: 'Add agent' }).click();
+  await page.getByText('Write a mobile number of 10 digits.').first().waitFor();
+  await page.getByLabel(/^Mobile number they sign in with/).fill('98000 11111');
+  await page.getByRole('button', { name: 'Add agent' }).click();
+  const invited = page.getByRole('row', { name: /Salma Bano/ });
+  await invited.getByText('Invited, not signed in yet').waitFor();
+  const toAgent = await page.getByRole('link', { name: 'Send to the agent on WhatsApp' }).getAttribute('href');
+  check('the message goes to the new agent', toAgent.startsWith('https://wa.me/919800011111?') && decodeURIComponent(toAgent).includes('Continue with phone number'));
   await settle();
   await shot('11a-agents');
+  await invited.getByRole('button', { name: 'Change' }).click();
+  check('the number of an agent cannot be changed', await page.getByLabel(/^Mobile number they sign in with/).isDisabled());
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await invited.getByRole('button', { name: 'Take the invite back' }).click();
+  await invited.waitFor({ state: 'detached' });
+  check('an invite can be taken back, and its message goes too', (await page.getByLabel('Message for the agent').count()) === 0);
+
+  // One who already brought people: who they are, then off, then deleted.
+  const agent = page.getByRole('row', { name: /Rehana Begum/ });
+  check('an agent shows how many said yes', await agent.getByText('1 said yes').isVisible());
+  await agent.getByRole('button', { name: 'People' }).click();
+  await page.getByRole('heading', { name: 'Brought by Rehana Begum' }).waitFor();
+  const brought = page.getByRole('row', { name: /Kulsum Fatima/ });
+  await brought.waitFor();
+  check('a person an agent brought opens their file', (await brought.getByRole('link').getAttribute('href')).includes('/members/'));
+  await settle();
+  await shot('11b-agent-people');
+  await agent.getByRole('button', { name: 'Switch off' }).click();
+  await agent.getByText('Switched off').waitFor();
+  await agent.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('DELETE');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await agent.waitFor({ state: 'detached' });
+  check('an agent is deleted after they are switched off', true);
 
   // A legal expert, added by the owner, then a question sent on.
   await menu.getByRole('link', { name: /Scholars/ }).click();

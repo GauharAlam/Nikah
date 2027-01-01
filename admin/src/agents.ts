@@ -1,5 +1,6 @@
 // Words and links for the Agents page: what we send to people who arrange
-// marriages, so they can fill in the Google Form.
+// marriages, first with the Google Form, then once they are added.
+import { APP_SITE } from './qa';
 
 /** The message that goes with the form, in the Hinglish most of them read. */
 export function agentMessage(formUrl: string): string {
@@ -10,6 +11,19 @@ export function agentMessage(formUrl: string): string {
     formUrl,
     'Form dekh kar hamari team aapko call karegi.',
     'Hum form me Aadhaar, OTP ya bank ki jaankari kabhi nahi maangte.',
+    'MyQalb team',
+  ].join('\n');
+}
+
+/** The message for someone who was just added as an agent. The app knows them by this number alone. */
+export function agentInviteMessage(a: { name: string; phone: string }): string {
+  return [
+    `Assalamu alaikum ${a.name},`,
+    'MyQalb team ne aapko agent bana diya hai.',
+    `1. MyQalb app download karein: ${APP_SITE}`,
+    `2. App me "Continue with phone number" chunein aur yahi number daalein: ${a.phone}. Google ya kisi aur number se aapka page nahi khulega.`,
+    '3. Aapka apna page khud khul jayega. Wahan se logon ko jodein aur unhe link bhejein.',
+    'Kisi ko jodne se pehle unse zaroor poochh lein.',
     'MyQalb team',
   ].join('\n');
 }

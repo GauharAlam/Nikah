@@ -78,6 +78,13 @@ const GROUPS: { title: string; keys: [string, string, string][] }[] = [
     ],
   },
   {
+    title: 'Agents',
+    keys: [
+      ['agentPoints', 'Points for a profile', 'Given to the agent once the profile has been live for 7 days and our team checked it. 0 gives none.'],
+      ['agentWaitingMax', 'People waiting for a yes at one time', 'For one agent. There is no limit on how many profiles they bring in all.'],
+    ],
+  },
+  {
     title: 'Invites',
     keys: [
       ['inviteRewardCredits', 'Credits per approved invite', ''],

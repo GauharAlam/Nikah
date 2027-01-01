@@ -25,6 +25,24 @@ export interface Stats {
 /** The Google Form for people who want to be agents, and where its answers are. */
 export interface AgentForm { formUrl: string; answersUrl: string }
 
+/** What the team writes about an agent. They sign in with this number, and it is not changed later. */
+export interface AgentInput { phone: string; name: string; city: string; gender: 'male' | 'female'; note: string; active: boolean }
+export interface Agent extends AgentInput {
+  /** Empty until they sign in for the first time. */
+  uid: string;
+  invited: boolean;
+  addedAt: number | null;
+  points: number;
+  live: number;
+  waiting: number;
+  joined: number;
+  refused: number;
+}
+/** Someone an agent brought, who said yes. */
+export interface AgentPerson {
+  uid: string; name: string; city: string; step: 'filling' | 'checking' | 'live' | 'notLive'; joinedAt: number | null; points: number;
+}
+
 export interface QueueItem {
   uid: string; version: number; isEdit: boolean;
   /** Already visible to members, waiting only for the team's check. */
@@ -271,6 +289,10 @@ export const api = {
   universities: () => call<UniversityChanges>('adminGetUniversities'),
   updateUniversities: (c: UniversityChanges) => call<{ ok: true }>('adminUpdateUniversities', { ...c }),
   agentForm: () => call<AgentForm>('adminAgentForm'),
+  agents: () => call<{ agents: Agent[] }>('adminAgents'),
+  saveAgent: (a: AgentInput) => call<{ uid: string | null; invited: boolean }>('adminAgentSave', { ...a }),
+  agentPeople: (uid: string) => call<{ people: AgentPerson[] }>('adminAgentPeople', { uid }),
+  deleteAgent: (uid: string) => call<{ ok: true }>('adminAgentDelete', { uid }),
   saveAgentForm: (f: AgentForm) => call<{ ok: true }>('adminSaveAgentForm', { ...f }),
   setSuspended: (uid: string, suspended: boolean, reason: string, ban = false) =>
     call<{ ok: true }>('adminSetSuspended', { uid, suspended, reason, ban }),
