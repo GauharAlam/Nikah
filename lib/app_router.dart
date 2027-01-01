@@ -5,6 +5,12 @@ import 'package:provider/provider.dart';
 import 'config/app_config.dart';
 import 'data/backend.dart';
 import 'providers/app_store.dart';
+import 'screens/added_by_screen.dart';
+import 'screens/agent/agent_add_screen.dart';
+import 'screens/agent/agent_me_screen.dart';
+import 'screens/agent/agent_people_screen.dart';
+import 'screens/agent/agent_shell.dart';
+import 'screens/agent_share_screen.dart';
 import 'screens/approved_screen.dart';
 import 'screens/account_screens.dart';
 import 'screens/contact_details_screen.dart';
@@ -130,6 +136,17 @@ class AppRoutes {
   static const String expertWelcome = '/expert/welcome';
   static String expertQuestion(String id) => '/expert/q/$id';
 
+  /// The page of an agent: the people they bring, and their own details.
+  static const String agentHome = '/agent';
+  static const String agentMe = '/agent/me';
+  static const String agentAdd = '/agent/add';
+
+  /// Someone new whose number an agent wrote says yes or no.
+  static const String addedBy = '/added-by';
+
+  /// What that agent sees of them.
+  static const String agentShare = '/settings/agent';
+
   /// The member's chat with the MyQalb team.
   static const String support = '/support';
   static const String filters = '/filters';
@@ -185,7 +202,7 @@ String? safeDeepLink(Object? link) {
     AppRoutes.homeDiscovery, AppRoutes.homeProposals, AppRoutes.homeMatches, AppRoutes.homeActivities, AppRoutes.journeyActivity,
     AppRoutes.notifications, AppRoutes.reviewStatus, AppRoutes.verifyProfile, AppRoutes.editProfile,
     AppRoutes.familyCircle, AppRoutes.familyView, AppRoutes.invite, AppRoutes.qa, AppRoutes.qaMine,
-    AppRoutes.support, AppRoutes.expertHome, AppRoutes.expertAnswers, AppRoutes.team,
+    AppRoutes.support, AppRoutes.expertHome, AppRoutes.expertAnswers, AppRoutes.team, AppRoutes.agentHome,
   };
   if (fixed.contains(link)) return link;
   // A report is known by its member and a random part, never by who made it.
@@ -222,7 +239,7 @@ abstract final class AppNav {
   /// Opens the page a notification points to: a main tab is switched to,
   /// anything else opens once on top.
   static void openLink(GoRouter router, String link) {
-    if (link.startsWith('/home/') || link == AppRoutes.expertHome || link == AppRoutes.expertAnswers) {
+    if (link.startsWith('/home/') || const <String>{AppRoutes.expertHome, AppRoutes.expertAnswers, AppRoutes.agentHome}.contains(link)) {
       router.go(link);
     } else {
       pushOnce(router, link);
@@ -269,6 +286,12 @@ String? guardRoute(AppStore store, String location) {
   final bool public = at(AppRoutes.landing) || at(AppRoutes.signIn) || at(AppRoutes.emailSignIn) || at(AppRoutes.emailJoin);
   if (!store.isSignedIn) return public ? null : AppRoutes.landing;
 
+  // Before anything else is asked: an agent wrote their number, and they say
+  // yes or no. Someone who is a member already is not asked.
+  if (store.agentOffer != null && !store.isLoggedIn && !store.isAgent && !store.isExpert && !store.isReviewer) {
+    return at(AppRoutes.addedBy) || at(AppRoutes.support) || at(AppRoutes.verifyPhone) ? null : AppRoutes.addedBy;
+  }
+
   if (store.loginStep != LoginStep.none) {
     final bool allowed = at(AppRoutes.loginDetails) ||
         // Help. The server answers nobody whose email is not proved.
@@ -297,6 +320,14 @@ String? guardRoute(AppStore store, String location) {
     // Not an expert, or not any more.
     return guardRoute(store, '/') ?? AppRoutes.homeDiscovery;
   }
+
+  // An agent is here only for the people they bring. They never reach a page
+  // with members or matches.
+  final bool agentPage = at(AppRoutes.agentHome) || location.startsWith('${AppRoutes.agentHome}/');
+  if (store.isAgent && !store.isExpert) {
+    return agentPage || _expertMayOpen(location) ? null : AppRoutes.agentHome;
+  }
+  if ((agentPage && !store.isAgent) || at(AppRoutes.addedBy)) return guardRoute(store, '/') ?? AppRoutes.homeDiscovery;
 
   // On the team without a profile of their own: their work is the whole app,
   // until they choose to make a profile.
@@ -353,7 +384,7 @@ String? guardRoute(AppStore store, String location) {
   };
 }
 
-/// The pages an expert, or someone on the team, shares with members.
+/// The pages an expert, an agent, or someone on the team shares with members.
 bool _expertMayOpen(String location) =>
     const <String>{
       AppRoutes.support, AppRoutes.notifications, AppRoutes.settingsLogin, AppRoutes.deleteAccount,
@@ -376,6 +407,7 @@ String? _draftRoute(AppStore store, String location) {
       at(AppRoutes.notifications) ||
       at(AppRoutes.settings) ||
       at(AppRoutes.settingsLogin) ||
+      at(AppRoutes.agentShare) ||
       at(AppRoutes.about) ||
       at(AppRoutes.quickStart) ||
       at(AppRoutes.registered);
@@ -560,6 +592,22 @@ GoRouter buildRouter(AppStore store) {
         path: '/expert/q/:id',
         builder: (_, GoRouterState s) => ExpertQuestionScreen(id: s.pathParameters['id']!),
       ),
+
+      // ── The page of an agent: People · My page ─────────────────────────────
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, StatefulNavigationShell shell) => AgentShell(shell: shell),
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: AppRoutes.agentHome, builder: (_, _) => const AgentPeopleScreen()),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(path: AppRoutes.agentMe, builder: (_, _) => const AgentMeScreen()),
+          ]),
+        ],
+      ),
+      GoRoute(path: AppRoutes.agentAdd, builder: (_, _) => const AgentAddScreen()),
+      GoRoute(path: AppRoutes.addedBy, builder: (_, _) => const AddedByScreen()),
+      GoRoute(path: AppRoutes.agentShare, builder: (_, _) => const AgentShareScreen()),
 
       // Former tabs. Links already sent in notifications still land somewhere.
       GoRoute(path: AppRoutes.homePremium, redirect: (_, _) => AppRoutes.membership),

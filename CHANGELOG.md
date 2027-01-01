@@ -26,6 +26,11 @@ for build 20.
 - The preview picture of a shared link comes from `myqalbapp.com`.
 
 **App**
+- **Agents.** Someone who arranges marriages signs in with the number our team added, and gets a page of their own. They add a person
+  with a few details and send the link on WhatsApp. They see how far each one is, and their points. Never chats, numbers, IDs, or whom
+  someone likes.
+- **Added by an agent?** The person sees who added them and says yes or no before anything else. After a yes the first page is
+  already filled in. Settings → *What my agent sees* changes it later.
 - **Date of birth when the account is made.** A bride must be 18 or over and a groom 21 or over. Someone younger is stopped there,
   sees no profiles, and nothing is saved. The date fills the profile by itself. Accounts without one are asked once.
 - The profile form refuses a groom under 21 too. Before, it was 18 for both.
@@ -37,6 +42,8 @@ for build 20.
 **Server, admin website and legal pages**
 - **A page for agents.** *Agents* on the admin website sends a Google Form on WhatsApp to people who arrange marriages, and opens the
   sheet with their answers. A script makes the form.
+- **Agents on the admin website.** Add one by mobile number, switch them off, delete them, and see whom they brought. Two new settings: the
+  points for a profile, and how many people may wait for a yes at one time.
 - Nobody too young to marry sees profiles, can send one, or can be approved. This also stops an edit by a groom who is
   live and under 21; he stays live until the team decides.
 - The team page and the admin website mark a groom under 21, and anyone only just old enough.

@@ -47,6 +47,7 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `qa` | Questions, scholars, legal experts and relationship advisors |
 | `support` | The chat with our team |
 | `team` | The Team page: who gets which work, who is told, and a role taken up in the app |
+| `agents` | Agents: the invitation by number, adding someone, the yes or no, what an agent never learns, points, and deletion |
 | `visitors` | Who visited |
 | `suggestions` | Profile of the day, reminders, weekly digest, nudge |
 | `history` | The member's history, and the order on Today |
@@ -74,6 +75,7 @@ All are in `functions/test/`, ending in `.emulator.test.ts`:
 | `test/widget/status_gate_test.dart` | Update and maintenance screens, and the same build number in both places |
 | `test/unit/university_badge_test.dart` | Every logo has a source written down |
 | `test/widget/team_test.dart` | The Team page: who gets in, the lock, and what each decision sends. Every page at 320 wide in every language |
+| `test/widget/agent_desk_test.dart` | An agent and the people they add: who gets which page, the form, the yes or no, and what is never shown. Every page at 320 wide in every language |
 | `test/widget/accessibility_test.dart` | Pages fit a 320-wide phone with large text, in every language, and buttons are big enough |
 | `test/widget/` (the rest) | Welcome, sign-up, saving, Today, the main pages |
 

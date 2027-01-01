@@ -50,6 +50,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               title: tr('No notifications yet'),
               body: store.isExpert && !store.hasMemberProfile
                   ? tr('New questions and news about your answers will appear here, in sha Allah.')
+                  : store.isAgent
+                  ? tr('News about the people you add will appear here, in sha Allah.')
                   : store.isReviewer && !store.hasMemberProfile
                   ? tr('New work for the team will appear here, in sha Allah.')
                   : tr('Proposals, matches and review updates will '
@@ -117,6 +119,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         (label: 'Scholar', icon: Icons.menu_book_rounded, bg: AppTheme.gold, fg: AppTheme.goldDeep),
       NotificationType.expert =>
         (label: 'Question', icon: Icons.question_answer_rounded, bg: AppTheme.brandSoft, fg: AppTheme.brand),
+      NotificationType.agent =>
+        (label: 'Agent', icon: Icons.diversity_1_rounded, bg: AppTheme.brandSoft, fg: AppTheme.brand),
       NotificationType.team =>
         (label: 'Team', icon: Icons.fact_check_outlined, bg: AppTheme.midnight, fg: AppTheme.moonlight),
       NotificationType.system => (label: 'From MyQalb', icon: null, bg: AppTheme.night, fg: AppTheme.brand),

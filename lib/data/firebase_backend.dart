@@ -11,6 +11,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 
 import '../models/chat_message.dart';
+import '../models/agent_desk.dart';
 import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
@@ -135,6 +136,7 @@ class FirebaseBackend implements Backend {
           isReviewer: token.claims?['reviewer'] == true || token.claims?['admin'] == true,
           isAdmin: token.claims?['admin'] == true,
           isExpert: token.claims?['scholar'] == true,
+          isAgent: token.claims?['agent'] == true,
           // From the token, not the user: it is what the server goes by.
           emailProved: token.claims?['email_verified'] == true,
           byPassword: token.signInProvider == 'password',
@@ -403,6 +405,8 @@ class FirebaseBackend implements Backend {
           personality: Personality.fromMap(d['personality']),
           expert: d['expert'] as bool?,
           staff: d['staff'] as String?,
+          agent: d['agent'] as bool?,
+          agentLink: AgentLink.fromMap(d['agentLink']),
         );
       });
 
@@ -920,11 +924,36 @@ class FirebaseBackend implements Backend {
       QaExpert.fromJson(await _call('qaExpert', <String, dynamic>{'id': id}));
 
   @override
-  Future<({bool expert, String team})> takeUpInvites() async {
+  Future<TakenInvites> takeUpInvites() async {
     final Map<String, dynamic> res = await _call('expertJoin');
-    // A server older than this app answers without the second one.
-    return (expert: res['expert'] == true, team: res['team'] as String? ?? 'none');
+    // A server older than this app answers only the first one or two.
+    return (
+      expert: res['expert'] == true,
+      team: res['team'] as String? ?? 'none',
+      agent: res['agent'] == true,
+      offer: AgentOffer.fromJson(res['addedBy']),
+    );
   }
+
+  @override
+  Future<AgentDesk> getAgentDesk() async => AgentDesk.fromJson(await _call('agentHome'));
+
+  @override
+  Future<void> addAgentPerson(NewAgentPerson person) => _call('agentAdd', person.toJson());
+
+  @override
+  Future<void> removeAgentPerson(String id) => _call('agentRemove', <String, dynamic>{'id': id});
+
+  @override
+  Future<AgentCounts?> getAgentCounts(String id) async =>
+      AgentCounts.fromJson((await _call('agentPerson', <String, dynamic>{'id': id}))['counts']);
+
+  @override
+  Future<void> answerAgentOffer({required bool agree, bool counts = false}) =>
+      _call('answerAgentOffer', <String, dynamic>{'agree': agree, 'counts': counts});
+
+  @override
+  Future<void> setAgentShare(AgentShare share) => _call('setAgentShare', <String, dynamic>{'share': share.name});
 
   @override
   Future<ExpertDesk> getExpertDesk() async => ExpertDesk.fromJson(await _call('scholarQueue'));

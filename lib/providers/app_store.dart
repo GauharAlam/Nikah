@@ -9,6 +9,7 @@ import '../data/backend.dart';
 import '../features/session/session_controller.dart' show LoginStep;
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
+import '../models/agent_desk.dart';
 import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/marriage_age.dart';
@@ -34,7 +35,7 @@ export 'remote_app_store.dart';
 
 /// The parts of the store that change independently. A screen names the ones
 /// it shows, so a change elsewhere does not rebuild it.
-enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors, expert, team }
+enum StoreArea { session, profile, discovery, chat, connections, family, inbox, settings, visitors, expert, team, agent }
 
 /// The pages that explain themselves once to a new member. See `widgets/first_tips.dart`.
 enum AppTips { today, proposals, journey }
@@ -174,6 +175,15 @@ abstract class AppStore extends ChangeNotifier {
 
   /// A scholar, legal expert or relationship advisor, with a desk of their own.
   bool get isExpert => false;
+
+  /// Someone who arranges marriages, with a page for the people they bring.
+  bool get isAgent => false;
+
+  /// Who added this new person, until they answer. See [answerAgentOffer].
+  AgentOffer? get agentOffer => null;
+
+  /// The agent this member said yes to, and what that agent sees.
+  AgentLink? get agentLink => null;
 
   /// They are here to find a match too, not only to answer questions.
   bool get hasMemberProfile => true;
@@ -643,6 +653,25 @@ abstract class AppStore extends ChangeNotifier {
     unawaited(prefs.setBool(_expertWelcomeKey, true));
     notifyListeners();
   }
+
+  // ─── The page of an agent ─────────────────────────────────────────────────
+  /// Null while it loads, or when it could not: see [agentDeskError]. Changes
+  /// [StoreArea.agent].
+  AgentDesk? get agentDesk => null;
+  String? get agentDeskError => null;
+  Future<void> refreshAgentDesk() async {}
+  Future<void> addAgentPerson(NewAgentPerson person) async {}
+
+  /// Takes out someone who has not said yes yet.
+  Future<void> removeAgentPerson(String id) async {}
+
+  /// How many proposals and matches they have, or null when they do not show it.
+  Future<AgentCounts?> agentCounts(String id) async => null;
+
+  /// Yes or no to the agent who added this person. After a yes the steps of a
+  /// new member begin with what the agent wrote, and each can be changed.
+  Future<void> answerAgentOffer({required bool agree, bool counts = false}) async {}
+  Future<void> setAgentShare(AgentShare share) async {}
 
   // ─── The Team page ────────────────────────────────────────────────────────
   /// Asks for the phone's lock before the page opens.

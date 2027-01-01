@@ -73,6 +73,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           Text(tr('We will delete'), style: AppTheme.ts(14.5, FontWeight.w800, color: AppTheme.slate900)),
           const SizedBox(height: 8),
           if (store.isExpert) _point(tr('Your page as an expert, and your right to answer')),
+          if (store.isAgent) _point(tr('Your page as an agent, your points, and the list of people you added')),
           if (store.hasMemberProfile) ...<Widget>[
             _point(tr('Your profile, photos and verification documents')),
             _point(tr('Your proposals, matches and conversations, for both sides')),

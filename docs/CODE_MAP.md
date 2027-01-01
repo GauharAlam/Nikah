@@ -136,6 +136,7 @@ A screen **never** talks to Firebase directly.
 | [messaging/chat_controller.dart](../lib/features/messaging/chat_controller.dart) | Matches, chat and the journey |
 | [family/family_controller.dart](../lib/features/family/family_controller.dart) | Family Circle |
 | [expert/expert_controller.dart](../lib/features/expert/expert_controller.dart) | The questions and answers of a scholar, lawyer or advisor |
+| [agent/agent_controller.dart](../lib/features/agent/agent_controller.dart) | The people an agent brings, and their points |
 | [support/support_controller.dart](../lib/features/support/support_controller.dart) | The chat with our team |
 | [team/team_controller.dart](../lib/features/team/team_controller.dart) | What waits for our team, for someone who works on it |
 | [notifications/notifications_controller.dart](../lib/features/notifications/notifications_controller.dart) | Notifications |
@@ -144,7 +145,7 @@ A screen **never** talks to Firebase directly.
 
 ### `lib/models/`: the shape of the data
 
-`chat_message` · `expert_desk` (the questions of an expert, the checks on an answer, and the draft kept on the phone) · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
+`agent_desk` (the people an agent brings, and what the person lets them see) · `chat_message` · `expert_desk` (the questions of an expert, the checks on an answer, and the draft kept on the phone) · `filters` · `match_profile` (someone else's profile) · `meeting` · `nikah_journey` ·
 `marriage_age` (the youngest a bride and a groom may be) · `notification_item` · `partner_prefs` · `phone_number` (reads a typed number as +91…) · `personality` (the quiz: questions, the four results, and the fit between two
 people) · `profile_report` · `proposal` · `qa` (questions, answers and the three kinds of experts) · `support` (the chat with our team) · `team_work` (what waits for our team, and one member as the team checks them) · `verification_doc` · `wallet` (credit balances and
 history) · `ward_profile` (the member's own profile) · `wali` (demo only)
@@ -225,6 +226,12 @@ history) · `ward_profile` (the member's own profile) · `wali` (demo only)
 | `team/team_report_screen`, `team/team_chat_screen`, `team/team_question_screen` | `/team/report/:id`, `/team/chat/:id`, `/team/question/:id` | [13](features/13-for-our-team.md) |
 | `team/team_settings_screen` | `/team/settings` | [13](features/13-for-our-team.md) |
 | `team/team_parts` | The lock page, and pieces these pages share | [13](features/13-for-our-team.md) |
+| `agent/agent_shell` | The two tabs of an agent | [14](features/14-agents.md) |
+| `agent/agent_people_screen`, `agent/agent_me_screen` | `/agent`, `/agent/me` | [14](features/14-agents.md) |
+| `agent/agent_add_screen` | `/agent/add`. Write a few details, then send the link | [14](features/14-agents.md) |
+| `agent/agent_parts` | The WhatsApp messages, and pieces these pages share | [14](features/14-agents.md) |
+| `added_by_screen` | `/added-by`. Yes or no to the agent who added this person | [14](features/14-agents.md) |
+| `agent_share_screen` | `/settings/agent`. What the agent sees | [14](features/14-agents.md) |
 | `wali_hub_screen`, `wali_onboarding_screen`, `wali_sms_portal_screen` | `/wali/hub`, `/wali/onboarding`, `/wali/portal`. Demo only | [7](features/07-family.md) |
 
 Old addresses that only send you on: `/home/activities` → Activity, `/home/premium` → Membership, `/p/:id` → a shared

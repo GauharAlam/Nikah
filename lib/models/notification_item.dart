@@ -22,6 +22,9 @@ enum NotificationType {
   /// For someone who answers questions: a new one, or news about their answer.
   expert,
 
+  /// For an agent: somebody said yes, or points came.
+  agent,
+
   /// For the MyQalb team itself: a report, profile, chat or question that waits.
   team,
 
@@ -41,6 +44,7 @@ enum NotificationType {
         'review' || 'verification' => review,
         'qa' => scholar,
         'expert' => expert,
+        'agent' => agent,
         'team_report' || 'team_profile' || 'team_chat' || 'team_question' => team,
         'support' => chat,
         _ => system,

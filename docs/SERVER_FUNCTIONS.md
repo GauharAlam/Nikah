@@ -98,13 +98,28 @@ limits, credits, Premium, who can see whom, and every staff action.
 | `qaList`, `qaGet` | Member | Read answers |
 | `qaHelpful`, `qaReport` | Member | Mark as helpful, or report |
 | `qaExperts`, `qaExpert` | Member | The scholars, legal experts and relationship advisors, and the page of one. Advisors, and their answers in `qaList`, come only when the app sends `advisor: true` (build 18) |
-| `expertJoin` | Signed in, email proved | Takes up the invitations for this email, if there are any: to answer questions, and to our team. Says whether this person is an expert, and their role on the team. The app calls it after sign-in |
+| `expertJoin` | Signed in, email or number proved | Takes up the invitations for this email or number, if there are any: to answer questions, to our team, and as an agent. Says whether this person is an expert or an agent, their role on the team, and if an agent added them (`addedBy`). The app calls it after sign-in |
 | `scholarQueue`, `scholarClaim`, `scholarAnswer` | Any expert | See, take and answer questions. The queue also has their own page and answers |
 | `adminQaQueue`, `adminQaDecide` | Reviewer | See new questions, let through or decline |
 | `adminQaCheck` | Admin | Publish an answer or send it back |
 | `adminQaRemove`, `adminQaSeed` | Admin | Take one down, or add a common question |
 | `adminScholarDelete` | Owner | Deletes an expert who is switched off: page, email and details. Published answers stay with their name, and a question they had taken goes back to the others |
 | `adminScholars`, `adminScholarSave` | Owner | The list of scholars, legal experts and relationship advisors, and those invited. An email nobody has proved yet gets an invitation |
+
+## Agents · `agents.ts`
+
+| Function | Who | What it does |
+|---|---|---|
+| `agentHome` | Agent | Their points, and everyone they added with the step each is at |
+| `agentAdd`, `agentRemove` | Agent | Adds someone with a few details. Takes out someone who has not said yes |
+| `agentPerson` | Agent | How many proposals and matches someone has, if they allow it |
+| `answerAgentOffer` | The person who was added | Yes or no to the agent. Needs a sign-in with the number the agent wrote |
+| `setAgentShare` | That person | What the agent sees: `counts`, `status` or `none` |
+| `adminAgents`, `adminAgentPeople` | Admin | Every agent and invitation, and whom one agent brought |
+| `adminAgentSave` | Admin | Adds, changes or switches off an agent by mobile number. A number that is new to us gets an invitation |
+| `adminAgentDelete` | Admin | Deletes an agent who is switched off. The people they brought stay |
+
+The job of the morning also deletes what agents wrote about people who never answered, and gives the points.
 
 ## Chat with our team · `support.ts`
 
@@ -219,6 +234,7 @@ All of these are for the owner only, and each is written in the audit log when i
 |---|---|
 | [rules.ts](../functions/src/rules.ts) | **All decisions**: limits, scores, who may do what, texts of the push. No database, so it is easy to test |
 | [shared.ts](../functions/src/shared.ts) | Helpers everyone uses: roles, limits, `notify`, `tellTeam`, `audit`, credits, opening a match |
+| [agents.ts](../functions/src/agents.ts) | Everything about agents: the invitation by number, the people they add, the yes or no, and the points |
 | [staff.ts](../functions/src/staff.ts) | Gives a role on our team, and takes up an invitation to it once the email is proved |
 | [cards.ts](../functions/src/cards.ts) | Makes the profile card another member may see. Says `premium: true` for a Premium member, never the end date |
 | [photos.ts](../functions/src/photos.ts) | Makes the picture members see: clean, without the place it was taken, and not too big. And the small, soft, blurred copy for a masked profile, next to it in storage |

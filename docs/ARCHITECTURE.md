@@ -283,6 +283,8 @@ flowchart LR
 - **The same team in the app.** `reviewer` and `admin` open `/team`: what waits, from `teamInbox`, and the same functions for
   every decision. Someone with no profile of their own starts there; a member finds it on the Me tab. See
   [13-for-our-team.md](features/13-for-our-team.md).
+- **Agents** bring people. An admin adds the mobile number, and the `agent` claim opens `/agent` in the app: two pages, without members,
+  proposals or chats. See [14-agents.md](features/14-agents.md).
 - **Nobody acts on their own account**, and staff must lose their role before they can be
   suspended or deleted.
 - **Fraud and risk** (`riskScore` in `rules.ts`) scores members from upheld and open reports,

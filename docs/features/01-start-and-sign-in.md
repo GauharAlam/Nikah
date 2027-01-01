@@ -16,6 +16,8 @@ flowchart TD
   P -->|yes| F{Where are they?}
   F -->|scholar, lawyer or advisor| X[Their questions]
   F -->|our team, no own profile| T[Team page]
+  F -->|an agent| Y[The people they bring]
+  F -->|an agent added them| Z[Yes or no] --> G
   F -->|new| G[Quick start]
   G --> H[Congratulations screen]
   H -->|Create now| I[Full profile form]
@@ -32,6 +34,9 @@ flowchart TD
 **Someone on our team** without a profile of their own goes to the Team page in the same way. With a profile the app opens on
 Today as always, and *Team* is a row on the Me tab. Nobody chooses how to sign in: the server knows who they are. See
 [13](13-for-our-team.md).
+
+**An agent**, added by our team with a mobile number, goes to their own page in the same way. **Someone an agent added** first says yes or
+no to that agent, before an email and password or quick start. Both must sign in with that number. See [14](14-agents.md).
 
 `guardRoute` in [app_router.dart](../../lib/app_router.dart) makes all of these decisions. If a
 person lands on a wrong screen, look there first.

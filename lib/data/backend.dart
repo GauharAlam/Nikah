@@ -1,4 +1,5 @@
 import '../models/chat_message.dart';
+import '../models/agent_desk.dart';
 import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
@@ -53,6 +54,7 @@ class AuthUser {
     this.isReviewer = false,
     this.isAdmin = false,
     this.isExpert = false,
+    this.isAgent = false,
     this.emailProved = false,
     this.byPassword = false,
     this.hasPassword = false,
@@ -83,6 +85,9 @@ class AuthUser {
 
   /// A scholar, legal expert or relationship advisor who may answer questions.
   final bool isExpert;
+
+  /// Someone who arranges marriages and brings people to MyQalb.
+  final bool isAgent;
 }
 
 /// Server-owned account state. The client only ever reads this.
@@ -109,6 +114,8 @@ class AccountState {
     this.personality,
     this.expert,
     this.staff,
+    this.agent,
+    this.agentLink,
   });
 
   final ReviewStage stage;
@@ -159,6 +166,13 @@ class AccountState {
   /// Set when they get or lose a role on the team: `admin`, `reviewer` or
   /// `none`. The server goes by the sign-in.
   final String? staff;
+
+  /// Set when the team adds this person as an agent, and false once they are
+  /// switched off. The server goes by its own list.
+  final bool? agent;
+
+  /// The agent this member said yes to, if any.
+  final AgentLink? agentLink;
 
   bool get isPremium =>
       premiumUntil != null && premiumUntil!.isAfter(DateTime.now());
@@ -809,7 +823,22 @@ abstract class Backend {
   /// Takes up the invitations waiting for this proved email, if there are any:
   /// whether this person answers questions, and their role on the team
   /// (`admin`, `reviewer` or `none`).
-  Future<({bool expert, String team})> takeUpInvites();
+  Future<TakenInvites> takeUpInvites();
+
+  /// The agent's own page: their points, and everyone they added.
+  Future<AgentDesk> getAgentDesk();
+  Future<void> addAgentPerson(NewAgentPerson person);
+
+  /// Only someone who has not said yes yet.
+  Future<void> removeAgentPerson(String id);
+
+  /// Null when the person does not show it.
+  Future<AgentCounts?> getAgentCounts(String id);
+
+  /// The person's own answer to whoever added them. [counts] lets the agent
+  /// see how many proposals and matches they have.
+  Future<void> answerAgentOffer({required bool agree, bool counts = false});
+  Future<void> setAgentShare(AgentShare share);
   /// The questions waiting for them, their answers and their page.
   Future<ExpertDesk> getExpertDesk();
   /// Takes a question so nobody else writes the same answer, or gives it back.

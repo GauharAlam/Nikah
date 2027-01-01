@@ -83,6 +83,13 @@ Off hides it in the app, and the server refuses it too.
 | `reportHoldThreshold` | 3 | 1 to 50 | Open reports from different people before a profile is hidden |
 | `suspiciousMessagesPerDay` | 300 | 10 to 10,000 | More messages than this makes a report for our team |
 
+## Agents
+
+| Name in code | Default | Allowed | What it does |
+|---|---|---|---|
+| `agentPoints` | 50 | 0 to 1,000 | Points for the agent, once a profile they brought has been live for 7 days and our team checked it |
+| `agentWaitingMax` | 20 | 1 to 200 | How many people of one agent may wait for a yes at one time. There is no limit on profiles in all |
+
 ## Invites
 
 | Name in code | Default | Allowed | What it does |

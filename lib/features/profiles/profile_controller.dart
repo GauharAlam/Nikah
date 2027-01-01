@@ -58,6 +58,12 @@ class ProfileController extends FeatureController {
         qualificationGraduate: OptionLists.qualifications[p.qualification],
       );
 
+  /// Changes the draft without saving it yet.
+  void prefill(WardProfile Function(WardProfile) mutate) {
+    _profile = mutate(_profile ?? const WardProfile());
+    notifyListeners();
+  }
+
   void updateProfile(WardProfile Function(WardProfile) mutate) {
     final WardProfile next = mutate(_profile ?? const WardProfile());
     _profile = next;

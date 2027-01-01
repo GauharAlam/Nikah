@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/backend.dart';
+import '../../models/agent_desk.dart';
 import '../core/feature_controller.dart';
 
 /// Where a signed-in member is in the app.
@@ -63,10 +64,23 @@ class SessionController extends FeatureController {
   bool get isExpert => (_account.expert ?? true) && ((_user?.isExpert ?? false) || _joinedAsExpert);
   bool _joinedAsExpert = false;
 
+  /// They bring people. Switched off, their page closes at once.
+  bool get isAgent => (_account.agent ?? true) && ((_user?.isAgent ?? false) || _joinedAsAgent);
+  bool _joinedAsAgent = false;
+
+  /// An agent wrote their number, and they have not answered yet.
+  AgentOffer? get agentOffer => _offer;
+  AgentOffer? _offer;
+  void offered(AgentOffer? offer) {
+    _offer = offer;
+    notifyListeners();
+  }
+
   /// The server took up their invitation just now: to answer questions, to the
-  /// team, or both. The sign-in says so a moment later.
-  void joined({bool expert = false, String team = 'none'}) {
+  /// team, or as an agent. The sign-in says so a moment later.
+  void joined({bool expert = false, String team = 'none', bool agent = false}) {
     if (expert) _joinedAsExpert = true;
+    if (agent) _joinedAsAgent = true;
     if (team != 'none') _joinedTeam = team;
     notifyListeners();
   }
@@ -147,13 +161,16 @@ class SessionController extends FeatureController {
     if (approved && before != ReviewStage.approved) send(backend.refreshClaims);
     // The owner added them as an expert, or switched them off, while the app was open.
     if (account.expert == false) _joinedAsExpert = false;
+    if (account.agent == false) _joinedAsAgent = false;
     final bool? expert = account.expert;
+    final bool? agent = account.agent;
     // The same for a role on the team.
     final String? staff = account.staff;
     if (staff != null && staff != _joinedTeam) _joinedTeam = 'none';
     final bool expertNews = expert != null && expert != (_user?.isExpert ?? false) && !_joinedAsExpert;
     final bool staffNews = staff != null && staff != _signedInRole && _joinedTeam == 'none';
-    if (expertNews || staffNews) send(backend.refreshClaims);
+    final bool agentNews = agent != null && agent != (_user?.isAgent ?? false) && !_joinedAsAgent;
+    if (expertNews || staffNews || agentNews) send(backend.refreshClaims);
     notifyListeners();
   }
 
@@ -163,6 +180,8 @@ class SessionController extends FeatureController {
     _account = const AccountState();
     _joinedAsExpert = false;
     _joinedTeam = 'none';
+    _joinedAsAgent = false;
+    _offer = null;
     _purchases = <PurchaseRecord>[];
   }
 }

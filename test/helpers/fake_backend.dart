@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:nikah_app/data/backend.dart';
 import 'package:nikah_app/models/chat_message.dart';
+import 'package:nikah_app/models/agent_desk.dart';
 import 'package:nikah_app/models/expert_desk.dart';
 import 'package:nikah_app/models/filters.dart';
 import 'package:nikah_app/models/match_profile.dart';
@@ -340,10 +341,38 @@ class FakeBackend implements Backend {
   /// The role on the team waiting for this email.
   String invitedTeam = 'none';
   @override
-  Future<({bool expert, String team})> takeUpInvites() async {
+  Future<TakenInvites> takeUpInvites() async {
     await _record('takeUpInvites');
-    return (expert: invited, team: invitedTeam);
+    return (expert: invited, team: invitedTeam, agent: invitedAgent, offer: agentOffer);
   }
+
+  /// Whether the team wrote this number as an agent's.
+  bool invitedAgent = false;
+
+  /// The agent who wrote this number, if any.
+  AgentOffer? agentOffer;
+  AgentDesk? agentDesk;
+  @override
+  Future<AgentDesk> getAgentDesk() async {
+    await _record('getAgentDesk');
+    return agentDesk ?? (throw const BackendException('Agents only.', code: 'permission-denied'));
+  }
+
+  @override
+  Future<void> addAgentPerson(NewAgentPerson person) => _record('agentAdd:$person');
+  @override
+  Future<void> removeAgentPerson(String id) => _record('agentRemove:$id');
+  AgentCounts? agentCounts;
+  @override
+  Future<AgentCounts?> getAgentCounts(String id) async {
+    await _record('agentPerson:$id');
+    return agentCounts;
+  }
+
+  @override
+  Future<void> answerAgentOffer({required bool agree, bool counts = false}) => _record('agentAnswer:$agree:$counts');
+  @override
+  Future<void> setAgentShare(AgentShare share) => _record('agentShare:${share.name}');
 
   ExpertDesk? desk;
   @override

@@ -33,7 +33,7 @@ the phone.
 - At the top, the logo and how many are new, or *You are all caught up*.
 - Two groups: **New**, with a teal dot, and **Earlier**. The new ones stay in New while the page is open.
 - Each kind has its own icon on a rounded square, a label (Proposal, Match, Message, Meeting, Visitor, Contact, Family,
-  Payment, Review, Scholar, Question, Team) and the time. One from our team says *From MyQalb* and wears the logo.
+  Payment, Review, Scholar, Question, Agent, Team) and the time. One from our team says *From MyQalb* and wears the logo.
 - An arrow shows on those that open a page.
 
 ## Categories
@@ -53,7 +53,7 @@ A member can turn each one off in Settings:
 | Profiles, chats and questions to check | Only for our team, in *Team settings*: something waits for them. See [13](13-for-our-team.md#notifications-for-the-team) |
 
 Some cannot be turned off because they matter: review result, documents, payments, the answer from a scholar or
-another expert, a reply from our team, a new report (for our team), and the reminder to finish a profile.
+another expert, a reply from our team, news for an agent (somebody said yes, points came), a new report (for our team), and the reminder to finish a profile.
 
 ## When the app sends by itself
 

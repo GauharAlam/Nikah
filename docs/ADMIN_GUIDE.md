@@ -187,10 +187,28 @@ account.
 
 ### Agents `/agents`
 
-For people who arrange marriages and want to work with us. Today this page only sends them a form. Adding an agent, and a
-page for them in the app, are not built yet.
+People who arrange marriages and bring others to MyQalb. What they can do in the app is in [14](features/14-agents.md). Only admins
+see this page.
 
-**To send the form:** write their WhatsApp number, or leave it empty and WhatsApp asks whom to send it to. Press *Send on
+> Add the first agent only after build 20 of the app is out. On an older app they would start as a member, and then their number
+> can not be an agent any more.
+
+**To add an agent:** call them first. Write the mobile number they sign in with, the name people see, their city, and a private note
+if you want one. Press *Add agent*. A message for them appears: send it on WhatsApp. They sign in to the app with that same number
+and their page opens.
+
+| Button | What it does |
+|---|---|
+| Change | The name, city or note. The number stays. For a new number, switch the old one off and add the new one |
+| Show the message | The message again, for someone who has not signed in yet |
+| Take the invite back | Before they signed in |
+| Switch off, Switch on | Closes their page at once, or opens it again. Nothing is lost |
+| People | Everyone they brought who said yes, with a link to each. Look here now and then: many profiles that are not live, or look alike, mean you should call the agent |
+| Delete | Only after switching off. Their page, points and list go. The people keep their profiles |
+
+How many points a profile gives, and how many people may wait at one time, are in Settings → Agents.
+
+**To find new agents, send the form:** write their WhatsApp number, or leave it empty and WhatsApp asks whom to send it to. Press *Send on
 WhatsApp*. You can change the message first. The number is not saved.
 
 **To read the answers:** press *Read the answers*. They are in a Google Sheet, not on our server. Only Google accounts you share

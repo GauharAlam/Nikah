@@ -105,6 +105,11 @@ so anyone can make an account with any address. Until the emailed link is opened
 - An expert is invited the same way: `expertInvites/{email}`, taken up by `expertJoin` in the app or by `adminSession`, only
   with a **verified** email. It does not run out, because it opens questions without names and no member's data. The owner can
   take it back.
+- An agent is invited by mobile number: `agentInvites/{phone}`, taken up by `expertJoin` only when the sign-in itself carries that
+  number, which needs an SMS code. Every function of an agent reads `agents/{uid}` again, so switching one off works at once.
+- **An agent is not staff and reads no member's data.** No rule was opened for them. They never get a uid or a full number, and the
+  answer is the same for a number that is a member and one that is new. The person agrees first, and the consent is kept as
+  `agent_added`.
 - The sign-in pages give the same answer for a wrong email and a wrong password.
 
 Nobody can act on their own account. Staff cannot be suspended or deleted until their role is
@@ -202,6 +207,7 @@ These are engineering defaults, and need legal review (see [OPEN_ITEMS.md](OPEN_
 | Questions to scholars (`qa`, `qaOwners`) | The link to the member is deleted. An answered public question stays, because it never had a name. Everything else they asked is deleted |
 | Chat with our team (`support`) | Deleted |
 | Scholars, legal experts and relationship advisors (`scholars`) | Email, studies, work and everything on their page deleted, and the right to answer ends. The name stays, because published answers carry it |
+| Agents (`agents`, `agentReferrals`) | An agent's page, points and list deleted; the people they brought keep their accounts. For a person: the link to their agent deleted. What an agent wrote about someone who never answers is deleted after 14 days |
 | History (`events`) | The member's own deleted; lines in others' histories naming them deleted; their id removed from others' deck lines |
 | `deletionRequests/{uid}` | Status and timestamps only |
 

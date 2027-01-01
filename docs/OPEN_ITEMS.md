@@ -3,7 +3,7 @@
 What is not done, not deployed, or known to be wrong. When you finish one, delete it from here and write it in
 [CHANGELOG.md](../CHANGELOG.md).
 
-Last checked: 29 December 2026.
+Last checked: 2 January 2027.
 
 ---
 
@@ -25,6 +25,16 @@ website still say Nikah until the same deploy. Then:
 **The form for agents.** The *Agents* page is live. The Google Form is still to be made, and its links pasted there:
 [steps](ADMIN_GUIDE.md#agents-agents). The lawyer should see the form with
 the privacy page, because it asks for a second person's name and number.
+
+**Agents** ([14](features/14-agents.md)): the server, the admin page and the app are built. Order: indexes (wait until `agentReferrals` is
+ready) → functions → admin website → app build 20. Before the first agent is added:
+- Build 20 must be out. An agent or an added person on an older app starts as a normal member.
+- The lawyer checks the privacy policy. It needs a line about agents: a second person writes someone's name, age, city and number, and
+  it is deleted after 14 days without a yes.
+- Phone sign-in must work for real numbers, and every sign-in costs one SMS. Look at the price in
+  the Firebase Console.
+- Decide what points are worth, and tell the agents. The app names no money.
+- Try it with two phones, then with 3 to 5 agents you know.
 
 **Build 19 was released on 29 December 2026:** indexes, rules, all functions, the admin, landing and public websites, and the app to the
 *Early users* testers and the public download link. The five old jobs are deleted. It was opened on an Android emulator up to the

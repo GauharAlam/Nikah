@@ -209,6 +209,16 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => context.push(AppRoutes.settingsLogin),
           ),
           const SizedBox(height: 10),
+          if (store.agentLink != null) ...<Widget>[
+            SettingsTile(
+              key: const Key('settings_agent'),
+              icon: Icons.diversity_1_rounded,
+              title: tr('What my agent sees'),
+              subtitle: store.agentLink!.name,
+              onTap: () => context.push(AppRoutes.agentShare),
+            ),
+            const SizedBox(height: 10),
+          ],
           SettingsTile(
             key: const Key('blocked_members'),
             icon: Icons.block_rounded,

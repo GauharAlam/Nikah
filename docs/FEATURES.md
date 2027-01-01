@@ -154,7 +154,7 @@ it.
 | Announcements, funnel, audit log | Talk to members, see numbers, see who did what | ✅ |
 | Legal records | Only the owner, only for a real case | ✅ |
 | Scholars and questions | Who may answer | ✅ |
-| Form for agents | Sends a Google Form on WhatsApp to people who arrange marriages. Agents in the app are not built yet | ✅ |
+| Form for agents | Sends a Google Form on WhatsApp to people who arrange marriages | ✅ |
 
 ## The team, in the app · [read more](features/13-for-our-team.md)
 
@@ -163,6 +163,14 @@ it.
 | Role sign-in | One sign-in for all. The app opens what belongs to the role | ✅ Since build 19 |
 | Team page | Reports, profiles, IDs, questions and chats, in one list on the phone | ✅ Since build 19 |
 | Notifications for the team | A new report, profile, question or message. A tap opens it | ✅ Since build 19 |
+
+## Agents · [read more](features/14-agents.md)
+
+| Feature | In one line | State |
+|---|---|---|
+| Agents on the admin website | Add one by mobile number, switch off, delete, see whom they brought | 🟡 Built, not live yet |
+| The agent's page | Add a person, send the link, see how far each one is, and the points | 🟡 Waits for build 20 |
+| Yes or no | The person decides, and chooses what the agent sees | 🟡 Waits for build 20 |
 
 ---
 

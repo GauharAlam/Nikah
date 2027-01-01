@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/backend.dart';
 import '../features/discovery/discovery_controller.dart';
+import '../features/agent/agent_controller.dart';
 import '../features/expert/expert_controller.dart';
 import '../features/family/family_controller.dart';
 import '../features/messaging/chat_controller.dart';
@@ -18,6 +19,7 @@ import '../features/team/team_controller.dart';
 import '../features/visitors/visitors_controller.dart';
 import '../l10n/app_strings.dart';
 import '../models/chat_message.dart';
+import '../models/agent_desk.dart';
 import '../models/expert_desk.dart';
 import '../models/filters.dart';
 import '../models/match_profile.dart';
@@ -56,6 +58,9 @@ class RemoteAppStore extends AppStore {
     expertDeskController = ExpertController(_backend, _report, session);
     session.addListener(expertDeskController.sync);
     inbox.addListener(() => expertDeskController.onNotifications(inbox.items));
+    agentController = AgentController(_backend, _report, session);
+    session.addListener(agentController.sync);
+    inbox.addListener(() => agentController.onNotifications(inbox.items));
     teamController = TeamController(_backend, _report, session);
     session.addListener(teamController.sync);
     inbox.addListener(() => teamController.onNotifications(inbox.items));
@@ -72,6 +77,7 @@ class RemoteAppStore extends AppStore {
       StoreArea.settings: settings,
       StoreArea.visitors: visitorsController,
       StoreArea.expert: expertDeskController,
+      StoreArea.agent: agentController,
       StoreArea.team: teamController,
     }.forEach((StoreArea area, Listenable controller) {
       controller.addListener(() => _areaChanged(area));
@@ -97,6 +103,7 @@ class RemoteAppStore extends AppStore {
   late final SettingsController settings;
   late final VisitorsController visitorsController;
   late final ExpertController expertDeskController;
+  late final AgentController agentController;
   late final TeamController teamController;
 
   final Map<StoreArea, int> _revisions = <StoreArea, int>{};
@@ -158,6 +165,7 @@ class RemoteAppStore extends AppStore {
     await supportChat.stop();
     await visitorsController.stop();
     await expertDeskController.stop();
+    await agentController.stop();
     await teamController.stop();
     teamLock.close();
   }
@@ -170,7 +178,11 @@ class RemoteAppStore extends AppStore {
         await _startSession(user);
         return;
       }
+      final bool newNumber = user.phone.isNotEmpty && (session.user?.phone ?? '').isEmpty;
       if (session.refresh(user)) unawaited(discovery.refresh());
+      // They joined with Google and added their number only now: an agent, or
+      // the team, may have written that number.
+      if (newNumber && !session.isRestoring) unawaited(_takeUpInvites());
       _lookForInvites(user);
       return;
     }
@@ -214,28 +226,29 @@ class RemoteAppStore extends AppStore {
     final bool started = drafts.profile?.quickStart ?? false;
     if (started) {
       _lookForInvites(user);
-    } else if (!user.isExpert && !user.isReviewer && user.emailProved) {
+    } else if (!user.isExpert && !user.isReviewer && !user.isAgent && (user.emailProved || user.phone.isNotEmpty)) {
       await _takeUpInvites();
       // They may have signed out meanwhile.
       if (session.uid != uid) return;
     }
-    _looking = !started && !session.isExpert && !session.isReviewer && user.email.isNotEmpty;
+    _looking = !started && !session.isExpert && !session.isReviewer && !session.isAgent && user.email.isNotEmpty;
     session.restored();
     if (_looking) unawaited(_lookForExistingAccount(user.uid));
   }
 
   /// Someone new may be a scholar, lawyer or advisor, or on the MyQalb team, all
-  /// added by email. Asked before anything opens, so they never see the steps of
+  /// added by email, or an agent, added by number. Or an agent added them. Asked before anything opens, so they never see the steps of
   /// a member. A slow or failed answer only means their page opens a little later.
   Future<bool> _takeUpInvites() async {
     final String uid = session.uid;
     try {
-      final ({bool expert, String team}) got = await _backend.takeUpInvites().timeout(const Duration(seconds: 8));
-      final bool news = (got.expert && !session.isExpert) || (got.team != 'none' && got.team != session.teamRole);
+      final TakenInvites got = await _backend.takeUpInvites().timeout(const Duration(seconds: 8));
+      final bool news = (got.expert && !session.isExpert) || (got.team != 'none' && got.team != session.teamRole) || (got.agent && !session.isAgent);
+      if (session.uid == uid && got.offer != null) session.offered(got.offer);
       if (!news) return true;
       // The server goes by the sign-in, which does not say it yet.
       await _backend.refreshClaims();
-      if (session.uid == uid) session.joined(expert: got.expert, team: got.team);
+      if (session.uid == uid) session.joined(expert: got.expert, team: got.team, agent: got.agent);
       return true;
     } on Object {
       // Their account says so too, once it is done.
@@ -313,6 +326,12 @@ class RemoteAppStore extends AppStore {
   @override
   bool get isExpert => session.isExpert;
   @override
+  bool get isAgent => session.isAgent;
+  @override
+  AgentOffer? get agentOffer => session.agentOffer;
+  @override
+  AgentLink? get agentLink => session.account.agentLink;
+  @override
   bool get hasMemberProfile => (drafts.profile?.quickStart ?? false) || session.reviewStage != ReviewStage.draft;
   @override
   ReviewStage get reviewStage => session.reviewStage;
@@ -353,7 +372,8 @@ class RemoteAppStore extends AppStore {
     final AuthUser? user = session.user;
     if (user == null) return LoginStep.none;
     if (user.mustProveEmail) return LoginStep.proveEmail;
-    if (!session.limits.requirePassword || user.hasPassword) return LoginStep.none;
+    // An agent signs in with the number the team added. A password is optional.
+    if (!session.limits.requirePassword || user.hasPassword || isAgent) return LoginStep.none;
     // A second account made by mistake is left behind, so it needs no password.
     // They choose at quick start.
     final bool started = drafts.profile?.quickStart ?? false;
@@ -850,6 +870,7 @@ class RemoteAppStore extends AppStore {
     circle.dispose();
     inbox.dispose();
     expertDeskController.dispose();
+    agentController.dispose();
     teamController.dispose();
     teamLock.dispose();
     supportChat.dispose();
@@ -896,6 +917,46 @@ class RemoteAppStore extends AppStore {
   // ─── The desk of someone who answers ──────────────────────────────────────
   @override
   ExpertDesk? get expertDesk => expertDeskController.desk;
+  @override
+  AgentDesk? get agentDesk => agentController.desk;
+  @override
+  String? get agentDeskError => agentController.error;
+  @override
+  Future<void> refreshAgentDesk() => agentController.refresh();
+  @override
+  Future<void> addAgentPerson(NewAgentPerson person) => agentController.add(person);
+  @override
+  Future<void> removeAgentPerson(String id) => agentController.remove(id);
+  @override
+  Future<AgentCounts?> agentCounts(String id) => _backend.getAgentCounts(id);
+
+  @override
+  Future<void> answerAgentOffer({required bool agree, bool counts = false}) async {
+    final AgentOffer? offer = session.agentOffer;
+    if (offer == null) return;
+    try {
+      await _backend.answerAgentOffer(agree: agree, counts: counts);
+    } on BackendException catch (e) {
+      // The agent took it back meanwhile, so there is nothing left to answer.
+      if (e.code != 'not-found') rethrow;
+      agree = false;
+    }
+    if (agree && !(drafts.profile?.quickStart ?? false)) {
+      // Only on this phone until they go on: the next page shows it, to correct.
+      drafts.prefill((WardProfile p) => p.copyWith(
+            displayName: p.displayName.isEmpty ? offer.name : null,
+            gender: offer.groom ? Gender.male : Gender.female,
+            hasGender: true,
+            city: p.city.isEmpty ? offer.city : null,
+            homeState: p.city.isEmpty ? offer.state : null,
+            country: p.city.isEmpty && offer.state.isNotEmpty ? 'India' : null,
+          ));
+    }
+    session.offered(null);
+  }
+
+  @override
+  Future<void> setAgentShare(AgentShare share) => _backend.setAgentShare(share);
   @override
   String? get expertDeskError => expertDeskController.error;
   @override
