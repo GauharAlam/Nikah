@@ -9,20 +9,21 @@ Last checked: 29 December 2026.
 
 ## 1. Built, but not live yet
 
-**Date of birth when the account is made** (bride 18, groom 21). Functions, admin, landing and public websites, then the app
-as build 20. Before it goes live:
+**Date of birth when the account is made** (bride 18, groom 21). Functions and the public website, then the app as build 20.
+The landing website went live on 2 January 2027, so its terms and privacy page already say it. Before the rest goes live:
 - Look on the admin website for grooms under 21 who are live already. They stay live but cannot change their profile. Decide
   with the lawyer whether to hide them.
 - The lawyer should check the two ages and the new lines in the terms and the privacy page.
 - Later, set *Oldest app build allowed* to 20. Only then does the server refuse an account with no date of birth.
 
-**The name MyQalb.** In the code everywhere; what is live still says Nikah. It goes with the same deploy. Then:
+**The name MyQalb.** Live on the admin and landing websites since 2 January 2027. The app, the notifications and the public
+website still say Nikah until the same deploy. Then:
 - Change the name in the Firebase and Google consoles, and finish the domain: [steps](DEPLOYMENT.md#our-own-domain).
 - Decide the app id before the first Play Store release. It is still `com.gauharalam.nikah`.
 - Check that nobody else has registered the name as a trademark, or uses a logo like ours.
 
-**The form for agents.** The *Agents* page of the admin website needs its two functions and the website deployed. Make the Google
-Form first: [steps](ADMIN_GUIDE.md#agents-agents). It can be sent by hand before the deploy. The lawyer should see the form with
+**The form for agents.** The *Agents* page is live. The Google Form is still to be made, and its links pasted there:
+[steps](ADMIN_GUIDE.md#agents-agents). The lawyer should see the form with
 the privacy page, because it asks for a second person's name and number.
 
 **Build 19 was released on 29 December 2026:** indexes, rules, all functions, the admin, landing and public websites, and the app to the

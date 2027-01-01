@@ -195,11 +195,11 @@ button opens the app.
 
 | Address | Firebase Hosting site | Record at Hostinger | Status |
 |---|---|---|---|
-| `myqalbapp.com` | `nikah-landing` | A `@` → `199.36.158.100`, TXT `@` → `hosting-site=nikah-landing` | Records added, waiting for Firebase |
-| `admin.myqalbapp.com` | `nikah-prod-admin` | CNAME `admin` → `nikah-prod-admin.web.app` | Record added, waiting for Firebase |
+| `myqalbapp.com` | `nikah-landing` | A `@` → `199.36.158.100`, TXT `@` → `hosting-site=nikah-landing` | Opens since 2 January 2027 |
+| `admin.myqalbapp.com` | `nikah-prod-admin` | CNAME `admin` → `nikah-prod-admin.web.app` | Opens since 2 January 2027 |
 | `www.myqalbapp.com` | `nikah-landing`, as a redirect | Not added in Firebase yet | Not done |
 
-- Add each address in Firebase → Authentication → Settings → **Authorised domains**. Without it, Google sign-in and the
+- All three are in Firebase → Authentication → Settings → **Authorised domains**. Without that, Google sign-in and the
   password email do not work there, nor does sign-in on *Delete your account*.
 - The `web.app` addresses keep working. The app's share links still use `nikah-prod.web.app`.
 - When `myqalbapp.com` opens the landing page, change `site` in [build.mjs](../landing/build.mjs) to it, and deploy the landing site.

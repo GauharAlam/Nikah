@@ -8,6 +8,9 @@ What changed in each build, newest first. The build is the number after `+` in t
 
 ## Not released yet
 
+*Live already, since 2 January 2027:* the admin and landing websites, and the two functions of the *Agents* page. The rest waits
+for build 20.
+
 **Everywhere**
 - **The app is now MyQalb.** The name on the phone, every page, notification and message, the admin website, the landing and public
   websites, the legal pages and the docs. In Hindi and Hinglish too. *Nikah* stays where it means marriage, as in *Nikah
@@ -17,6 +20,9 @@ What changed in each build, newest first. The build is the number after `+` in t
 - **A support email of its own:** `myqalbapp@gmail.com`, in place of a personal one. In the app, on both websites and in the legal
   pages.
 - **The admin website is teal and gold,** like the app and the logo. It was green. The colours of the other jobs stay.
+
+**Landing website**
+- A refresh on Inside the app, How it works, Family, Safety or FAQ opens the home page.
 
 **App**
 - **Date of birth when the account is made.** A bride must be 18 or over and a groom 21 or over. Someone younger is stopped there,
